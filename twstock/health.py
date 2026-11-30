@@ -235,10 +235,12 @@ def load_state(cur) -> dict:
     第 40 輪：notices = {市場: (最近一次成功的抓取日, 筆數)}，兩個市場各自取最新一筆；從沒成功的市場沒有鍵。
     第 43 輪：tdcc_on = 最近一次抓到集保股權分散的抓取日（不論官方有沒有更新），同一天不再抓。
     第 53 輪：news = {市場: (抓取日, 出表日期, 最新發言日, 筆數)}，兩個市場各自取最新一筆；從沒成功的市場沒有鍵。
+    第 54 輪：news_seen = {市場: {OpenAPI 收過的最新發言日}}；news_days = {依日期查過的發言日: (抓取日, 筆數)}，同一天查過兩次取最新那次。
     """
     state = {"alerts_at": None, "events_to": None, "revenue_on": None, "financials_on": None, "collected_at": None, "last_run": None,
              "events_at": None, "events_n": None, "warnings": [], "export_failed": None, "notices": {}, "tdcc_on": None}
     state["news"] = {}                                              # 第 53 輪 F53-3
+    state["news_seen"], state["news_days"] = {}, {}                 # 第 54 輪 F54-2
     for finished, new_data, detail, *extra in cur.execute(
             "SELECT TOP 200 finished_at, new_data, detail, command, outcome, export_seconds FROM collect_runs ORDER BY run_id DESC").fetchall():
         d = json.loads(detail)
@@ -265,6 +267,10 @@ def load_state(cur) -> dict:
             state["tdcc_on"] = date.fromisoformat(und["tdcc"]["on"])
         for mk, v in (und.get("news") or {}).items():               # 第 53 輪：新到舊，先看到的就是最新一筆
             state["news"].setdefault(mk, (*(date.fromisoformat(v[k]) for k in ("on", "t", "d")), v["n"]))
+            state["news_seen"].setdefault(mk, set()).add(date.fromisoformat(v["d"]))          # 第 54 輪
+        nd = und.get("news_days") or {}
+        for k, v in (nd.get("days") or {}).items():                                        # 第 54 輪：新到舊，先看到的就是最新一次
+            state["news_days"].setdefault(date.fromisoformat(k), (date.fromisoformat(nd["on"]), v["n"]))
     return state
 
 
@@ -471,7 +477,7 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     if share is not None:
         out.append(share_line(share, now.date(), closed))                      # 第 43 輪 F43-1：只顯示，不算異常
     if news is not None:
-        out.append(news_line(news, state.get("news"), now.date(), closed))     # 第 53 輪 F53-3：只顯示，不算異常
+        out.append(news_line(news, state.get("news"), now.date(), closed, days=state.get("news_days")))     # 第 53 輪 F53-3：只顯示，不算異常
     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
     if rev:
         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
@@ -559,8 +565,14 @@ def news_gaps(counts: dict, f, l, start, closed) -> list:
     return [d for d in trading_days(max(f, start), l, closed) if not counts.get(d)]
 
 
-def news_line(news, records, today: date, closed) -> str:
-    """第 53 輪 F53-3：check 的重大訊息一行（只顯示，不算異常）。records = load_state 的 news。"""
+def news_covered(d, seen, done) -> bool:
+    """第 54 輪 F54-2：d 已收過 = 依日期查過（含 0 筆的日子），或兩個市場的 OpenAPI 都收過這個發言日。catch-up 與 history 共用。"""
+    return d in done or all(d in seen.get(mk, ()) for mk in ("TWSE", "TPEx"))
+
+
+def news_line(news, records, today: date, closed, *, days=None) -> str:
+    """第 53 輪 F53-3：check 的重大訊息一行（只顯示，不算異常）。records = load_state 的 news。
+    第 54 輪 F54-4：days = load_state 的 news_days；有紀錄時接「依日期補抓最後成功」（抓取日最晚的那一次）。"""
     ok, mks = news
     if not ok:
         return "重大訊息：尚未建立資料表，請執行一次 python -m twstock setup-db"
@@ -573,9 +585,13 @@ def news_line(news, records, today: date, closed) -> str:
         on, t, d, n = records[mk]
         return f"{label[mk]} {on}（出表 {t:%m/%d}，發言日 {d:%m/%d}，{n:,} 筆）"
     line = f"重大訊息最後成功：{one('TWSE')}、{one('TPEx')}"
+    if days:                                                                                 # 第 54 輪 F54-4
+        on = max(v[0] for v in days.values())
+        got = sorted(k for k, v in days.items() if v[0] == on)
+        line += f"；依日期補抓最後成功：{on}（{'、'.join(f'{k:%m/%d}' for k in got)}，共 {sum(days[k][1] for k in got):,} 筆）"
     gaps = [(mk, news_gaps(c, f, l, today - timedelta(days=29), closed)) for mk, (f, l, c, _) in sorted(mks.items(), key=lambda x: x[0] != "TWSE")]
     if any(x for _, x in gaps):
-        line += "；⚠️ 近 30 天漏收：" + "，".join(f"{label[mk]} " + "、".join(f"{d:%m/%d}" for d in x) for mk, x in gaps if x) + "，漏收的日子無法回補"
+        line += "；⚠️ 近 30 天漏收：" + "，".join(f"{label[mk]} " + "、".join(f"{d:%m/%d}" for d in x) for mk, x in gaps if x) + "，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
     prev = trading_days(today - timedelta(days=45), today - timedelta(days=1), closed)
     for mk, (f, l, c, _) in sorted(mks.items(), key=lambda x: x[0] != "TWSE"):
         lag = len(trading_days(l + timedelta(days=1), prev[-1], closed)) if prev else 0

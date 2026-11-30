@@ -15,7 +15,7 @@ from .. import db, fetch, health
 from ..config import DB_CONFIG, SITE_DATA_DIR, tw_now
 from ..fetch import FetchError
 from ..health import (REVENUE_DONE_RATIO, Row, due_days, evaluate, fin_done, fin_quarter_for, financial_counts, load_snapshot, load_state,
-                      medians, missing_keys, share_state)
+                      medians, missing_keys, news_covered, share_state)
 from ..tradingcal import (add_adhoc, is_adhoc_closure, is_trading_day, last_full_week, load_closed, remove_adhoc, trading_days,
                           update_calendar, warn_uncovered, week_of)
 from .alerts import collect_alerts
@@ -25,7 +25,7 @@ from .events import LOOKBACK_DAYS, collect_events
 from .financials import collect_financials
 from .futures import collect_futures, collect_futures_institutional
 from .industry import update_industry
-from .news import collect_news
+from .news import collect_news, collect_news_day
 from .notices import collect_notices
 from .revenue import collect_monthly_revenue, revenue_month_for
 from .tdcc import collect_tdcc
@@ -48,6 +48,8 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     tdcc：{"latest": 表中最新資料日} 或 None（第 43 輪 F43-1：集保股權分散。share = share_state 的結果，None 或表不存在不排；
     表中最新一週早於 last_full_week、今天還沒抓過才排；比週不比日期，休市日也排）。
     news：待抓重大訊息的市場清單（第 53 輪 F53-3：news = 表是否存在；該市場沒有紀錄或最近一次成功的出表日期早於今天才排，休市日也排）。
+    news_days：[(發言日, 是否交易日)]（第 54 輪 F54-2：依日期補抓。max(今天 − 7, OpenAPI 最早收過的發言日) ～ 昨天還沒收過的日曆日，舊到新；
+    昨天只在這次不抓 OpenAPI 時排；表不存在或還沒有 OpenAPI 紀錄 → []）。
     """
     days = due_days(now, n, closed)
     plan = {"days": days, "by_date": [], "tpex_months": [], "futures": None, "futures_oi": None,
@@ -55,6 +57,10 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     due = share and share[0] and (share[1] is None or week_of(share[1]) < last_full_week(now.date(), closed)) and state.get("tdcc_on") != now.date()
     plan["tdcc"] = {"latest": share[1]} if due else None
     plan["news"] = [mk for mk in ("TWSE", "TPEx") if news and (mk not in (state.get("news") or {}) or state["news"][mk][1] < now.date())]   # 第 53 輪：放在 if not days 之前
+    seen, done, today = state.get("news_seen") or {}, state.get("news_days") or {}, now.date()      # 第 54 輪 F54-2：也放在 if not days 之前
+    lo = min((x for v in seen.values() for x in v), default=None)
+    plan["news_days"] = [(x, is_trading_day(x, closed)) for x in (today - timedelta(days=k) for k in range(7, 0, -1))
+                         if news and lo is not None and x >= lo and (x < today - timedelta(days=1) or not plan["news"]) and not news_covered(x, seen, done)]
     if not days:
         return plan
     med = medians(snap)
@@ -108,7 +114,8 @@ def plan_for_date(d: date, now: datetime, closed_by_calendar: bool, fin_counts=N
 
 def plan_is_empty(plan: dict) -> bool:
     return not (plan["by_date"] or plan["tpex_months"] or plan["futures"] or plan["futures_oi"]
-                or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news"))
+                or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news")
+                or plan.get("news_days"))
 
 
 def _guard(key, errors, fn, *args):
@@ -158,6 +165,18 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
         mn = []
         if _guard(f"news.{mk}", errors, lambda: mn.append(collect_news(mk, now.date()))) and mn[0] is not None:
             undated.setdefault("news", {})[mk] = mn[0]
+    # 第 54 輪 F54-2：依日期補抓（isolated，不重試）；第一次失敗就停，不列入 undated_errors；交易日某市場 0 筆不記錄（下次再查）
+    todo, nd = plan.get("news_days") or [], {"on": str(now.date()), "days": {}, "new": 0}
+    for i, (d, trading) in enumerate(todo):
+        got = []
+        if not _guard("news_days", errors, lambda: got.append(collect_news_day(d, now.date(), trading))):
+            if i + 1 < len(todo):
+                print(f"  ℹ️  依日期補抓：其餘 {len(todo) - i - 1} 天下次執行再查")
+            break
+        nd["new"] += got[0]["new"]
+        if got[0]["ok"]:
+            nd["days"][str(d)] = {"n": got[0]["n"], "new": got[0]["new"]}
+        undated["news_days"] = nd
     if plan["revenue"] and not no_revenue:
         if all([_guard("revenue", errors, collect_monthly_revenue, y, m) for y, m in plan["revenue"]]):
             undated["revenue"] = str(now.date())
@@ -313,6 +332,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         changed = any(before[k] != after[k] for k in before) or _undated_counts(cur) != undated_before
         changed = changed or any((undated.get("tdcc") or {}).get(k) for k in ("s", "e"))    # 第 43 輪 D115 = A：寫入新的一週算有新資料
         changed = changed or any(v.get("new") for v in (undated.get("news") or {}).values())    # 第 53 輪：有新增的重大訊息才算有新資料
+        changed = changed or bool((undated.get("news_days") or {}).get("new"))      # 第 54 輪：依日期補抓有新增才算有新資料
         items = evaluate(day_list, after, now, errors)
         result = health.outcome(items)
         undated_errors = [k for k in errors if k in ("alerts", "events", "revenue", "financials", "industry", "chains")]

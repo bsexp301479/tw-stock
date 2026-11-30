@@ -10,17 +10,19 @@ from datetime import date, timedelta
 from .. import db
 from ..config import tw_now
 from ..fetch import FetchError
-from ..health import load_snapshot, medians, missing_keys
+from ..health import load_snapshot, load_state, medians, missing_keys, news_covered, news_exists
 from ..tradingcal import HOLIDAYS, is_trading_day, load_closed, trading_days  # noqa: F401（沿用的對外名稱）
 from .daily import (ALL_DATASETS, DATASET_KEYS, DAY_KEYS, HOLDINGS_KEYS, INDEX, PARSE_ERRORS, PRICES, TPEX_INDEX,  # noqa: F401
                     collect_for_date, collect_tpex_index)
 from .balance import collect_balance
 from .financials import collect_financials
+from .news import collect_news_day
 from .revenue import collect_monthly_revenue, revenue_month_for
 
 FINANCIALS = "financials"       # history --only financials：季報（第 10 輪），不在預設資料集
 SECONDS_PER_QUARTER = 4.5       # mopsov 節流 3 秒＋約 1.6 MB 回應
 BALANCE = "balance"             # 第 52 輪 F52-3：history --only balance：資產負債表，不在預設資料集
+NEWS = "news"                   # 第 54 輪 F54-3：history --only news：重大訊息依日期補抓，不在預設資料集
 
 # 依網站節流間隔 + 回應時間的實測值（秒，每個細項）
 SECONDS_PER_KEY = {"prices.TWSE": 4, "prices.TPEx": 4, "pe.TWSE": 4, "pe.TPEx": 3.2, "insti.TWSE": 4, "insti.TPEx": 3.2,
@@ -117,6 +119,43 @@ def run_balance(start: date, end: date, force=False) -> tuple:
     return True, "", None
 
 
+def run_news_days(start: date, end: date, force=False) -> bool:
+    """第 54 輪 F54-3：重大訊息依日期補抓（每個日曆日 1 個請求、上市上櫃一起；不查今天）。已收過的日子略過（force 才重查）；
+    第一次失敗就停。不寫 collect_runs、不匯出；資料表不存在 → 不發請求。"""
+    conn = db.connect()
+    try:
+        cur = conn.cursor()
+        if not news_exists(cur):
+            print("❌ 尚未建立 material_news，請先執行 python3 -m twstock setup-db")
+            return False
+        closed, state = load_closed(cur), load_state(cur)
+    finally:
+        conn.close()
+    today = tw_now().date()
+    if end >= today:
+        print(f"  ℹ️  今天（{today}）的公告還沒結束，只查到 {today - timedelta(days=1)}")
+        end = today - timedelta(days=1)
+    span = [start + timedelta(days=i) for i in range((end - start).days + 1)]
+    todo = [d for d in span if force or not news_covered(d, state["news_seen"], state["news_days"])]
+    print(f"\n📰 重大訊息（依日期）：{start} ～ {end} 共 {len(span)} 天，略過已收過 {len(span) - len(todo)} 天，待查 {len(todo)} 天；"
+          f"⏱️  預估約 {len(todo) * 3.5 / 60:.1f} 分鐘")
+    new = 0
+    for d in todo:
+        try:
+            new += collect_news_day(d, today, is_trading_day(d, closed))["new"]
+        except FetchError as e:
+            print(f"❌ 在 {d} 停止：疑似被限流封鎖或連線失敗（{e}）\n   等 30 分鐘以上，再用 --start {d} 接續（已寫入的公告不會重複）")
+            return False
+        except PARSE_ERRORS as e:
+            print(f"❌ 在 {d} 停止：官方回應格式不符（{e}），需要修改程式")
+            return False
+        except RuntimeError as e:
+            print(f"❌ 在 {d} 停止：{e}")
+            return False
+    print(f"🎉 補抓完成！查了 {len(todo)} 天，新增 {new:,} 筆；網站資料請再執行 python -m twstock export")
+    return True
+
+
 def run_history(start: date, end: date, datasets=ALL_DATASETS, force=False,
                 revenue=True, delay=0.0) -> bool:
     """回傳 True = 全部完成；False = 中途疑似被封鎖或欄位不符而停止。"""
@@ -140,6 +179,12 @@ def run_history(start: date, end: date, datasets=ALL_DATASETS, force=False,
         datasets = tuple(ds for ds in datasets if ds != BALANCE)
         if not datasets:
             print("🎉 補抓完成！")
+            return True
+    if NEWS in datasets:            # 第 54 輪 F54-3：重大訊息依日期補抓（完成訊息由 run_news_days 印）
+        if not run_news_days(start, end, force):
+            return False
+        datasets = tuple(ds for ds in datasets if ds != NEWS)
+        if not datasets:
             return True
     closed, snap, med = load_status(start, end)
     days = trading_days(start, end, closed)

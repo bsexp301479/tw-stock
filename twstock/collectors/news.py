@@ -111,3 +111,72 @@ def collect_news(market: str, seen):
     print(f"  📰 {_LABEL[market]}重大訊息 {len(rows):,} 筆（出表 {out_date}，發言日 {lo}{f' ～ {hi}' if hi != lo else ''}，新增 {new:,} 筆"
           + (f"，略過 {skipped:,} 筆無法解析" if skipped else "") + "）")
     return {"on": str(seen), "t": str(out_date), "d": str(hi), "n": len(rows), "new": new}
+
+
+# ─── 第 54 輪 F54-1：公開資訊觀測站依日期查詢（t05st02，網頁自己用的 API，沒有說明文件；外層與欄名逐一檢查）─────
+_MOPS_URL = "https://mops.twse.com.tw/mops/api/t05st02"
+_MOPS_TITLES = ["發言日期", "發言時間", "公司代號", "公司名稱", "主旨", "詳細資料"]
+_MOPS_MARKET = {"sii": "TWSE", "otc": "TPEx"}           # 興櫃 rotc、公開發行 pub 不收（D248）
+
+
+def parse_mops_day(d, data) -> tuple:
+    """依日期查詢的回應 → (rows, 略過列數)。只留上市、上櫃、發言日 = d 的列；興櫃、公開發行、DR（t59sb01_detail）、前一日晚上的列不收也不算略過。
+    外層或欄名不符 → SchemaError；data 是空清單 → ([], 0)。rows = [{market, code, name, speak_date, speak_time, subject}]，欄位處理同 parse_news。"""
+    res = data.get("result") if isinstance(data, dict) and data.get("code") == 200 else None
+    tt = res.get("titles") if isinstance(res, dict) else None
+    if not isinstance(tt, list) or [t.get("main") if isinstance(t, dict) else None for t in tt] != _MOPS_TITLES or not isinstance(res.get("data"), list):
+        why = f"欄名 {tt!r}" if isinstance(res, dict) else f"code={data.get('code')!r}、message={data.get('message')!r}" if isinstance(data, dict) else type(data).__name__
+        raise SchemaError(f"依日期查詢重大訊息格式不符：{why}"[:200])
+    out, skipped = {}, 0
+    for row in res["data"]:
+        if not isinstance(row, list) or len(row) != 6 or not isinstance(row[5], dict) or not isinstance(row[5].get("parameters"), dict):
+            skipped += 1
+            continue
+        mk, sd, st = _MOPS_MARKET.get(row[5]["parameters"].get("marketKind")), roc_date(row[0]), _time(row[1])
+        if mk is None or row[5].get("apiName") == "t59sb01_detail" or (sd is not None and sd != d):
+            continue
+        code, name, s = (str(x or "").strip() for x in row[2:5])
+        if not code or len(code) > 10 or not s or len(s) > 400 or sd is None or st is None:
+            skipped += 1
+            continue
+        out[(mk, code, sd, st, unicodedata.normalize("NFKC", s).casefold())] = {
+            "market": mk, "code": code, "name": name if 0 < len(name) <= 40 else None, "speak_date": sd, "speak_time": st, "subject": s}
+    return list(out.values()), skipped
+
+
+def fetch_mops_day(d) -> tuple:
+    body = {"year": str(d.year - 1911), "month": f"{d.month:02d}", "day": f"{d.day:02d}"}
+    return parse_mops_day(d, request("POST", _MOPS_URL, json=body, isolated=True))
+
+
+def collect_news_day(d, seen, trading) -> dict:
+    """依日期補抓一天（1 個請求、兩市場一起），只新增、不覆蓋（MERGE 沒有 WHEN MATCHED；條款、事實發生日存 NULL，出表日期存 d）。
+    seen = 抓取日；trading = d 是否為交易日。回傳 {"n": 筆數, "new": 新增筆數, "ok": 可記錄}；交易日某市場 0 筆 → ok = False（下次再查）。"""
+    rows, skipped = fetch_mops_day(d)
+    new = 0
+    if rows:
+        j = db.to_json([{**r, "speak_date": r["speak_date"].isoformat(), "speak_time": r["speak_time"].isoformat()} for r in rows])
+        try:
+            conn = db.connect()
+            try:
+                got = conn.cursor().execute("""
+                    MERGE material_news AS t
+                    USING (SELECT * FROM OPENJSON(?) WITH (market NVARCHAR(4), code NVARCHAR(10), name NVARCHAR(40), speak_date DATE,
+                           speak_time TIME(0), subject NVARCHAR(400))) AS s
+                    ON t.market = s.market AND t.code = s.code AND t.speak_date = s.speak_date AND t.speak_time = s.speak_time AND t.subject = s.subject
+                    WHEN NOT MATCHED THEN INSERT (market, code, name, speak_date, speak_time, subject, clause, fact_date, out_date, first_seen)
+                         VALUES (s.market, s.code, s.name, s.speak_date, s.speak_time, s.subject, NULL, NULL, ?, ?)
+                    OUTPUT $action;
+                """, j, d, seen).fetchall()
+                conn.commit()
+            finally:
+                conn.close()
+        except pyodbc.Error as e:
+            raise RuntimeError(f"material_news 寫入失敗（請確認已執行 setup-db）：{str(e).splitlines()[0][:120]}") from e
+        new = sum(r[0] == "INSERT" for r in got)
+    a, b = (sum(r["market"] == mk for r in rows) for mk in ("TWSE", "TPEx"))
+    print(f"  📰 依日期補抓重大訊息 {d}：上市 {a:,} 筆、上櫃 {b:,} 筆，新增 {new:,} 筆" + (f"，略過 {skipped:,} 筆無法解析" if skipped else ""))
+    zero = [_LABEL[mk] for mk, n in (("TWSE", a), ("TPEx", b)) if not n]
+    if trading and zero:
+        print(f"  ⚠️  依日期補抓重大訊息 {d} 是交易日，但{'、'.join(zero)} 0 筆，先不記錄，下次執行再查")
+    return {"n": a + b, "new": new, "ok": not (trading and zero)}

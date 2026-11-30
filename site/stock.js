@@ -868,12 +868,12 @@ const macdBar = (a, b) => b === a ? 'MACD 柱持平' : b > a ? (a < 0 && b > 0 ?
 // 第 53 輪 F53-5：走勢分頁最下方的重大訊息卡（主旨照官方原文，只跳脫；超過 10 則先藏起來，按「顯示全部」再顯示）
 function mnCard(M, code) {
   const late = M.f > M.w, F = M.f.replace(/-/g, '/'), g = mnGap(M.x), sub = late ? md(M.f) + ' 起' : '近 30 天';
-  const short = '只列官方主旨，不含說明全文；內容以原文為準', full = '重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告，本站沒收到的日子目前無法補；「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。';
+  const short = '只列官方主旨，不含說明全文；內容以原文為準', full = '重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告；本站沒收到的日子，7 天內會改用公開資訊觀測站的依日期查詢補上，超過 7 天仍沒有收到的日子會繼續列為「沒有收到」；「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。';
   const rows = M.r.map((r, i) => `<div class="al-row mn-row"${i >= 10 ? ' style="display:none"' : ''}><span class="small muted num">${md(r[0])} ${r[1]}</span>　<span class="mn-s">${esc(r[2])}</span></div>`).join('');
   return `<section class="sec card mn"><div class="sec-h"><h2>重大訊息</h2><span class="muted small">${sub}，公開資訊觀測站</span></div>
 ${rows || `<div class="muted small">${sub}沒有重大訊息</div>`}
 ${M.r.length > 10 ? `<button class="chip" id="mnMore" style="margin-top:8px">顯示全部 ${M.r.length} 則</button>` : ''}
-<div class="muted small" style="margin-top:6px">本站自 ${F} 起收錄${g ? '；' + g : ''}。官方每次只提供一天的資料，沒收到的日子本站目前無法補</div>
+<div class="muted small" style="margin-top:6px">本站自 ${F} 起收錄${g ? '；' + g : ''}。官方每次只提供一天的資料；7 天內沒收到的日子，本站下次收集時會依日期補抓</div>
 <div class="muted small">原文請到<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>以代號 ${code} 與發言日查詢</div>
 <div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
 }

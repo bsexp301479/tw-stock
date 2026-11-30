@@ -473,7 +473,7 @@ function newsBoard(L) {
   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px">${App.watch.size ? segHTML('mnSeg', [['all', '全部'], ['w', '只看自選']], App.mnW ? 'w' : 'all') : ''}<input id="mnQ" class="sel" type="search" placeholder="篩選代號、名稱或主旨" aria-label="篩選重大訊息" value="${esc(App.mnQ || '')}"></div>
   ${M.r.map(row).join('')}
   <div class="muted small" id="mnNone" style="display:none"></div>
-  <div class="muted small" style="margin-top:6px">本站自 ${from} 起收錄${gaps}。官方每次只提供一天的資料，沒收到的日子本站目前無法補</div>
+  <div class="muted small" style="margin-top:6px">本站自 ${from} 起收錄${gaps}。官方每次只提供一天的資料；7 天內沒收到的日子，本站下次收集時會依日期補抓</div>
   <div class="muted small">依公開資訊觀測站每日重大訊息，只列主旨；內容以原文為準。點股票看近 30 天。原文請到<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>以代號與發言日 ${md(M.d)} 查詢</div>
 </details></section>`;
 }

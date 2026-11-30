@@ -1,0 +1,977 @@
+diff --git a/twstock/collectors/news.py b/twstock/collectors/news.py
+--- a/twstock/collectors/news.py
++++ b/twstock/collectors/news.py
+@@ -111,3 +111,72 @@
+     print(f"  📰 {_LABEL[market]}重大訊息 {len(rows):,} 筆（出表 {out_date}，發言日 {lo}{f' ～ {hi}' if hi != lo else ''}，新增 {new:,} 筆"
+           + (f"，略過 {skipped:,} 筆無法解析" if skipped else "") + "）")
+     return {"on": str(seen), "t": str(out_date), "d": str(hi), "n": len(rows), "new": new}
++
++
++# ─── 第 54 輪 F54-1：公開資訊觀測站依日期查詢（t05st02，網頁自己用的 API，沒有說明文件；外層與欄名逐一檢查）─────
++_MOPS_URL = "https://mops.twse.com.tw/mops/api/t05st02"
++_MOPS_TITLES = ["發言日期", "發言時間", "公司代號", "公司名稱", "主旨", "詳細資料"]
++_MOPS_MARKET = {"sii": "TWSE", "otc": "TPEx"}           # 興櫃 rotc、公開發行 pub 不收（D248）
++
++
++def parse_mops_day(d, data) -> tuple:
++    """依日期查詢的回應 → (rows, 略過列數)。只留上市、上櫃、發言日 = d 的列；興櫃、公開發行、DR（t59sb01_detail）、前一日晚上的列不收也不算略過。
++    外層或欄名不符 → SchemaError；data 是空清單 → ([], 0)。rows = [{market, code, name, speak_date, speak_time, subject}]，欄位處理同 parse_news。"""
++    res = data.get("result") if isinstance(data, dict) and data.get("code") == 200 else None
++    tt = res.get("titles") if isinstance(res, dict) else None
++    if not isinstance(tt, list) or [t.get("main") if isinstance(t, dict) else None for t in tt] != _MOPS_TITLES or not isinstance(res.get("data"), list):
++        why = f"欄名 {tt!r}" if isinstance(res, dict) else f"code={data.get('code')!r}、message={data.get('message')!r}" if isinstance(data, dict) else type(data).__name__
++        raise SchemaError(f"依日期查詢重大訊息格式不符：{why}"[:200])
++    out, skipped = {}, 0
++    for row in res["data"]:
++        if not isinstance(row, list) or len(row) != 6 or not isinstance(row[5], dict) or not isinstance(row[5].get("parameters"), dict):
++            skipped += 1
++            continue
++        mk, sd, st = _MOPS_MARKET.get(row[5]["parameters"].get("marketKind")), roc_date(row[0]), _time(row[1])
++        if mk is None or row[5].get("apiName") == "t59sb01_detail" or (sd is not None and sd != d):
++            continue
++        code, name, s = (str(x or "").strip() for x in row[2:5])
++        if not code or len(code) > 10 or not s or len(s) > 400 or sd is None or st is None:
++            skipped += 1
++            continue
++        out[(mk, code, sd, st, unicodedata.normalize("NFKC", s).casefold())] = {
++            "market": mk, "code": code, "name": name if 0 < len(name) <= 40 else None, "speak_date": sd, "speak_time": st, "subject": s}
++    return list(out.values()), skipped
++
++
++def fetch_mops_day(d) -> tuple:
++    body = {"year": str(d.year - 1911), "month": f"{d.month:02d}", "day": f"{d.day:02d}"}
++    return parse_mops_day(d, request("POST", _MOPS_URL, json=body, isolated=True))
++
++
++def collect_news_day(d, seen, trading) -> dict:
++    """依日期補抓一天（1 個請求、兩市場一起），只新增、不覆蓋（MERGE 沒有 WHEN MATCHED；條款、事實發生日存 NULL，出表日期存 d）。
++    seen = 抓取日；trading = d 是否為交易日。回傳 {"n": 筆數, "new": 新增筆數, "ok": 可記錄}；交易日某市場 0 筆 → ok = False（下次再查）。"""
++    rows, skipped = fetch_mops_day(d)
++    new = 0
++    if rows:
++        j = db.to_json([{**r, "speak_date": r["speak_date"].isoformat(), "speak_time": r["speak_time"].isoformat()} for r in rows])
++        try:
++            conn = db.connect()
++            try:
++                got = conn.cursor().execute("""
++                    MERGE material_news AS t
++                    USING (SELECT * FROM OPENJSON(?) WITH (market NVARCHAR(4), code NVARCHAR(10), name NVARCHAR(40), speak_date DATE,
++                           speak_time TIME(0), subject NVARCHAR(400))) AS s
++                    ON t.market = s.market AND t.code = s.code AND t.speak_date = s.speak_date AND t.speak_time = s.speak_time AND t.subject = s.subject
++                    WHEN NOT MATCHED THEN INSERT (market, code, name, speak_date, speak_time, subject, clause, fact_date, out_date, first_seen)
++                         VALUES (s.market, s.code, s.name, s.speak_date, s.speak_time, s.subject, NULL, NULL, ?, ?)
++                    OUTPUT $action;
++                """, j, d, seen).fetchall()
++                conn.commit()
++            finally:
++                conn.close()
++        except pyodbc.Error as e:
++            raise RuntimeError(f"material_news 寫入失敗（請確認已執行 setup-db）：{str(e).splitlines()[0][:120]}") from e
++        new = sum(r[0] == "INSERT" for r in got)
++    a, b = (sum(r["market"] == mk for r in rows) for mk in ("TWSE", "TPEx"))
++    print(f"  📰 依日期補抓重大訊息 {d}：上市 {a:,} 筆、上櫃 {b:,} 筆，新增 {new:,} 筆" + (f"，略過 {skipped:,} 筆無法解析" if skipped else ""))
++    zero = [_LABEL[mk] for mk, n in (("TWSE", a), ("TPEx", b)) if not n]
++    if trading and zero:
++        print(f"  ⚠️  依日期補抓重大訊息 {d} 是交易日，但{'、'.join(zero)} 0 筆，先不記錄，下次執行再查")
++    return {"n": a + b, "new": new, "ok": not (trading and zero)}
+diff --git a/twstock/collectors/catchup.py b/twstock/collectors/catchup.py
+--- a/twstock/collectors/catchup.py
++++ b/twstock/collectors/catchup.py
+@@ -15,7 +15,7 @@
+ from ..config import DB_CONFIG, SITE_DATA_DIR, tw_now
+ from ..fetch import FetchError
+ from ..health import (REVENUE_DONE_RATIO, Row, due_days, evaluate, fin_done, fin_quarter_for, financial_counts, load_snapshot, load_state,
+-                      medians, missing_keys, share_state)
++                      medians, missing_keys, news_covered, share_state)
+ from ..tradingcal import (add_adhoc, is_adhoc_closure, is_trading_day, last_full_week, load_closed, remove_adhoc, trading_days,
+                           update_calendar, warn_uncovered, week_of)
+ from .alerts import collect_alerts
+@@ -25,7 +25,7 @@
+ from .financials import collect_financials
+ from .futures import collect_futures, collect_futures_institutional
+ from .industry import update_industry
+-from .news import collect_news
++from .news import collect_news, collect_news_day
+ from .notices import collect_notices
+ from .revenue import collect_monthly_revenue, revenue_month_for
+ from .tdcc import collect_tdcc
+@@ -48,6 +48,8 @@
+     tdcc：{"latest": 表中最新資料日} 或 None（第 43 輪 F43-1：集保股權分散。share = share_state 的結果，None 或表不存在不排；
+     表中最新一週早於 last_full_week、今天還沒抓過才排；比週不比日期，休市日也排）。
+     news：待抓重大訊息的市場清單（第 53 輪 F53-3：news = 表是否存在；該市場沒有紀錄或最近一次成功的出表日期早於今天才排，休市日也排）。
++    news_days：[(發言日, 是否交易日)]（第 54 輪 F54-2：依日期補抓。max(今天 − 7, OpenAPI 最早收過的發言日) ～ 昨天還沒收過的日曆日，舊到新；
++    昨天只在這次不抓 OpenAPI 時排；表不存在或還沒有 OpenAPI 紀錄 → []）。
+     """
+     days = due_days(now, n, closed)
+     plan = {"days": days, "by_date": [], "tpex_months": [], "futures": None, "futures_oi": None,
+@@ -55,6 +57,10 @@
+     due = share and share[0] and (share[1] is None or week_of(share[1]) < last_full_week(now.date(), closed)) and state.get("tdcc_on") != now.date()
+     plan["tdcc"] = {"latest": share[1]} if due else None
+     plan["news"] = [mk for mk in ("TWSE", "TPEx") if news and (mk not in (state.get("news") or {}) or state["news"][mk][1] < now.date())]   # 第 53 輪：放在 if not days 之前
++    seen, done, today = state.get("news_seen") or {}, state.get("news_days") or {}, now.date()      # 第 54 輪 F54-2：也放在 if not days 之前
++    lo = min((x for v in seen.values() for x in v), default=None)
++    plan["news_days"] = [(x, is_trading_day(x, closed)) for x in (today - timedelta(days=k) for k in range(7, 0, -1))
++                         if news and lo is not None and x >= lo and (x < today - timedelta(days=1) or not plan["news"]) and not news_covered(x, seen, done)]
+     if not days:
+         return plan
+     med = medians(snap)
+@@ -108,7 +114,8 @@
+ 
+ def plan_is_empty(plan: dict) -> bool:
+     return not (plan["by_date"] or plan["tpex_months"] or plan["futures"] or plan["futures_oi"]
+-                or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news"))
++                or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news")
++                or plan.get("news_days"))
+ 
+ 
+ def _guard(key, errors, fn, *args):
+@@ -158,6 +165,18 @@
+         mn = []
+         if _guard(f"news.{mk}", errors, lambda: mn.append(collect_news(mk, now.date()))) and mn[0] is not None:
+             undated.setdefault("news", {})[mk] = mn[0]
++    # 第 54 輪 F54-2：依日期補抓（isolated，不重試）；第一次失敗就停，不列入 undated_errors；交易日某市場 0 筆不記錄（下次再查）
++    todo, nd = plan.get("news_days") or [], {"on": str(now.date()), "days": {}, "new": 0}
++    for i, (d, trading) in enumerate(todo):
++        got = []
++        if not _guard("news_days", errors, lambda: got.append(collect_news_day(d, now.date(), trading))):
++            if i + 1 < len(todo):
++                print(f"  ℹ️  依日期補抓：其餘 {len(todo) - i - 1} 天下次執行再查")
++            break
++        nd["new"] += got[0]["new"]
++        if got[0]["ok"]:
++            nd["days"][str(d)] = {"n": got[0]["n"], "new": got[0]["new"]}
++        undated["news_days"] = nd
+     if plan["revenue"] and not no_revenue:
+         if all([_guard("revenue", errors, collect_monthly_revenue, y, m) for y, m in plan["revenue"]]):
+             undated["revenue"] = str(now.date())
+@@ -313,6 +332,7 @@
+         changed = any(before[k] != after[k] for k in before) or _undated_counts(cur) != undated_before
+         changed = changed or any((undated.get("tdcc") or {}).get(k) for k in ("s", "e"))    # 第 43 輪 D115 = A：寫入新的一週算有新資料
+         changed = changed or any(v.get("new") for v in (undated.get("news") or {}).values())    # 第 53 輪：有新增的重大訊息才算有新資料
++        changed = changed or bool((undated.get("news_days") or {}).get("new"))      # 第 54 輪：依日期補抓有新增才算有新資料
+         items = evaluate(day_list, after, now, errors)
+         result = health.outcome(items)
+         undated_errors = [k for k in errors if k in ("alerts", "events", "revenue", "financials", "industry", "chains")]
+diff --git a/twstock/health.py b/twstock/health.py
+--- a/twstock/health.py
++++ b/twstock/health.py
+@@ -235,10 +235,12 @@
+     第 40 輪：notices = {市場: (最近一次成功的抓取日, 筆數)}，兩個市場各自取最新一筆；從沒成功的市場沒有鍵。
+     第 43 輪：tdcc_on = 最近一次抓到集保股權分散的抓取日（不論官方有沒有更新），同一天不再抓。
+     第 53 輪：news = {市場: (抓取日, 出表日期, 最新發言日, 筆數)}，兩個市場各自取最新一筆；從沒成功的市場沒有鍵。
++    第 54 輪：news_seen = {市場: {OpenAPI 收過的最新發言日}}；news_days = {依日期查過的發言日: (抓取日, 筆數)}，同一天查過兩次取最新那次。
+     """
+     state = {"alerts_at": None, "events_to": None, "revenue_on": None, "financials_on": None, "collected_at": None, "last_run": None,
+              "events_at": None, "events_n": None, "warnings": [], "export_failed": None, "notices": {}, "tdcc_on": None}
+     state["news"] = {}                                              # 第 53 輪 F53-3
++    state["news_seen"], state["news_days"] = {}, {}                 # 第 54 輪 F54-2
+     for finished, new_data, detail, *extra in cur.execute(
+             "SELECT TOP 200 finished_at, new_data, detail, command, outcome, export_seconds FROM collect_runs ORDER BY run_id DESC").fetchall():
+         d = json.loads(detail)
+@@ -265,6 +267,10 @@
+             state["tdcc_on"] = date.fromisoformat(und["tdcc"]["on"])
+         for mk, v in (und.get("news") or {}).items():               # 第 53 輪：新到舊，先看到的就是最新一筆
+             state["news"].setdefault(mk, (*(date.fromisoformat(v[k]) for k in ("on", "t", "d")), v["n"]))
++            state["news_seen"].setdefault(mk, set()).add(date.fromisoformat(v["d"]))          # 第 54 輪
++        nd = und.get("news_days") or {}
++        for k, v in (nd.get("days") or {}).items():                                        # 第 54 輪：新到舊，先看到的就是最新一次
++            state["news_days"].setdefault(date.fromisoformat(k), (date.fromisoformat(nd["on"]), v["n"]))
+     return state
+ 
+ 
+@@ -471,7 +477,7 @@
+     if share is not None:
+         out.append(share_line(share, now.date(), closed))                      # 第 43 輪 F43-1：只顯示，不算異常
+     if news is not None:
+-        out.append(news_line(news, state.get("news"), now.date(), closed))     # 第 53 輪 F53-3：只顯示，不算異常
++        out.append(news_line(news, state.get("news"), now.date(), closed, days=state.get("news_days")))     # 第 53 輪 F53-3：只顯示，不算異常
+     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
+     if rev:
+         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
+@@ -559,8 +565,14 @@
+     return [d for d in trading_days(max(f, start), l, closed) if not counts.get(d)]
+ 
+ 
+-def news_line(news, records, today: date, closed) -> str:
+-    """第 53 輪 F53-3：check 的重大訊息一行（只顯示，不算異常）。records = load_state 的 news。"""
++def news_covered(d, seen, done) -> bool:
++    """第 54 輪 F54-2：d 已收過 = 依日期查過（含 0 筆的日子），或兩個市場的 OpenAPI 都收過這個發言日。catch-up 與 history 共用。"""
++    return d in done or all(d in seen.get(mk, ()) for mk in ("TWSE", "TPEx"))
++
++
++def news_line(news, records, today: date, closed, *, days=None) -> str:
++    """第 53 輪 F53-3：check 的重大訊息一行（只顯示，不算異常）。records = load_state 的 news。
++    第 54 輪 F54-4：days = load_state 的 news_days；有紀錄時接「依日期補抓最後成功」（抓取日最晚的那一次）。"""
+     ok, mks = news
+     if not ok:
+         return "重大訊息：尚未建立資料表，請執行一次 python -m twstock setup-db"
+@@ -573,9 +585,13 @@
+         on, t, d, n = records[mk]
+         return f"{label[mk]} {on}（出表 {t:%m/%d}，發言日 {d:%m/%d}，{n:,} 筆）"
+     line = f"重大訊息最後成功：{one('TWSE')}、{one('TPEx')}"
++    if days:                                                                                 # 第 54 輪 F54-4
++        on = max(v[0] for v in days.values())
++        got = sorted(k for k, v in days.items() if v[0] == on)
++        line += f"；依日期補抓最後成功：{on}（{'、'.join(f'{k:%m/%d}' for k in got)}，共 {sum(days[k][1] for k in got):,} 筆）"
+     gaps = [(mk, news_gaps(c, f, l, today - timedelta(days=29), closed)) for mk, (f, l, c, _) in sorted(mks.items(), key=lambda x: x[0] != "TWSE")]
+     if any(x for _, x in gaps):
+-        line += "；⚠️ 近 30 天漏收：" + "，".join(f"{label[mk]} " + "、".join(f"{d:%m/%d}" for d in x) for mk, x in gaps if x) + "，漏收的日子無法回補"
++        line += "；⚠️ 近 30 天漏收：" + "，".join(f"{label[mk]} " + "、".join(f"{d:%m/%d}" for d in x) for mk, x in gaps if x) + "，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
+     prev = trading_days(today - timedelta(days=45), today - timedelta(days=1), closed)
+     for mk, (f, l, c, _) in sorted(mks.items(), key=lambda x: x[0] != "TWSE"):
+         lag = len(trading_days(l + timedelta(days=1), prev[-1], closed)) if prev else 0
+diff --git a/twstock/collectors/history.py b/twstock/collectors/history.py
+--- a/twstock/collectors/history.py
++++ b/twstock/collectors/history.py
+@@ -10,17 +10,19 @@
+ from .. import db
+ from ..config import tw_now
+ from ..fetch import FetchError
+-from ..health import load_snapshot, medians, missing_keys
++from ..health import load_snapshot, load_state, medians, missing_keys, news_covered, news_exists
+ from ..tradingcal import HOLIDAYS, is_trading_day, load_closed, trading_days  # noqa: F401（沿用的對外名稱）
+ from .daily import (ALL_DATASETS, DATASET_KEYS, DAY_KEYS, HOLDINGS_KEYS, INDEX, PARSE_ERRORS, PRICES, TPEX_INDEX,  # noqa: F401
+                     collect_for_date, collect_tpex_index)
+ from .balance import collect_balance
+ from .financials import collect_financials
++from .news import collect_news_day
+ from .revenue import collect_monthly_revenue, revenue_month_for
+ 
+ FINANCIALS = "financials"       # history --only financials：季報（第 10 輪），不在預設資料集
+ SECONDS_PER_QUARTER = 4.5       # mopsov 節流 3 秒＋約 1.6 MB 回應
+ BALANCE = "balance"             # 第 52 輪 F52-3：history --only balance：資產負債表，不在預設資料集
++NEWS = "news"                   # 第 54 輪 F54-3：history --only news：重大訊息依日期補抓，不在預設資料集
+ 
+ # 依網站節流間隔 + 回應時間的實測值（秒，每個細項）
+ SECONDS_PER_KEY = {"prices.TWSE": 4, "prices.TPEx": 4, "pe.TWSE": 4, "pe.TPEx": 3.2, "insti.TWSE": 4, "insti.TPEx": 3.2,
+@@ -117,6 +119,43 @@
+     return True, "", None
+ 
+ 
++def run_news_days(start: date, end: date, force=False) -> bool:
++    """第 54 輪 F54-3：重大訊息依日期補抓（每個日曆日 1 個請求、上市上櫃一起；不查今天）。已收過的日子略過（force 才重查）；
++    第一次失敗就停。不寫 collect_runs、不匯出；資料表不存在 → 不發請求。"""
++    conn = db.connect()
++    try:
++        cur = conn.cursor()
++        if not news_exists(cur):
++            print("❌ 尚未建立 material_news，請先執行 python3 -m twstock setup-db")
++            return False
++        closed, state = load_closed(cur), load_state(cur)
++    finally:
++        conn.close()
++    today = tw_now().date()
++    if end >= today:
++        print(f"  ℹ️  今天（{today}）的公告還沒結束，只查到 {today - timedelta(days=1)}")
++        end = today - timedelta(days=1)
++    span = [start + timedelta(days=i) for i in range((end - start).days + 1)]
++    todo = [d for d in span if force or not news_covered(d, state["news_seen"], state["news_days"])]
++    print(f"\n📰 重大訊息（依日期）：{start} ～ {end} 共 {len(span)} 天，略過已收過 {len(span) - len(todo)} 天，待查 {len(todo)} 天；"
++          f"⏱️  預估約 {len(todo) * 3.5 / 60:.1f} 分鐘")
++    new = 0
++    for d in todo:
++        try:
++            new += collect_news_day(d, today, is_trading_day(d, closed))["new"]
++        except FetchError as e:
++            print(f"❌ 在 {d} 停止：疑似被限流封鎖或連線失敗（{e}）\n   等 30 分鐘以上，再用 --start {d} 接續（已寫入的公告不會重複）")
++            return False
++        except PARSE_ERRORS as e:
++            print(f"❌ 在 {d} 停止：官方回應格式不符（{e}），需要修改程式")
++            return False
++        except RuntimeError as e:
++            print(f"❌ 在 {d} 停止：{e}")
++            return False
++    print(f"🎉 補抓完成！查了 {len(todo)} 天，新增 {new:,} 筆；網站資料請再執行 python -m twstock export")
++    return True
++
++
+ def run_history(start: date, end: date, datasets=ALL_DATASETS, force=False,
+                 revenue=True, delay=0.0) -> bool:
+     """回傳 True = 全部完成；False = 中途疑似被封鎖或欄位不符而停止。"""
+@@ -141,6 +180,12 @@
+         if not datasets:
+             print("🎉 補抓完成！")
+             return True
++    if NEWS in datasets:            # 第 54 輪 F54-3：重大訊息依日期補抓（完成訊息由 run_news_days 印）
++        if not run_news_days(start, end, force):
++            return False
++        datasets = tuple(ds for ds in datasets if ds != NEWS)
++        if not datasets:
++            return True
+     closed, snap, med = load_status(start, end)
+     days = trading_days(start, end, closed)
+     wanted = {k for ds in datasets if ds != TPEX_INDEX for k in DATASET_KEYS[ds]}
+diff --git a/twstock/__main__.py b/twstock/__main__.py
+--- a/twstock/__main__.py
++++ b/twstock/__main__.py
+@@ -17,6 +17,7 @@
+   python -m twstock history --start 2025-10-30 --only holdings    只補主動型 ETF 持股（統一、群益投信 8 檔；上市日之前自動略過）
+   python -m twstock history --start 2024-01-01 --only financials  只補季報（季底日在範圍內的季別，每季上市、上櫃各 1 個請求；已有的季別自動略過）
+   python -m twstock history --start 2024-01-01 --only balance     只補資產負債表（季底日在範圍內的季別，每季上市、上櫃各 1 個請求；已有的季別自動略過，--force 重抓）
++  python -m twstock history --start 2026-10-28 --end 2026-11-26 --only news   只補重大訊息（依日期查公開資訊觀測站，每天 1 個請求、上市上櫃一起；不查今天；已收過的日子自動略過，--force 重查）
+   python -m twstock revenue --year 2026 --month 9    收集指定月份營收
+   python -m twstock events --start 2025-10-30        補抓除權息／減資／面額變更事件（還原價格用；第 19 輪起另存減除股利參考價，分辨配股與現金增資；第 24 輪起一併寫入股利金額與 ETF 除息；和收集共用鎖）
+   python -m twstock export                           從資料庫匯出網站 JSON（site/data：latest.json、screen.json、stocks/、etfs/、etfp/；含季報、期現貨價差與下次結算日、營收與 EPS 基期、ETF 個股頁、處置／注意股清單與接近處置推算）
+@@ -211,10 +212,10 @@
+     s = sub.add_parser("history", help="補抓歷史資料")
+     s.add_argument("--start", type=_date, required=True)
+     s.add_argument("--end", type=_date, help="預設今天")
+-    s.add_argument("--only", nargs="+", choices=["prices", "pe", "insti", "index", "amount", "tpex_index", "financials", "balance", "etf", "qfii", "margin", "holdings", "sbl"],
++    s.add_argument("--only", nargs="+", choices=["prices", "pe", "insti", "index", "amount", "news", "tpex_index", "financials", "balance", "etf", "qfii", "margin", "holdings", "sbl"],
+                    help="只抓指定資料集（pe = 本益比／淨值比／殖利率，index = 加權指數，tpex_index = 櫃買指數，"
+                         "amount = 上市、上櫃三大法人買賣金額，etf = ETF 行情，margin = 融資融券，sbl = 借券賣出，qfii = 外資及陸資持股，holdings = 主動型 ETF 持股，"
+-                        "financials = 季報（季底日在 --start～--end 的季別））；"
++                        "financials = 季報（季底日在 --start～--end 的季別），news = 重大訊息（依日期查公開資訊觀測站））；"
+                         "預設 prices pe insti etf margin")
+     s.add_argument("--force", action="store_true", help="已存在的日期也重抓覆寫")
+     s.add_argument("--no-revenue", action="store_true")
+diff --git a/twstock/fetch.py b/twstock/fetch.py
+--- a/twstock/fetch.py
++++ b/twstock/fetch.py
+@@ -67,6 +67,7 @@
+     "www.tpex.org.tw":     3.0,
+     "openapi.twse.com.tw": 1.0,
+     "mopsov.twse.com.tw":  3.0,
++    "mops.twse.com.tw":    3.0,   # 第 54 輪：公開資訊觀測站依日期查詢重大訊息
+     "www.taifex.com.tw":   3.0,
+     "ic.tpex.org.tw":      2.0,
+     "www.ezmoney.com.tw":  3.0,   # 統一投信（主動型 ETF 持股）
+diff --git a/site/stock.js b/site/stock.js
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -868,12 +868,12 @@
+ // 第 53 輪 F53-5：走勢分頁最下方的重大訊息卡（主旨照官方原文，只跳脫；超過 10 則先藏起來，按「顯示全部」再顯示）
+ function mnCard(M, code) {
+   const late = M.f > M.w, F = M.f.replace(/-/g, '/'), g = mnGap(M.x), sub = late ? md(M.f) + ' 起' : '近 30 天';
+-  const short = '只列官方主旨，不含說明全文；內容以原文為準', full = '重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告，本站沒收到的日子目前無法補；「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。';
++  const short = '只列官方主旨，不含說明全文；內容以原文為準', full = '重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告；本站沒收到的日子，7 天內會改用公開資訊觀測站的依日期查詢補上，超過 7 天仍沒有收到的日子會繼續列為「沒有收到」；「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。';
+   const rows = M.r.map((r, i) => `<div class="al-row mn-row"${i >= 10 ? ' style="display:none"' : ''}><span class="small muted num">${md(r[0])} ${r[1]}</span>　<span class="mn-s">${esc(r[2])}</span></div>`).join('');
+   return `<section class="sec card mn"><div class="sec-h"><h2>重大訊息</h2><span class="muted small">${sub}，公開資訊觀測站</span></div>
+ ${rows || `<div class="muted small">${sub}沒有重大訊息</div>`}
+ ${M.r.length > 10 ? `<button class="chip" id="mnMore" style="margin-top:8px">顯示全部 ${M.r.length} 則</button>` : ''}
+-<div class="muted small" style="margin-top:6px">本站自 ${F} 起收錄${g ? '；' + g : ''}。官方每次只提供一天的資料，沒收到的日子本站目前無法補</div>
++<div class="muted small" style="margin-top:6px">本站自 ${F} 起收錄${g ? '；' + g : ''}。官方每次只提供一天的資料；7 天內沒收到的日子，本站下次收集時會依日期補抓</div>
+ <div class="muted small">原文請到<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>以代號 ${code} 與發言日查詢</div>
+ <div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
+ }
+diff --git a/site/app.js b/site/app.js
+--- a/site/app.js
++++ b/site/app.js
+@@ -473,7 +473,7 @@
+   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px">${App.watch.size ? segHTML('mnSeg', [['all', '全部'], ['w', '只看自選']], App.mnW ? 'w' : 'all') : ''}<input id="mnQ" class="sel" type="search" placeholder="篩選代號、名稱或主旨" aria-label="篩選重大訊息" value="${esc(App.mnQ || '')}"></div>
+   ${M.r.map(row).join('')}
+   <div class="muted small" id="mnNone" style="display:none"></div>
+-  <div class="muted small" style="margin-top:6px">本站自 ${from} 起收錄${gaps}。官方每次只提供一天的資料，沒收到的日子本站目前無法補</div>
++  <div class="muted small" style="margin-top:6px">本站自 ${from} 起收錄${gaps}。官方每次只提供一天的資料；7 天內沒收到的日子，本站下次收集時會依日期補抓</div>
+   <div class="muted small">依公開資訊觀測站每日重大訊息，只列主旨；內容以原文為準。點股票看近 30 天。原文請到<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>以代號與發言日 ${md(M.d)} 查詢</div>
+ </details></section>`;
+ }
+diff --git a/site/index.html b/site/index.html
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,8 +10,8 @@
+ <link rel="stylesheet" href="app.css?v=d1508f41">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" defer></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+-<script src="app.js?v=8437a8c1" defer></script>
+-<script src="stock.js?v=d889075b" defer></script>
++<script src="app.js?v=02e5d541" defer></script>
++<script src="stock.js?v=37bbca9b" defer></script>
+ <script src="tools.js?v=0a050889" defer></script>
+ <script src="help.js?v=a5a5a7e8" defer></script>
+ <script src="compare.js?v=f7e0bca5" defer></script>
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -96,6 +96,7 @@
+ python3 tests/test_iter51.py                     # 第 51 輪測試（證交所類股指數、加權報酬指數、比較頁含息點線、近期表現含息同期）
+ python3 tests/test_iter52.py                     # 第 52 輪測試（資產負債表彙總、ROE、負債比、每股淨值、選股條件）
+ python3 tests/test_iter53.py                     # 第 53 輪測試（重大訊息收集、check、匯出 mn、個股卡與今日清單）
++python3 tests/test_iter54.py                     # 第 54 輪測試（重大訊息依日期補抓、catch-up、history --only news、check、畫面文字）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -166,7 +167,8 @@
+ - 第 50 輪收在漲停／跌停與主動 ETF 折溢價：匯出時依 R73 推算每檔股票今天是否收在漲停價、跌停價（本站推算：參考價 = 收盤 − 畫面上的漲跌，漲停價 = 參考價 × 1.1 依升降單位捨去、跌停價 = 參考價 × 0.9 依升降單位進位，升降單位看漲跌停價本身所在級距，用 Decimal 計算），`latest.json` 的 `stocks` 多 `lm`（1 = 收在漲停價、-1 = 收在跌停價，其他沒有這個鍵）；新上市前 5 個交易日（無漲跌幅限制）、今日無成交、漲跌空白都不標，只對股票、ETF 不標。所有股票表格的漲跌欄在百分比下面多一行小字「漲停」「跌停」，個股頁頭寫「收在漲停價」「收在跌停價」，選股價量組多「今日收在 {漲停價／跌停價}」（網址 `lm=1`、`lm=-1`），漲幅、跌幅排行說明多一句；匯出訊息多一行本站推算家數和官方家數，方便每晚對照。8 檔主動 ETF 持股頁「每單位淨值」卡多一行「MM/DD 收盤 X.XX，折價／溢價 Y.YY%」，`etfs/{代號}.json` 的 `sum` 多 `pc`（持股日收盤）、`pm`（收盤 ÷ 每單位淨值 − 1，%），持股日當天沒有收盤就不輸出。重大訊息資料集（D184）只做格式實測，記在 `docs/iterations/50/03-design.md`，沒有建表或收集。
+ - 第 51 輪證交所類股指數與加權報酬指數：每晚已在抓的 MI_INDEX（上市行情）回應裡有「價格指數(臺灣證券交易所)」「報酬指數(臺灣證券交易所)」兩張表，新表 `twse_index`（`setup-db` 建立；日期、`kind` P／R、官方列順序 `seq`、官方名稱、收盤、漲跌）存兩張表全部列，0 個新請求。寫入附掛在加權指數那一段（`prices.TWSE` 或 `index.TAIEX`，同一次收集只寫一次），找不到表、欄位不符、資料表不存在或寫入失敗都只印一行 ⚠️，個股行情與加權指數照常（R74、R80）；新表不在 `check` 裡（R87）。匯出：`site/data/ixr.json` = `{"d": 交易日（同 ix.json）, "TAIEXR": 發行量加權股價報酬指數收盤（沒有值為 null）}`，`latest.json` 多 `sx`（類股指數：`d`、5／20 日基準日 `b5`／`b20`、`r` = [名稱, 收盤, 漲跌, 漲跌%, 5 日%, 20 日%]，官方列順序；名稱以「類指數」結尾、排除電子工業等 5 個合併／綜合類別、能對到本站上市產業別的才列入，對不到時匯出訊息列出兩邊名稱）與 `ixr`（`d`、`pf` = 近期表現同一組基準日的加權報酬指數 %）。畫面：今日頁「法人資金」錢流卡之後多「類股指數」表（證交所，上市；點漲跌、5 日、20 日換排序，先顯示 10 列）；比較頁多一條點線「加權報酬指數（含息）」與表格一列，灰色虛線「加權指數（不含息）」不變；上市股票與所有 ETF 的近期表現表下多一行「加權報酬指數（含息）同期」，原表格與說明不變；上櫃股票不加。回補：`python3 -m twstock history --start 2025-10-30 --only index --force`（每天 1 次請求，會用官方值覆寫既有加權指數；被限流停下時改用 `--start 停下那天` 接續，不要從頭重跑，D202 起畫面會提示），回補前先 `backup`。缺值不拿前後日子補（R84）。
+ - 第 52 輪資產負債表：新表 `quarterly_balance`（`setup-db` 建立；資產總計、負債總計、歸屬母公司業主權益、權益總計（千元，季底時點）、每股參考淨值（元）；官方「--」存 NULL，不存業別），來源是公開資訊觀測站舊版「資產負債表彙總」`ajax_t163sb05`（參數同損益表）。收集附掛在季報（`collect_financials`）：兩個市場的損益表都寫完才抓兩個市場的資產負債表（季報收集期間每晚多 2 個請求），請求、解析或寫入失敗都只印一行 ⚠️，損益表照常；`check` 不變。`history --only financials` 也會一起抓（每季次 2 個請求）。回補：`python3 -m twstock history --start 2024-01-01 --only balance`（每個季別 × 市場 1 個請求，已有的略過；被限流停下時用同一個指令重跑），回補前先 `backup`；晚交或缺漏的公司用 `--start`／`--end` 縮到那一季再加 `--force`（例 `history --start 2026-07-01 --end 2026-09-30 --only balance --force`）。匯出：個股 JSON 多 `bs`（和 `fin` 同一季：`q`、一般業另有 `roe`／`roep`（近 4 季 ROE 與一年前）、算不出時的原因 `rn`（`c` 本季沒有權益、`a` 沒有一年前同季權益、`i` 近 4 季淨利不足、`e` 平均權益 ≤ 0）、`dr`／`drp`（負債比與去年同季），所有業別有 `bv`／`bvp`（每股參考淨值與去年同季））；`screen.json` 多 `roe`、`dr`（只有一般業）。ROE = 近 4 季歸屬母公司淨利 ÷（一年前同季底 + 本季底權益）÷ 2，母公司權益是「--」時用權益總計；負債比 = 負債總計 ÷ 資產總計。畫面：個股「基本面」季報卡原 6 格之下多一排「ROE（近 4 季）」「負債比」「每股淨值」，金融、保險等業別的 ROE、負債比寫「不適用」；選股「基本面」多 `ROE ≥ 15%`、`負債比 ≤ 50%`（門檻可換，只計一般業）。
+-- 第 53 輪重大訊息：新表 `material_news`（`setup-db` 建立；市場、代號、官方名稱、發言日、發言時間、主旨原文、符合條款、事實發生日、出表日期、首次看到日；**不存說明全文**，全部保留不刪），來源是證交所 OpenAPI `t187ap04_L`、櫃買 OpenAPI `mopsfin_t187ap04_O`（官方每次只提供一天的公告，不能回補）。`collect --catch-up` 的計畫鍵 `news`：表存在才排，兩個市場各自依最近一次成功的出表日期判斷（早於今天才抓，休市日、週末也抓，每次每市場最多 1 個請求），請求、解析或寫入失敗只印一行 ⚠️（不算異常、不通知），有新增的公告才算有新資料。`check` 多一行「重大訊息最後成功」，近 30 天漏收的交易日與太久沒有新發言日只標 ⚠️。匯出：個股 JSON 多 `mn`（收錄起日 `f`、近 30 天起日 `w`、漏收日 `x`、近 30 天的 `[發言日, 時:分, 主旨]`；該市場有資料就輸出，0 則是 `[]`），`latest.mn` 只放最新一個交易日發言日的全部主旨（休市日的發言只在個股卡）。畫面：個股「走勢」分頁最下方「重大訊息」卡（先列 10 則，可顯示全部），今日「總覽」最下方可收合清單（只看自選、文字篩選）；主旨照官方原文只跳脫 HTML（官方排版的換行在匯出時去掉，資料庫照存），不分類、不加註解；沒收到的日子目前無法補。
++- 第 53 輪重大訊息：新表 `material_news`（`setup-db` 建立；市場、代號、官方名稱、發言日、發言時間、主旨原文、符合條款、事實發生日、出表日期、首次看到日；**不存說明全文**，全部保留不刪），來源是證交所 OpenAPI `t187ap04_L`、櫃買 OpenAPI `mopsfin_t187ap04_O`（官方每次只提供一天的公告；依日期補抓見下一行）。`collect --catch-up` 的計畫鍵 `news`：表存在才排，兩個市場各自依最近一次成功的出表日期判斷（早於今天才抓，休市日、週末也抓，每次每市場最多 1 個請求），請求、解析或寫入失敗只印一行 ⚠️（不算異常、不通知），有新增的公告才算有新資料。`check` 多一行「重大訊息最後成功」，近 30 天漏收的交易日與太久沒有新發言日只標 ⚠️。匯出：個股 JSON 多 `mn`（收錄起日 `f`、近 30 天起日 `w`、漏收日 `x`、近 30 天的 `[發言日, 時:分, 主旨]`；該市場有資料就輸出，0 則是 `[]`），`latest.mn` 只放最新一個交易日發言日的全部主旨（休市日的發言只在個股卡）。畫面：個股「走勢」分頁最下方「重大訊息」卡（先列 10 則，可顯示全部），今日「總覽」最下方可收合清單（只看自選、文字篩選）；主旨照官方原文只跳脫 HTML（官方排版的換行在匯出時去掉，資料庫照存），不分類、不加註解；超過 7 天的漏收 `collect --catch-up` 無法補，要用 `history --only news`。
++- 第 54 輪重大訊息補漏收：每天的 OpenAPI 收集不變；另以公開資訊觀測站 `t05st02`（`POST https://mops.twse.com.tw/mops/api/t05st02`，依日期查詢，上市、上櫃一起，不重試）補抓漏收的日子。`collect --catch-up` 的計畫鍵 `news_days`：近 7 個日曆日（不含今天；起點不早於 OpenAPI 最早收過的發言日）中，兩個市場的 OpenAPI 都沒收過、也還沒依日期查過的日子，每天 1 個請求、每次最多 7 個；昨天只在這次不抓 OpenAPI 時排；查過的日子記在 `collect_runs` 的 `undated.news_days`（交易日某市場 0 筆不記錄，下次再查）。只新增、不覆蓋：MERGE 沒有更新段，OpenAPI 寫入的條款、事實發生日、出表日期不變；補抓的列條款、事實發生日為 NULL，出表日期存查詢的日期；只收上市、上櫃（不收興櫃、公開發行與 DR），只寫查詢日當天的發言。第一次失敗就停，只印一行 ⚠️（不算異常、不通知）。收錄起日之前或超過 7 天的漏收用 `history --only news`（每個日曆日 1 個請求、不查今天、已收過的日子略過，`--force` 重查；不寫執行紀錄，完成後要再 `export`）。`check` 的重大訊息一行多「依日期補抓最後成功」，漏收提示改寫；個股卡、今日卡的收錄說明改成「7 天內沒收到的日子，本站下次收集時會依日期補抓」。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+diff --git a/docs/iterations/README.md b/docs/iterations/README.md
+--- a/docs/iterations/README.md
++++ b/docs/iterations/README.md
+@@ -43,4 +43,5 @@
+ - 第 51 輪（2026-11-26 使用者選 F46-延伸b＋F50-2：證交所類股指數與加權報酬指數，五角色）。分析師 `51/01-analyst.md`：MI_INDEX 既有回應已有兩張證交所指數表、32 類對應本站產業別、R80～R87、Q51-1～Q51-7，D191～D201 全 A。PM `51/02-pm.md`：畫面文字逐字定稿、驗收 39 條；D202、D203 = A；PM 自行決定 19 點使用者全部同意。設計 `51/03-design.md`（＋`03-design.diff`）：新表 `twse_index`（加 `seq` 欄）、`daily.py` 解析與附掛寫入、`export.py` 新函式 `ixr_export`、`ixr_perf`、`sx_export`、`ixr.json`、`latest.sx`／`latest.ixr`；`app.js` `sxCard`；`compare.js` 含息點線；`stock.js` 近期表現 1 行；舊測試 2 行（D200），新測試 `test_iter51`；SA 實測 3 次請求；D204 = A。PG `51/04-dev.md`：原樣套用，使用者同意上線（備份、setup-db、`history --only index --force` 回補 261 天 261 次請求、0 失敗，TAIEX 比對 0 差異，export），51 個測試全過。QA `51/05-qa.md` 有條件通過：驗收 39 條全部通過、自行重算 0 差異；D205 = A 已修 QA51-01（官方平盤漲跌點數非數字 → 前一交易日收盤相同視為 0，`export.py` 3 行，已重跑 export）；D206 = A 已修 QA51-02（`test_iter51` 檢查 ⚠️ 只印一次）。
+ - 第 52 輪（2026-11-27 使用者選 F50-3 資產負債表指標，五角色）。分析師 `52/01-analyst.md`：R88～R97、Q52-1～Q52-8，D207～D218 全 A（D212 = A1＋B1）。PM `52/02-pm.md`：畫面文字逐字定稿、驗收 42 條；D219 = A；PM 自行決定 20 點使用者全部同意。設計 `52/03-design.md`（＋`03-design.diff`）：SA 實測 `ajax_t163sb05`（上市、上櫃 115Q3）；新檔 `collectors/balance.py`、新表 `quarterly_balance`、附掛在 `collect_financials`、`history --only balance`、`export.py` 個股 `bs` 與 `screen.json` `roe`／`dr`、`stock.js` 季報卡 3 格、`app.js` 選股 2 個條件；舊測試 0 行，新測試 `test_iter52`；D220 = A。PG `52/04-dev.md`：原樣套用，使用者同意上線（備份、setup-db、`history --start 2024-01-01 --only balance` 22 次請求、0 失敗，`quarterly_balance` 21,509 列，export），52 個測試全過。QA `52/05-qa.md` 有條件通過：驗收 42 條全部通過、自行重算 0 差異、每股淨值與官方淨值比 1,947／1,948 相符；D221 = A 已修 QA52-01（`test_iter52` 補 4 行）。
+ - 第 53 輪（2026-11-28 使用者選 F22-7 重大訊息，五角色）。分析師 `53/01-analyst.md`：R98～R108、Q53-1～Q53-10，D222～D235 全 A。PM `53/02-pm.md`：畫面文字逐字定稿、驗收 52 條；D236 = A。設計 `53/03-design.md`（＋`03-design.diff`）：SA 實測 3 次（11/28 週六）；新檔 `collectors/news.py`、新表 `material_news`、計畫鍵 `news`、`check` 一行、匯出 `mn`／`latest.mn`、`stock.js` 走勢分頁卡、`app.js` 總覽清單；舊測試 0 行，新測試 `test_iter53`；D237、D238 = A。PG `53/04-dev.md`：原樣套用；備份 `TwStock_20261128_190509.bak`；第一次收集上市 107、上櫃 47 筆。QA `53/05-qa.md`：49 ✅、3 ⏳；QA53-01（主旨換行）、QA53-02 已修；D239～D242 = A。
++- 第 54 輪（2026-11-30 使用者選重大訊息補漏收，五角色）。分析師 `54/01-analyst.md`：F54-1～F54-6、R109～R116、Q54-1～Q54-8，D243～D252 全 A。PM `54/02-pm.md`：驗收 50 條；PM 自行決定 22 點使用者全部同意；舊測試改 `test_iter53` 5 行（D249）。設計 `54/03-design.md`（＋`03-design.diff`）：SA 實測 2 次（11/30 23:26，一年前 2025-12-01 也查得到）；`news.py` 依日期補抓、計畫鍵 `news_days`、`history --only news`、`check` 依日期補抓一段、畫面 3 行；不改 DDL、`export.py` 0 行；新測試 `test_iter54`。PG／QA 完成後再補結果。
+ - 規範：回應與文件用繁體中文；程式風格比照既有程式碼；只改必要的地方；外部網站請求要經過 `twstock/fetch.py` 的 `request`（有節流）；不要 commit 或 push；不要動 `.env`（建立專案副本時也不要複製 `.env`）；不要安裝排程或改系統設定（launchd、crontab、pmset、docker 設定），這些由使用者自行執行；埠 8000 是使用者自己的伺服器，測試用 8001 並在結束時關掉。改了 `site/` 的 js 或 css 要同步更新 `index.html` 的 `?v=`（sha1 前 8 碼，`test_iter23` 失敗時會印出正確的 3 行）。
+diff --git a/docs/dblayout.md b/docs/dblayout.md
+--- a/docs/dblayout.md
++++ b/docs/dblayout.md
+@@ -764,7 +764,7 @@
+ 
+ ### material_news
+ 
+-重大訊息（第 53 輪；上市 OpenAPI `t187ap04_L`、上櫃 `mopsfin_t187ap04_O`）。只存主旨等短欄位，不存「說明」；全部保留不刪。約 154 筆（2026-11-28 第一次收集，發言日 2026-11-27）。
++重大訊息（第 53 輪；上市 OpenAPI `t187ap04_L`、上櫃 `mopsfin_t187ap04_O`；第 54 輪起另以公開資訊觀測站 `t05st02` 依日期補抓）。只存主旨等短欄位，不存「說明」；全部保留不刪。約 N 筆（第 54 輪回補後由 QA 填入日期與筆數；第 53 輪第一次收集約 154 筆，發言日 2026-11-27）。
+ 
+ | # | 欄位 | 型別 | NULL | 預設 | 說明 |
+ |---:|---|---|:---:|---|---|
+@@ -775,13 +775,13 @@
+ | 5 | `speak_date` | DATE |  |  | 發言日期 |
+ | 6 | `speak_time` | TIME(0) |  |  | 發言時間 |
+ | 7 | `subject` | NVARCHAR(400) |  |  | 主旨（官方原文，含排版換行；匯出時才去掉換行） |
+-| 8 | `clause` | NVARCHAR(40) | Y |  | 符合條款 |
+-| 9 | `fact_date` | DATE | Y |  | 事實發生日 |
+-| 10 | `out_date` | DATE |  |  | 最近一次看到這則時的出表日期 |
++| 8 | `clause` | NVARCHAR(40) | Y |  | 符合條款；依日期補抓新增的列為 NULL |
++| 9 | `fact_date` | DATE | Y |  | 事實發生日；依日期補抓新增的列為 NULL |
++| 10 | `out_date` | DATE |  |  | OpenAPI：最近一次看到這則時的出表日期；依日期補抓新增的列：查詢的日期（= 發言日） |
+ | 11 | `first_seen` | DATE |  |  | 第一次收到的日期（只在新增時寫） |
+ | 12 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
+ 
+-- 官方每次只提供一天的資料，無法回補歷史。
++- OpenAPI 每次只提供一天；漏收的日子由 collect --catch-up 依日期補抓近 7 天，更早的用 history --only news。依日期補抓只新增、不更新既有列；只收上市、上櫃（不收興櫃、公開發行與 DR），只寫查詢日當天的發言。
+ - 唯一鍵含主旨，因為同一秒可能有多則。
+ 
+ **索引／條件約束**
+diff --git a/tests/test_iter53.py b/tests/test_iter53.py
+--- a/tests/test_iter53.py
++++ b/tests/test_iter53.py
+@@ -332,10 +332,10 @@
+             and fn(_ns(), {}, t, CLOSED) == "重大訊息最後成功：尚無執行紀錄"
+             and fn(_ns(), REC, t, CLOSED) == head
+             and fn(_ns(), {"TWSE": REC["TWSE"]}, t, CLOSED) == head.split("、上櫃")[0] + "、上櫃 尚無紀錄"
+-            and fn(_ns((D(12, 4), D(12, 11), D(12, 6))), REC, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04、12/11，漏收的日子無法回補"
+-            and fn(_ns((D(12, 4),), (D(12, 4),)), REC, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04，上櫃 12/04，漏收的日子無法回補"
++            and fn(_ns((D(12, 4), D(12, 11), D(12, 6))), REC, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04、12/11，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
++            and fn(_ns((D(12, 4),), (D(12, 4),)), REC, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04，上櫃 12/04，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
+             and fn(_ns(l=D(12, 17)), REC, t, CLOSED) == head                                    # lag = 1：不提示
+-            and fn(_ns((D(12, 4),), l=D(12, 15)), REC, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04，漏收的日子無法回補；⚠️ 上市已 3 個交易日沒有收到新的發言日；⚠️ 上櫃已 3 個交易日沒有收到新的發言日"
++            and fn(_ns((D(12, 4),), l=D(12, 15)), REC, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補；⚠️ 上市已 3 個交易日沒有收到新的發言日；⚠️ 上櫃已 3 個交易日沒有收到新的發言日"
+             and "漏收" not in fn(_ns((D(11, 30),)), REC, D(12, 30), CLOSED) and "漏收：上市 11/30" in fn(_ns((D(11, 30),)), REC, D(12, 21), CLOSED))                     # 11/30 在 今天 − 29 天之前，不算
+ 
+ 
+@@ -411,8 +411,8 @@
+ # ─── 畫面（驗收 30～41）─────────────────────────────────────────
+ SHORT = "只列官方主旨，不含說明全文；內容以原文為準"
+ FULL = ("重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。"
+-        "資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告，本站沒收到的日子目前無法補；「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。")
+-TAIL = "。官方每次只提供一天的資料，沒收到的日子本站目前無法補"
++        "資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告；本站沒收到的日子，7 天內會改用公開資訊觀測站的依日期查詢補上，超過 7 天仍沒有收到的日子會繼續列為「沒有收到」；「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。")
++TAIL = "。官方每次只提供一天的資料；7 天內沒收到的日子，本站下次收集時會依日期補抓"
+ LINK = '<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>'
+ NASTY = "<b>a&b</b>\"'"
+ 
+diff --git a/tests/test_iter54.py b/tests/test_iter54.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_iter54.py
+@@ -0,0 +1,488 @@
++"""第 54 輪（不連網、不連資料庫）：重大訊息補漏收（F54-1～F54-6）。
++解析用 tests/fixtures/t05st02_mini.json（SA 2026-11-30 實測查 2026-11-26 的原始回應，只刪列）、t05st02_empty.json（同一份回應 data 刪成空清單）；
++收集以 test_iter53 的假世界（test_iter03.World＋重大訊息端點）再加上依日期查詢端點執行；history、check 測函式；畫面與文件比對字串。
++檢查函式都接受原始碼字串，最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++
++  python3 tests/test_iter54.py
++"""
++import contextlib
++import hashlib
++import io
++import json
++import re
++import sys
++from argparse import Namespace
++from datetime import time, timedelta
++from pathlib import Path
++from unittest import mock
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tests"))
++from twstock import __main__ as cli, db, fetch, health  # noqa: E402
++from twstock.collectors import catchup, history, news  # noqa: E402
++from twstock.fetch import FetchError, SchemaError  # noqa: E402
++import test_iter03 as t3  # noqa: E402
++import test_iter40 as t40  # noqa: E402
++import test_iter53 as T53  # noqa: E402
++
++D, TM, CLOSED = t3.D, t3.T, t3.CLOSED
++SITE, HTML, APP, STK = T53.SITE, T53.HTML, T53.APP, T53.STK
++FIX = ROOT / "tests" / "fixtures"
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++NEWS, CAT, HEA, HIS, MAIN, FET, README, DBL, ITER = (SRC(p) for p in (
++    "twstock/collectors/news.py", "twstock/collectors/catchup.py", "twstock/health.py", "twstock/collectors/history.py", "twstock/__main__.py",
++    "twstock/fetch.py", "README.md", "docs/dblayout.md", "docs/iterations/README.md"))
++ADVICE, _grab, _grab_py, _fn, _fns, _node = T53.ADVICE, T53._grab, T53._grab_py, T53._fn, T53._fns, T53._node
++MINI = json.loads((FIX / "t05st02_mini.json").read_text(encoding="utf-8"))
++EMPTY = json.loads((FIX / "t05st02_empty.json").read_text(encoding="utf-8"))
++URL = "https://mops.twse.com.tw/mops/api/t05st02"
++MARK = "# ─── 第 54 輪 F54-1"
++FULL = ("重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。"
++        "資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告；本站沒收到的日子，7 天內會改用公開資訊觀測站的依日期查詢補上，超過 7 天仍沒有收到的日子會繼續列為「沒有收到」；"
++        "「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。")
++TAIL = "。官方每次只提供一天的資料；7 天內沒收到的日子，本站下次收集時會依日期補抓"
++GAP_TAIL = "，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
++USAGE = ("  python -m twstock history --start 2026-10-28 --end 2026-11-26 --only news   只補重大訊息（依日期查公開資訊觀測站，每天 1 個請求、上市上櫃一起；"
++         "不查今天；已收過的日子自動略過，--force 重查）\n")
++
++
++def _ns54(src=NEWS):
++    """news.py 第 54 輪那一段（常數＋3 個函式）在模組名稱空間的複本執行。"""
++    ns = dict(vars(news))
++    exec(src[src.index(MARK):], ns)
++    return ns
++
++
++def _day(q, rows):
++    """測試內組的回應：fixture 的列改成查詢日 q 的發言（前一日晚上的列改成 q 的前一天），外層照 fixture。"""
++    roc = lambda d: f"{d.year - 1911}/{d.month:02d}/{d.day:02d}"
++    return {**MINI, "result": {**MINI["result"], "data": [[roc(q) if r[0] == "115/11/26" else roc(q - timedelta(days=1)), *r[1:]] for r in rows]}}
++
++
++# ─── 實測 fixture 與解析（驗收 2～10）────────────────────────────
++def check_fixture(src=NEWS):
++    parse = _ns54(src)["parse_mops_day"]
++    data = MINI["result"]["data"]
++    rows, k = parse(D(11, 26), MINI)
++    kinds = {(r[5]["parameters"]["marketKind"], r[5]["apiName"]) for r in data}
++    by = {r["code"]: r for r in rows}
++    raw = {r[2]: r for r in data}
++    return (len(data) == 13 and EMPTY["result"]["data"] == [] and MINI["code"] == 200 and {k for k in MINI} == {"code", "message", "result", "datetime"}
++            and kinds >= {("sii", "t05st02_detail"), ("otc", "t05st02_detail"), ("rotc", "t05st02_detail"), ("pub", "t05st02_detail"), ("sii", "t59sb01_detail")}
++            and sum(r[0] == "115/11/25" for r in data) == 2 and k == 0 and len(rows) == 8
++            and [(r["market"], r["code"]) for r in rows] == [("TWSE", "9905"), ("TWSE", "1416"), ("TWSE", "1416"), ("TWSE", "2330"),
++                                                            ("TPEx", "3489"), ("TPEx", "6643"), ("TPEx", "5392"), ("TPEx", "5392")]
++            and all(set(r) == {"market", "code", "name", "speak_date", "speak_time", "subject"} and r["speak_date"] == D(11, 26) for r in rows)
++            and by["2330"] == {"market": "TWSE", "code": "2330", "name": raw["2330"][3], "speak_date": D(11, 26), "speak_time": time(15, 51, 56), "subject": raw["2330"][4]}
++            and by["3489"]["speak_time"] == time(7, 0, 3) and "\r\n" in by["1416"]["subject"] and by["1416"]["subject"] == raw["1416"][4]
++            and parse(D(11, 26), EMPTY) == ([], 0) and parse(D(11, 25), MINI)[0] and {r["code"] for r in parse(D(11, 25), MINI)[0]} == {"6994", "3491"})
++
++
++def test_fixture():
++    assert check_fixture()
++
++
++def check_fields(src=NEWS):
++    parse = _ns54(src)["parse_mops_day"]
++    base = next(r for r in MINI["result"]["data"] if r[2] == "2330")
++    mk = lambda *rows: {**MINI, "result": {**MINI["result"], "data": list(rows)}}
++    row = lambda **k: [k.get("d", base[0]), k.get("t", base[1]), k.get("c", base[2]), k.get("n", base[3]), k.get("s", base[4]), k.get("x", base[5])]
++    one = lambda **k: parse(D(11, 26), mk(row(**k)))
++    # 和 parse_news 對同一筆資料的欄位值相同（驗收 5）
++    same = []
++    for k in ({"c": " 2330 ", "n": " 台積電 ", "s": " 公告\r\n本公司 "}, {"t": "07:00:04"}, {"n": "名" * 41}, {"n": ""}, {"c": "1" * 11}, {"s": "主" * 401}, {"s": " "}, {"t": "25:00:00"}):
++        r = row(**k)
++        a, b = one(**k), T53._parse()("TWSE", [{"出表日期": "1151126", "發言日期": "1151126", "發言時間": r[1].replace(":", ""), "公司代號": r[2], "公司名稱": r[3], "主旨 ": r[4]}])[1:]
++        same.append((a[1], [{x: v for x, v in y.items() if x != "market"} for y in a[0]]) == (b[1], [{x: v for x, v in y.items() if x not in ("clause", "fact_date")} for y in b[0]]))
++    dup = parse(D(11, 26), mk(row(s="ABC公告", t="10:00:00"), row(s="ａｂｃ公告", t="10:00:00"), row(s="ABC公告", t="10:00:01")))[0]
++    bad = [mk(), {"code": 500, "message": "x", "result": MINI["result"]}, [], {**MINI, "result": []},
++           {**MINI, "result": {"titles": MINI["result"]["titles"], "data": {}}},
++           {**MINI, "result": {**MINI["result"], "titles": MINI["result"]["titles"][::-1]}},
++           {**MINI, "result": {**MINI["result"], "titles": [{"main": "發言日"}] + MINI["result"]["titles"][1:]}}]
++    errs = []
++    for i, x in enumerate(bad[1:]):
++        try:
++            parse(D(11, 26), x)
++        except SchemaError as e:
++            errs.append(str(e).startswith("依日期查詢重大訊息格式不符："))
++    skip = parse(D(11, 26), mk(row()[:5], row(x=[]), row(x={"apiName": "t05st02_detail"}), row(t="abc"), row(d="x"), row(t="10:00:00")))
++    return (all(same) and len(same) == 8 and [r["subject"] for r in dup] == ["ａｂｃ公告", "ABC公告"] and [r["speak_time"] for r in dup] == [time(10), time(10, 0, 1)]
++            and parse(D(11, 26), bad[0]) == ([], 0) and errs == [True] * 6 and skip[1] == 5 and len(skip[0]) == 1)
++
++
++def test_fields():
++    assert check_fields()
++
++
++# ─── 寫入（驗收 11～17）─────────────────────────────────────────
++def _collect(src=NEWS, data=MINI, result=None, err=None, d=D(11, 26), trading=True):
++    log, out, calls = [], io.StringIO(), []
++    ns = _ns54(src)
++    with mock.patch.dict(ns, {"request": lambda *a, **k: (calls.append((a, k)), data)[1]}), \
++            mock.patch.object(db, "connect", lambda: T53.NCur(log, result, err)), contextlib.redirect_stdout(out):
++        try:
++            r = ns["collect_news_day"](d, D(11, 30), trading)
++        except Exception as e:
++            r = e
++    return r, log, out.getvalue(), calls
++
++
++def check_collect(src=NEWS):
++    r, log, out, calls = _collect(src, result=[("INSERT",)] * 3)
++    s, p = log[0]
++    j = json.loads(p[0])
++    sii = {**MINI, "result": {**MINI["result"], "data": [x for x in MINI["result"]["data"] if x[5]["parameters"]["marketKind"] == "sii"]}}
++    r2, log2, out2, _ = _collect(src, data=EMPTY, trading=False)
++    r3, _, out3, _ = _collect(src, data=EMPTY)
++    r4, _, out4, _ = _collect(src, data=sii, result=[])
++    r5, _, _, _ = _collect(src, data=sii, result=[], trading=False)
++    r6, _, out6, _ = _collect(src, data={**MINI, "result": {**MINI["result"], "data": MINI["result"]["data"] + [[1]]}}, result=[])
++    r7, _, _, _ = _collect(src, err=db.pyodbc.Error("42S02", "[42S02] Invalid object name 'material_news'."))
++    w = "  ⚠️  依日期補抓重大訊息 2026-11-26 是交易日，但{} 0 筆，先不記錄，下次執行再查\n"
++    return (r == {"n": 8, "new": 3, "ok": True} and log[1] == "commit" and calls == [(("POST", URL), {"json": {"year": "115", "month": "11", "day": "26"}, "isolated": True})]
++            and "MERGE material_news" in s and "OUTPUT $action" in s and "WHEN MATCHED" not in s and "UPDATE" not in s and "WHEN NOT MATCHED THEN INSERT" in s
++            and "ON t.market = s.market AND t.code = s.code AND t.speak_date = s.speak_date AND t.speak_time = s.speak_time AND t.subject = s.subject" in s
++            and "VALUES (s.market, s.code, s.name, s.speak_date, s.speak_time, s.subject, NULL, NULL, ?, ?)" in s and p[1:] == (D(11, 26), D(11, 30))
++            and all(set(x) == {"market", "code", "name", "speak_date", "speak_time", "subject"} for x in j) and j[4]["speak_time"] == "07:00:03"
++            and out == "  📰 依日期補抓重大訊息 2026-11-26：上市 4 筆、上櫃 4 筆，新增 3 筆\n"
++            and r2 == {"n": 0, "new": 0, "ok": True} and log2 == [] and out2 == "  📰 依日期補抓重大訊息 2026-11-26：上市 0 筆、上櫃 0 筆，新增 0 筆\n"
++            and r3["ok"] is False and out3.endswith(w.format("上市、上櫃")) and r4 == {"n": 4, "new": 0, "ok": False} and out4.endswith(w.format("上櫃"))
++            and r5["ok"] is True and out6 == "  📰 依日期補抓重大訊息 2026-11-26：上市 4 筆、上櫃 4 筆，新增 0 筆，略過 1 筆無法解析\n" and r6["ok"]
++            and isinstance(r7, RuntimeError) and str(r7).startswith("material_news 寫入失敗（請確認已執行 setup-db）："))
++
++
++def test_collect():
++    assert check_collect()
++    calls = []
++    with mock.patch.object(news, "request", lambda *a, **k: (calls.append((a, k)), EMPTY)[1]):
++        news.fetch_mops_day(D(12, 1, 2025))
++    assert calls == [(("POST", URL), {"json": {"year": "114", "month": "12", "day": "01"}, "isolated": True})]
++    assert fetch.MIN_INTERVAL["mops.twse.com.tw"] == 3.0 and '    "mops.twse.com.tw":    3.0,   # 第 54 輪' in FET
++    for f in ("_time", "parse_news", "fetch_news", "collect_news"):        # 第 53 輪的函式不改
++        assert _grab_py(NEWS, f) == _grab_py(T53.NEWS, f)
++
++
++# ─── 計畫（驗收 18～25）─────────────────────────────────────────
++def _plan(now, seen, done=None, recs=None, news_=True, cat=CAT, hea=HEA):
++    ns = dict(vars(catchup))
++    exec(_grab_py(hea, "news_covered"), ns)
++    exec(_grab_py(cat, "make_plan"), ns)
++    st = {"alerts_at": None, "events_to": None, "revenue_on": None, "news": recs or {}, **({"news_seen": seen, "news_days": done or {}} if seen is not None else {})}
++    return ns["make_plan"](now, 10, t3._full_snapshot(health.due_days(now, 10, CLOSED)), st, CLOSED, {}, news=news_)
++
++
++def check_plan(cat=CAT, hea=HEA):
++    rec = lambda t: {mk: (t, t, t - timedelta(days=1), 5) for mk in ("TWSE", "TPEx")}
++    both = lambda *ds: {"TWSE": set(ds), "TPEx": set(ds)}
++    p = lambda *a, **k: _plan(*a, cat=cat, hea=hea, **k)["news_days"]
++    s1201 = both(D(11, 27), D(11, 29))
++    s1207 = both(D(11, 27), D(11, 29), D(11, 30), D(12, 1), D(12, 2), D(12, 3))
++    week = [(D(11, 30) + timedelta(days=i), (D(11, 30) + timedelta(days=i)).weekday() < 5) for i in range(7)]
++    return (p(TM(12, 1, 18), s1201, recs=rec(D(11, 30))) == [(D(11, 28), False)]                                         # 二之二 D 的 12/01 例
++            and p(TM(12, 7, 18), s1207, {D(11, 28): (D(12, 1), 9)}, rec(D(12, 4))) == [(D(12, 4), True), (D(12, 5), False)]    # 12/07 例
++            and p(TM(12, 1, 18), s1201, recs=rec(D(12, 1))) == [(D(11, 28), False), (D(11, 30), True)]                       # 這次不抓 OpenAPI：昨天也排
++            and p(TM(12, 1, 18), s1201, news_=None) == [] and p(TM(12, 1, 18), s1201, news_=False) == []
++            and p(TM(12, 1, 18), None, recs=rec(D(11, 30))) == [] and p(TM(12, 1, 18), {}, recs=rec(D(11, 30))) == []
++            and p(TM(12, 1, 18), {"TWSE": {D(11, 27), D(11, 29)}, "TPEx": {D(11, 27)}}, recs=rec(D(11, 30))) == [(D(11, 28), False), (D(11, 29), False)]
++            and p(TM(12, 1, 18), s1201, {D(11, 28): (D(11, 30), 0)}, rec(D(11, 30))) == []
++            and p(TM(12, 7, 18), both(D(11, 1)), recs=rec(D(12, 7))) == week                                                # 最多 7 天、不含今天
++            and p(TM(12, 7, 18), both(D(12, 3)), recs=rec(D(12, 7))) == [x for x in week if x[0] > D(12, 3)]
++            and dict(p(TM(12, 28, 18), both(D(12, 20)), recs=rec(D(12, 28)))) == {D(12, 21 + i): i not in (4, 5, 6) for i in range(7)})   # 12/25 休市也排
++
++
++def test_plan():
++    assert check_plan()
++    old = _plan(TM(12, 1, 18), {})
++    assert catchup.plan_is_empty({**old, "by_date": [], "alerts": False, "events": None, "revenue": [], "financials": None, "tdcc": None, "news": []})
++    assert not catchup.plan_is_empty({**old, "by_date": [], "alerts": False, "events": None, "revenue": [], "financials": None, "tdcc": None, "news": [],
++                                      "news_days": [(D(11, 28), False)]})
++    assert "news_days" not in catchup.plan_for_date(D(11, 27), TM(11, 28), False)
++    assert health.news_covered(D(1, 1), {}, {D(1, 1): (D(1, 2), 0)}) and not health.news_covered(D(1, 1), {"TWSE": {D(1, 1)}}, {})
++
++
++# ─── 假世界（驗收 26～31）───────────────────────────────────────
++class MopsWorld(T53.NewsWorld):
++    def __init__(self, seed, table=True):
++        super().__init__(seed, table)
++        self.mops, self.empty = [], False
++
++    def http(self, method, url, timeout=30, params=None, data=None, json=None):
++        if "/mops/api/t05st02" in url:
++            self.requests.append(("/mops/api/t05st02", json))
++            self.mops.append(json["day"])
++            q = D(int(json["month"]), int(json["day"]), int(json["year"]) + 1911)
++            return t3.Resp(status=500) if "t05st02" in self.down else t3.Resp(EMPTY if self.empty else _day(q, MINI["result"]["data"]))
++        return super().http(method, url, timeout, params, data, json)
++
++
++class MopsCursor(T53.NewsCursor):
++    def execute(self, sql, *p):
++        if "MERGE material_news" in sql and "WITH (market" in sql:
++            ks = [(r["market"], r["code"], r["speak_date"], r["speak_time"], r["subject"]) for r in json.loads(p[0])]
++            self.result = [("INSERT",) for k in ks if k not in self.w.keys]
++            self.w.keys |= set(ks)
++            return self
++        return super().execute(sql, *p)
++
++
++def run54(w, now, cat=None):
++    w.requests.clear()
++    w.mops.clear()
++    buf = io.StringIO()
++    with mock.patch.object(t3.FakeConn, "cursor", lambda self: MopsCursor(self.w)), t3.env(w), contextlib.ExitStack() as st:
++        if cat:
++            st.enter_context(mock.patch.object(catchup, "_run_locked", _fns(catchup, cat, ("make_plan", "execute_plan", "_run_locked"))[2]))
++        st.enter_context(contextlib.redirect_stdout(buf))
++        rc = catchup.run(days=10, now=now, notify=True)
++    return rc, buf.getvalue(), list(w.mops), json.loads(w.runs[-1][2])
++
++
++def check_world(cat=None):
++    bad = []
++    w = MopsWorld(D(11, 27))
++    rc, out, m, d = run54(w, TM(11, 28, 10), cat)                 # 第一次：還沒有 OpenAPI 紀錄 → 不依日期補抓
++    if m or "news_days" in d["undated"] or w.exports != 1:
++        bad.append(("首次", m))
++    rc, out, m, d = run54(w, TM(11, 28, 12), cat)                 # 上櫃只收過 11/26 的一部分市場 → 查 11/26；11/27 是昨天、這次抓上櫃 OpenAPI
++    nd = d["undated"].get("news_days")
++    if m != ["26"] or nd != {"on": "2026-11-28", "days": {"2026-11-26": {"n": 8, "new": 6}}, "new": 6} or w.exports != 2 \
++            or "  📰 依日期補抓重大訊息 2026-11-26：上市 4 筆、上櫃 4 筆，新增 6 筆\n" not in out:
++        bad.append(("補 11/26", m, nd, w.exports, out[-300:]))
++    if run54(w, TM(11, 28, 13), cat)[2] != []:
++        bad.append("查過的日子不再查")
++    w2 = MopsWorld(D(11, 27))
++    run54(w2, TM(11, 28, 10), cat)
++    w2.empty = True                                                    # 交易日 0 筆：不記錄、下次再查；新增 0 不匯出
++    rc, out, m, d = run54(w2, TM(11, 28, 12), cat)
++    if d["undated"].get("news_days") != {"on": "2026-11-28", "days": {}, "new": 0} or w2.exports != 1 or run54(w2, TM(11, 28, 13), cat)[2] != ["26"]:
++        bad.append(("0 筆", d["undated"].get("news_days"), w2.exports))
++    return bad
++
++
++def test_world():
++    assert check_world() == []
++
++
++def check_isolation(cat=None):
++    res = []
++    for down in (False, True):
++        w = MopsWorld(D(11, 27))
++        run54(w, TM(11, 28, 10), cat)
++        if down:
++            w.down.add("t05st02")
++        res.append((w, *run54(w, TM(11, 30, 18), cat)))                 # 11/26、11/27、11/28 三天待查（11/29 是昨天）
++    (w0, rc0, out0, m0, d0), (w, rc, out, m, d) = res
++    bad = []
++    if m0 != ["26", "27", "28"] or m != ["26"] or (rc, d["items"], w.notices) != (rc0, d0["items"], w0.notices) or "news_days" not in d["errors"] \
++            or "news_days" in d["undated"] or "news_days" in d0["errors"]:
++        bad.append(("隔離", m0, m, rc, rc0, d["errors"]))
++    if "  ⚠️  news_days 失敗：mops.twse.com.tw 附屬查詢失敗（不重試，收集繼續）" not in out or "  ℹ️  依日期補抓：其餘 2 天下次執行再查\n" not in out \
++            or "❌ news" in out or "Traceback" in out or "mops.twse.com.tw" in fetch._dead_hosts:
++        bad.append(("輸出", out[-400:]))
++    return bad
++
++
++def test_isolation():
++    assert check_isolation() == []
++
++
++def check_state(src=HEA):
++    fn = _fn(health, src, "load_state")
++    j = lambda **k: json.dumps(k)
++    v = lambda d: {"on": "2026-12-01", "t": "2026-12-01", "d": d, "n": 3, "new": 0}
++    rows = [(TM(12, 7, 22), 0, j(undated={"news_days": {"on": "2026-12-07", "days": {"2026-12-04": {"n": 150, "new": 150}, "2026-11-28": {"n": 9, "new": 1}}, "new": 151}}),
++             "catch-up", "ok", None),
++            (TM(12, 1, 22), 0, j(undated={"news": {"TWSE": v("2026-11-30"), "TPEx": v("2026-11-30")},
++                                          "news_days": {"on": "2026-12-01", "days": {"2026-11-28": {"n": 8, "new": 8}}, "new": 8}}), "catch-up", "ok", None),
++            (TM(11, 30, 22), 0, j(undated={"news": {"TWSE": v("2026-11-29")}}), "catch-up", "ok", None)]
++    s = fn(t40.Rows(rows))
++    e = fn(t40.Rows([]))
++    return (s["news_days"] == {D(12, 4): (D(12, 7), 150), D(11, 28): (D(12, 7), 9)} and s["news_seen"] == {"TWSE": {D(11, 30), D(11, 29)}, "TPEx": {D(11, 30)}}
++            and s["news"]["TWSE"][2] == D(11, 30) and e["news_seen"] == {} and e["news_days"] == {})
++
++
++def test_state():
++    assert check_state()
++
++
++# ─── history --only news（驗收 32～38）────────────────────────────
++def _hist(src=HIS, start=D(10, 28), end=D(11, 26), table=True, state=None, force=False, fail=None):
++    fn = _fn(history, src, "run_news_days")
++    calls, out = [], io.StringIO()
++
++    def day(d, seen, trading):
++        calls.append((d, seen, trading))
++        if fail and len(calls) == 2:
++            raise fail
++        return {"n": 3, "new": 2, "ok": True}
++    st = state or {"news_seen": {}, "news_days": {}}
++    with mock.patch.dict(fn.__globals__, {"news_exists": lambda cur: table, "load_closed": lambda cur: set(), "load_state": lambda cur: st,
++                                          "collect_news_day": day, "tw_now": lambda: TM(11, 30, 23)}), \
++            mock.patch.object(db, "connect", lambda: T53.NCur([])), contextlib.redirect_stdout(out):
++        ok = fn(start, end, force)
++    return ok, calls, out.getvalue()
++
++
++def check_history(src=HIS):
++    ok, calls, out = _hist(src)
++    head = "\n📰 重大訊息（依日期）：2026-10-28 ～ 2026-11-26 共 30 天，略過已收過 0 天，待查 30 天；⏱️  預估約 1.8 分鐘\n"
++    ok2, c2, out2 = _hist(src, end=D(11, 30))
++    st = {"news_seen": {"TWSE": {D(11, 27), D(11, 29)}, "TPEx": {D(11, 27)}}, "news_days": {D(11, 28): (D(11, 30), 0)}}
++    ok3, c3, out3 = _hist(src, D(11, 26), D(11, 29), state=st)
++    ok4, c4, _ = _hist(src, D(11, 26), D(11, 29), state=st, force=True)
++    ok5, c5, out5 = _hist(src, table=False)
++    stops = [_hist(src, fail=e) for e in (FetchError("x"), SchemaError("y"), RuntimeError("z"))]
++    return (ok and out == head + "🎉 補抓完成！查了 30 天，新增 60 筆；網站資料請再執行 python -m twstock export\n"
++            and [c[0] for c in calls] == [D(10, 28) + timedelta(days=i) for i in range(30)] and all(c[1] == D(11, 30) for c in calls)
++            and [c[2] for c in calls[:5]] == [True, True, True, False, False]
++            and ok2 and c2[-1][0] == D(11, 29) and out2.startswith("  ℹ️  今天（2026-11-30）的公告還沒結束，只查到 2026-11-29\n\n📰")
++            and [c[0] for c in c3] == [D(11, 26), D(11, 29)] and "共 4 天，略過已收過 2 天，待查 2 天" in out3 and len(c4) == 4
++            and not ok5 and c5 == [] and out5 == "❌ 尚未建立 material_news，請先執行 python3 -m twstock setup-db\n"
++            and all(not s[0] and len(s[1]) == 2 for s in stops)
++            and stops[0][2].endswith("❌ 在 2026-10-29 停止：疑似被限流封鎖或連線失敗（x）\n   等 30 分鐘以上，再用 --start 2026-10-29 接續（已寫入的公告不會重複）\n")
++            and stops[1][2].endswith("❌ 在 2026-10-29 停止：官方回應格式不符（y），需要修改程式\n") and stops[2][2].endswith("❌ 在 2026-10-29 停止：z\n")
++            and all(x not in _grab_py(src, "run_news_days") for x in ("write_run", "INSERT", "export_all", "notify")))
++
++
++def check_cli(main=MAIN):
++    m = re.search(r'choices=\[(.*?)\]', main[main.index('s = sub.add_parser("history"'):])
++    ch = [x.strip().strip('"') for x in m.group(1).split(",")]
++    return (ch.index("news") == ch.index("amount") + 1 == ch.index("tpex_index") - 1 and USAGE in main
++            and main.index(USAGE) == main.index("--only balance") + main[main.index("--only balance"):].index("\n") + 1
++            and "news = 重大訊息（依日期查公開資訊觀測站）" in main)
++
++
++def test_history():
++    assert check_history() and check_cli()
++    seen = []
++    with mock.patch.object(history, "run_news_days", lambda s, e, f: (seen.append((s, e, f)), True)[1]), \
++            mock.patch.object(history, "load_status", lambda *a: 1 / 0), contextlib.redirect_stdout(io.StringIO()):
++        assert history.run_history(D(10, 28), D(11, 26), datasets=("news",)) is True and seen == [(D(10, 28), D(11, 26), False)]
++    with mock.patch.object(history, "run_news_days", lambda *a: False), contextlib.redirect_stdout(io.StringIO()):
++        assert history.run_history(D(10, 28), D(11, 26), datasets=("news", "pe")) is False
++    assert history.NEWS == "news" and "news" not in history.ALL_DATASETS
++    args = Namespace(only=["news"], start=D(10, 28), end=D(11, 26), force=False, no_revenue=False, delay=0.0)
++    with mock.patch.object(db, "acquire_lock", lambda: None), mock.patch.object(history, "run_history", lambda *a, **k: 1 / 0), \
++            contextlib.redirect_stdout(io.StringIO()) as buf:
++        assert cli.cmd_history(args) == 1 and "另一個收集程序正在執行" in buf.getvalue()
++
++
++# ─── check（驗收 39～41）────────────────────────────────────────
++def check_line(src=HEA):
++    fn = _fns(health, src, ("news_gaps", "news_line"))[1]
++    head = "重大訊息最後成功：上市 2026-12-21（出表 12/21，發言日 12/18，94 筆）、上櫃 2026-12-21（出表 12/21，發言日 12/18，57 筆）"
++    t, ns, rec = D(12, 21), T53._ns(), T53.REC
++    days = {D(12, 19): (D(12, 21), 58), D(12, 18): (D(12, 21), 100), D(12, 4): (D(12, 7), 3)}
++    nd = "；依日期補抓最後成功：2026-12-21（12/18、12/19，共 158 筆）"
++    return (fn(ns, rec, t, CLOSED) == head and fn(ns, rec, t, CLOSED, days={}) == head and fn(ns, rec, t, CLOSED, days=None) == head
++            and fn(ns, rec, t, CLOSED, days=days) == head + nd
++            and fn(T53._ns((D(12, 4),)), rec, t, CLOSED, days=days) == head + nd + "；⚠️ 近 30 天漏收：上市 12/04" + GAP_TAIL
++            and fn(T53._ns((D(12, 4),)), rec, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04" + GAP_TAIL
++            and fn((False, {}), {}, t, CLOSED, days=days) == "重大訊息：尚未建立資料表，請執行一次 python -m twstock setup-db")
++
++
++def test_line():
++    assert check_line()
++    now = TM(12, 21, 10)
++    days = health.due_days(now, 20, CLOSED)
++    snap = t3._full_snapshot(days)
++    st = {"alerts_at": TM(12, 18, 19), "events_to": days[-1], "news": T53.REC}
++    (t0, rc0), (t1, rc1) = (health.check_report(days, snap, now, {**st, "news_days": x}, CLOSED, news=T53._ns((D(12, 4),))) for x in ({}, {D(12, 18): (D(12, 21), 9)}))
++    assert rc0 == rc1 == 0 and t1 == t0.replace("；⚠️ 近 30 天漏收", "；依日期補抓最後成功：2026-12-21（12/18，共 9 筆）；⚠️ 近 30 天漏收", 1) and t1 != t0
++
++
++# ─── 畫面、文件、用詞（驗收 42～44）────────────────────────────────
++def check_screen(stk=STK, app=APP):
++    full = re.search(r"full = '(.*?)';", _grab(stk, "mnCard")).group(1)
++    return (full == FULL and f"起收錄${{g ? '；' + g : ''}}{TAIL}</div>" in _grab(stk, "mnCard") and f"起收錄${{gaps}}{TAIL}</div>" in _grab(app, "newsBoard")
++            and "無法補" not in _grab(stk, "mnCard") + _grab(app, "newsBoard")
++            and all(w not in _grab(stk, "mnCard") + _grab(app, "newsBoard") for w in (".at(", "replaceAll", "||=", "&&=", "??=")))
++
++
++def test_screen_and_docs():
++    assert check_screen()
++    for f in ("app.js", "stock.js"):
++        v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
++        assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
++    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=a5a5a7e8", "compare.js?v=f7e0bca5"):
++        assert s in HTML, s
++    assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
++    r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))
++    r54 = next(l for l in README.splitlines() if l.startswith("- 第 54 輪重大訊息補漏收："))
++    assert "（官方每次只提供一天的公告；依日期補抓見下一行）" in r53 and r53.endswith("；超過 7 天的漏收 `collect --catch-up` 無法補，要用 `history --only news`。")
++    for s in ("t05st02", "news_days", "7", "只新增、不覆蓋", "history --only news", "興櫃", "DR", "collect_runs", "⚠️", "check"):
++        assert s in r54, s
++    assert not re.search(r"第 (?!54 輪)\d+ 輪", r54) and "python3 tests/test_iter54.py" in README and "- 第 54 輪（" in ITER
++    sec = DBL[DBL.index("### material_news"):DBL.index("UQ_material_news")]
++    for s in ("第 54 輪起另以公開資訊觀測站 `t05st02` 依日期補抓", "符合條款；依日期補抓新增的列為 NULL", "事實發生日；依日期補抓新增的列為 NULL",
++              "依日期補抓新增的列：查詢的日期（= 發言日）", "依日期補抓只新增、不更新既有列"):
++        assert s in sec, s
++    assert "無法回補歷史" not in sec
++
++
++def _segs(src=NEWS, cat=CAT, hea=HEA, his=HIS, main=MAIN, stk=STK, app=APP):
++    segs = [src[src.index(MARK):], _grab_py(hea, "news_line"), _grab_py(hea, "news_covered"), _grab_py(his, "run_news_days"), USAGE]
++    segs += [l for f in (cat, hea, his, main, FET, stk, app) for l in f.splitlines() if "第 54 輪" in l]
++    segs += [_grab(stk, "mnCard"), _grab(app, "newsBoard")]
++    segs += [l for l in README.splitlines() if l.startswith(("- 第 54 輪重大訊息補漏收", "- 第 53 輪重大訊息"))]
++    segs += [DBL[DBL.index("### material_news"):DBL.index("UQ_material_news")], next(l for l in ITER.splitlines() if l.startswith("- 第 54 輪（"))]
++    return "\n".join(segs).replace("借券賣出", "")
++
++
++def check_words(src=NEWS):
++    seg = _segs(src)
++    return all(w not in seg for w in ADVICE)
++
++
++def test_words():
++    assert check_words()
++
++
++# ─── 反證：原始碼改壞，對應的檢查要失敗 ─────────────────────────
++def test_contrast():
++    rows = [
++        ("不排除興櫃", check_fixture, NEWS, '_MOPS_MARKET = {"sii": "TWSE", "otc": "TPEx"}', '_MOPS_MARKET = {"sii": "TWSE", "otc": "TPEx", "rotc": "TPEx"}'),
++        ("不排除 DR", check_fixture, NEWS, 'row[5].get("apiName") == "t59sb01_detail"', 'row[5].get("apiName") == "x"'),
++        ("不過濾前一日的列", check_fixture, NEWS, " or (sd is not None and sd != d)", ""),
++        ("主旨不 strip", check_fields, NEWS, '(str(x or "").strip() for x in row[2:5])', '(str(x or "") for x in row[2:5])'),
++        ("去重不正規化", check_fields, NEWS, 'unicodedata.normalize("NFKC", s).casefold()', "s"),
++        ("不檢查欄名順序", check_fields, NEWS, " != _MOPS_TITLES", " is None"),
++        ("MERGE 加 WHEN MATCHED", check_collect, NEWS, "                    WHEN NOT MATCHED THEN INSERT",
++         "                    WHEN MATCHED THEN UPDATE SET out_date = s.speak_date\n                    WHEN NOT MATCHED THEN INSERT"),
++        ("不是 isolated", check_collect, NEWS, "json=body, isolated=True)", "json=body)"),
++        ("交易日 0 筆也記錄", check_collect, NEWS, '"ok": not (trading and zero)}', '"ok": True}'),
++        ("昨天不排除", check_plan, CAT, "(x < today - timedelta(days=1) or not plan[\"news\"])", "(x < today or not plan[\"news\"])"),
++        ("起點不設", check_plan, CAT, "lo is not None and x >= lo and ", ""),
++        ("covered 只看一個市場", lambda h: check_plan(hea=h), HEA, 'all(d in seen.get(mk, ())', 'any(d in seen.get(mk, ())'),
++        ("失敗不停", lambda c: check_isolation(c) == [], CAT, "            break\n        nd[\"new\"]", "            continue\n        nd[\"new\"]"),
++        ("news_days 進 undated_errors", lambda c: check_isolation(c) == [], CAT, '"industry", "chains")]', '"industry", "chains", "news_days")]'),
++        ("changed 那行拿掉", lambda c: check_world(c) == [], CAT, '        changed = changed or bool((undated.get("news_days")', '        changed = changed and bool((undated.get("news_days")'),
++        ("0 筆的日子也寫進 days", lambda c: check_world(c) == [], CAT, '        if got[0]["ok"]:\n', '        if True:\n'),
++        ("load_state 取最舊", check_state, HEA, 'state["news_days"].setdefault(date', 'state["news_days"].__setitem__(date'),
++        ("news_seen 只記最新一筆", check_state, HEA, 'state["news_seen"].setdefault(mk, set()).add(', 'state["news_seen"].__setitem__(mk, set()) or state["news_seen"][mk].add('),
++        ("history 查到今天", check_history, HIS, "    if end >= today:", "    if end > today:"),
++        ("history --force 也略過", check_history, HIS, "if force or not news_covered", "if not news_covered"),
++        ("history 失敗不停", check_history, HIS, "            print(f\"❌ 在 {d} 停止：{e}\")\n            return False", "            print(f\"❌ 在 {d} 停止：{e}\")"),
++        ("choices 放在最後", check_cli, MAIN, '"amount", "news", "tpex_index",', '"amount", "tpex_index",'),
++        ("check 尾句仍寫無法回補", check_line, HEA, GAP_TAIL, "，漏收的日子無法回補"),
++        ("依日期補抓取最早的抓取日", check_line, HEA, "on = max(v[0] for v in days.values())", "on = min(v[0] for v in days.values())"),
++        ("畫面尾句仍寫無法補", check_screen, STK, TAIL[1:], "官方每次只提供一天的資料，沒收到的日子本站目前無法補"),
++        ("今日卡尾句仍寫無法補", lambda a: check_screen(app=a), APP, TAIL[1:], "官方每次只提供一天的資料，沒收到的日子本站目前無法補"),
++        ("用詞（清單中的任一詞）", check_words, NEWS, "  📰 依日期補抓重大訊息 {d}：", f"  📰 {sorted(ADVICE)[0]}依日期補抓重大訊息 {{d}}："),
++    ]
++    for name, check, src, old, new in rows:
++        bad = T53._mut(src, old, new)
++        try:
++            ok = check(bad)
++        except Exception:
++            ok = False
++        assert not ok, f"反證沒有被擋下：{name}"
++        print(f"  ✔ 反證擋下：{name}")
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            f()
++            print(f"✅ {n}")
+diff --git a/tests/fixtures/t05st02_mini.json b/tests/fixtures/t05st02_mini.json
+new file mode 100644
+--- /dev/null
++++ b/tests/fixtures/t05st02_mini.json
+@@ -0,0 +1 @@
++{"code":200,"message":"查詢成功","result":{"data":[["115/11/25","17:31:24","6994","富威電力","公告本公司召開重大訊息記者會新聞稿內容",{"parameters":{"enterDate":"1151125","serialNumber":4,"companyId":"6994","marketKind":"sii"},"apiName":"t05st02_detail"}],["115/11/26","10:28:11","9905","大華","公告本公司舉辦線上法說會",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"9905","marketKind":"sii"},"apiName":"t05st02_detail"}],["115/11/26","14:13:26","1416","廣豐","代重要子公司百商數位科技股份有限公司公告\r\n召開115年股東臨時會",{"parameters":{"enterDate":"1151126","serialNumber":3,"companyId":"1416","marketKind":"sii"},"apiName":"t05st02_detail"}],["115/11/26","14:13:55","1416","廣豐","代重要子公司星系數位股份有限公司公告\r\n召開115年股東臨時會",{"parameters":{"enterDate":"1151126","serialNumber":4,"companyId":"1416","marketKind":"sii"},"apiName":"t05st02_detail"}],["115/11/26","15:51:56","2330","台積電","本公司限制員工權利新股收回註銷完成實收資本額變更登記事宜",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"2330","marketKind":"sii"},"apiName":"t05st02_detail"}],["115/11/25","18:07:00","3491","昇達科","代重要子公司巨頻科技(股)公司公告董事會決議通過建廠及\r\n設備投資計畫",{"parameters":{"enterDate":"1151123","serialNumber":1,"companyId":"3491","marketKind":"otc"},"apiName":"t05st02_detail"}],["115/11/26","07:00:03","3489","長耀地產","公告本公司名稱由「森寶開發股份有限公司」更名為 \r\n「長耀地產投資股份有限公司」，公告期間：\r\n115年11月4日至116年2月3日",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"3489","marketKind":"otc"},"apiName":"t05st02_detail"}],["115/11/26","13:43:50","6643","M31","公告本公司發言人異動",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"6643","marketKind":"otc"},"apiName":"t05st02_detail"}],["115/11/26","15:12:59","5392","能率","更正本公司115年第3季合併財務報告附表一\r\n資金貸與他人部分資訊",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"5392","marketKind":"otc"},"apiName":"t05st02_detail"}],["115/11/26","15:13:44","5392","能率","本公司115年第3季關係人交易自結申報數與會計師核閱數\r\n差異說明",{"parameters":{"enterDate":"1151126","serialNumber":2,"companyId":"5392","marketKind":"otc"},"apiName":"t05st02_detail"}],["115/11/26","10:53:28","7847","豊漁","公告本公司內部稽核主管異動",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"7847","marketKind":"rotc"},"apiName":"t05st02_detail"}],["115/11/26","15:57:33","1764","長春石化","本公司不動產投資發展部分割基準日調整事宜",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"1764","marketKind":"pub"},"apiName":"t05st02_detail"}],["115/11/26","16:32:37","912000","晨訊科-DR","翌日披露報表：股份發行人-已發行股份或庫存股份變動、股份購回及/或在場內出售庫存股份",{"parameters":{"enterDate":"1151126","serialNumber":1,"companyId":"912000","marketKind":"sii"},"apiName":"t59sb01_detail"}]],"titles":[{"main":"發言日期","sub":[]},{"main":"發言時間","sub":[]},{"main":"公司代號","sub":[]},{"main":"公司名稱","sub":[]},{"main":"主旨","sub":[]},{"main":"詳細資料","sub":[]}]},"datetime":"115/11/30 23:26:07"}
+\ No newline at end of file
+diff --git a/tests/fixtures/t05st02_empty.json b/tests/fixtures/t05st02_empty.json
+new file mode 100644
+--- /dev/null
++++ b/tests/fixtures/t05st02_empty.json
+@@ -0,0 +1 @@
++{"code":200,"message":"查詢成功","result":{"data":[],"titles":[{"main":"發言日期","sub":[]},{"main":"發言時間","sub":[]},{"main":"公司代號","sub":[]},{"main":"公司名稱","sub":[]},{"main":"主旨","sub":[]},{"main":"詳細資料","sub":[]}]},"datetime":"115/11/30 23:26:07"}
+\ No newline at end of file
