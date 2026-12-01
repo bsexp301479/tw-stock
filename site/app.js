@@ -219,7 +219,7 @@ function renderToday(t) {
   const body = {
     ov: `${tab === 'ov' ? watchToday(L, rows) : ''}${sumStrip(L)}<section class="sec grid g-stats g-mk">
       <div class="mk-pair"><div class="mk-cards">${mk('TWSE', '上市')}${mk('TPEx', '上櫃')}</div>
-      ${L.breadth?.TWSE?.o || L.breadth?.TPEx?.o ? '<div class="muted small">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}</div>
+      ${L.breadth?.TWSE?.o || L.breadth?.TPEx?.o ? '<div class="muted small">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}${dtLine(L)}</div>
       ${breadthCard(L)}
     </section>
 
@@ -998,6 +998,19 @@ function gzFoot() {
   $('#gZ').innerHTML = z ? `${App.gzAll ? '含 ' : z < n ? '另有 ' : ''}${z} 檔法人 1 日、5 日都是 0億　<button type="button" class="chip" data-gz>${App.gzAll ? '收合' : '顯示'}</button>` : '';
 }
 
+// 第 55 輪 F55-7：今日頁的當沖占市場成交量（官方比重，含 ETF）
+function dtLine(L) {
+  if (!L.dt) return '';
+  const one = (m, t) => `${t} ${L.dt[m] ? fmt(L.dt[m].vp, 2) + '%' + (L.dt[m].fin === 0 ? '（參考值）' : '') : '--'}`;
+  const ds = [...new Set(['TWSE', 'TPEx'].filter(m => L.dt[m]).map(m => md(L.dt[m].d)))].join('、');
+  return `<div class="muted small">當沖占市場成交量：${one('TWSE', '上市')}、${one('TPEx', '上櫃')}（${ds}，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>`;
+}
+// 第 55 輪 F55-6：當沖比率排行的頁尾
+function DT_RANK_NOTE(S) {
+  const one = m => S.dtd?.[m] ? md(S.dtd[m][0]) + (S.dtd[m][1] === 0 ? '（參考值）' : '') : '--';
+  return `當沖比率 = 當沖成交股數 ÷ 當日成交股數；只列當天成交量 1,000 張以上的股票，不含 ETF；不在當沖名單（例如處置期間）的股票不列入。當沖資料日：上市 ${one('TWSE')}、上櫃 ${one('TPEx')}，官方 T+2 日更新為最終數字。比例只描述成交結構，不代表之後的走勢。`;
+}
+
 // ─── 排行 / 自選 ────────────────────────────────────────
 // [代號, 名稱, 欄位, 排序方向, 來源]；欄位 '*' 會換成 1 或 5（依「1日 / 5日」切換）
 // 來源（第 8 輪）：省略 = latest.json；'x' = 需要 screen.json；'v' = 估值（需要 screen.json 的 cap）；'m' = 融資融券
@@ -1010,6 +1023,7 @@ const RANKS = [
   ['p+', '漲幅', 'p', -1], ['p-', '跌幅', 'p', 1], ['tv', '成交額', 'tv', -1],
   ['vr', '量比', 'vr', -1, 'x'], ['nh', '創新高（N 日）', 'nh', -1, 'x'], ['rs20', '20 日相對強勢', 'rs20', -1, 'x'],
   ['to', '週轉率', 'to', -1, 'x'],                                                  // 第 12 輪 B11
+  ['dtr', '當沖比率', 'dtr', -1, 'x'],                                              // 第 55 輪 F55-6
   ['ry', '營收年增', 'ry', -1, 'x'], ['dy', '殖利率', 'dy', -1, 'v'], ['dv', '近期除息', 'dva', 1, 'x'], ['pe', '本益比最低', 'pe', 1, 'v'],   // 第 35 輪 F35-4
   ['m+', '融資增加', 'm*', -1, 'm'], ['m-', '融資減少', 'm*', 1, 'm'], ['mr', '融資增加率', 'mr*', -1, 'm'],
   ['s+', '融券增加', 's*', -1, 'm'], ['s-', '融券減少', 's*', 1, 'm'], ['sr', '券資比', 'sr', -1, 'm'], ['mu', '融資使用率', 'mu', -1, 'm'],
@@ -1017,9 +1031,10 @@ const RANKS = [
 ];
 const RANK_GROUPS = [['法人', ['n+', 'n-', 'f+', 'f-', 't+', 't-', 'd+', 'd-', 'fs', 'ts', 's']], ['價量', ['p+', 'p-', 'tv', 'vr', 'nh', 'rs20', 'to']],
   ['基本面', ['ry', 'dy', 'dv', 'pe']], ['融資融券', ['m+', 'm-', 'mr', 's+', 's-', 'sr', 'mu']], ['借券', ['l+', 'lp']]];
+RANK_GROUPS[1][1].push('dtr');                                                       // 第 55 輪 F55-6：價量群組最後（上一行的字不變）
 // screen.json 排行的額外篩選與表格欄位
-const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE };
-const RANK_COLS = { vr: ['vr'], nh: ['nh'], rs20: ['rs20'], ry: ['ry'], dy: ['dy', 'pe', 'pb', 'dv'], dv: ['dv', 'dy'], pe: ['pe', 'pb', 'dy'], to: ['to', 'mc'] };
+const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE, dtr: x => isNum(x.dtl) && x.dtl >= 1000 };
+const RANK_COLS = { vr: ['vr'], nh: ['nh'], rs20: ['rs20'], ry: ['ry'], dy: ['dy', 'pe', 'pb', 'dv'], dv: ['dv', 'dy'], pe: ['pe', 'pb', 'dy'], to: ['to', 'mc'], dtr: ['dtr', 'dtr20', 'dtl'] };
 // 第 23 輪 F23-4d：匯出的連續天數最多看 30 日（streak(…[-30:])），30 寫「買30+」「賣30+」
 const streakTxt = v => v ? (v > 0 ? '買' : '賣') + Math.abs(v) + (Math.abs(v) >= 30 ? '+' : '') : '--';
 const modeSeg = v => segHTML('modeSeg', [['rank', '排行'], ['screen', '選股'], ['hl', '新訊號']], v);
@@ -1086,6 +1101,7 @@ async function renderRank(arg) {
   if (!foot) foot = '金額 = 買賣超張數 × 當日收盤，不含 ETF。成交額門檻以資料日成交額篩選，套用到所有排行。「1日／5日」只切換法人、外資、投信、自營買賣超排行與表格法人欄位的天數；漲幅、跌幅、成交額與連買排行不受影響。連買為連續買超天數，天數相同時以近 5 日金額排序。' +
     (by === 'dv' ? '近期除息 = 近 90 天內除息或除權息，依除息日由近到遠。' + DV_NOTE : '') +
     (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +
+    (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
     (S ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內股本變動的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
   $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('rank')}<span class="sp"></span>
@@ -1261,6 +1277,7 @@ const SCR_COLS = {
   nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + v + ' 天後' + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
   mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'], to: ['週轉率', x => x.to, v => fmt(v, 2) + '%'],   // 第 12 輪 B11
   lb: ['借券餘額', x => x.lb, v => fmt(v)], l5: ['借券5日', x => x.l5, v => sgn(v, 0)], lp: ['借券占股本', x => x.lp, v => fmt(v, 2) + '%'],
+  dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],   // 第 55 輪
 };
 const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整">股本變動</i>';
 // 第 13 輪 F13-1：把第 i 欄（排序欄）移到第 2 欄（名稱之後），手機不用橫向捲動就看得到；整欄移動，th 的 data-k 跟著走
@@ -1282,7 +1299,7 @@ function screenTable(list, cols, o = {}) {
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${fmt(x.tv, 1)}億</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
-        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
     '</tbody></table></div>';
 }
 
@@ -1311,6 +1328,7 @@ const SCREEN_CONDS = [
   { id: 'nl', g: '價量', label: '創 {v} 日新低', opts: [20, 60, 120, 240], def: 20, f: scrGe('nl'), cols: ['nl'] },
   { id: 'hd', g: '價量', label: '距 52 週高 ≤ {v}%', opts: 'num', def: 10, f: (x, v) => { const h = SCR_COLS.hd[1](x); return isNum(h) && h <= v; }, cols: ['hd'] },
   { id: 'vr', g: '價量', label: '量比 ≥ {v} 倍', opts: [1.5, 2, 3], def: 1.5, f: scrGe('vr'), cols: ['vr'] },
+  { id: 'dtr', g: '價量', label: '當沖比率 ≥ {v}%', opts: [20, 40, 60], def: 40, f: scrGe('dtr'), cols: ['dtr', 'dtr20'], title: '最新當沖資料日的當沖成交股數 ÷ 當日成交股數；不在當沖名單 → 不符合；比例只描述成交結構' },
   { id: 'rs20', g: '價量', label: '20 日相對大盤 > {v} 百分點', opts: 'num', def: 0, f: (x, v) => isNum(x.rs20) && x.rs20 > v, cols: ['rs20'] },
   { id: 'rs60', g: '價量', label: '60 日相對大盤 > {v} 百分點', opts: 'num', def: 0, f: (x, v) => isNum(x.rs60) && x.rs60 > v, cols: ['rs60'] },
   // 第 18 輪 F18-2：KD(9,3,3)、RSI(14)（還原價）；急漲急跌時會大量出現，結果上方列全市場比例

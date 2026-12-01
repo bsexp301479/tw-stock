@@ -227,7 +227,7 @@ def test_closed_and_notes():
     assert "、水泥窯製類指數（x）、塑膠化工類指數（x）…等 5 個\n" in out
     # 資料集鍵、SPECS、回補秒數不變（R87）；DDL
     keys = repr((daily.DAY_KEYS, daily.DATASET_KEYS, [s.key for s in health.SPECS], history.SECONDS_PER_KEY, history.SHARED))
-    assert hashlib.sha1(keys.encode()).hexdigest()[:12] == "a4d473ff047f"
+    assert hashlib.sha1(keys.encode()).hexdigest()[:12] == "c54f0e018817"
     ddl = next(x for x in db.DDL if "twse_index" in x)
     for s in ("IF OBJECT_ID('twse_index') IS NULL", "kind        CHAR(1)       NOT NULL", "seq         SMALLINT      NOT NULL",
               "index_name  NVARCHAR(40)  NOT NULL", "close_price DECIMAL(12,2) NOT NULL", "change      DECIMAL(12,2) NULL",
@@ -498,7 +498,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=0a050889", "help.js?v=a5a5a7e8"):
+    for s in ("tools.js?v=0a050889", "help.js?v=5c260c9a"):
         assert s in HTML, s
     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

@@ -55,6 +55,7 @@ SPECS = (
     Spec("margin.TWSE", "上市融資融券", 800, False), Spec("margin.TPEx", "上櫃融資融券", 550, False),
     Spec("sbl.TWSE", "上市借券", 800, False), Spec("sbl.TPEx", "上櫃借券", 550, False),     # 第 11 輪 B14：股票檔數
     Spec("qfii.TWSE", "上市外資持股", 800, False), Spec("qfii.TPEx", "上櫃外資持股", 650, False),   # 第 29 輪 F29-4：股票檔數
+    Spec("dt.TWSE", "上市當沖", 800, False), Spec("dt.TPEx", "上櫃當沖", 550, False),     # 第 55 輪：股票檔數
     Spec("breadth.TWSE", "上市漲跌家數", 1, False, BREADTH_FROM), Spec("breadth.TPEx", "上櫃漲跌家數", 1, False, BREADTH_FROM),
 ) + tuple(Spec(f"holdings.{c}", f"{c}持股", 1, False, f.since, f.delay) for c, f in HOLDINGS.items())
 SPEC = {s.key: s for s in SPECS}
@@ -67,6 +68,7 @@ _MARKET_SQL = {
     "margin": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM margin_trades x",
     "sbl": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM sbl_trades x",
     "qfii": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM foreign_holdings x",
+    "dt": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM day_trades x",       # 第 55 輪
 }
 
 
@@ -435,7 +437,7 @@ def financials_status(today: date, counts: dict, fin_on, closed) -> tuple:
     return ABNORMAL, f"{head}，最後一次收集季報 {fin_on or '尚無紀錄'}"
 
 
-def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None) -> tuple:
+def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None, dt=None) -> tuple:
     """回傳 (輸出文字, 回傳碼)。純函式：不連資料庫、不發請求；schedule 由呼叫端傳入（schedule_status()）；revenue = 各月營收家數（None 不印營收一行）；
     financials = 各季季報家數 {(年, 季): (總家數, 金融業家數)}（None 不印季報一行）；share = share_state 的結果（None 不印集保股權分散一行）。"""
     items, med = evaluate(days, snap, now), medians(snap)
@@ -478,6 +480,8 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
         out.append(share_line(share, now.date(), closed))                      # 第 43 輪 F43-1：只顯示，不算異常
     if news is not None:
         out.append(news_line(news, state.get("news"), now.date(), closed, days=state.get("news_days")))     # 第 53 輪 F53-3：只顯示，不算異常
+    if dt is not None:
+        out.append(dt_line(dt, days, now.date(), closed))                       # 第 55 輪 F55-3：只顯示，不算異常
     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
     if rev:
         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
@@ -600,6 +604,39 @@ def news_line(news, records, today: date, closed, *, days=None) -> str:
     return line
 
 
+def t2_day(d: date, closed) -> date:
+    """第 55 輪：d 之後第 2 個交易日（當沖的官方最終版日）。"""
+    return trading_days(d + timedelta(days=1), d + timedelta(days=30), closed)[1]
+
+
+def dt_state(cur, since) -> tuple:
+    """第 55 輪：(表是否存在, {市場: {日期: (fin, fetched_on, n_rows)}})，只取 since 之後；catch-up 的 dt_fix 與 check 共用。"""
+    row = cur.execute("SELECT OBJECT_ID('day_trade_market')").fetchone()
+    if not (row and row[0] is not None):
+        return False, {}
+    out = {}
+    for d, mk, fin, on, n in cur.execute("SELECT trade_date, market, fin, fetched_on, n_rows FROM day_trade_market WHERE trade_date >= ?",
+                                         since).fetchall():
+        out.setdefault(mk, {})[d] = (int(fin), on, n)
+    return True, out
+
+
+def dt_line(dt, days, today: date, closed) -> str:
+    """第 55 輪 F55-3：check 的當沖一行（只顯示，不算異常）。參考值 = 評估範圍內 fin = 0 的日子；T+2 已早於今天仍是 0 的另加 ⚠️。"""
+    ok, mks = dt
+    if not ok:
+        return "當沖：尚未建立資料表，請執行一次 python -m twstock setup-db"
+    if not any(mks.values()):
+        return "當沖：尚無資料"
+    label = {"TWSE": "上市", "TPEx": "上櫃"}
+    one = lambda mk: f"{label[mk]} {max(mks[mk])}（{mks[mk][max(mks[mk])][2]:,} 筆）" if mks.get(mk) else f"{label[mk]} 尚無資料"
+    ref = sorted({d for v in mks.values() for d, x in v.items() if d in days and not x[0]})
+    late = [d for d in ref if t2_day(d, closed) < today]
+    md = lambda ds: "、".join(f"{d:%m/%d}" for d in ds)
+    return (f"當沖最新：{one('TWSE')}、{one('TPEx')}；" + (f"參考值（未到 T+2）：{md(ref)}" if ref else "全部已是最終版")
+            + (f"；⚠️ 已過 T+2 仍是參考值：{md(late)}" if late else ""))
+
+
 def revenue_counts(cur) -> dict:
     """{(年, 月): 家數}；SQL 與 collectors.catchup._revenue_counts 相同。"""
     return {(y, m): n for y, m, n in cur.execute(
@@ -627,11 +664,12 @@ def run_check(n: int, now: datetime) -> int:
         financials = financial_counts(cur)
         share = share_state(cur)                                    # 第 43 輪 F43-1
         news = news_state(cur, now.date() - timedelta(days=45))     # 第 53 輪 F53-3
+        dt = dt_state(cur, start)                                   # 第 55 輪 F55-3
         adhoc = [r[0] for r in cur.execute("SELECT holiday_date FROM market_holidays WHERE source = 'adhoc' AND holiday_date BETWEEN ? AND ? "
                                            "ORDER BY holiday_date", start, days[-1]).fetchall()]
     finally:
         conn.close()
-    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news)
+    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt)
     print(text)
     return rc
 

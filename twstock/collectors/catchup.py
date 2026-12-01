@@ -20,7 +20,7 @@ from ..tradingcal import (add_adhoc, is_adhoc_closure, is_trading_day, last_full
                           update_calendar, warn_uncovered, week_of)
 from .alerts import collect_alerts
 from .chains import chains_age_days, update_chains
-from .daily import DAY_KEYS, PARSE_ERRORS, collect_for_date, collect_tpex_index
+from .daily import DAY_KEYS, PARSE_ERRORS, collect_daytrade, collect_for_date, collect_tpex_index
 from .events import LOOKBACK_DAYS, collect_events
 from .financials import collect_financials
 from .futures import collect_futures, collect_futures_institutional
@@ -39,7 +39,7 @@ def month_key(d: date) -> tuple:
     return d.year, d.month
 
 
-def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None) -> dict:
+def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None, dt=None) -> dict:
     """
     純函式：輸入現在時間、資料現況、執行紀錄、日曆；輸出待抓清單（不連網、不連資料庫）。
     days：評估範圍；by_date：[(日期, 鍵)]；tpex_months；futures、futures_oi：(起, 迄)；alerts：bool；
@@ -50,6 +50,8 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     news：待抓重大訊息的市場清單（第 53 輪 F53-3：news = 表是否存在；該市場沒有紀錄或最近一次成功的出表日期早於今天才排，休市日也排）。
     news_days：[(發言日, 是否交易日)]（第 54 輪 F54-2：依日期補抓。max(今天 − 7, OpenAPI 最早收過的發言日) ～ 昨天還沒收過的日曆日，舊到新；
     昨天只在這次不抓 OpenAPI 時排；表不存在或還沒有 OpenAPI 紀錄 → []）。
+    dt_fix：[(日期, 市場)]（第 55 輪 F55-2：當沖重抓。dt = dt_state 的第 2 項，None 不排；評估範圍內 fin = 0，而且
+    fetched_on 早於今天，或今天就是 T+2 而且已有今天的列；舊到新、同一天上市先）。
     """
     days = due_days(now, n, closed)
     plan = {"days": days, "by_date": [], "tpex_months": [], "futures": None, "futures_oi": None,
@@ -61,6 +63,8 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     lo = min((x for v in seen.values() for x in v), default=None)
     plan["news_days"] = [(x, is_trading_day(x, closed)) for x in (today - timedelta(days=k) for k in range(7, 0, -1))
                          if news and lo is not None and x >= lo and (x < today - timedelta(days=1) or not plan["news"]) and not news_covered(x, seen, done)]
+    plan["dt_fix"] = [(d, mk) for d in days for mk in ("TWSE", "TPEx") if dt and d in dt.get(mk, {}) and not dt[mk][d][0]
+                      and (dt[mk][d][1] < today or (health.t2_day(d, closed) == today and today in dt[mk]))]     # 第 55 輪 F55-2：也放在 if not days 之前
     if not days:
         return plan
     med = medians(snap)
@@ -115,7 +119,7 @@ def plan_for_date(d: date, now: datetime, closed_by_calendar: bool, fin_counts=N
 def plan_is_empty(plan: dict) -> bool:
     return not (plan["by_date"] or plan["tpex_months"] or plan["futures"] or plan["futures_oi"]
                 or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news")
-                or plan.get("news_days"))
+                or plan.get("news_days") or plan.get("dt_fix"))
 
 
 def _guard(key, errors, fn, *args):
@@ -139,6 +143,13 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
             written.setdefault(k, {})[str(d)] = v
         errors.update({(k, d): x for k, x in e.items()})
         wrote_prices = wrote_prices or any(k.startswith("prices.") and v for k, v in w.items())
+    # 第 55 輪 F55-2：當沖重抓（覆蓋、標記最終版）；某市場第一次失敗後，該市場其餘日子這次不再重抓；不列入 undated_errors
+    failed, got, cache = set(), [], {}
+    for d, mk in plan.get("dt_fix") or ():
+        if mk not in failed and not _guard(f"dt_fix.{mk}", errors, lambda: got.append(collect_daytrade(d, mk, cache, now.date(), True))):
+            failed.add(mk)
+    if sum(n > 0 for n in got):
+        undated["dt_fix"] = {"on": str(now.date()), "n": sum(n > 0 for n in got)}      # n = 有寫入的次數（官方 0 列不算）
     if plan["futures"]:
         _guard("futures", errors, collect_futures, *plan["futures"])
     if plan["futures_oi"]:
@@ -281,6 +292,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         base = due_days(now, max(days, health.MEDIAN_DAYS), closed)[0]
         end = date_ or now.date()
         start = min(base, (date_ or base) - timedelta(days=45))
+        dt = health.dt_state(cur, start)          # 第 55 輪 F55-2：表不存在時不排當沖重抓
         before = load_snapshot(cur, start, end)
         undated_before = _undated_counts(cur)
         adhoc_dates = {r[0] for r in cur.execute("SELECT holiday_date FROM market_holidays WHERE source = 'adhoc'").fetchall()}
@@ -294,7 +306,8 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
                 print(f"ℹ️  {date_} 休市，不發行情請求")
             plan = plan_for_date(date_, now, is_closed, financial_counts(cur), closed)
         else:
-            plan = make_plan(now, days, before, state, closed, _revenue_counts(cur), financial_counts(cur), share=share, news=news)
+            plan = make_plan(now, days, before, state, closed, _revenue_counts(cur), financial_counts(cur), share=share, news=news,
+                             dt=dt[1] if dt[0] else None)
     finally:
         conn.close()
 
@@ -333,6 +346,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         changed = changed or any((undated.get("tdcc") or {}).get(k) for k in ("s", "e"))    # 第 43 輪 D115 = A：寫入新的一週算有新資料
         changed = changed or any(v.get("new") for v in (undated.get("news") or {}).values())    # 第 53 輪：有新增的重大訊息才算有新資料
         changed = changed or bool((undated.get("news_days") or {}).get("new"))      # 第 54 輪：依日期補抓有新增才算有新資料
+        changed = changed or bool((undated.get("dt_fix") or {}).get("n"))      # 第 55 輪：重抓當沖（覆蓋、最終版）也算有新資料
         items = evaluate(day_list, after, now, errors)
         result = health.outcome(items)
         undated_errors = [k for k in errors if k in ("alerts", "events", "revenue", "financials", "industry", "chains")]

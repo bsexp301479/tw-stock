@@ -2,7 +2,7 @@
 
 - 資料庫：`TwStock`（Docker 容器 `MySqlServer`，Azure SQL Edge）
 - 依據：實際資料庫的 `sys.tables`／`sys.columns`／`sys.indexes`／`sys.foreign_keys`（唯讀查詢），欄位說明取自 `twstock/db.py` 的 DDL 註解
-- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字
+- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數於 2026-12-01 setup-db、回補後依 sys.indexes 與當天筆數補上
 - 建表／遷移：`python3 -u -m twstock setup-db`（可重複執行）
 
 ## 共通慣例
@@ -10,7 +10,7 @@
 - 每張表都有自動編號主鍵（`id`／`*_id`，IDENTITY），實際的「業務鍵」是 `UQ_*` 唯一條件約束。
 - 股票與 ETF 分開存放：股票表用 `stock_id → stocks`，ETF 表用 `etf_id → etfs`；個股統計不會讀到 ETF。
 - `created_at`／`updated_at` 預設 `GETDATE()`，容器時區是 UTC；需要台灣時間的欄位（`collect_runs`、`market_holidays.fetched_at`）由 Python 傳入。
-- 單位：成交量、法人買賣超、借券為「股」；融資融券為「張」；營收與季報為「千元」；金額另有標示。
+- 單位：成交量、法人買賣超、借券、當沖為「股」；融資融券為「張」；營收與季報為「千元」；金額另有標示。
 - `market`／`market_type`：`TWSE` 上市、`TPEx` 上櫃。
 
 ## 資料表總覽
@@ -35,6 +35,9 @@
 | 籌碼 | [`margin_market`](#margin_market) | 融資融券市場合計 | 4 | 514 |
 | 籌碼 | [`sbl_trades`](#sbl_trades) | 借券賣出（股票，股） | 11 | 474,753 |
 | 籌碼 | [`etf_sbl`](#etf_sbl) | 借券賣出（ETF，股） | 11 | 85,165 |
+| 籌碼 | [`day_trades`](#day_trades) | 當沖（股票，股、元） | 55 | 442,988 |
+| 籌碼 | [`etf_day_trades`](#etf_day_trades) | 當沖（ETF，股、元） | 55 | 87,426 |
+| 籌碼 | [`day_trade_market`](#day_trade_market) | 當沖市場合計（官方） | 55 | 528 |
 | 籌碼 | [`foreign_holdings`](#foreign_holdings) | 外資及陸資持股（股票） | 29 | 504,077 |
 | 籌碼 | [`share_distribution`](#share_distribution) | 集保股權分散（股票與 ETF，每週） | 43 | 0 |
 | 基本面 | [`monthly_revenue`](#monthly_revenue) | 月營收 | 第 4 輪前 | 89,641 |
@@ -57,6 +60,7 @@
 ```text
 stocks.stock_id
   └─ daily_prices
+  └─ day_trades
   └─ foreign_holdings
   └─ institutional_trades
   └─ margin_trades
@@ -69,6 +73,7 @@ stocks.stock_id
   └─ stock_fundamentals
 etfs.etf_id
   └─ etf_daily
+  └─ etf_day_trades
   └─ etf_events
   └─ etf_holding_gaps
   └─ etf_holding_summary
@@ -497,6 +502,76 @@ ETF 日成交。約 86,623 筆。
 
 - PK `PK__etf_sbl__3213E83F6D1ACDAA`：(id)
 - UNIQUE `UQ_etf_sbl`：(etf_id,trade_date)
+
+### day_trades
+
+當沖（股票，股、元；上市 `TWTB4U`、上櫃 `intraday/stat` 的明細）。約 442,988 筆（264 個交易日，2025-10-30～2026-12-01）。不在當沖名單（例如處置期間）的股票當天沒有列；名單內 0 股存 0。同一天、同一市場重抓時覆蓋整天：更新既有列，刪除新版沒有的代號（官方回 0 列時不刪）。刪除範圍依 `stocks` **目前**的市場別：轉市場（尤其上市轉上櫃）之前的日子不要用 `history --only dt --force` 重抓當沖，否則那天的列可能被刪掉（第 55 輪 QA55-04）。
+
+| # | 欄位 | 型別 | NULL | 預設 | 說明 |
+|---:|---|---|:---:|---|---|
+| 1 | `id` | BIGINT |  |  | 自動編號主鍵 |
+| 2 | `stock_id` | INT |  |  | 股票 ID（→ stocks.stock_id） |
+| 3 | `trade_date` | DATE |  |  | 交易日 |
+| 4 | `dt_volume` | BIGINT |  |  | 當沖成交股數（股） |
+| 5 | `buy_value` | BIGINT |  |  | 當沖買方成交金額（元） |
+| 6 | `sell_value` | BIGINT |  |  | 當沖賣方成交金額（元） |
+| 7 | `no_sell_first` | BIT |  | 0 | 暫停先賣後買（官方註記；上市 `Y`、上櫃 `＊` 存 1） |
+| 8 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
+| 9 | `updated_at` | DATETIME |  | GETDATE() | 最後覆寫時間（容器 GETDATE()，UTC） |
+
+**索引／條件約束**
+
+- PK `PK__day_trad__3213E83F872A3250`：(id)
+- UNIQUE `UQ_day_trades`：(stock_id,trade_date)
+- INDEX `IX_day_trades_date`：(trade_date)
+
+### etf_day_trades
+
+當沖（ETF，股、元；同一份官方回應，欄位同 `day_trades`）。約 87,426 筆（264 個交易日，2025-10-30～2026-12-01）。
+
+| # | 欄位 | 型別 | NULL | 預設 | 說明 |
+|---:|---|---|:---:|---|---|
+| 1 | `id` | BIGINT |  |  | 自動編號主鍵 |
+| 2 | `etf_id` | INT |  |  | ETF ID（→ etfs.etf_id） |
+| 3 | `trade_date` | DATE |  |  | 交易日 |
+| 4 | `dt_volume` | BIGINT |  |  | 當沖成交股數（股） |
+| 5 | `buy_value` | BIGINT |  |  | 當沖買方成交金額（元） |
+| 6 | `sell_value` | BIGINT |  |  | 當沖賣方成交金額（元） |
+| 7 | `no_sell_first` | BIT |  | 0 | 暫停先賣後買（官方註記；上市 `Y`、上櫃 `＊` 存 1） |
+| 8 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
+| 9 | `updated_at` | DATETIME |  | GETDATE() | 最後覆寫時間（容器 GETDATE()，UTC） |
+
+**索引／條件約束**
+
+- PK `PK__etf_day___3213E83F3DB06BE2`：(id)
+- UNIQUE `UQ_etf_day_trades`：(etf_id,trade_date)
+
+### day_trade_market
+
+當沖市場合計（官方合計表，含 ETF 與其他證券）。約 528 筆（264 個交易日 × 2 市場，2025-10-30～2026-12-01），一天一市場一列。官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字：寫入時抓取日晚於 T+2，或等於 T+2 而且已有同市場 T+2 那天的列，`fin` = 1。每晚 catch-up 的 `dt_fix` 重抓評估範圍內 `fin` = 0 的日子（`fetched_on` 早於今天，或今天就是 T+2 而且已有今天的列），覆蓋並更新 `fin`。
+
+| # | 欄位 | 型別 | NULL | 預設 | 說明 |
+|---:|---|---|:---:|---|---|
+| 1 | `id` | INT |  |  | 自動編號主鍵 |
+| 2 | `trade_date` | DATE |  |  | 交易日 |
+| 3 | `market` | NVARCHAR(10) |  |  | `TWSE`／`TPEx`（CHECK） |
+| 4 | `dt_volume` | BIGINT |  |  | 官方合計當沖股數（含 ETF 與其他證券） |
+| 5 | `vol_pct` | DECIMAL(5,2) |  |  | 占市場成交股數比重 %（分母含一般、盤後定價、零股、鉅額） |
+| 6 | `buy_value` | BIGINT |  |  | 買方成交金額（元） |
+| 7 | `buy_pct` | DECIMAL(5,2) |  |  | 買方金額占市場比重 % |
+| 8 | `sell_value` | BIGINT |  |  | 賣方成交金額（元） |
+| 9 | `sell_pct` | DECIMAL(5,2) |  |  | 賣方金額占市場比重 % |
+| 10 | `n_rows` | INT |  |  | 官方明細列數（含 ETF、其他證券、0 股列） |
+| 11 | `fetched_on` | DATE |  |  | 最後一次抓取的台灣日期（Python 傳入） |
+| 12 | `fin` | BIT |  | 0 | 1 = 已是官方 T+2 最終數字 |
+| 13 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
+| 14 | `updated_at` | DATETIME |  | GETDATE() | 最後覆寫時間（容器 GETDATE()，UTC） |
+
+**索引／條件約束**
+
+- PK `PK__day_trad__3213E83FBBB70B16`：(id)
+- UNIQUE `UQ_day_trade_market`：(trade_date,market)
+- CHECK：market IN ('TWSE','TPEx')
 
 ### foreign_holdings
 

@@ -57,6 +57,7 @@ SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "n
                "rm", "ry", "rc", "rh", "r3", "cap", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
+               "dtr", "dtr20", "dtl",                                                                 # 第 55 輪
                "roe", "dr")                                                                           # 第 52 輪 F52-4：ROE、負債比
 VAL_DAYS = 242                  # F9-4：估值一年位置的窗口 = 最近 242 個有官方本益比資料的交易日
 VAL_MIN = 120                   # 個股窗口內有效天數少於此值不算位置（新上市）
@@ -1711,6 +1712,57 @@ def news_note(news, base: dict, mn) -> str:
             f"近 30 天漏收 {gap('TWSE', '上市')}、{gap('TPEx', '上櫃')}")
 
 
+def _load_dt(cur, since):
+    """第 55 輪 F55-4：表不存在 → None；否則 ({市場: (最新當沖日, fin, 官方比重)}, {代號: {日期: (當沖股數, 買方, 賣方, 註記)}})，股票與 ETF 同一個 dict。"""
+    if cur.execute("SELECT OBJECT_ID('day_trade_market')").fetchone()[0] is None:
+        return None
+    top = {m: (d, int(fin), float(vp)) for m, d, fin, vp in cur.execute("""
+        SELECT market, trade_date, fin, vol_pct FROM day_trade_market x
+        WHERE trade_date = (SELECT MAX(y.trade_date) FROM day_trade_market y WHERE y.market = x.market)""")}
+    rows = defaultdict(dict)
+    for code, d, *r in cur.execute("""
+        SELECT s.stock_code, x.trade_date, x.dt_volume, x.buy_value, x.sell_value, x.no_sell_first
+        FROM day_trades x JOIN stocks s ON s.stock_id = x.stock_id WHERE x.trade_date >= ?
+        UNION ALL
+        SELECT e.etf_code, x.trade_date, x.dt_volume, x.buy_value, x.sell_value, x.no_sell_first
+        FROM etf_day_trades x JOIN etfs e ON e.etf_id = x.etf_id WHERE x.trade_date >= ?""", since, since):
+        rows[code][d] = tuple(r)
+    return top, rows
+
+
+def dt_stock(d_, v, rows: dict, top):
+    """
+    第 55 輪 F55-4：個股／ETF 的 dt。d_、v：行情日期與成交股數；rows：該檔 {日期: (當沖股數, 買方, 賣方, 註記)}；top：(該市場最新當沖日, fin)。
+    比例 = 當沖股數 ÷ 成交股數 × 100（2 位；沒有當沖列、成交 0 或 None → None）；r5、r20 = 有比例的日子合計相除（D271）。dd 為空 → None。
+    """
+    d, fin = top[:2]
+    ix = [i for i, x in enumerate(d_) if x <= d][-20:]
+    if not ix:
+        return None
+    r = lambda i: round(rows[d_[i]][0] / v[i] * 100, 2) if d_[i] in rows and v[i] else None
+
+    def span(js):
+        ok = [i for i in js if r(i) is not None]
+        return (round(sum(rows[d_[i]][0] for i in ok) / sum(v[i] for i in ok) * 100, 2) if ok else None), len(ok)
+    (r5, n5), (r20, n20), j = span(ix[-5:]), span(ix), ix[-1] if d_[ix[-1]] == d else None
+    out = {"d": str(d), "fin": fin, "dd": [str(d_[i]) for i in ix], "rr": [r(i) for i in ix], "r": None if j is None else r(j),
+           "t": lots(v[j]) if j is not None and v[j] else None, "r5": r5, "n5": n5, "r20": r20, "n20": n20}
+    if d in rows:
+        x = rows[d]
+        out.update({"v": lots(x[0]), "b": round(x[1] / YI, 2), "s": round(x[2] / YI, 2), **({"ns": 1} if x[3] else {})})
+    return out
+
+
+def dt_note(top, seen) -> str:
+    """第 55 輪 F55-4：匯出 📌 一行。seen = [(市場, 代號, 比例)]：最新當沖日有比例的股票與 ETF。"""
+    if top is None:
+        return "  📌 當沖：尚未建立 day_trades（請執行 setup-db），當沖資料不輸出"
+    one = lambda m, label: (f"{label} {top[m][0]}（{sum(x[0] == m for x in seen):,} 檔，{'最終版' if top[m][1] else '參考值'}）"
+                            if m in top else f"{label} --")
+    over = [c for _, c, r in seen if r > 100]
+    return f"  📌 當沖 {one('TWSE', '上市')}、{one('TPEx', '上櫃')}" + (f"；⚠️ 比例超過 100%：{len(over)} 檔（{'、'.join(over[:5])}）" if over else "")
+
+
 def _load_balance(cur):
     """{代號: {(年, 季): (資產, 負債, 母公司權益, 權益總計, 每股淨值)}}；資料表不存在 → None。"""
     if cur.execute("SELECT OBJECT_ID('quarterly_balance')").fetchone()[0] is None:
@@ -1941,6 +1993,9 @@ def export_all() -> float:
     eev = _load_etf_events(cur)                                # 第 36 輪 F36-1：ETF 官方除息
     sh_stock, sh_etf = share_export(_load_share(cur))          # 第 43 輪 F43-2：集保股權分散（表不存在時兩者皆空）
     news = news_state(cur, latest_date - timedelta(days=45))   # 第 53 輪 F53-4：重大訊息（表不存在時 (False, {})）
+    dtx = _load_dt(cur, latest_date - timedelta(days=60))      # 第 55 輪 F55-4：當沖（表不存在時 None）
+    dtm, dtr = dtx or ({}, {})
+    dt_seen = []
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
     conn.close()
     mlast = {m: ds[-1] for m, ds in mdates.items()}
@@ -2052,7 +2107,10 @@ def export_all() -> float:
             "dv": dividends(d_, c, ev, events.get(code, [])),      # 第 24 輪 F24-6：股利與填息（沒有紀錄是 []）
             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
+            **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_]) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
         })
+        if dts and dts["r"] is not None:
+            dt_seen.append((mk_, code, dts["r"]))
         # 市場寬度：還原收盤（無成交日不列入）、成交額
         b_series[info["market"]].append({d_[i]: float(c[i]) * af[i] for i in range(len(d_)) if d_[i] >= b_from and c[i] is not None})
         for i in range(len(d_)):
@@ -2143,6 +2201,7 @@ def export_all() -> float:
                         "mc": mc, "to": to,                                               # 第 12 輪 B11
                         "rb": rev_base(rev_rows), "eb": fin_base(fin.get(code)),         # 第 14 輪 F14-1、F14-2：基期
                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
+                        "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
 
     industries = defaultdict(list)
@@ -2171,6 +2230,10 @@ def export_all() -> float:
                 E["sh"] = sh_etf[code]                         # 第 43 輪 F43-2：集保股權分散（放在最後；沒有就不輸出）
             if (epf := etf_perf(epx[code], m, eev.get(code, ()), p_days, idx_close["TWSE"], w52_start)) is not None:
                 E["epf"] = epf                                 # 第 46 輪 F46-1：近期表現（含息；放在最後；沒有就不輸出）
+            if m in dtm and (edt := dt_stock([r[0] for r in epx[code]], [r[5] for r in epx[code]], dtr.get(code, {}), dtm[m])):
+                E["dt"] = edt                                  # 第 55 輪 F55-4：當沖（分母 etf_daily.volume；放在最後）
+                if edt["r"] is not None:
+                    dt_seen.append((m, code, edt["r"]))
             _write(p, E)
             edv[code] = etf_div_row(E.get("dv", []), latest_date)
             for k, _, r, i, _ in epf or ():                    # 第 46 輪 F46-3：ETF 列表的含息報酬欄（放在配息欄之後；缺值不輸出）與加權同期
@@ -2238,9 +2301,11 @@ def export_all() -> float:
         latest["ixr"] = {"d": str(latest_date), "pf": ixr_perf(p_days, ixr_close, w52_start)}   # 第 51 輪 F51-5：近期表現的加權報酬指數同期
     if mn_latest:
         latest["mn"] = mn_latest                                 # 第 53 輪 F53-4：今日卡的重大訊息（最新一個交易日發言日）
+    if dtm:
+        latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}   # 第 55 輪 F55-4：官方比重
     # screen.json 在 latest.json 之前寫：中途失敗時前端比對 d／fd 會顯示不同步
     S = screen_build(screen, {"d": str(latest_date), "fd": str(dates[-1]), "md": {m: str(d) for m, d in mlast.items()},
-                              "sd": {m: str(d) for m, d in slast.items()}})
+                              "sd": {m: str(d) for m, d in slast.items()}, "dtd": {m: [str(d), fin] for m, (d, fin, _) in dtm.items()}})
     _write(SITE_DATA_DIR / "screen.json", S)
     _write(SITE_DATA_DIR / "latest.json", latest)
     size = (SITE_DATA_DIR / "latest.json").stat().st_size / 1024
@@ -2267,6 +2332,7 @@ def export_all() -> float:
               "、".join(f"{c} {d}" for c, d in miss_all[:10]))
     print(bs_note(bal is not None, bs_all))                     # 第 52 輪 F52-4（放在 ⚠️ 之後：test_iter51 執行「ETF 個股」到 if bad_all 這一段）
     print(news_note(news, mn_base, mn_latest))                  # 第 53 輪 F53-4
+    print(dt_note(dtx and dtm, dt_seen))                        # 第 55 輪 F55-4
     print(f"✅ 匯出完成：資料日 {latest_date}，個股 {len(prices)} 檔，"
           f"類股 {len(latest['groups']['industry'])}、產業鏈 {len(latest['groups']['chain'])}、"
           f"概念 {len(latest['groups']['concept'])}，台指期 {len(futures['d']) if futures else 0} 天，"

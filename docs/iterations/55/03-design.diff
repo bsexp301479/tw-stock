@@ -1,0 +1,1694 @@
+--- a/README.md
++++ b/README.md
+@@ -97,6 +97,7 @@
+ python3 tests/test_iter52.py                     # 第 52 輪測試（資產負債表彙總、ROE、負債比、每股淨值、選股條件）
+ python3 tests/test_iter53.py                     # 第 53 輪測試（重大訊息收集、check、匯出 mn、個股卡與今日清單）
+ python3 tests/test_iter54.py                     # 第 54 輪測試（重大訊息依日期補抓、catch-up、history --only news、check、畫面文字）
++python3 tests/test_iter55.py                     # 第 55 輪測試（當沖收集、T+2 重抓、check、匯出、籌碼分頁、排行與選股）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -169,6 +170,7 @@
+ - 第 52 輪資產負債表：新表 `quarterly_balance`（`setup-db` 建立；資產總計、負債總計、歸屬母公司業主權益、權益總計（千元，季底時點）、每股參考淨值（元）；官方「--」存 NULL，不存業別），來源是公開資訊觀測站舊版「資產負債表彙總」`ajax_t163sb05`（參數同損益表）。收集附掛在季報（`collect_financials`）：兩個市場的損益表都寫完才抓兩個市場的資產負債表（季報收集期間每晚多 2 個請求），請求、解析或寫入失敗都只印一行 ⚠️，損益表照常；`check` 不變。`history --only financials` 也會一起抓（每季次 2 個請求）。回補：`python3 -m twstock history --start 2024-01-01 --only balance`（每個季別 × 市場 1 個請求，已有的略過；被限流停下時用同一個指令重跑），回補前先 `backup`；晚交或缺漏的公司用 `--start`／`--end` 縮到那一季再加 `--force`（例 `history --start 2026-07-01 --end 2026-09-30 --only balance --force`）。匯出：個股 JSON 多 `bs`（和 `fin` 同一季：`q`、一般業另有 `roe`／`roep`（近 4 季 ROE 與一年前）、算不出時的原因 `rn`（`c` 本季沒有權益、`a` 沒有一年前同季權益、`i` 近 4 季淨利不足、`e` 平均權益 ≤ 0）、`dr`／`drp`（負債比與去年同季），所有業別有 `bv`／`bvp`（每股參考淨值與去年同季））；`screen.json` 多 `roe`、`dr`（只有一般業）。ROE = 近 4 季歸屬母公司淨利 ÷（一年前同季底 + 本季底權益）÷ 2，母公司權益是「--」時用權益總計；負債比 = 負債總計 ÷ 資產總計。畫面：個股「基本面」季報卡原 6 格之下多一排「ROE（近 4 季）」「負債比」「每股淨值」，金融、保險等業別的 ROE、負債比寫「不適用」；選股「基本面」多 `ROE ≥ 15%`、`負債比 ≤ 50%`（門檻可換，只計一般業）。
+ - 第 53 輪重大訊息：新表 `material_news`（`setup-db` 建立；市場、代號、官方名稱、發言日、發言時間、主旨原文、符合條款、事實發生日、出表日期、首次看到日；**不存說明全文**，全部保留不刪），來源是證交所 OpenAPI `t187ap04_L`、櫃買 OpenAPI `mopsfin_t187ap04_O`（官方每次只提供一天的公告；依日期補抓見下一行）。`collect --catch-up` 的計畫鍵 `news`：表存在才排，兩個市場各自依最近一次成功的出表日期判斷（早於今天才抓，休市日、週末也抓，每次每市場最多 1 個請求），請求、解析或寫入失敗只印一行 ⚠️（不算異常、不通知），有新增的公告才算有新資料。`check` 多一行「重大訊息最後成功」，近 30 天漏收的交易日與太久沒有新發言日只標 ⚠️。匯出：個股 JSON 多 `mn`（收錄起日 `f`、近 30 天起日 `w`、漏收日 `x`、近 30 天的 `[發言日, 時:分, 主旨]`；該市場有資料就輸出，0 則是 `[]`），`latest.mn` 只放最新一個交易日發言日的全部主旨（休市日的發言只在個股卡）。畫面：個股「走勢」分頁最下方「重大訊息」卡（先列 10 則，可顯示全部），今日「總覽」最下方可收合清單（只看自選、文字篩選）；主旨照官方原文只跳脫 HTML（官方排版的換行在匯出時去掉，資料庫照存），不分類、不加註解；超過 7 天的漏收 `collect --catch-up` 無法補，要用 `history --only news`。
+ - 第 54 輪重大訊息補漏收：每天的 OpenAPI 收集不變；另以公開資訊觀測站 `t05st02`（`POST https://mops.twse.com.tw/mops/api/t05st02`，依日期查詢，上市、上櫃一起，不重試）補抓漏收的日子。`collect --catch-up` 的計畫鍵 `news_days`：近 7 個日曆日（不含今天；起點不早於 OpenAPI 最早收過的發言日）中，兩個市場的 OpenAPI 都沒收過、也還沒依日期查過的日子，每天 1 個請求、每次最多 7 個；昨天只在這次不抓 OpenAPI 時排；查過的日子記在 `collect_runs` 的 `undated.news_days`（交易日某市場 0 筆不記錄，下次再查）。只新增、不覆蓋：MERGE 沒有更新段，OpenAPI 寫入的條款、事實發生日、出表日期不變；補抓的列條款、事實發生日為 NULL，出表日期存查詢的日期；只收上市、上櫃（不收興櫃、公開發行與 DR），只寫查詢日當天的發言。第一次失敗就停，只印一行 ⚠️（不算異常、不通知）。收錄起日之前或超過 7 天的漏收用 `history --only news`（每個日曆日 1 個請求、不查今天、已收過的日子略過，`--force` 重查；不寫執行紀錄，完成後要再 `export`）。`check` 的重大訊息一行多「依日期補抓最後成功」，漏收提示改寫；個股卡、今日卡的收錄說明改成「7 天內沒收到的日子，本站下次收集時會依日期補抓」。
++- 第 55 輪個股當沖比率：每晚收集上市 `TWTB4U`（`GET …/rwd/zh/dayTrading/TWTB4U`，`selectType=All`）與上櫃 `intraday/stat`（`POST …/www/zh-tw/intraday/stat`，`type=Daily`）的當沖明細與官方合計，股票寫 `day_trades`、ETF 寫 `etf_day_trades`、官方合計寫 `day_trade_market`（股、元；更新程式後要先執行一次 `setup-db`）。資料集鍵 `dt.TWSE`、`dt.TPEx` 併入每晚 catch-up 的依日期收集；官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字，catch-up 的計畫鍵 `dt_fix` 重抓評估範圍內還不是最終版的日子（通常前 1、前 2 個交易日 × 2 市場），覆蓋整天（新版沒有的代號刪除，官方回 0 列時不動），重抓失敗只印一行 ⚠️（不算異常、不通知）。歷史用 `history --only dt` 回補（上市、上櫃各 1 個請求／天，寫入時已過 T+2 的日子直接標最終版）。`check` 多一行當沖最新日與還是參考值的日子。匯出：個股與 ETF 的 `dt`（最新當沖日的當沖占成交量、近 5 日與近 20 日的合計相除、近 20 個交易日的比例），`screen.json` 的 `dtr`、`dtr20`、`dtl`，`latest.json` 的官方比重。網站：籌碼分頁「當沖」段（卡片、20 日長條，縱軸固定 0～100%，不在當沖名單的日子寫「--」），排行「價量 › 當沖比率」（只列成交量 1,000 張以上的股票），選股「當沖比率 ≥ 40%」，今日總覽一行官方當沖占市場成交量，辭典「當沖比率」。比例只描述成交結構，不代表之後的走勢。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+--- a/docs/dblayout.md
++++ b/docs/dblayout.md
+@@ -2,7 +2,7 @@
+ 
+ - 資料庫：`TwStock`（Docker 容器 `MySqlServer`，Azure SQL Edge）
+ - 依據：實際資料庫的 `sys.tables`／`sys.columns`／`sys.indexes`／`sys.foreign_keys`（唯讀查詢），欄位說明取自 `twstock/db.py` 的 DDL 註解
+-- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字
++- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數在 setup-db、回補後依 sys.indexes 補上
+ - 建表／遷移：`python3 -u -m twstock setup-db`（可重複執行）
+ 
+ ## 共通慣例
+@@ -10,7 +10,7 @@
+ - 每張表都有自動編號主鍵（`id`／`*_id`，IDENTITY），實際的「業務鍵」是 `UQ_*` 唯一條件約束。
+ - 股票與 ETF 分開存放：股票表用 `stock_id → stocks`，ETF 表用 `etf_id → etfs`；個股統計不會讀到 ETF。
+ - `created_at`／`updated_at` 預設 `GETDATE()`，容器時區是 UTC；需要台灣時間的欄位（`collect_runs`、`market_holidays.fetched_at`）由 Python 傳入。
+-- 單位：成交量、法人買賣超、借券為「股」；融資融券為「張」；營收與季報為「千元」；金額另有標示。
++- 單位：成交量、法人買賣超、借券、當沖為「股」；融資融券為「張」；營收與季報為「千元」；金額另有標示。
+ - `market`／`market_type`：`TWSE` 上市、`TPEx` 上櫃。
+ 
+ ## 資料表總覽
+@@ -35,6 +35,9 @@
+ | 籌碼 | [`margin_market`](#margin_market) | 融資融券市場合計 | 4 | 514 |
+ | 籌碼 | [`sbl_trades`](#sbl_trades) | 借券賣出（股票，股） | 11 | 474,753 |
+ | 籌碼 | [`etf_sbl`](#etf_sbl) | 借券賣出（ETF，股） | 11 | 85,165 |
++| 籌碼 | [`day_trades`](#day_trades) | 當沖（股票，股、元） | 55 | 約 N 筆 |
++| 籌碼 | [`etf_day_trades`](#etf_day_trades) | 當沖（ETF，股、元） | 55 | 約 N 筆 |
++| 籌碼 | [`day_trade_market`](#day_trade_market) | 當沖市場合計（官方） | 55 | 約 N 筆 |
+ | 籌碼 | [`foreign_holdings`](#foreign_holdings) | 外資及陸資持股（股票） | 29 | 504,077 |
+ | 籌碼 | [`share_distribution`](#share_distribution) | 集保股權分散（股票與 ETF，每週） | 43 | 0 |
+ | 基本面 | [`monthly_revenue`](#monthly_revenue) | 月營收 | 第 4 輪前 | 89,641 |
+@@ -57,6 +60,7 @@
+ ```text
+ stocks.stock_id
+   └─ daily_prices
++  └─ day_trades
+   └─ foreign_holdings
+   └─ institutional_trades
+   └─ margin_trades
+@@ -69,6 +73,7 @@
+   └─ stock_fundamentals
+ etfs.etf_id
+   └─ etf_daily
++  └─ etf_day_trades
+   └─ etf_events
+   └─ etf_holding_gaps
+   └─ etf_holding_summary
+@@ -498,6 +503,76 @@
+ - PK `PK__etf_sbl__3213E83F6D1ACDAA`：(id)
+ - UNIQUE `UQ_etf_sbl`：(etf_id,trade_date)
+ 
++### day_trades
++
++當沖（股票，股、元；上市 `TWTB4U`、上櫃 `intraday/stat` 的明細）。約 N 筆。不在當沖名單（例如處置期間）的股票當天沒有列；名單內 0 股存 0。同一天、同一市場重抓時覆蓋整天：更新既有列，刪除新版沒有的代號（官方回 0 列時不刪）。
++
++| # | 欄位 | 型別 | NULL | 預設 | 說明 |
++|---:|---|---|:---:|---|---|
++| 1 | `id` | BIGINT |  |  | 自動編號主鍵 |
++| 2 | `stock_id` | INT |  |  | 股票 ID（→ stocks.stock_id） |
++| 3 | `trade_date` | DATE |  |  | 交易日 |
++| 4 | `dt_volume` | BIGINT |  |  | 當沖成交股數（股） |
++| 5 | `buy_value` | BIGINT |  |  | 當沖買方成交金額（元） |
++| 6 | `sell_value` | BIGINT |  |  | 當沖賣方成交金額（元） |
++| 7 | `no_sell_first` | BIT |  | 0 | 暫停先賣後買（官方註記；上市 `Y`、上櫃 `＊` 存 1） |
++| 8 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
++| 9 | `updated_at` | DATETIME |  | GETDATE() | 最後覆寫時間（容器 GETDATE()，UTC） |
++
++**索引／條件約束**
++
++- PK（setup-db 後依 `sys.indexes` 填系統名稱）：(id)
++- UNIQUE `UQ_day_trades`：(stock_id,trade_date)
++- INDEX `IX_day_trades_date`：(trade_date)
++
++### etf_day_trades
++
++當沖（ETF，股、元；同一份官方回應，欄位同 `day_trades`）。約 N 筆。
++
++| # | 欄位 | 型別 | NULL | 預設 | 說明 |
++|---:|---|---|:---:|---|---|
++| 1 | `id` | BIGINT |  |  | 自動編號主鍵 |
++| 2 | `etf_id` | INT |  |  | ETF ID（→ etfs.etf_id） |
++| 3 | `trade_date` | DATE |  |  | 交易日 |
++| 4 | `dt_volume` | BIGINT |  |  | 當沖成交股數（股） |
++| 5 | `buy_value` | BIGINT |  |  | 當沖買方成交金額（元） |
++| 6 | `sell_value` | BIGINT |  |  | 當沖賣方成交金額（元） |
++| 7 | `no_sell_first` | BIT |  | 0 | 暫停先賣後買（官方註記；上市 `Y`、上櫃 `＊` 存 1） |
++| 8 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
++| 9 | `updated_at` | DATETIME |  | GETDATE() | 最後覆寫時間（容器 GETDATE()，UTC） |
++
++**索引／條件約束**
++
++- PK（setup-db 後依 `sys.indexes` 填系統名稱）：(id)
++- UNIQUE `UQ_etf_day_trades`：(etf_id,trade_date)
++
++### day_trade_market
++
++當沖市場合計（官方合計表，含 ETF 與其他證券）。約 N 筆，一天一市場一列。官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字：寫入時抓取日晚於 T+2，或等於 T+2 而且已有同市場 T+2 那天的列，`fin` = 1。每晚 catch-up 的 `dt_fix` 重抓評估範圍內 `fin` = 0 的日子（`fetched_on` 早於今天，或今天就是 T+2 而且已有今天的列），覆蓋並更新 `fin`。
++
++| # | 欄位 | 型別 | NULL | 預設 | 說明 |
++|---:|---|---|:---:|---|---|
++| 1 | `id` | INT |  |  | 自動編號主鍵 |
++| 2 | `trade_date` | DATE |  |  | 交易日 |
++| 3 | `market` | NVARCHAR(10) |  |  | `TWSE`／`TPEx`（CHECK） |
++| 4 | `dt_volume` | BIGINT |  |  | 官方合計當沖股數（含 ETF 與其他證券） |
++| 5 | `vol_pct` | DECIMAL(5,2) |  |  | 占市場成交股數比重 %（分母含一般、盤後定價、零股、鉅額） |
++| 6 | `buy_value` | BIGINT |  |  | 買方成交金額（元） |
++| 7 | `buy_pct` | DECIMAL(5,2) |  |  | 買方金額占市場比重 % |
++| 8 | `sell_value` | BIGINT |  |  | 賣方成交金額（元） |
++| 9 | `sell_pct` | DECIMAL(5,2) |  |  | 賣方金額占市場比重 % |
++| 10 | `n_rows` | INT |  |  | 官方明細列數（含 ETF、其他證券、0 股列） |
++| 11 | `fetched_on` | DATE |  |  | 最後一次抓取的台灣日期（Python 傳入） |
++| 12 | `fin` | BIT |  | 0 | 1 = 已是官方 T+2 最終數字 |
++| 13 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
++| 14 | `updated_at` | DATETIME |  | GETDATE() | 最後覆寫時間（容器 GETDATE()，UTC） |
++
++**索引／條件約束**
++
++- PK（setup-db 後依 `sys.indexes` 填系統名稱）：(id)
++- UNIQUE `UQ_day_trade_market`：(trade_date,market)
++- CHECK：market IN ('TWSE','TPEx')
++
+ ### foreign_holdings
+ 
+ 外資及陸資持股（股票）。約 504,077 筆。
+--- a/docs/iterations/README.md
++++ b/docs/iterations/README.md
+@@ -44,4 +44,5 @@
+ - 第 52 輪（2026-11-27 使用者選 F50-3 資產負債表指標，五角色）。分析師 `52/01-analyst.md`：R88～R97、Q52-1～Q52-8，D207～D218 全 A（D212 = A1＋B1）。PM `52/02-pm.md`：畫面文字逐字定稿、驗收 42 條；D219 = A；PM 自行決定 20 點使用者全部同意。設計 `52/03-design.md`（＋`03-design.diff`）：SA 實測 `ajax_t163sb05`（上市、上櫃 115Q3）；新檔 `collectors/balance.py`、新表 `quarterly_balance`、附掛在 `collect_financials`、`history --only balance`、`export.py` 個股 `bs` 與 `screen.json` `roe`／`dr`、`stock.js` 季報卡 3 格、`app.js` 選股 2 個條件；舊測試 0 行，新測試 `test_iter52`；D220 = A。PG `52/04-dev.md`：原樣套用，使用者同意上線（備份、setup-db、`history --start 2024-01-01 --only balance` 22 次請求、0 失敗，`quarterly_balance` 21,509 列，export），52 個測試全過。QA `52/05-qa.md` 有條件通過：驗收 42 條全部通過、自行重算 0 差異、每股淨值與官方淨值比 1,947／1,948 相符；D221 = A 已修 QA52-01（`test_iter52` 補 4 行）。
+ - 第 53 輪（2026-11-28 使用者選 F22-7 重大訊息，五角色）。分析師 `53/01-analyst.md`：R98～R108、Q53-1～Q53-10，D222～D235 全 A。PM `53/02-pm.md`：畫面文字逐字定稿、驗收 52 條；D236 = A。設計 `53/03-design.md`（＋`03-design.diff`）：SA 實測 3 次（11/28 週六）；新檔 `collectors/news.py`、新表 `material_news`、計畫鍵 `news`、`check` 一行、匯出 `mn`／`latest.mn`、`stock.js` 走勢分頁卡、`app.js` 總覽清單；舊測試 0 行，新測試 `test_iter53`；D237、D238 = A。PG `53/04-dev.md`：原樣套用；備份 `TwStock_20261128_190509.bak`；第一次收集上市 107、上櫃 47 筆。QA `53/05-qa.md`：49 ✅、3 ⏳；QA53-01（主旨換行）、QA53-02 已修；D239～D242 = A。
+ - 第 54 輪（2026-11-30 使用者選重大訊息補漏收，五角色）。分析師 `54/01-analyst.md`：F54-1～F54-6、R109～R116、Q54-1～Q54-8，D243～D252 全 A。PM `54/02-pm.md`：驗收 50 條；PM 自行決定 22 點使用者全部同意；舊測試改 `test_iter53` 5 行（D249）。設計 `54/03-design.md`（＋`03-design.diff`）：SA 實測 2 次（11/30 23:26，一年前 2025-12-01 也查得到）；`news.py` 依日期補抓、計畫鍵 `news_days`、`history --only news`、`check` 依日期補抓一段、畫面 3 行；不改 DDL、`export.py` 0 行；新測試 `test_iter54`；D253、D254 = A。PG `54/04-dev.md`：原樣套用；備份 `TwStock_20261130_234836.bak`；第一次 catch-up 依日期補抓 0 次；使用者同意後 `history --only news` 兩段共 32 次請求、0 失敗，新增 7,873 筆（`material_news` 共 8,036 筆，收錄起日 10/28）。QA `54/05-qa.md`：49 ✅、1 ⏳（12/07 排程）；QA54-01～QA54-02 只記錄（D255、D256 = A）；`dblayout.md` 筆數已填。
++- 第 55 輪（2026-12-01 使用者選 F42-14 個股當沖比率，五角色）。分析師 `55/01-analyst.md`：F55-1～F55-8、R117～R126、Q55-1～Q55-7，D257～D268 全 A。PM `55/02-pm.md`：驗收 68 條；D269～D271 全 A，PM 自行決定 24 點照 PM。設計 `55/03-design.md`（＋`03-design.diff`）：SA 實測與原型；新增 3 張表 `day_trades`、`etf_day_trades`、`day_trade_market`（`docs/dblayout.md` 同步）。
+ - 規範：回應與文件用繁體中文；程式風格比照既有程式碼；只改必要的地方；外部網站請求要經過 `twstock/fetch.py` 的 `request`（有節流）；不要 commit 或 push；不要動 `.env`（建立專案副本時也不要複製 `.env`）；不要安裝排程或改系統設定（launchd、crontab、pmset、docker 設定），這些由使用者自行執行；埠 8000 是使用者自己的伺服器，測試用 8001 並在結束時關掉。改了 `site/` 的 js 或 css 要同步更新 `index.html` 的 `?v=`（sha1 前 8 碼，`test_iter23` 失敗時會印出正確的 3 行）。
+--- a/site/app.js
++++ b/site/app.js
+@@ -219,7 +219,7 @@
+   const body = {
+     ov: `${tab === 'ov' ? watchToday(L, rows) : ''}${sumStrip(L)}<section class="sec grid g-stats g-mk">
+       <div class="mk-pair"><div class="mk-cards">${mk('TWSE', '上市')}${mk('TPEx', '上櫃')}</div>
+-      ${L.breadth?.TWSE?.o || L.breadth?.TPEx?.o ? '<div class="muted small">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}</div>
++      ${L.breadth?.TWSE?.o || L.breadth?.TPEx?.o ? '<div class="muted small">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}${dtLine(L)}</div>
+       ${breadthCard(L)}
+     </section>
+ 
+@@ -996,6 +996,19 @@
+   const t = $('#gTable'), z = t.querySelectorAll('tr.z').length, n = t.querySelectorAll('tbody tr').length;
+   t.classList.toggle('gz', !App.gzAll);
+   $('#gZ').innerHTML = z ? `${App.gzAll ? '含 ' : z < n ? '另有 ' : ''}${z} 檔法人 1 日、5 日都是 0億　<button type="button" class="chip" data-gz>${App.gzAll ? '收合' : '顯示'}</button>` : '';
++}
++
++// 第 55 輪 F55-7：今日頁的當沖占市場成交量（官方比重，含 ETF）
++function dtLine(L) {
++  if (!L.dt) return '';
++  const one = (m, t) => `${t} ${L.dt[m] ? fmt(L.dt[m].vp, 2) + '%' + (L.dt[m].fin === 0 ? '（參考值）' : '') : '--'}`;
++  const ds = [...new Set(['TWSE', 'TPEx'].filter(m => L.dt[m]).map(m => md(L.dt[m].d)))].join('、');
++  return `<div class="muted small">當沖占市場成交量：${one('TWSE', '上市')}、${one('TPEx', '上櫃')}（${ds}，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>`;
++}
++// 第 55 輪 F55-6：當沖比率排行的頁尾
++function DT_RANK_NOTE(S) {
++  const one = m => S.dtd?.[m] ? md(S.dtd[m][0]) + (S.dtd[m][1] === 0 ? '（參考值）' : '') : '--';
++  return `當沖比率 = 當沖成交股數 ÷ 當日成交股數；只列當天成交量 1,000 張以上的股票，不含 ETF；不在當沖名單（例如處置期間）的股票不列入。當沖資料日：上市 ${one('TWSE')}、上櫃 ${one('TPEx')}，官方 T+2 日更新為最終數字。比例只描述成交結構，不代表之後的走勢。`;
+ }
+ 
+ // ─── 排行 / 自選 ────────────────────────────────────────
+@@ -1010,6 +1023,7 @@
+   ['p+', '漲幅', 'p', -1], ['p-', '跌幅', 'p', 1], ['tv', '成交額', 'tv', -1],
+   ['vr', '量比', 'vr', -1, 'x'], ['nh', '創新高（N 日）', 'nh', -1, 'x'], ['rs20', '20 日相對強勢', 'rs20', -1, 'x'],
+   ['to', '週轉率', 'to', -1, 'x'],                                                  // 第 12 輪 B11
++  ['dtr', '當沖比率', 'dtr', -1, 'x'],                                              // 第 55 輪 F55-6
+   ['ry', '營收年增', 'ry', -1, 'x'], ['dy', '殖利率', 'dy', -1, 'v'], ['dv', '近期除息', 'dva', 1, 'x'], ['pe', '本益比最低', 'pe', 1, 'v'],   // 第 35 輪 F35-4
+   ['m+', '融資增加', 'm*', -1, 'm'], ['m-', '融資減少', 'm*', 1, 'm'], ['mr', '融資增加率', 'mr*', -1, 'm'],
+   ['s+', '融券增加', 's*', -1, 'm'], ['s-', '融券減少', 's*', 1, 'm'], ['sr', '券資比', 'sr', -1, 'm'], ['mu', '融資使用率', 'mu', -1, 'm'],
+@@ -1017,9 +1031,10 @@
+ ];
+ const RANK_GROUPS = [['法人', ['n+', 'n-', 'f+', 'f-', 't+', 't-', 'd+', 'd-', 'fs', 'ts', 's']], ['價量', ['p+', 'p-', 'tv', 'vr', 'nh', 'rs20', 'to']],
+   ['基本面', ['ry', 'dy', 'dv', 'pe']], ['融資融券', ['m+', 'm-', 'mr', 's+', 's-', 'sr', 'mu']], ['借券', ['l+', 'lp']]];
++RANK_GROUPS[1][1].push('dtr');                                                       // 第 55 輪 F55-6：價量群組最後（上一行的字不變）
+ // screen.json 排行的額外篩選與表格欄位
+-const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE };
+-const RANK_COLS = { vr: ['vr'], nh: ['nh'], rs20: ['rs20'], ry: ['ry'], dy: ['dy', 'pe', 'pb', 'dv'], dv: ['dv', 'dy'], pe: ['pe', 'pb', 'dy'], to: ['to', 'mc'] };
++const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE, dtr: x => isNum(x.dtl) && x.dtl >= 1000 };
++const RANK_COLS = { vr: ['vr'], nh: ['nh'], rs20: ['rs20'], ry: ['ry'], dy: ['dy', 'pe', 'pb', 'dv'], dv: ['dv', 'dy'], pe: ['pe', 'pb', 'dy'], to: ['to', 'mc'], dtr: ['dtr', 'dtr20', 'dtl'] };
+ // 第 23 輪 F23-4d：匯出的連續天數最多看 30 日（streak(…[-30:])），30 寫「買30+」「賣30+」
+ const streakTxt = v => v ? (v > 0 ? '買' : '賣') + Math.abs(v) + (Math.abs(v) >= 30 ? '+' : '') : '--';
+ const modeSeg = v => segHTML('modeSeg', [['rank', '排行'], ['screen', '選股'], ['hl', '新訊號']], v);
+@@ -1086,6 +1101,7 @@
+   if (!foot) foot = '金額 = 買賣超張數 × 當日收盤，不含 ETF。成交額門檻以資料日成交額篩選，套用到所有排行。「1日／5日」只切換法人、外資、投信、自營買賣超排行與表格法人欄位的天數；漲幅、跌幅、成交額與連買排行不受影響。連買為連續買超天數，天數相同時以近 5 日金額排序。' +
+     (by === 'dv' ? '近期除息 = 近 90 天內除息或除權息，依除息日由近到遠。' + DV_NOTE : '') +
+     (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +
++    (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
+     (S ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內股本變動的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
+   $('#view').innerHTML = `<section class="sec">
+       <div class="sec-h">${modeSeg('rank')}<span class="sp"></span>
+@@ -1261,6 +1277,7 @@
+   nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + v + ' 天後' + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
+   mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'], to: ['週轉率', x => x.to, v => fmt(v, 2) + '%'],   // 第 12 輪 B11
+   lb: ['借券餘額', x => x.lb, v => fmt(v)], l5: ['借券5日', x => x.l5, v => sgn(v, 0)], lp: ['借券占股本', x => x.lp, v => fmt(v, 2) + '%'],
++  dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],   // 第 55 輪
+ };
+ const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整">股本變動</i>';
+ // 第 13 輪 F13-1：把第 i 欄（排序欄）移到第 2 欄（名稱之後），手機不用橫向捲動就看得到；整欄移動，th 的 data-k 跟著走
+@@ -1282,7 +1299,7 @@
+     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
+       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${fmt(x.tv, 1)}億</td>`}` +
+       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
+-        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
++        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+     '</tbody></table></div>';
+ }
+ 
+@@ -1311,6 +1328,7 @@
+   { id: 'nl', g: '價量', label: '創 {v} 日新低', opts: [20, 60, 120, 240], def: 20, f: scrGe('nl'), cols: ['nl'] },
+   { id: 'hd', g: '價量', label: '距 52 週高 ≤ {v}%', opts: 'num', def: 10, f: (x, v) => { const h = SCR_COLS.hd[1](x); return isNum(h) && h <= v; }, cols: ['hd'] },
+   { id: 'vr', g: '價量', label: '量比 ≥ {v} 倍', opts: [1.5, 2, 3], def: 1.5, f: scrGe('vr'), cols: ['vr'] },
++  { id: 'dtr', g: '價量', label: '當沖比率 ≥ {v}%', opts: [20, 40, 60], def: 40, f: scrGe('dtr'), cols: ['dtr', 'dtr20'], title: '最新當沖資料日的當沖成交股數 ÷ 當日成交股數；不在當沖名單 → 不符合；比例只描述成交結構' },
+   { id: 'rs20', g: '價量', label: '20 日相對大盤 > {v} 百分點', opts: 'num', def: 0, f: (x, v) => isNum(x.rs20) && x.rs20 > v, cols: ['rs20'] },
+   { id: 'rs60', g: '價量', label: '60 日相對大盤 > {v} 百分點', opts: 'num', def: 0, f: (x, v) => isNum(x.rs60) && x.rs60 > v, cols: ['rs60'] },
+   // 第 18 輪 F18-2：KD(9,3,3)、RSI(14)（還原價）；急漲急跌時會大量出現，結果上方列全市場比例
+--- a/site/help.js
++++ b/site/help.js
+@@ -33,6 +33,7 @@
+     ['tdcc', '集保庫存', '存放在集保的股數（ETF 為受益權單位）。股權分散的比例 = 各級股數 ÷ 集保庫存合計，增資、減資、合併時會跳動；官方每週公布一次。'],
+     ['alert', '處置股、注意股', '注意股是交易所當天公布交易資訊異常的股票（標示「注」）；處置股是被交易所限制交易方式一段期間的股票（標示「處」，含即將處置）。', '看今日總覽', '#/today/ov'],
+     ['dt', '當沖', '同一天對同一檔股票先買後賣（或先賣後買）、當天沖銷。需符合券商資格；證交稅率與期限以「工具 › 交易成本」為準。', '看交易成本', '#/tools/dt'],
++    ['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],
+   ]],
+   ['fund', '基本面', [
+     ['pe', '本益比', '股價 ÷ 近 4 季 EPS，本站用證交所、櫃買中心公布的值；虧損公司沒有本益比。獲利大增時本益比會下降，所以本益比低可能只是獲利在高峰。', '看本益比排行', '#/rank/pe'],
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,10 +10,10 @@
+ <link rel="stylesheet" href="app.css?v=d1508f41">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" defer></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+-<script src="app.js?v=02e5d541" defer></script>
+-<script src="stock.js?v=37bbca9b" defer></script>
++<script src="app.js?v=940dfe43" defer></script>
++<script src="stock.js?v=c5d8e024" defer></script>
+ <script src="tools.js?v=0a050889" defer></script>
+-<script src="help.js?v=a5a5a7e8" defer></script>
++<script src="help.js?v=5c260c9a" defer></script>
+ <script src="compare.js?v=f7e0bca5" defer></script>
+ </head>
+ <body>
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -180,6 +180,9 @@
+     ['配息率', E.c > 0 ? fmt(E.dvc / E.c * 100, 2) + '%' : '--', '', E.c > 0 ? '近一年配息 ÷ 今日收盤；股價下跌時會變高' : '今天無成交'],
+     ['最近除息', E.dvd ? md(E.dvd) : '--', '', E.dvd ? (E.dvn != null ? E.dvn + ' 天填息' : E.dvx ? '中斷' : '未填息') : '']] : [],
+   ['成交額', E.tv == null ? '--' : fmt(E.tv, 2) + ' 億', '', '當日']];
++// 第 55 輪 F55-5：當沖比例長條（縱軸固定 0～100%，null 不畫；不用漲跌色）
++const dtBars = rr => '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true" style="display:block;width:100%;height:48px;margin:4px 0 2px">' +
++  rr.map((v, i) => v == null ? '' : `<rect x="${((i + 0.15) * 100 / rr.length).toFixed(2)}" y="${(33 - Math.min(v, 100) * 0.32).toFixed(2)}" width="${(70 / rr.length).toFixed(2)}" height="${(Math.min(v, 100) * 0.32).toFixed(2)}" fill="var(--text2)"/>`).join('') + '</svg>';
+ const cardsHTML = a => a.map(([l, v, c, sub]) => `<div class="card stat"><div class="l">${l}</div><div class="v num ${v === '0億' ? 'flat' : c || ''}" style="font-size:16px">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`).join('');
+ // 第 28 輪 D28-01：籌碼分頁的圖表區間（只在這次瀏覽記住，不存 localStorage）；第 29 輪 F29-3：預設改 20 個交易日
+ const CHIP_N = [['20', '20 日'], ['60', '60 日'], ['120', '120 日'], ['all', '全部']];
+@@ -271,6 +274,16 @@
+   const chLeg = (t, id, h) => `<div class="ch-label">${t}<span id="${id}L" style="display:contents"></span></div><div id="${id}" class="chart-box" style="height:${h}px"></div>`;
+   const GK = data.mg?.k ? '，面額變更、減資前依官方換算' : '';
+   const SH = data.sh && data.sh.d.length ? data.sh : null, shN = SH ? SH.d.length : 0;   // 第 43 輪 F43-3：集保股權分散（每週）
++  // 第 55 輪 F55-5：當沖（股票與 ETF 共用；比例不上漲跌色；長條縱軸固定 0～100%）
++  const DT = data.dt, dpc = v => v == null ? '--' : fmt(v, 2) + '%', dd = DT ? DT.dd : [], rr = DT ? DT.rr : [];
++  const dtNote = DT ? `${md(DT.d)}，晚上更新；${DT.fin ? '已是官方最終數字' : '參考值，官方 T+2 日更新為最終數字'}` : '';
++  const dtCards = !DT ? [] : [['當沖占成交量', dpc(DT.r), '', DT.t == null ? '這天沒有成交' : DT.r == null ? '這天不是當沖標的或官方未揭露' : `當沖 ${fmt(DT.v)} 張／成交 ${fmt(DT.t)} 張`],
++    ['近 5 日', dpc(DT.r5), '', DT.n5 < 5 ? `${DT.n5} 日有數字` : '5 日合計相除'], ['近 20 日', dpc(DT.r20), '', DT.n20 < 20 ? `${DT.n20} 日有數字` : '20 日合計相除'],
++    ...DT.r == null ? [] : [['買方／賣方金額', `${fmt(DT.b, 2)}／${fmt(DT.s, 2)} 億`, '', '當天當沖成交的金額']]];
++  const dtChart = (DT && DT.ns ? '<div class="muted small">這天暫停先賣後買（例如停止過戶前 5 個營業日）</div>' : '') +
++    (rr.some(v => v != null) ? `<div class="ch-label">當沖占成交量（%，近 ${dd.length} 個交易日，${md(dd[0])}～${md(dd[dd.length - 1])}）</div>${dtBars(rr)}` : '') +
++    (rr.some(v => v == null) ? '<div class="muted small">空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露</div>' : '');
++  const dtFoot = '<div class="muted small val-note">當沖比率 = 當沖成交股數 ÷ 當日成交股數（本站行情的成交股數，含零股）；近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。當沖是同一天內買賣相抵的成交，比例只描述成交結構，不代表之後的走勢。官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字。不在當沖名單（例如處置期間）的日子沒有數字。</div>';
+ 
+   // E2-4：主動 ETF 持有（統一、群益投信 8 檔；沒有任何一檔持有、也沒有 act 時不顯示）
+   const AC = data.active, A = data.act;
+@@ -336,6 +349,7 @@
+     ${chipSec('信用交易', MG ? md(MG.d) : '', mgCards, data.mg ? chLeg(`融資餘額（張${GK}）`, 'cmC', 110) : '')}
+     ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`借券賣出餘額（張${GK}）`, 'clC', 110) : '',
+       `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : '占股本以目前發行股數計算。'}</div>`)}
++    ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
+     ${acHTML}` : tab === 'fund' ? `${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}
+     ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）：本益比會因獲利增加而下降，位置低不代表股價便宜；請看下方季報卡的單季 EPS 是否已經轉弱。</div>` : ''}
+     ${bandHTML(data, capSub)}
+--- /dev/null
++++ b/tests/fixtures/tpex_dt_error.json
+@@ -0,0 +1 @@
++{"stat":"參數輸入錯誤"}
+\ No newline at end of file
+--- /dev/null
++++ b/tests/fixtures/tpex_dt_mini.json
+@@ -0,0 +1 @@
++{"date":"20261127","tables":[{"title":"現股當沖交易統計資訊","subtitle":"115年11月27日  當日沖銷交易統計資訊 (股/元)","date":"115/11/27","fields":["當日沖銷交易總成交股數","當日沖銷交易總成交股數占市場比重","當日沖銷交易總買進成交金額","當日沖銷交易總買進成交金額占市場比重","當日沖銷交易總賣出成交金額","當日沖銷交易總賣出成交金額占市場比重"],"data":[["339,672,000","30.47%","70,219,978,360","55.76%","70,268,796,140","55.80%"]],"notes":["當日沖銷交易總成交股數占市場比重% = 當日沖銷交易總成交股數／整體市場成交股數* 100","當日沖銷交易總買進(賣出)成交金額占市場比重% = 當日沖銷交易總買進(賣出)成交金額／(整體市場買進+賣出成交金額)÷2* 100","整體市場成交股數（成交金額）包含等價成交系統、盤後定價交易系統、零股交易系統及鉅額交易系統之成交股數（成交金額），但不含債券成交資料。"]},{"title":"","subtitle":"115年11月27日 當日沖銷交易標的及成交量值(股/元)","date":"115/11/27","totalCount":847,"fields":["證券代號","證券名稱","暫停現股賣出後現款買進當沖註記","當日沖銷交易成交股數","當日沖銷交易買進成交金額","當日沖銷交易賣出成交金額"],"data":[["006201","元大富櫃50"," ","48,000","1,399,750","1,407,330"],["00679B","元大美債20年"," ","2,615,000","69,567,930","69,573,950"],["00734B","台新JPM新興債"," ","0","0","0"],["00950B","凱基A級公司債","＊","1,000","13,930","13,920"],["1240","茂生農經"," ","0","0","0"],["3540","曜越","＊","128,000","2,389,000","2,413,450"],["4735","豪展","＊","0","0","0"],["5347","世界"," ","6,888,000","831,132,000","834,021,500"],["6488","環球晶"," ","2,848,000","1,459,111,000","1,460,956,000"],["8299","群聯"," ","4,466,000","7,262,345,000","7,283,840,000"]],"summary":[],"notes":["本中心當日沖銷交易標的成交量值係來自各證券商申報資料，待各證券商整體作業結束且傳輸完成，復經彙整後即時公布於本中心網站。前述作業程序或因當日市場成交量值多寡，或因各證券商傳輸過程順遂與否、調整次數及作業時間長短等因素，均將影響完成本表時間。","由於各證券商於有價證券當日沖銷交易成交日(T日)至T+2日，仍可繼續處理相關調整作業，本中心分別於T日、T+1日及T+2日待各證券商整體作業結束且傳輸最終正確數額後，更新T日當日沖銷交易買進、賣出成交金額及當日沖銷交易成交股數欄位資料，最終正確數額以T+2日更新之資料為準，而T日及T+1日提供之資料為輔助參考資料。","遇調整為非當日沖銷交易之證券，本報表停止揭露該證券當日沖銷交易資訊，待恢復得為當日沖銷交易之證券時再行揭露。","發行公司停止過戶前5個營業日，暫停現股賣出後現款買進當日沖銷交易。"]}],"stat":"ok"}
+\ No newline at end of file
+--- /dev/null
++++ b/tests/fixtures/twtb4u_mini.json
+@@ -0,0 +1 @@
++{"stat":"OK","date":"20261127","tables":[{"title":"115年11月27日 當日沖銷交易統計資訊","fields":["當日沖銷交易總成交股數","當日沖銷交易總成交股數占市場比重%","當日沖銷交易總買進成交金額","當日沖銷交易總買進成交金額占市場比重%","當日沖銷交易總賣出成交金額","當日沖銷交易總賣出成交金額占市場比重%"],"data":[["2,733,069,000","31.5","318,410,817,520","45.83","319,022,566,970","45.92"]],"notes":["當日沖銷交易總成交股數占市場比重% = 當日沖銷交易總成交股數／整體市場成交股數* 100","當日沖銷交易總買進(賣出)成交金額占市場比重% = 當日沖銷交易總買進(賣出)成交金額／(整體市場買進+賣出成交金額)÷2* 100","整體市場成交股數（成交金額）包含一般交易、盤後定價交易、零股交易及鉅額交易之成交股數（成交金額）"],"hints":"單位：元、股","total":1},{"title":"115年11月27日 當日沖銷交易標的及成交量值","fields":["證券代號","證券名稱","暫停現股賣出後現款買進當沖註記","當日沖銷交易成交股數","當日沖銷交易買進成交金額","當日沖銷交易賣出成交金額"],"data":[["00406A","主動中信台灣收益","Y","109,690,000","731,058,220","730,528,560"],["0050","元大台灣50","","31,200,000","2,875,981,200","2,883,681,900"],["0053","元大科技市值","Y","2,000","399,250","401,700"],["0057","富邦摩台","","0","0","0"],["1101","台泥","","3,810,000","95,619,150","95,863,450"],["1201","味全","Y","132,000","1,488,450","1,491,400"],["1233","天仁","","0","0","0"],["2330","台積電","","8,026,000","17,308,880,000","17,415,120,000"],["2376","技嘉","Y","1,692,000","454,318,000","459,497,000"],["2603","長榮","","8,303,000","2,075,649,500","2,078,358,500"],["2887I","台新新光辛特","","52,000","498,890","498,800"],["912000","晨訊科-DR","","15,000","30,020","30,150"]],"notes":["本公司當日沖銷交易標的成交量值係來自各證券商申報資料，待各證券商整體作業結束且傳輸完成，復經本公司彙整後於當日晚間即時公布於本公司網站。前述作業程序或因當日市場成交量值多寡，或因各證券商傳輸過程順遂與否、調整次數及作業時間長短等因素，均將影響本公司完成本表時間。","由於各證券商於有價證券當日沖銷交易成交日(T日)至T+2日，仍可繼續處理相關調整作業，本公司分別於T日、T+1日及T+2日待各證券商整體作業結束且傳輸最終正確數額後，更新T日當日沖銷交易買進、賣出成交金額及當日沖銷交易成交股數欄位資料，最終正確數額以T+2日更新之資料為準，而T日及T+1日提供之資料為輔助參考資料。","遇調整為非當日沖銷交易之證券，本報表停止揭露該證券當日沖銷交易資訊，待恢復得為當日沖銷交易之證券時再行揭露。","當日如有臨時新增之變更交易有價證券標的，網頁右上角會呈現點選框，屆時請點選明細查詢，另外，歷史資料也可點選此 <a href='/zh/trading/bfihbu.html' target='_blank'>連結<\u002fa> 查詢。"],"hints":"單位：元、股","total":1243}],"selectType":"All"}
+\ No newline at end of file
+--- /dev/null
++++ b/tests/fixtures/twtb4u_sunday.json
+@@ -0,0 +1 @@
++{"stat":"OK","date":"20261129","tables":[{"title":"115年11月29日 當日沖銷交易標的","fields":["證券代號","證券名稱","暫停現股賣出後現款買進當沖註記"],"data":[],"notes":["本公司當日沖銷交易標的成交量值係來自各證券商申報資料，待各證券商整體作業結束且傳輸完成，復經本公司彙整後於當日晚間即時公布於本公司網站。前述作業程序或因當日市場成交量值多寡，或因各證券商傳輸過程順遂與否、調整次數及作業時間長短等因素，均將影響本公司完成本表時間。","由於各證券商於有價證券當日沖銷交易成交日(T日)至T+2日，仍可繼續處理相關調整作業，本公司分別於T日、T+1日及T+2日待各證券商整體作業結束且傳輸最終正確數額後，更新T日當日沖銷交易買進、賣出成交金額及當日沖銷交易成交股數欄位資料，最終正確數額以T+2日更新之資料為準，而T日及T+1日提供之資料為輔助參考資料。","遇調整為非當日沖銷交易之證券，本報表停止揭露該證券當日沖銷交易資訊，待恢復得為當日沖銷交易之證券時再行揭露。","當日如有臨時新增之變更交易有價證券標的，網頁右上角會呈現點選框，屆時請點選明細查詢，另外，歷史資料也可點選此 <a href='/zh/trading/bfihbu.html' target='_blank'>連結<\u002fa> 查詢。"],"hints":"單位：元、股","total":0},{}],"selectType":"All"}
+\ No newline at end of file
+--- a/tests/test_iter03.py
++++ b/tests/test_iter03.py
+@@ -105,6 +105,7 @@
+           "etf.TWSE": Row(250), "etf.TPEx": Row(120), "margin.TWSE": Row(1100), "margin.TPEx": Row(900),   # 第 4 輪
+           "sbl.TWSE": Row(1100), "sbl.TPEx": Row(900),                                                     # 第 11 輪
+           "qfii.TWSE": Row(1093), "qfii.TPEx": Row(898),                                                   # 第 29 輪
++          "dt.TWSE": Row(1000), "dt.TPEx": Row(730),                                                    # 第 55 輪
+           "breadth.TWSE": Row(1), "breadth.TPEx": Row(1), **{f"holdings.{c}": Row(50) for c in health.HOLDINGS}}   # 第 5 輪
+     return {k: {d: v for d in days if (k, d) not in skip} for k, v in ok.items()}
+ 
+@@ -365,7 +366,8 @@
+           "etf/buyback",                                            # 第 7 輪群益：和 GetPCF 共用已公布的持股日（down 才用得到）
+           "insti/summary",                                          # 第 9 輪：上櫃官方法人金額
+           "TWT93U", "margin/sbl",                                   # 第 11 輪：借券賣出（上市、上櫃）
+-          "MI_QFIIS", "insti/qfii")                                 # 第 29 輪：外資及陸資持股（上市、上櫃）
++          "MI_QFIIS", "insti/qfii",                                 # 第 29 輪：外資及陸資持股（上市、上櫃）
++          "TWTB4U", "intraday/stat")                                # 第 55 輪：當沖（上市、上櫃）
+ # 第 4 輪：行情回應含 ETF 列（另有權證、TDR 等其他證券，兩邊都不可寫入）；融資融券回應含股票與 ETF
+ TWSE_ETFS = [f"00{n:03d}" for n in range(100, 350)]          # 250 檔，如 00100
+ TPEX_ETFS = [f"00{n:03d}B" for n in range(700, 820)]         # 120 檔，如 00700B
+@@ -422,7 +424,7 @@
+                         ("indexInfo/inx", self._inx), ("futDataDown", self._fut), ("futContractsDateDown", self._oi),
+                         ("MI_MARGN", self._mgn), ("margin/balance", self._tpex_mgn), ("highlight", self._hl), ("GetPCF", self._pcf),
+                         ("etf/buyback", self._cap), ("insti/summary", self._tpex_amount), ("TWT93U", self._sbl), ("margin/sbl", self._sbl),
+-                        ("MI_QFIIS", self._qfii), ("insti/qfii", self._qfii)):
++                        ("MI_QFIIS", self._qfii), ("insti/qfii", self._qfii), ("TWTB4U", self._dt), ("intraday/stat", self._dt)):
+             if key in url:
+                 return fn(form)
+         return Resp([]) if "openapi" in url else Resp({"stat": "沒有資料", "tables": []})
+@@ -559,6 +561,17 @@
+             return Resp({"stat": "OK", "date": f"{d:%Y%m%d}", "fields": head, "data": rows} if rows else {"stat": "很抱歉，沒有符合條件的資料!"})
+         return Resp({"date": f"{d:%Y%m%d}", "stat": "ok", "tables": [{"fields": head, "data": rows}]})
+ 
++    def _dt(self, form):
++        """第 55 輪：TWTB4U（上市，GET date=YYYYMMDD）、intraday/stat（上櫃，POST date=YYYY/MM/DD）；[合計, 明細]，尚未公布 = 兩表都 0 列。"""
++        d = self._date(form)
++        twse = "/" not in form["date"]
++        ep = "TWTB4U" if twse else "intraday/stat"
++        codes = [] if self._no(ep, form) else (TWSE_CODES + TWSE_ETFS + OTHERS if twse else TPEX_CODES + TPEX_ETFS)
++        rows = [[c, "名", "", "1,000", "10,000", "10,000"] for c in codes]
++        total = [[f"{1000 * len(codes):,}", "30.00%", "1", "50.00%", "1", "50.00%"]] if codes else []
++        return Resp({"stat": "OK" if twse else "ok", "date": f"{d:%Y%m%d}",
++                     "tables": [{"fields": daily.DT_TOTAL, "data": total}, {"fields": daily.DT_FIELDS, "data": rows}]})
++
+     def _tpex_mgn(self, form):
+         if self._no("margin/balance", form):
+             return self._empty_tables(TPM_FIELDS)
+@@ -617,9 +630,9 @@
+                 mine = [r for r in rows if r["stock_code"].endswith("B") == (mk == "TPEx")]
+                 if mine:
+                     self.rows[f"etf.{mk}"][pd] = Row(len(mine))
+-        elif table in ("daily_prices", "stock_fundamentals", "institutional_trades", "margin_trades", "sbl_trades", "foreign_holdings"):
++        elif table in ("daily_prices", "stock_fundamentals", "institutional_trades", "margin_trades", "sbl_trades", "foreign_holdings", "day_trades"):
+             name = {"daily_prices": "prices", "stock_fundamentals": "pe", "institutional_trades": "insti", "margin_trades": "margin",
+-                    "sbl_trades": "sbl", "foreign_holdings": "qfii"}[table]
++                    "sbl_trades": "sbl", "foreign_holdings": "qfii", "day_trades": "dt"}[table]
+             for mk in ("TWSE", "TPEx"):
+                 mine = [r for r in rows if market(r["stock_code"]) == mk]
+                 if mine:
+--- a/tests/test_iter45.py
++++ b/tests/test_iter45.py
+@@ -27,7 +27,7 @@
+ 
+ def _want():
+     """02-pm.md 二之一的 8 張表 → [[組代號, 組名, [[代號, 名詞, 定義(, 連結文字, 網址)]]]]"""
+-    sec = re.sub(r"^\| (adj|issuer) \|.*\|$", lambda m, n=re.findall(r"^\| (?:adj|tr) \|.*\|$", (ROOT / "docs" / "iterations" / "47" / "02-pm.md").read_text(encoding="utf-8"), re.M): n[0] if m.group(1) == "adj" else m.group(0) + "\n" + n[1], PM[PM.index("## 二之一"):PM.index("## 二之二")], flags=re.M)   # 第 47 輪 D153：adj 改用 47/02-pm.md、etf 組加 tr
++    sec = re.sub(r"^\| (adj|issuer|dt) \|.*\|$", lambda m, n=re.findall(r"^\| (?:adj|tr) \|.*\|$", (ROOT / "docs" / "iterations" / "47" / "02-pm.md").read_text(encoding="utf-8"), re.M), t=re.findall(r"^\| dtr \|.*\|$", (ROOT / "docs" / "iterations" / "55" / "02-pm.md").read_text(encoding="utf-8"), re.M): n[0] if m.group(1) == "adj" else m.group(0) + "\n" + (n[1] if m.group(1) == "issuer" else t[0]), PM[PM.index("## 二之一"):PM.index("## 二之二")], flags=re.M)   # 第 47 輪 D153：adj 改用 47/02-pm.md、etf 組加 tr；第 55 輪 D270：chip 組 dt 之後加 dtr
+     parts, out = re.split(r"\n### (.+?)（`(\w+)`）\n", sec)[1:], []
+     for i in range(0, len(parts), 3):
+         rows = []
+@@ -46,7 +46,7 @@
+     bad, ids = [], [g[0] for g in H] + [x[0] for g in H for x in g[2]]
+     if H != _want():
+         bad.append("和 02-pm.md 二之一不同")
+-    if len(H) != 8 or sum(len(g[2]) for g in H) != 42 or len(ids) != len(set(ids)):
++    if len(H) != 8 or sum(len(g[2]) for g in H) != 43 or len(ids) != len(set(ids)):
+         bad.append(("數量或代號重複", len(H), len(ids)))
+     ranks = set(re.findall(r"\['([^']+)', '[^']+', '[^']+', -?1", T._grab(APP, "RANKS")))
+     today = set(re.findall(r"\['(\w+)', '", T._grab(APP, "TODAY_TABS")))
+@@ -54,7 +54,7 @@
+     ok = lambda u: (u in ("#/bubble", "#/etf", "#/etf/active") or re.fullmatch(r"#/rank/(.+)", u) and u[7:] in ranks | {"screen"}
+                     or re.fullmatch(r"#/today/\w+", u) and u[8:] in today or re.fullmatch(r"#/tools/\w+", u) and u[8:] in tools)
+     links = [x[4] for g in H for x in g[2] if len(x) == 5]
+-    if len(links) != 24 or not all(ok(u) for u in links):
++    if len(links) != 25 or not all(ok(u) for u in links):
+         bad.append(("連結", [u for u in links if not ok(u)], len(links)))
+     text = "".join(x[2] for g in H for x in g[2])
+     for w in ("0.15%", "0.3%", "2.11%", "2027", "2 萬"):                                       # 驗收 4：法規數字不寫進辭典
+@@ -119,7 +119,7 @@
+             bad.append((h, sc, nr))
+         secs = re.findall(r'<section class="sec card" id="help-(\w+)"><div class="sec-h"><h2>(.+?)</h2></div>', html)
+         if not (html.startswith(TOP) and html.endswith(END) and secs == [(g[0], g[1]) for g in _want()] and GRP in html
+-                and html.count('class="help-t') == 42 and html.count(' on"') == (h == "#/help/vr")):
++                and html.count('class="help-t') == 43 and html.count(' on"') == (h == "#/help/vr")):
+             bad.append(("版面", h))
+     if VR not in o[0][1] or VR in o[1][1] or VR.replace(" on", "") not in o[1][1]:
+         bad.append("標示")
+--- a/tests/test_iter47.py
++++ b/tests/test_iter47.py
+@@ -342,7 +342,7 @@
+     if o is None or H is None:
+         return "ETF 個股頁用原始價" not in src
+     etf = [g for g in H if g[0] == "etf"][0][2]
+-    return (o[0] == "#/help/tr" and o[2] == ["help-tr"] and '<div class="help-t on" id="help-tr"><b>含息報酬</b>' in o[1] and o[1].count('class="help-t') == 42
++    return (o[0] == "#/help/tr" and o[2] == ["help-tr"] and '<div class="help-t on" id="help-tr"><b>含息報酬</b>' in o[1] and o[1].count('class="help-t') == 43
+             and [x[0] for x in etf] == ["units", "issuer", "tr"] and len(etf[2]) == 3 and "ETF 個股頁用原始價" not in src)
+ 
+ 
+--- a/tests/test_iter48.py
++++ b/tests/test_iter48.py
+@@ -298,7 +298,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    assert "help.js?v=a5a5a7e8" in HTML and HTML.count("https://") == 2
++    assert "help.js?v=5c260c9a" in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter48.py" in README and "第 48 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+     r = next(l for l in README.splitlines() if l.startswith("- 多檔報酬率比較（第 48 輪"))
+     for s in ("ix.json", "#/compare/", "R62", "R64", "R67", "R68", "√250", "二代健保"):
+@@ -356,7 +356,7 @@
+     ("用詞", "cmp", "不代表之後的走勢。", "不代表之後的走勢，不是建議。"),
+     ("入口加在卡片外", "stk", "pfh.parentElement.insertAdjacentHTML('beforeend'", "pfh.parentElement.insertAdjacentHTML('afterend'"),
+     ("路由沒有標題", "app", ", compare: '報酬率比較' }[page]", " }[page]"),
+-    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=a5a5a7e8" defer></script>\n<script src="compare.js', '<script src="compare.js'),
++    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=5c260c9a" defer></script>\n<script src="compare.js', '<script src="compare.js'),
+ ]
+ CHECKS = {"fn": lambda f: check_ix(f), "src": check_wiring, "stk": check_entry, "app": lambda a: check_route(app=a), "html": lambda h: check_route(html=h),
+           "cmp": lambda c: check_unit(c) and check_full(c) and check_examples(c) and check_norm(c) and check_dom(c) and check_words(cmp=c)}
+--- a/tests/test_iter49.py
++++ b/tests/test_iter49.py
+@@ -258,7 +258,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("help.js?v=a5a5a7e8",):
++    for s in ("help.js?v=5c260c9a",):
+         assert s in HTML, s
+     assert HTML.count("https://") == 2
+     assert "python3 tests/test_iter49.py" in README
+--- a/tests/test_iter50.py
++++ b/tests/test_iter50.py
+@@ -373,7 +373,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=0a050889", "help.js?v=a5a5a7e8"):
++    for s in ("tools.js?v=0a050889", "help.js?v=5c260c9a"):
+         assert s in HTML, s
+     assert "app.js?v=54952a23" not in HTML and "stock.js?v=28633954" not in HTML
+     assert HTML.count("https://") == 2
+--- a/tests/test_iter51.py
++++ b/tests/test_iter51.py
+@@ -227,7 +227,7 @@
+     assert "、水泥窯製類指數（x）、塑膠化工類指數（x）…等 5 個\n" in out
+     # 資料集鍵、SPECS、回補秒數不變（R87）；DDL
+     keys = repr((daily.DAY_KEYS, daily.DATASET_KEYS, [s.key for s in health.SPECS], history.SECONDS_PER_KEY, history.SHARED))
+-    assert hashlib.sha1(keys.encode()).hexdigest()[:12] == "a4d473ff047f"
++    assert hashlib.sha1(keys.encode()).hexdigest()[:12] == "c54f0e018817"
+     ddl = next(x for x in db.DDL if "twse_index" in x)
+     for s in ("IF OBJECT_ID('twse_index') IS NULL", "kind        CHAR(1)       NOT NULL", "seq         SMALLINT      NOT NULL",
+               "index_name  NVARCHAR(40)  NOT NULL", "close_price DECIMAL(12,2) NOT NULL", "change      DECIMAL(12,2) NULL",
+@@ -498,7 +498,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=0a050889", "help.js?v=a5a5a7e8"):
++    for s in ("tools.js?v=0a050889", "help.js?v=5c260c9a"):
+         assert s in HTML, s
+     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+--- a/tests/test_iter52.py
++++ b/tests/test_iter52.py
+@@ -506,7 +506,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=a5a5a7e8", "compare.js?v=f7e0bca5"):
++    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=5c260c9a", "compare.js?v=f7e0bca5"):
+         assert s in HTML, s
+     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+--- a/tests/test_iter53.py
++++ b/tests/test_iter53.py
+@@ -528,7 +528,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=a5a5a7e8", "compare.js?v=f7e0bca5"):
++    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=5c260c9a", "compare.js?v=f7e0bca5"):
+         assert s in HTML, s
+     assert "app.js?v=6cde9106" not in HTML and "stock.js?v=7c592b0f" not in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter53.py" in README and "第 53 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+--- a/tests/test_iter54.py
++++ b/tests/test_iter54.py
+@@ -405,7 +405,7 @@
+     for f in ("app.js", "stock.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=a5a5a7e8", "compare.js?v=f7e0bca5"):
++    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=5c260c9a", "compare.js?v=f7e0bca5"):
+         assert s in HTML, s
+     assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
+     r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))
+--- /dev/null
++++ b/tests/test_iter55.py
+@@ -0,0 +1,555 @@
++"""第 55 輪（不連網、不連資料庫）：個股當沖比率（F55-1～F55-8）。
++解析用 tests/fixtures/twtb4u_mini.json、tpex_dt_mini.json（分析師 2026-12-01 查 2026-11-27 的原始回應，只刪明細列）、
++twtb4u_sunday.json（查 11/29 週日的原樣回應）、tpex_dt_error.json（上櫃少 type 參數的原樣回應）；
++收集以 test_iter03 的假世界（World＋當沖端點）加上 day_trade_market 的假表執行；check、匯出測函式；畫面用 node 執行或比對字串。
++檢查函式都接受原始碼字串，最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++
++  python3 tests/test_iter55.py
++"""
++import contextlib
++import copy
++import io
++import json
++import re
++import subprocess
++import sys
++from datetime import date
++from pathlib import Path
++from unittest import mock
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tests"))
++from twstock import db, export, health  # noqa: E402
++from twstock.collectors import catchup, daily, history  # noqa: E402
++from twstock.fetch import SchemaError  # noqa: E402
++import test_iter03 as t3  # noqa: E402
++import test_iter53 as T53  # noqa: E402
++
++D, TM, CLOSED = t3.D, t3.T, t3.CLOSED
++HTML, APP, STK = T53.HTML, T53.APP, T53.STK
++FIX = ROOT / "tests" / "fixtures"
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++DAI, CAT, HEA, EXP, HIS, MAIN, DBS, HELP, README, DBL, ITER = (SRC(p) for p in (
++    "twstock/collectors/daily.py", "twstock/collectors/catchup.py", "twstock/health.py", "twstock/export.py", "twstock/collectors/history.py",
++    "twstock/__main__.py", "twstock/db.py", "site/help.js", "README.md", "docs/dblayout.md", "docs/iterations/README.md"))
++ADVICE = T53.ADVICE | {"買進", "賣出", "反彈", "見底", "買點", "超賣", "超買", "推薦", "強勢股", "飆股", "勝率", "保證", "穩賺", "建議", "便宜", "亮點",
++                       "低估", "高估", "跑贏", "跑輸", "贏過", "輸給", "領先", "落後", "超額報酬", "熱", "冷", "過熱", "凌亂"}
++_grab, _grab_py, _fn, _fns, _mut = T53._grab, T53._grab_py, T53._fn, T53._fns, T53._mut
++fixture = lambda n: json.loads((FIX / n).read_text(encoding="utf-8"))
++TW, TP, SUN, ERR = (fixture(n) for n in ("twtb4u_mini.json", "tpex_dt_mini.json", "twtb4u_sunday.json", "tpex_dt_error.json"))
++DT_FNS = ("parse_daytrade", "fetch_daytrade", "merge_daytrade", "merge_daytrade_market", "dt_final", "collect_daytrade")
++
++
++def _node(js):
++    try:
++        return T53._node(js)
++    except subprocess.CalledProcessError:
++        return "ERR"
++
++
++def _equal_total(data):
++    """測試內組「明細合計 = 官方合計」：合計表的股數改成明細加總（不寫進 fixture）。"""
++    x = copy.deepcopy(data)
++    x["tables"][0]["data"][0][0] = f"{sum(int(r[3].replace(',', '')) for r in x['tables'][1]['data']):,}"
++    return x
++
++
++# ─── 解析（驗收 2～9）──────────────────────────────────────────
++def test_fixture():
++    assert [len(x["tables"][1]["data"]) for x in (TW, TP)] == [12, 10] and SUN["tables"][1] == {} and ERR == {"stat": "參數輸入錯誤"}
++    assert TW["tables"][0]["data"] == [["2,733,069,000", "31.5", "318,410,817,520", "45.83", "319,022,566,970", "45.92"]]
++    assert TP["tables"][0]["data"][0][:2] == ["339,672,000", "30.47%"] and TW["total"] == 1243 if "total" in TW else True
++
++
++def check_parse(src=DAI):
++    bad = []
++    parse = _fn(daily, src, "parse_daytrade")
++    det, tot = parse(TW, D(11, 27), "TWSE")
++    raw = {r[0]: r for r in TW["tables"][1]["data"]}
++    if [r["stock_code"] for r in det] != list(raw) or any(
++            [r["dt_volume"], r["buy_value"], r["sell_value"]] != [int(raw[r["stock_code"]][i].replace(",", "")) for i in (3, 4, 5)] for r in det):
++        bad.append("上市明細")
++    if {r["stock_code"] for r in det if r["no_sell_first"]} != {"0053", "00406A", "1201", "2376"} or [r["dt_volume"] for r in det if r["stock_code"] in ("0057", "1233")] != [0, 0]:
++        bad.append("上市註記或 0 股")
++    if tot != {"dt_volume": 2733069000, "vol_pct": 31.5, "buy_value": 318410817520, "buy_pct": 45.83, "sell_value": 319022566970, "sell_pct": 45.92, "n_rows": 12}:
++        bad.append(("上市合計", tot))
++    det, tot = parse(TP, D(11, 27), "TPEx")
++    if {r["stock_code"] for r in det if r["no_sell_first"]} != {"00950B", "3540", "4735"} or len(det) != 10 or tot["vol_pct"] != 30.47 or tot["n_rows"] != 10:
++        bad.append(("上櫃", tot))
++    if parse(SUN, D(11, 29), "TWSE") != ([], None) or parse(TW, D(11, 26), "TWSE") != ([], None) or parse({**TW, "stat": "很抱歉"}, D(11, 27), "TWSE") != ([], None):
++        bad.append("尚無資料")
++    try:
++        parse(ERR, D(11, 27), "TPEx")
++        bad.append("參數錯誤沒有丟")
++    except SchemaError as e:
++        if not str(e).startswith("當沖（TPEx）格式不符"):
++            bad.append(str(e))
++    for name, f in (("明細少一欄", lambda x: x["tables"][1]["fields"].pop()), ("明細換順序", lambda x: x["tables"][1]["fields"].reverse()),
++                    ("合計欄位不同", lambda x: x["tables"][0]["fields"].__setitem__(0, "改名")), ("合計 2 列", lambda x: x["tables"][0]["data"].append(x["tables"][0]["data"][0])),
++                    ("只有 1 張表", lambda x: x["tables"].pop(0))):
++        x = copy.deepcopy(TW)
++        f(x)
++        try:
++            parse(x, D(11, 27), "TWSE")
++            bad.append(name)
++        except SchemaError:
++            pass
++    x = copy.deepcopy(TW)
++    x["tables"][1]["data"][0][3] = "--"
++    if len(parse(x, D(11, 27), "TWSE")[0]) != 11:
++        bad.append("無法解析的列")
++    return bad
++
++
++def test_parse():
++    assert check_parse() == []
++
++
++# ─── 收集與寫入（驗收 10～16）──────────────────────────────────────
++class Cur:
++    """記錄 SQL；T+2 列是否存在由 t2 決定。"""
++
++    def __init__(self, log, t2=False):
++        self.log, self.t2, self.result = log, t2, []
++
++    def execute(self, sql, *p):
++        self.log.append((sql, p))
++        self.result = [(1 if self.t2 else 0,)] if "FROM day_trade_market WHERE" in sql else []
++        return self
++
++    def fetchone(self):
++        return self.result[0] if self.result else None
++
++    def fetchall(self):
++        return self.result
++
++
++def _collect(src=DAI, data=TW, market="TWSE", d=D(11, 27), today=D(12, 1), t2=False, fix=False):
++    log, calls = [], []
++    conn = mock.Mock(cursor=lambda: Cur(log, t2))
++    fns = dict(zip(DT_FNS, _fns(daily, src, DT_FNS)))
++    buf = io.StringIO()
++    with mock.patch.object(daily.db, "connect", lambda *a: conn), contextlib.redirect_stdout(buf):
++        fns["fetch_daytrade"].__globals__["request"] = lambda m, u, **kw: calls.append((m, u, kw)) or data
++        n = fns["collect_daytrade"](d, market, {"closed": CLOSED}, today, fix)
++    return n, log, calls, buf.getvalue()
++
++
++def check_collect(src=DAI):
++    bad = []
++    n, log, calls, out = _collect(src)
++    if calls != [("GET", "https://www.twse.com.tw/rwd/zh/dayTrading/TWTB4U", {"params": {"date": "20261127", "selectType": "All", "response": "json"}})]:
++        bad.append(("上市請求", calls))
++    merges = [(re.search(r"MERGE (\w+)", s).group(1), json.loads(p[0])) for s, p in log if "MERGE" in s]
++    codes = {t: [r.get("stock_code") for r in rows] for t, rows in merges}
++    if n != 6 or codes.get("day_trades") != ["1101", "1201", "1233", "2330", "2376", "2603"] or codes.get("etf_day_trades") != ["00406A", "0050", "0053", "0057"]:
++        bad.append(("分流", n, codes))
++    mk = dict(merges).get("day_trade_market", [{}])[0]
++    if (mk.get("fetched_on"), mk.get("fin"), mk.get("n_rows"), mk.get("vol_pct"), mk.get("trade_date")) != ("2026-12-01", 0, 12, 31.5, "2026-11-27"):
++        bad.append(("合計列", mk))
++    sql = "\n".join(s for s, _ in log)
++    if sum("MERGE" in s and "WHEN MATCHED THEN UPDATE" in s and "updated_at = GETDATE()" in s for s, _ in log) != 3 or sql.count("DELETE x FROM") != 2:
++        bad.append("MERGE 覆寫或刪除")
++    dels = [p for s, p in log if s.lstrip().startswith("DELETE")]
++    if [p[:2] for p in dels] != [(D(11, 27), "TWSE")] * 2 or [json.loads(p[2]) for p in dels][0][0]["stock_code"] != "1101":
++        bad.append(("刪除條件", dels))
++    if "  ⚠️  dt.TWSE 明細股數合計 162,922,000 和官方合計 2,733,069,000 不同（照存）\n" not in out:
++        bad.append(("⚠️", out))
++    if "⚠️" in _collect(src, _equal_total(TW))[3]:
++        bad.append("相等仍印 ⚠️")
++    n, log, calls, out = _collect(src, SUN, d=D(11, 29))
++    if n or log or out:
++        bad.append(("週日", n, len(log), out))
++    n, log, calls, out = _collect(src, TP, "TPEx", fix=True, today=D(12, 2), t2=True)
++    if calls[0][:2] != ("POST", "https://www.tpex.org.tw/www/zh-tw/intraday/stat") or calls[0][2] != {"data": {"type": "Daily", "date": "2026/11/27", "response": "json"}}:
++        bad.append(("上櫃請求", calls))
++    if "  🔁 當沖重抓 2026-11-27 上櫃：股票 6 筆、ETF 4 筆，最終版\n" not in out:
++        bad.append(("🔁", out))
++    n, log, calls, out = _collect(src, SUN, d=D(11, 27), fix=True)
++    if log or out != "  ℹ️  當沖重抓 2026-11-27 上市：官方這次沒有資料，保留原本的數字\n":
++        bad.append(("重抓 0 列", out))
++    return bad
++
++
++def test_collect():
++    assert check_collect() == []
++    assert daily.DATASET_KEYS["dt"] == ("dt.TWSE", "dt.TPEx") and "dt" not in daily.ALL_DATASETS and "DT" in daily.__all__
++    for keys in (daily.DAY_KEYS, [s.key for s in health.SPECS]):
++        i = list(keys).index("qfii.TPEx")
++        assert list(keys)[i + 1:i + 4] == ["dt.TWSE", "dt.TPEx", "breadth.TWSE"]
++    assert (health.SPEC["dt.TWSE"].min_rows, health.SPEC["dt.TPEx"].min_rows) == (800, 550)
++    assert history.SECONDS_PER_KEY["dt.TWSE"] == 4 and history.SECONDS_PER_KEY["dt.TPEx"] == 3.2
++    assert 'if dataset in ("pe", "insti", MARGIN, SBL, QFII, DT, "breadth", AMOUNT) and written.get(' in DAI      # 驗收 16
++
++
++# ─── 最終版判定（驗收 19）────────────────────────────────────────
++def check_final(src=DAI):
++    fin = _fns(daily, src, ("dt_final",))[0]
++    c = lambda t2: Cur([], t2)
++    rows = [(D(11, 27), D(12, 2), False, 1), (D(11, 27), D(12, 1), True, 1), (D(11, 27), D(12, 1), False, 0), (D(11, 27), D(11, 30), True, 0),
++            (D(12, 23), D(12, 28), True, 1), (D(12, 23), D(12, 25), True, 0)]       # 12/25 休市：12/23 的 T+2 是 12/28
++    return [r for r in rows if fin(r[0], "TWSE", r[1], CLOSED, c(r[2])) != r[3]] + ([] if health.t2_day(D(12, 23), CLOSED) == D(12, 28) else ["t2"])
++
++
++def test_final():
++    assert check_final() == []
++
++
++# ─── dt_fix 計畫（驗收 20～25）───────────────────────────────────
++def _state(rows):
++    """rows：{日期: (fin, 抓取日)} → 兩市場相同的 dt_state 第 2 項。"""
++    return {mk: {d: (f, on, 1000) for d, (f, on) in rows.items()} for mk in ("TWSE", "TPEx")}
++
++
++def _plan(now, dt, cat=CAT):
++    mp = _fn(catchup, cat, "make_plan")
++    days = health.due_days(now, 10, CLOSED)
++    st = {"alerts_at": now, "events_to": days[-1], "revenue_on": now.date()}
++    return mp(now, 10, t3._full_snapshot(days), st, CLOSED, dt=dt)
++
++
++def check_plan(cat=CAT):
++    bad, both = [], lambda *ds: [(d, mk) for d in ds for mk in ("TWSE", "TPEx")]
++    base = _plan(TM(12, 2, 21, 50), None, cat)
++    if base["dt_fix"] != [] or {k: v for k, v in _plan(TM(12, 2, 21, 50), {}, cat).items()} != base:
++        bad.append("dt=None")
++    first = _state({D(11, 27): (1, D(12, 1)), D(11, 30): (0, D(12, 1)), D(12, 1): (0, D(12, 1))})
++    if _plan(TM(12, 2, 21, 50), first, cat)["dt_fix"] != both(D(11, 30), D(12, 1)):          # 驗收 23：前一晚正常收集後的第一次執行
++        bad.append("例題 1")
++    second = _state({D(11, 30): (1, D(12, 2)), D(12, 1): (0, D(12, 2)), D(12, 2): (0, D(12, 2))})
++    if _plan(TM(12, 2, 22, 40), second, cat)["dt_fix"] != []:                                  # 同一晚第二次
++        bad.append("例題 2")
++    early = _state({D(11, 30): (0, D(12, 2)), D(12, 1): (0, D(12, 2))})                        # T+2 當天官方未公布：今天抓過、沒有今天的列 → 不排
++    if _plan(TM(12, 2, 22, 40), early, cat)["dt_fix"] != [] or \
++            _plan(TM(12, 2, 22, 40), {**early, "TWSE": {**early["TWSE"], D(12, 2): (0, D(12, 2), 1)}}, cat)["dt_fix"] != [(D(11, 30), "TWSE")]:
++        bad.append("例題 3")
++    sat = _state({D(12, 3): (0, D(12, 4)), D(12, 4): (0, D(12, 4))})                            # 休市日（週六）執行：抓取日早於今天 → 排（PM 規則；D272）
++    if _plan(TM(12, 5, 10), sat, cat)["dt_fix"] != both(D(12, 3), D(12, 4)):
++        bad.append("休市日")
++    off = _state({D(11, 27): (1, D(11, 30)), D(11, 30): (0, D(12, 1)), D(12, 1): (0, D(12, 1))})  # 電腦 3 天沒開：12/04 才執行
++    if _plan(TM(12, 4, 22), off, cat)["dt_fix"] != both(D(11, 30), D(12, 1)):
++        bad.append("3 天沒開")
++    old = _state({D(10, 1): (0, D(10, 2))})                                                       # 範圍外不排
++    if _plan(TM(12, 2, 22), old, cat)["dt_fix"] != []:
++        bad.append("範圍外")
++    if _fn(catchup, cat, "plan_is_empty")({**base, "by_date": [], "alerts": False, "events": None, "revenue": [], "dt_fix": [(D(12, 1), "TWSE")]}):
++        bad.append("plan_is_empty")
++    return bad
++
++
++def check_pfd(cat=CAT):
++    return "dt_fix" not in _fn(catchup, cat, "plan_for_date")(D(12, 1), TM(12, 1, 22), False)
++
++
++def test_plan():
++    assert check_plan() == [] and check_pfd()
++
++
++# ─── 假世界（驗收 17、26～30）─────────────────────────────────────
++class DtWorld(t3.World):
++    def __init__(self, seed, dtm):
++        super().__init__(seed)
++        self.dtm, self.bad = dict(dtm), False    # {(日期, 市場): (fin, 抓取日, 列數)}；bad = 上市回應格式不符
++
++    def http(self, method, url, timeout=30, params=None, data=None, json=None):
++        if self.bad and "TWTB4U" in url:
++            self.requests.append(("/TWTB4U", params))
++            return t3.Resp({"stat": "參數輸入錯誤"})
++        return super().http(method, url, timeout, params, data, json)
++
++
++class DtCursor(t3.FakeCursor):
++    def execute(self, sql, *p):
++        w = self.w
++        if "OBJECT_ID('day_trade_market')" in sql:
++            self.result = [(1,)]
++        elif "FROM day_trade_market WHERE trade_date >=" in sql:
++            self.result = [(d, mk, f, on, n) for (d, mk), (f, on, n) in w.dtm.items() if d >= p[0]]
++        elif "FROM day_trade_market WHERE trade_date = ?" in sql:
++            self.result = [(int((p[0], p[1]) in w.dtm),)]
++        elif "MERGE day_trade_market" in sql:
++            r = json.loads(p[0])[0]
++            w.dtm[(date.fromisoformat(r["trade_date"]), r["market"])] = (r["fin"], date.fromisoformat(r["fetched_on"]), r["n_rows"])
++        else:
++            return super().execute(sql, *p)
++        return self
++
++
++def run55(w, now, cat=None):
++    w.requests.clear()
++    buf = io.StringIO()
++    with mock.patch.object(t3.FakeConn, "cursor", lambda self: DtCursor(self.w)), t3.env(w), contextlib.ExitStack() as st:
++        st.enter_context(mock.patch.object(daily, "tw_now", lambda: now))          # by_date 寫入的抓取日 = 這次執行的日期
++        if cat:
++            st.enter_context(mock.patch.object(catchup, "_run_locked", _fns(catchup, cat, ("make_plan", "execute_plan", "_run_locked"))[2]))
++        st.enter_context(contextlib.redirect_stdout(buf))
++        rc = catchup.run(days=10, now=now, notify=True)
++    dts = [p for p in w.paths() if "TWTB4U" in p or "intraday/stat" in p]
++    return rc, buf.getvalue(), dts, json.loads(w.runs[-1][2])
++
++
++def _world(seed=D(12, 1)):
++    old = {(d, mk): (1, D(12, 1), 1000) for d in health.due_days(TM(12, 1, 23), 12, CLOSED)[:-2] for mk in ("TWSE", "TPEx")}
++    w = DtWorld(seed, {**old, **{(d, mk): (0, D(12, 1), 1000) for d in (D(11, 30), D(12, 1)) for mk in ("TWSE", "TPEx")}})
++    for d in (D(11, 30), D(12, 1), seed):
++        w.publish(d)                                                # 官方 T+1、T+2 版本仍查得到
++    return w
++
++
++def check_world(cat=None):
++    bad = []
++    w = _world()
++    w.publish(D(12, 2))
++    rc, out, dts, d = run55(w, TM(12, 2, 22, 40), cat)            # by_date 寫 12/02 → 再重抓 11/30（T+2 = 今天，已有今天的列 → 最終版）、12/01
++    if len(dts) != 6 or d["undated"].get("dt_fix") != {"on": "2026-12-02", "n": 4} or rc != 0:
++        bad.append(("第一次", len(dts), d["undated"].get("dt_fix"), rc))
++    if [w.dtm[(x, "TWSE")][:2] for x in (D(11, 30), D(12, 1), D(12, 2))] != [(1, D(12, 2)), (0, D(12, 2)), (0, D(12, 2))]:
++        bad.append(("fin", w.dtm))
++    if "  🔁 當沖重抓 2026-11-30 上市：股票 1,100 筆、ETF 250 筆，最終版\n" not in out or "  🔁 當沖重抓 2026-12-01 上櫃：股票 900 筆、ETF 120 筆，參考值\n" not in out:
++        bad.append(("🔁", out[-600:]))
++    if run55(w, TM(12, 2, 22, 50), cat)[2] != []:
++        bad.append("同一晚第二次")
++    w = _world(D(12, 2))                                            # 只有 dt_fix：筆數不變但有寫入 → 算有新資料、匯出
++    w.dtm.update({(D(12, 2), mk): (0, D(12, 2), 1000) for mk in ("TWSE", "TPEx")})
++    w.rows["dt.TWSE"].update({x: t3.Row(1100) for x in (D(11, 30), D(12, 1))})
++    w.rows["dt.TPEx"].update({x: t3.Row(900) for x in (D(11, 30), D(12, 1))})
++    rc0, out, dts, d = run55(w, TM(12, 2, 23), cat)
++    if len(dts) != 4 or w.exports != 1:
++        bad.append(("只有 dt_fix", len(dts), w.exports))
++    w = _world(D(12, 2))                                            # 上市格式不符：上市只送 1 次、上櫃照常；不通知、結果碼相同
++    w.dtm.update({(D(12, 2), mk): (0, D(12, 2), 1000) for mk in ("TWSE", "TPEx")})
++    w.bad = True
++    rc, out, dts, d = run55(w, TM(12, 2, 23), cat)
++    if [p.split("/")[-1] for p in dts] != ["TWTB4U", "stat", "stat"] or rc != rc0 or w.notices or "dt_fix.TWSE" not in d["errors"] \
++            or "  ⚠️  dt_fix.TWSE 失敗：當沖（TWSE）格式不符：參數輸入錯誤\n" not in out or d["undated"].get("dt_fix") != {"on": "2026-12-02", "n": 2}:
++        bad.append(("失敗", dts, rc, w.notices, d["undated"]))
++    return bad
++
++
++def test_world():
++    assert check_world() == []
++
++
++# ─── history、CLI、DDL（驗收 31～33）────────────────────────────────
++def test_history_cli_ddl():
++    w = _world()
++    w.rows["dt.TWSE"].pop(D(11, 27))
++    w.publish(D(11, 27))
++    buf = io.StringIO()
++    with mock.patch.object(t3.FakeConn, "cursor", lambda self: DtCursor(self.w)), t3.env(w), \
++            mock.patch.object(daily, "tw_now", lambda: TM(12, 2, 22)), contextlib.redirect_stdout(buf):
++        assert history.run_history(D(11, 26), D(11, 27), ("dt",))
++    assert w.paths() == ["/rwd/zh/dayTrading/TWTB4U"] and w.dtm[(D(11, 27), "TWSE")][0] == 1, w.paths()     # 只補缺的；舊日子寫入時就是最終版
++    ch = re.search(r'choices=\[([^\]]+)\]', MAIN).group(1)
++    assert '"insti", "dt", "index"' in ch and "dt = 當沖（上市、上櫃各 1 個請求／天）" in MAIN
++    assert ("  python -m twstock history --start 2025-10-30 --only dt          只補當沖（上市、上櫃各 1 個請求／天；當天晚上才有當天資料；官方 T+2 日為最終數字）\n") in MAIN
++    ddl = [x for x in db.DDL if "CREATE TABLE day_trade" in x or "CREATE TABLE etf_day_trades" in x]
++    assert len(ddl) == 3 and all(x.strip().startswith("IF OBJECT_ID(") for x in ddl)
++    assert "stock_id       INT           NOT NULL REFERENCES stocks(stock_id)" in ddl[0] and "etf_id         INT           NOT NULL REFERENCES etfs(etf_id)" in ddl[1]
++    assert "CONSTRAINT UQ_day_trades UNIQUE (stock_id, trade_date)" in ddl[0] and "CONSTRAINT UQ_etf_day_trades UNIQUE (etf_id, trade_date)" in ddl[1]
++    for c in ("no_sell_first  BIT           NOT NULL DEFAULT 0", "updated_at     DATETIME      NOT NULL DEFAULT GETDATE()"):
++        assert c in ddl[0] and c in ddl[1]
++    for c in ("market      NVARCHAR(10)  NOT NULL CHECK (market IN ('TWSE','TPEx'))", "vol_pct     DECIMAL(5,2)  NOT NULL", "n_rows      INT           NOT NULL",
++              "fetched_on  DATE          NOT NULL", "fin         BIT           NOT NULL DEFAULT 0", "CONSTRAINT UQ_day_trade_market UNIQUE (trade_date, market)"):
++        assert c in ddl[2], c
++    assert "CREATE INDEX IX_day_trades_date ON day_trades(trade_date)" in "\n".join(db.DDL)
++    assert '"day_trades、etf_day_trades、day_trade_market（第 55 輪）、"' in DBS
++
++
++# ─── check（驗收 34～37）─────────────────────────────────────────
++def check_line(src=HEA):
++    line = _fns(health, src, ("t2_day", "dt_line"))[1]
++    days = health.due_days(TM(12, 2, 22), 10, CLOSED)
++    full = {"TWSE": {D(11, 26): (0, D(11, 27), 1250), D(12, 1): (0, D(12, 1), 1253)}, "TPEx": {D(11, 30): (0, D(12, 1), 840), D(12, 1): (1, D(12, 3), 847)}}
++    rows = [((False, {}), "當沖：尚未建立資料表，請執行一次 python -m twstock setup-db"), ((True, {}), "當沖：尚無資料"),
++            ((True, full), "當沖最新：上市 2026-12-01（1,253 筆）、上櫃 2026-12-01（847 筆）；參考值（未到 T+2）：11/26、11/30、12/01；⚠️ 已過 T+2 仍是參考值：11/26"),
++            ((True, {"TWSE": {D(12, 1): (1, D(12, 3), 9)}}), "當沖最新：上市 2026-12-01（9 筆）、上櫃 尚無資料；全部已是最終版")]
++    return [(r, line(r[0], days, D(12, 2), CLOSED)) for r in rows if line(r[0], days, D(12, 2), CLOSED) != r[1]]
++
++
++def test_line():
++    assert check_line() == []
++    days = health.due_days(TM(12, 2, 22), 10, CLOSED)
++    snap = t3._full_snapshot(days)
++    st = {"last_run": None, "notices": None}
++    a = health.check_report(days, snap, TM(12, 2, 22), st, CLOSED)
++    b = health.check_report(days, snap, TM(12, 2, 22), st, CLOSED, dt=(True, {"TWSE": {D(11, 26): (0, D(11, 27), 1)}}))
++    assert a[1] == b[1] and "⚠️ 已過 T+2" in b[0] and "上市當沖" in a[0] and "上櫃當沖" in a[0] and "當沖最新" not in a[0]
++
++
++# ─── 匯出（驗收 38～48）──────────────────────────────────────────
++def check_export(src=EXP):
++    bad = []
++    f = _fns(export, src, ("dt_stock", "dt_note"))
++    days = [D(11, 1 + i) for i in range(25)]
++    vol = [10000] * 25
++    vol[-1], vol[-3], vol[-4] = 0, None, 40000
++    rows = {d: (2000, 300_000_000, 310_000_000, 0) for d in days[:-2]}
++    rows[days[-2]] = (5000, 123_456_789, 98_765_432, 1)
++    rows[days[-6]] = (0, 0, 0, 0)
++    x = f[0](days, vol, rows, (days[-2], 0))                                        # d = 倒數第 2 天（最後一天在 d 之後）
++    if x["dd"] != [str(d) for d in days[-21:-1]] or len(x["rr"]) != 20 or x["r"] != 50.0 or x["t"] != 10 or x["rr"][-2] is not None or x["rr"][-5] != 0.0:
++        bad.append(("rr", x))
++    if (x["r5"], x["n5"], x["r20"], x["n20"]) != (round(9000 / 70000 * 100, 2), 4, round(39000 / 220000 * 100, 2), 19):
++        bad.append(("合計相除", x["r5"], x["r20"]))
++    if (x.get("v"), x.get("b"), x.get("s"), x.get("ns"), x["fin"], x["d"]) != (5, 1.23, 0.99, 1, 0, str(days[-2])):
++        bad.append("v/b/s/ns")
++    y = f[0](days, vol, {}, (days[-2], 1))                                          # 不在名單：照樣輸出，r null，沒有 v/b/s/ns
++    if y["r"] is not None or set(y) & {"v", "b", "s", "ns"} or any(y["rr"]) or y["r5"] is not None or y["n5"] != 0:
++        bad.append(("不在名單", y))
++    if "ns" in f[0](days, vol, {**rows, days[-2]: (5000, 1, 1, 0)}, (days[-2], 0)) or f[0](days, vol, rows, (D(10, 1), 0)) is not None:
++        bad.append("ns 或 dd 為空")
++    if f[0](days, vol, rows, (days[-1], 0))["t"] is not None:
++        bad.append("成交 0 → t null")
++    seen = [("TWSE", "2330", 18.88), ("TWSE", "0050", 101.2), ("TPEx", "5347", 30.0)]
++    if f[1]({"TWSE": (D(12, 1), 0, 29.76), "TPEx": (D(11, 28), 1, 30.47)}, seen) != \
++            "  📌 當沖 上市 2026-12-01（2 檔，參考值）、上櫃 2026-11-28（1 檔，最終版）；⚠️ 比例超過 100%：1 檔（0050）":
++        bad.append("📌")
++    if f[1](None, []) != "  📌 當沖：尚未建立 day_trades（請執行 setup-db），當沖資料不輸出":
++        bad.append("📌 表不存在")
++    return bad
++
++
++def test_export():
++    assert check_export() == []
++    cur = mock.Mock(execute=lambda *a: mock.Mock(fetchone=lambda: (None,)))
++    assert export._load_dt(cur, D(11, 1)) is None
++    assert export.SCREEN_KEYS[-2:] == ("roe", "dr") and {"dtr", "dtr20", "dtl"} <= set(export.SCREEN_KEYS)
++    etf = _grab_py(EXP, "etf_export")
++    assert '"dt"' not in etf and 'E["dt"] = edt' in EXP and '"dtd": {m: [str(d), fin] for m, (d, fin, _) in dtm.items()}' in EXP
++    assert 'latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}' in EXP
++    i, j, k = (EXP.index(s) for s in ("    print(news_note(news, mn_base, mn_latest))", "    print(dt_note(dtx and dtm, dt_seen))", '    print(f"✅ 匯出完成'))
++    assert i < j < k
++
++
++# ─── 畫面（驗收 49～56）──────────────────────────────────────────
++FOOT = ("當沖比率 = 當沖成交股數 ÷ 當日成交股數（本站行情的成交股數，含零股）；近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。"
++        "當沖是同一天內買賣相抵的成交，比例只描述成交結構，不代表之後的走勢。官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字。不在當沖名單（例如處置期間）的日子沒有數字。")
++COND = ("  { id: 'dtr', g: '價量', label: '當沖比率 ≥ {v}%', opts: [20, 40, 60], def: 40, f: scrGe('dtr'), cols: ['dtr', 'dtr20'], "
++        "title: '最新當沖資料日的當沖成交股數 ÷ 當日成交股數；不在當沖名單 → 不符合；比例只描述成交結構' },\n")
++
++
++def check_stock(stk=STK):
++    bad = []
++    for s in ("${md(DT.d)}，晚上更新；${DT.fin ? '已是官方最終數字' : '參考值，官方 T+2 日更新為最終數字'}", "['當沖占成交量', dpc(DT.r), '',",
++              "DT.t == null ? '這天沒有成交' : DT.r == null ? '這天不是當沖標的或官方未揭露' : `當沖 ${fmt(DT.v)} 張／成交 ${fmt(DT.t)} 張`",
++              "['近 5 日', dpc(DT.r5), '', DT.n5 < 5 ? `${DT.n5} 日有數字` : '5 日合計相除']", "['近 20 日', dpc(DT.r20), '', DT.n20 < 20 ? `${DT.n20} 日有數字` : '20 日合計相除']",
++              "['買方／賣方金額', `${fmt(DT.b, 2)}／${fmt(DT.s, 2)} 億`, '', '當天當沖成交的金額']", "這天暫停先賣後買（例如停止過戶前 5 個營業日）",
++              "當沖占成交量（%，近 ${dd.length} 個交易日，${md(dd[0])}～${md(dd[dd.length - 1])}）", "空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露",
++              f'<div class="muted small val-note">{FOOT}</div>'):
++        if s not in stk:
++            bad.append(s[:30])
++    i, j, k = (stk.find(s) for s in ("${chipSec('借券賣出'", "${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}", "${acHTML}` : tab === 'fund'"))
++    if not 0 < i < j < k:
++        bad.append("位置")
++    o = _node(_grab(stk, "dtBars") + "\nconsole.log(JSON.stringify([dtBars([50, null, 100, 10]), dtBars([10])]));")
++    if o is not None:
++        hs = [re.findall(r'height="([\d.]+)"', x) for x in o] if o != "ERR" else None
++        if hs != [["16.00", "32.00", "3.20"], ["3.20"]] or o[0].count("<rect") != 3 or 'fill="var(--text2)"' not in o[0] or "up" in o[0] or "dn" in o[0]:
++            bad.append(("dtBars", o))
++    return bad
++
++
++def check_app(app=APP):
++    bad = []
++    for s in ("  ['dtr', '當沖比率', 'dtr', -1, 'x'],", "RANK_GROUPS[1][1].push('dtr');", "dtr: x => isNum(x.dtl) && x.dtl >= 1000 };", "dtr: ['dtr', 'dtr20', 'dtl'] };",
++              "dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],",
++              "'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20',", "    (by === 'dtr' ? DT_RANK_NOTE(S) : '') +", "'<div class=\"muted small\">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}${dtLine(L)}</div>", COND):
++        if s not in app:
++            bad.append(s[:30])
++    js = "\n".join(_grab(app, n) for n in ("fmt", "md", "isNum", "dtLine", "DT_RANK_NOTE")) + "\nconst G = " + _grab(app, "RANK_GROUPS").split("=", 1)[1] + \
++        "\nconst F = " + _grab(app, "RANK_FILTER").split("=", 1)[1] + """
++const L = {dt: {TWSE: {d: '2026-12-01', vp: 29.76, fin: 0}, TPEx: {d: '2026-11-28', vp: 30.47, fin: 1}}};
++console.log(JSON.stringify([dtLine(L), dtLine({}), dtLine({dt: {TWSE: {d: '2026-12-01', vp: 29.76, fin: 1}}}), DT_RANK_NOTE({dtd: {TWSE: ['2026-12-01', 0]}}),
++  [999, 1000, null].map(v => F.dtr({dtl: v}))]));"""
++    js = js.replace("const G = ", "const RANK_GROUPS = ")
++    o = _node(js + "\nRANK_GROUPS[1][1].push('dtr');")
++    if o is not None and o != [
++            '<div class="muted small">當沖占市場成交量：上市 29.76%（參考值）、上櫃 30.47%（12/01、11/28，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>',
++            "", '<div class="muted small">當沖占市場成交量：上市 29.76%、上櫃 --（12/01，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>',
++            "當沖比率 = 當沖成交股數 ÷ 當日成交股數；只列當天成交量 1,000 張以上的股票，不含 ETF；不在當沖名單（例如處置期間）的股票不列入。當沖資料日：上市 12/01（參考值）、上櫃 --，官方 T+2 日更新為最終數字。比例只描述成交結構，不代表之後的走勢。",
++            [False, True, False]]:
++        bad.append(("node", o))
++    return bad
++
++
++def test_screen_and_docs():
++    assert check_stock() == [] and check_app() == []
++    import hashlib
++    for f in ("app.js", "stock.js", "help.js"):
++        assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
++    assert all(s in HTML for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "compare.js?v=f7e0bca5")) and HTML.count("https://") == 2
++    assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
++            "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
++    line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))
++    for s in ("TWTB4U", "intraday/stat", "day_trades", "etf_day_trades", "day_trade_market", "setup-db", "dt_fix", "T+2", "參考值", "history --only dt", "1,000 張", "dtr"):
++        assert s in line, s
++    assert not re.search(r"第 (?!55 )\d+ 輪", line) and "python3 tests/test_iter55.py" in README and "\n- 第 55 輪（" in ITER
++    for t in ("day_trades", "etf_day_trades", "day_trade_market"):
++        assert f"[`{t}`](#{t})" in DBL and f"\n### {t}\n" in DBL, t
++    assert "IX_day_trades_date" in DBL and "第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫" in DBL
++
++
++# ─── 用詞（驗收 57）──────────────────────────────────────────────
++def _segs(*srcs):
++    """含「第 55 輪」「當沖」或 dt 的行，加上新函式全文；官方欄位原名常數（DT_FIELDS、DT_TOTAL）不掃。"""
++    out = [l for s in srcs for l in s.splitlines() if "第 55 輪" in l or "當沖" in l or re.search(r"\bdt", l)]
++    out += [_grab_py(srcs[0], n) for n in DT_FNS] + [_grab_py(HEA, n) for n in ("t2_day", "dt_state", "dt_line")] + \
++        [_grab_py(EXP, n) for n in ("_load_dt", "dt_stock", "dt_note")]
++    return "\n".join(l for l in "\n".join(out).splitlines() if not l.lstrip().startswith(("DT_FIELDS", "DT_TOTAL", '"當日沖銷')))
++
++
++def check_words(src=DAI):
++    seg = _segs(src, CAT, HEA, EXP, HIS, MAIN, DBS, STK, APP) + "\n" + "\n".join(l for l in HELP.splitlines() if "'dtr'" in l) + \
++        "\n" + "\n".join(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率"))
++    return [w for w in ADVICE if w in seg.replace("借券賣出", "")]
++
++
++def test_words():
++    assert check_words() == []
++
++
++# ─── 反證 ───────────────────────────────────────────────────────
++def test_contrast():
++    rows = [
++        ("MERGE 拿掉 WHEN MATCHED", check_collect, DAI, "        WHEN MATCHED THEN UPDATE SET\n            dt_volume = s.dt_volume", "        WHEN NOT MATCHED BY SOURCE AND 1 = 0 THEN DELETE\n            --"),
++        ("不刪新版沒有的列", check_collect, DAI, "    cursor.execute(f\"\"\"\n        DELETE x FROM", "    0 and cursor.execute(f\"\"\"\n        DELETE x FROM"),
++        ("官方 0 列時也刪", check_collect, DAI, "    if not stocks:\n        if fix:", "    if not stocks:\n        _save(lambda c: c.execute('DELETE x FROM day_trades'))\n        if fix:"),
++        ("週日回應當格式不符", check_parse, DAI, 'or not any(t.get("data") for t in tables):', 'or False:'),
++        ("參數輸入錯誤當尚無資料", check_parse, DAI, '    if "參數" in stat:', '    if "參數" in stat and 0:'),
++        ("fin 只看日期不看 T+2 列", check_final, DAI, "    if today != t2:\n        return int(today > t2)", "    if True:\n        return int(today >= t2)"),
++        ("dt_fix 排了 fin = 1 的日子", check_plan, CAT, "d in dt.get(mk, {}) and not dt[mk][d][0]", "d in dt.get(mk, {})"),
++        ("同一晚重複排前 1 個交易日", check_plan, CAT, "(dt[mk][d][1] < today or", "(dt[mk][d][1] <= today or"),
++        ("plan_is_empty 不看 dt_fix", check_plan, CAT, ' or plan.get("dt_fix"))', ")"),
++        ("dt_fix 進 undated_errors", lambda c: check_world(c) == [], CAT, '"industry", "chains")]', '"industry", "chains", "dt_fix.TWSE")]'),
++        ("changed 那行拿掉", lambda c: check_world(c) == [], CAT, '        changed = changed or bool((undated.get("dt_fix")', '        changed = changed and bool((undated.get("dt_fix")'),
++        ("失敗後同市場繼續", lambda c: check_world(c) == [], CAT, "            failed.add(mk)", "            pass"),
++        ("比例分母用張", check_export, EXP, "rows[d_[i]][0] / v[i] * 100", "rows[d_[i]][0] / (v[i] / 1000) * 100"),
++        ("r5 改成每日平均", check_export, EXP, "sum(rows[d_[i]][0] for i in ok) / sum(v[i] for i in ok) * 100", "sum(rows[d_[i]][0] / v[i] for i in ok) / len(ok) * 100"),
++        ("不在名單輸出 0", check_export, EXP, "if d_[i] in rows and v[i] else None", "if d_[i] in rows and v[i] else 0.0"),
++        ("📌 比例超過 100% 不列", check_export, EXP, "over = [c for _, c, r in seen if r > 100]", "over = []"),
++        ("排行不設 1,000 張門檻", check_app, APP, "dtr: x => isNum(x.dtl) && x.dtl >= 1000 };", "dtr: x => true };"),
++        ("排行欄位上色", check_app, APP, "'vr', 'dtr', 'dtr20', 'dtl', 'a20'", "'vr', 'a20'"),
++        ("今日頁 fin 1 也寫參考值", check_app, APP, "(L.dt[m].fin === 0 ? '（參考值）' : '')", "'（參考值）'"),
++        ("卡片上漲跌色", check_stock, STK, "['當沖占成交量', dpc(DT.r), '',", "['當沖占成交量', dpc(DT.r), cls(DT.r),"),
++        ("長條縱軸隨最大值縮放", check_stock, STK, 'height="${(Math.min(v, 100) * 0.32)', 'height="${(v / Math.max(...rr.filter(x => x != null)) * 32)'),
++        ("plan_for_date 加了 dt_fix", check_pfd, CAT, '"revenue": [], "financials": None}\n    month', '"revenue": [], "financials": None, "dt_fix": []}\n    month'),
++        ("ETF 的 dt 寫進 etf_export", lambda e: '"dt"' not in _grab_py(e, "etf_export"), EXP, '            **({"dv": dv} if (dv := etf_dividends(', '            "dt": None, **({"dv": dv} if (dv := etf_dividends('),
++        ("用詞（清單中的任一詞）", lambda s: check_words(s) == [], DAI, "官方這次沒有資料，保留原本的數字", f"官方這次沒有資料，{sorted(ADVICE)[0]}保留原本的數字"),
++    ]
++    for name, check, src, old, new in rows:
++        bad = _mut(src, old, new)
++        try:
++            ok = check(bad) in ([], True)
++        except Exception:
++            ok = False
++        assert not ok, f"反證沒有被擋下：{name}"
++        print(f"  ✔ 反證擋下：{name}")
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            f()
++            print(f"✅ {n}")
+--- a/twstock/__main__.py
++++ b/twstock/__main__.py
+@@ -14,6 +14,7 @@
+   python -m twstock history --start 2025-10-30 --only etf margin  只補 ETF 行情與融資融券（同一天 ETF 先於融資融券）
+   python -m twstock history --start 2025-10-30 --only sbl         只補借券賣出（上市、上櫃各 1 個請求／天；晚上 8 點半後才有當天資料）
+   python -m twstock history --start 2025-10-30 --only qfii        只補外資及陸資持股（上市、上櫃各 1 個請求／天）
++  python -m twstock history --start 2025-10-30 --only dt          只補當沖（上市、上櫃各 1 個請求／天；當天晚上才有當天資料；官方 T+2 日為最終數字）
+   python -m twstock history --start 2025-10-30 --only holdings    只補主動型 ETF 持股（統一、群益投信 8 檔；上市日之前自動略過）
+   python -m twstock history --start 2024-01-01 --only financials  只補季報（季底日在範圍內的季別，每季上市、上櫃各 1 個請求；已有的季別自動略過）
+   python -m twstock history --start 2024-01-01 --only balance     只補資產負債表（季底日在範圍內的季別，每季上市、上櫃各 1 個請求；已有的季別自動略過，--force 重抓）
+@@ -212,9 +213,9 @@
+     s = sub.add_parser("history", help="補抓歷史資料")
+     s.add_argument("--start", type=_date, required=True)
+     s.add_argument("--end", type=_date, help="預設今天")
+-    s.add_argument("--only", nargs="+", choices=["prices", "pe", "insti", "index", "amount", "news", "tpex_index", "financials", "balance", "etf", "qfii", "margin", "holdings", "sbl"],
++    s.add_argument("--only", nargs="+", choices=["prices", "pe", "insti", "dt", "index", "amount", "news", "tpex_index", "financials", "balance", "etf", "qfii", "margin", "holdings", "sbl"],
+                    help="只抓指定資料集（pe = 本益比／淨值比／殖利率，index = 加權指數，tpex_index = 櫃買指數，"
+-                        "amount = 上市、上櫃三大法人買賣金額，etf = ETF 行情，margin = 融資融券，sbl = 借券賣出，qfii = 外資及陸資持股，holdings = 主動型 ETF 持股，"
++                        "amount = 上市、上櫃三大法人買賣金額，etf = ETF 行情，margin = 融資融券，sbl = 借券賣出，qfii = 外資及陸資持股，dt = 當沖（上市、上櫃各 1 個請求／天），holdings = 主動型 ETF 持股，"
+                         "financials = 季報（季底日在 --start～--end 的季別），news = 重大訊息（依日期查公開資訊觀測站））；"
+                         "預設 prices pe insti etf margin")
+     s.add_argument("--force", action="store_true", help="已存在的日期也重抓覆寫")
+--- a/twstock/collectors/catchup.py
++++ b/twstock/collectors/catchup.py
+@@ -20,7 +20,7 @@
+                           update_calendar, warn_uncovered, week_of)
+ from .alerts import collect_alerts
+ from .chains import chains_age_days, update_chains
+-from .daily import DAY_KEYS, PARSE_ERRORS, collect_for_date, collect_tpex_index
++from .daily import DAY_KEYS, PARSE_ERRORS, collect_daytrade, collect_for_date, collect_tpex_index
+ from .events import LOOKBACK_DAYS, collect_events
+ from .financials import collect_financials
+ from .futures import collect_futures, collect_futures_institutional
+@@ -39,7 +39,7 @@
+     return d.year, d.month
+ 
+ 
+-def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None) -> dict:
++def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None, dt=None) -> dict:
+     """
+     純函式：輸入現在時間、資料現況、執行紀錄、日曆；輸出待抓清單（不連網、不連資料庫）。
+     days：評估範圍；by_date：[(日期, 鍵)]；tpex_months；futures、futures_oi：(起, 迄)；alerts：bool；
+@@ -50,6 +50,8 @@
+     news：待抓重大訊息的市場清單（第 53 輪 F53-3：news = 表是否存在；該市場沒有紀錄或最近一次成功的出表日期早於今天才排，休市日也排）。
+     news_days：[(發言日, 是否交易日)]（第 54 輪 F54-2：依日期補抓。max(今天 − 7, OpenAPI 最早收過的發言日) ～ 昨天還沒收過的日曆日，舊到新；
+     昨天只在這次不抓 OpenAPI 時排；表不存在或還沒有 OpenAPI 紀錄 → []）。
++    dt_fix：[(日期, 市場)]（第 55 輪 F55-2：當沖重抓。dt = dt_state 的第 2 項，None 不排；評估範圍內 fin = 0，而且
++    fetched_on 早於今天，或今天就是 T+2 而且已有今天的列；舊到新、同一天上市先）。
+     """
+     days = due_days(now, n, closed)
+     plan = {"days": days, "by_date": [], "tpex_months": [], "futures": None, "futures_oi": None,
+@@ -61,6 +63,8 @@
+     lo = min((x for v in seen.values() for x in v), default=None)
+     plan["news_days"] = [(x, is_trading_day(x, closed)) for x in (today - timedelta(days=k) for k in range(7, 0, -1))
+                          if news and lo is not None and x >= lo and (x < today - timedelta(days=1) or not plan["news"]) and not news_covered(x, seen, done)]
++    plan["dt_fix"] = [(d, mk) for d in days for mk in ("TWSE", "TPEx") if dt and d in dt.get(mk, {}) and not dt[mk][d][0]
++                      and (dt[mk][d][1] < today or (health.t2_day(d, closed) == today and today in dt[mk]))]     # 第 55 輪 F55-2：也放在 if not days 之前
+     if not days:
+         return plan
+     med = medians(snap)
+@@ -115,7 +119,7 @@
+ def plan_is_empty(plan: dict) -> bool:
+     return not (plan["by_date"] or plan["tpex_months"] or plan["futures"] or plan["futures_oi"]
+                 or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news")
+-                or plan.get("news_days"))
++                or plan.get("news_days") or plan.get("dt_fix"))
+ 
+ 
+ def _guard(key, errors, fn, *args):
+@@ -139,6 +143,13 @@
+             written.setdefault(k, {})[str(d)] = v
+         errors.update({(k, d): x for k, x in e.items()})
+         wrote_prices = wrote_prices or any(k.startswith("prices.") and v for k, v in w.items())
++    # 第 55 輪 F55-2：當沖重抓（覆蓋、標記最終版）；某市場第一次失敗後，該市場其餘日子這次不再重抓；不列入 undated_errors
++    failed, got, cache = set(), [], {}
++    for d, mk in plan.get("dt_fix") or ():
++        if mk not in failed and not _guard(f"dt_fix.{mk}", errors, lambda: got.append(collect_daytrade(d, mk, cache, now.date(), True))):
++            failed.add(mk)
++    if sum(n > 0 for n in got):
++        undated["dt_fix"] = {"on": str(now.date()), "n": sum(n > 0 for n in got)}      # n = 有寫入的次數（官方 0 列不算）
+     if plan["futures"]:
+         _guard("futures", errors, collect_futures, *plan["futures"])
+     if plan["futures_oi"]:
+@@ -281,6 +292,7 @@
+         base = due_days(now, max(days, health.MEDIAN_DAYS), closed)[0]
+         end = date_ or now.date()
+         start = min(base, (date_ or base) - timedelta(days=45))
++        dt = health.dt_state(cur, start)          # 第 55 輪 F55-2：表不存在時不排當沖重抓
+         before = load_snapshot(cur, start, end)
+         undated_before = _undated_counts(cur)
+         adhoc_dates = {r[0] for r in cur.execute("SELECT holiday_date FROM market_holidays WHERE source = 'adhoc'").fetchall()}
+@@ -294,7 +306,8 @@
+                 print(f"ℹ️  {date_} 休市，不發行情請求")
+             plan = plan_for_date(date_, now, is_closed, financial_counts(cur), closed)
+         else:
+-            plan = make_plan(now, days, before, state, closed, _revenue_counts(cur), financial_counts(cur), share=share, news=news)
++            plan = make_plan(now, days, before, state, closed, _revenue_counts(cur), financial_counts(cur), share=share, news=news,
++                             dt=dt[1] if dt[0] else None)
+     finally:
+         conn.close()
+ 
+@@ -333,6 +346,7 @@
+         changed = changed or any((undated.get("tdcc") or {}).get(k) for k in ("s", "e"))    # 第 43 輪 D115 = A：寫入新的一週算有新資料
+         changed = changed or any(v.get("new") for v in (undated.get("news") or {}).values())    # 第 53 輪：有新增的重大訊息才算有新資料
+         changed = changed or bool((undated.get("news_days") or {}).get("new"))      # 第 54 輪：依日期補抓有新增才算有新資料
++        changed = changed or bool((undated.get("dt_fix") or {}).get("n"))      # 第 55 輪：重抓當沖（覆蓋、最終版）也算有新資料
+         items = evaluate(day_list, after, now, errors)
+         result = health.outcome(items)
+         undated_errors = [k for k in errors if k in ("alerts", "events", "revenue", "financials", "industry", "chains")]
+--- a/twstock/collectors/daily.py
++++ b/twstock/collectors/daily.py
+@@ -9,7 +9,8 @@
+ 
+ from .. import db
+ from ..fetch import FetchError, SchemaError, clean_number, is_etf_code, is_valid_stock_code, request
+-from ..health import HOLDINGS
++from ..config import tw_now
++from ..health import HOLDINGS, t2_day
+ from ..tradingcal import load_closed
+ from .holdings import GAP_REASON, Gap, fetch_holdings, merge_gap, merge_holdings
+ 
+@@ -20,17 +21,20 @@
+ PRICES, PE, INSTI, INDEX, AMOUNT, TPEX_INDEX = "prices", "pe", "insti", "index", "amount", "tpex_index"
+ ETF, MARGIN, HOLDINGS_DS, SBL = "etf", "margin", "holdings", "sbl"
+ QFII = "qfii"                   # 第 29 輪 F29-4：外資及陸資持股
++DT = "dt"                       # 第 55 輪 F55-1：當沖（只有 history --only dt 才補，不在 ALL_DATASETS）
+ ALL_DATASETS = (PRICES, PE, INSTI, ETF, MARGIN)
+ HOLDINGS_KEYS = tuple(f"holdings.{c}" for c in HOLDINGS)
+ # 每個資料集對應的細項（分市場），也是 collect_for_date 與 health.SPECS 共用的鍵
+ DATASET_KEYS = {PRICES: ("prices.TWSE", "prices.TPEx"), PE: ("pe.TWSE", "pe.TPEx"),
+                 INSTI: ("insti.TWSE", "insti.TPEx"), INDEX: ("index.TAIEX",), AMOUNT: ("amount", "amount.TPEx"),
+                 ETF: ("etf.TWSE", "etf.TPEx"), MARGIN: ("margin.TWSE", "margin.TPEx"), HOLDINGS_DS: HOLDINGS_KEYS,
+-                SBL: ("sbl.TWSE", "sbl.TPEx"), QFII: ("qfii.TWSE", "qfii.TPEx")}
++                SBL: ("sbl.TWSE", "sbl.TPEx"), QFII: ("qfii.TWSE", "qfii.TPEx"),
++                DT: ("dt.TWSE", "dt.TPEx")}
+ # 一天之內的收集順序：行情先於本益比、法人；ETF 行情先於融資融券、借券與持股（都只寫入 etfs 已有的 ETF）
+ # 漲跌家數不補歷史（health.BREADTH_FROM），所以不在 DATASET_KEYS；上市家數與行情共用同一個 MI_INDEX 回應
+ DAY_KEYS = ("prices.TWSE", "prices.TPEx", "index.TAIEX", "etf.TWSE", "etf.TPEx", "pe.TWSE", "pe.TPEx",
+             "insti.TWSE", "insti.TPEx", "amount", "amount.TPEx", "margin.TWSE", "margin.TPEx", "sbl.TWSE", "sbl.TPEx", "qfii.TWSE", "qfii.TPEx",
++            "dt.TWSE", "dt.TPEx",                                   # 第 55 輪 F55-1
+             "breadth.TWSE", "breadth.TPEx") + HOLDINGS_KEYS
+ PARSE_ERRORS = (SchemaError, KeyError, IndexError, TypeError, ValueError, AttributeError)
+ 
+@@ -749,8 +753,138 @@
+             INSERT (stock_id, trade_date, {", ".join(QFII_COLS)})
+             VALUES (s.stock_id, ?, {", ".join(f"s.{c}" for c in QFII_COLS)});
+     """, db.to_json(rows), trade_date, trade_date)
++
++
++# ─── 當沖（第 55 輪 F55-1；上市 TWTB4U、上櫃 intraday/stat；股、元；官方 T+2 日為最終數字）──
++DT_FIELDS = ["證券代號", "證券名稱", "暫停現股賣出後現款買進當沖註記", "當日沖銷交易成交股數", "當日沖銷交易買進成交金額", "當日沖銷交易賣出成交金額"]
++DT_TOTAL = ["當日沖銷交易總成交股數", "當日沖銷交易總成交股數占市場比重", "當日沖銷交易總買進成交金額", "當日沖銷交易總買進成交金額占市場比重",
++            "當日沖銷交易總賣出成交金額", "當日沖銷交易總賣出成交金額占市場比重"]
++DT_COLS = ("dt_volume", "buy_value", "sell_value")
++
++
++def parse_daytrade(data: dict, d: date, market: str) -> tuple:
++    """
++    第 55 輪：→ (detail, total)。detail = [{stock_code, dt_volume, buy_value, sell_value, no_sell_first}]（含 ETF、其他證券，由呼叫端分流）；
++    total = {dt_volume, vol_pct, buy_value, buy_pct, sell_value, sell_pct, n_rows}。stat 含「參數」→ SchemaError；
++    stat 不是 ok、日期不是 d、沒有資料列 → ([], None)（尚未公布；週日的回應欄位不同，不檢查）。有資料列時才檢查欄位。
++    """
++    stat = str(data.get("stat", ""))
++    if "參數" in stat:
++        raise SchemaError(f"當沖（{market}）格式不符：{stat[:200]}")
++    tables = data.get("tables") or []
++    if stat.lower() != "ok" or str(data.get("date")) != f"{d:%Y%m%d}" or not any(t.get("data") for t in tables):
++        return [], None
++    head = [str(f).replace("%", "") for f in (tables[0].get("fields") or [])] if tables else []
++    if len(tables) < 2 or tables[1].get("fields") != DT_FIELDS or head != DT_TOTAL or len(tables[0].get("data") or []) != 1:
++        why = f"表 {len(tables)} 張，明細欄位 {tables[1].get('fields') if len(tables) > 1 else None}，合計欄位 {head}"
++        raise SchemaError(f"當沖（{market}）格式不符：{why[:200]}")
++    detail = []
++    for r in tables[1].get("data") or []:
++        if len(r) < 6:
++            continue
++        row = {"stock_code": str(r[0]).strip(), **{c: clean_number(r[3 + i], int) for i, c in enumerate(DT_COLS)},
++               "no_sell_first": int(bool(str(r[2] or "").strip()))}
++        if all(row[c] is not None for c in DT_COLS):
++            detail.append(row)                          # 無法解析的列略過
++    t = tables[0]["data"][0]
++    total = {"dt_volume": clean_number(t[0], int), "vol_pct": clean_number(str(t[1]).replace("%", "")),
++             "buy_value": clean_number(t[2], int), "buy_pct": clean_number(str(t[3]).replace("%", "")),
++             "sell_value": clean_number(t[4], int), "sell_pct": clean_number(str(t[5]).replace("%", "")),
++             "n_rows": len(tables[1].get("data") or [])}
++    return detail, total
++
++
++def fetch_daytrade(d: date, market: str) -> tuple:
++    if market == "TWSE":
++        data = request("GET", f"{TWSE}/dayTrading/TWTB4U", params={"date": f"{d:%Y%m%d}", "selectType": "All", "response": "json"})
++    else:
++        data = request("POST", f"{TPEX}/intraday/stat", data={"type": "Daily", "date": f"{d:%Y/%m/%d}", "response": "json"})
++    return parse_daytrade(data, d, market)
++
++
++_DT_TABLE = {"stock": ("day_trades", "stocks", "stock_id", "stock_code"), "etf": ("etf_day_trades", "etfs", "etf_id", "etf_code")}
++
++
++def merge_daytrade(cursor, trade_date, rows: list, kind: str, market: str):
++    """第 55 輪：當沖個股表（只寫 stocks／etfs 已有的代號）；覆蓋整天：同一天、同市場這次沒有的代號刪除（只在這次有資料列時呼叫）。"""
++    table, ref, key, code = _DT_TABLE[kind]
++    data = db.to_json(rows)
++    cursor.execute(f"""
++        DELETE x FROM {table} x JOIN {ref} r ON r.{key} = x.{key}
++        WHERE x.trade_date = ? AND r.market_type = ?
++          AND r.{code} NOT IN (SELECT stock_code FROM OPENJSON(?) WITH (stock_code NVARCHAR(10)))""", trade_date, market, data)
++    cursor.execute(f"""
++        MERGE {table} AS t
++        USING (
++            SELECT r.{key}, j.*
++            FROM OPENJSON(?) WITH (
++                stock_code NVARCHAR(10), dt_volume BIGINT, buy_value BIGINT, sell_value BIGINT, no_sell_first BIT
++            ) AS j
++            JOIN {ref} r ON r.{code} = j.stock_code
++        ) AS s
++        ON t.{key} = s.{key} AND t.trade_date = ?
++        WHEN MATCHED THEN UPDATE SET
++            dt_volume = s.dt_volume, buy_value = s.buy_value, sell_value = s.sell_value, no_sell_first = s.no_sell_first, updated_at = GETDATE()
++        WHEN NOT MATCHED THEN
++            INSERT ({key}, trade_date, dt_volume, buy_value, sell_value, no_sell_first)
++            VALUES (s.{key}, ?, s.dt_volume, s.buy_value, s.sell_value, s.no_sell_first);
++    """, data, trade_date, trade_date)
+ 
+ 
++def merge_daytrade_market(cursor, trade_date, market: str, total: dict, today: date, fin: int):
++    """第 55 輪：官方合計一天一市場一列；fetched_on = 抓取的台灣日期，重抓覆寫全部欄位。"""
++    cursor.execute("""
++        MERGE day_trade_market AS t
++        USING OPENJSON(?) WITH (
++            trade_date DATE, market NVARCHAR(10), dt_volume BIGINT, vol_pct DECIMAL(5,2), buy_value BIGINT, buy_pct DECIMAL(5,2),
++            sell_value BIGINT, sell_pct DECIMAL(5,2), n_rows INT, fetched_on DATE, fin BIT
++        ) AS s
++        ON t.trade_date = s.trade_date AND t.market = s.market
++        WHEN MATCHED THEN UPDATE SET
++            dt_volume = s.dt_volume, vol_pct = s.vol_pct, buy_value = s.buy_value, buy_pct = s.buy_pct, sell_value = s.sell_value,
++            sell_pct = s.sell_pct, n_rows = s.n_rows, fetched_on = s.fetched_on, fin = s.fin, updated_at = GETDATE()
++        WHEN NOT MATCHED THEN
++            INSERT (trade_date, market, dt_volume, vol_pct, buy_value, buy_pct, sell_value, sell_pct, n_rows, fetched_on, fin)
++            VALUES (s.trade_date, s.market, s.dt_volume, s.vol_pct, s.buy_value, s.buy_pct, s.sell_value, s.sell_pct, s.n_rows, s.fetched_on, s.fin);
++    """, db.to_json([{"trade_date": str(trade_date), "market": market, **total, "fetched_on": str(today), "fin": fin}]))
++
++
++def dt_final(d: date, market: str, today: date, closed, cur) -> int:
++    """第 55 輪（R117）：抓取日晚於 T+2，或等於 T+2 而且 day_trade_market 已有同市場 T+2 那天的列（官方當晚已公布）→ 1。"""
++    t2 = t2_day(d, closed)
++    if today != t2:
++        return int(today > t2)
++    return int(cur.execute("SELECT COUNT(*) FROM day_trade_market WHERE trade_date = ? AND market = ?", t2, market).fetchone()[0] > 0)
++
++
++def collect_daytrade(d: date, market: str, cache: dict, today=None, fix=False) -> int:
++    """第 55 輪：抓取並寫入一市場一天的當沖，回傳股票筆數（0 = 官方尚無資料）。fix = catch-up 的 dt_fix 重抓（印 🔁／ℹ️）。"""
++    detail, total = fetch_daytrade(d, market)
++    stocks = [r for r in detail if is_valid_stock_code(r["stock_code"])]
++    etfs = [r for r in detail if is_etf_code(r["stock_code"])]
++    name = "上市" if market == "TWSE" else "上櫃"
++    if not stocks:
++        if fix:
++            print(f"  ℹ️  當沖重抓 {d} {name}：官方這次沒有資料，保留原本的數字")
++        return 0
++    if sum(r["dt_volume"] for r in detail) != total["dt_volume"]:
++        print(f"  ⚠️  dt.{market} 明細股數合計 {sum(r['dt_volume'] for r in detail):,} 和官方合計 {total['dt_volume']:,} 不同（照存）")
++    today = today or tw_now().date()
++
++    def write(cur):
++        closed = cache["closed"] if "closed" in cache else cache.setdefault("closed", load_closed(cur))
++        fin = dt_final(d, market, today, closed, cur)
++        merge_daytrade(cur, d, stocks, "stock", market)
++        if etfs:
++            merge_daytrade(cur, d, etfs, "etf", market)
++        merge_daytrade_market(cur, d, market, total, today, fin)
++        return fin
++    fin = _save(write)
++    if fix:
++        print(f"  🔁 當沖重抓 {d} {name}：股票 {len(stocks):,} 筆、ETF {len(etfs):,} 筆，{'最終版' if fin else '參考值'}")
++    return len(stocks)
++
++
+ def merge_margin_market(cursor, trade_date, market: str, total: dict):
+     cursor.execute("""
+         MERGE margin_market AS t
+@@ -1058,6 +1192,8 @@
+             print(f"  ⚠️  {key} 有 {len(bad)} 檔不符「前日 + 賣出 − 還券 + 調整 = 餘額」（照存）：{'、'.join(bad[:5])}")
+         _save(lambda cur: (merge_sbl(cur, d, stocks, "stock"), etfs and merge_sbl(cur, d, etfs, "etf")))
+         return len(stocks)
++    if dataset == DT:
++        return collect_daytrade(d, market, cache)       # 第 55 輪 F55-1
+     if dataset == QFII:
+         stocks = [r for r in fetch_qfii(d, market) if is_valid_stock_code(r["stock_code"])]
+         if stocks:
+@@ -1080,7 +1216,7 @@
+     for key in keys:
+         dataset, _, market = key.partition(".")
+         # "amount"（上市法人金額）partition 後市場是空字串：視為 TWSE（第 10 輪 P24；鍵名不改）
+-        if dataset in ("pe", "insti", MARGIN, SBL, QFII, "breadth", AMOUNT) and written.get(f"prices.{market or 'TWSE'}") == 0:
++        if dataset in ("pe", "insti", MARGIN, SBL, QFII, DT, "breadth", AMOUNT) and written.get(f"prices.{market or 'TWSE'}") == 0:
+             continue                # 同市場行情還沒有：本益比、法人、融資融券、借券、外資持股、漲跌家數、法人金額不可能先有，不發請求
+         if dataset == "pe" and f"prices.{market}" in errors:
+             continue                # 本益比只寫入有行情列的股票
+@@ -1101,4 +1237,4 @@
+     return written, errors
+ 
+ 
+-__all__ = ["collect_for_date", "FetchError", "PRICES", "PE", "INSTI", "ETF", "MARGIN", "HOLDINGS_DS", "SBL", "QFII", "ALL_DATASETS"]
++__all__ = ["collect_for_date", "FetchError", "PRICES", "PE", "INSTI", "ETF", "MARGIN", "HOLDINGS_DS", "SBL", "QFII", "DT", "ALL_DATASETS"]
+--- a/twstock/collectors/history.py
++++ b/twstock/collectors/history.py
+@@ -28,6 +28,7 @@
+ SECONDS_PER_KEY = {"prices.TWSE": 4, "prices.TPEx": 4, "pe.TWSE": 4, "pe.TPEx": 3.2, "insti.TWSE": 4, "insti.TPEx": 3.2,
+                    "index.TAIEX": 4, "amount": 4, "amount.TPEx": 3.2, "etf.TWSE": 4, "etf.TPEx": 1, "margin.TWSE": 4, "margin.TPEx": 0.5,
+                    "sbl.TWSE": 4, "sbl.TPEx": 3.2, "qfii.TWSE": 4, "qfii.TPEx": 3.2,
++                   "dt.TWSE": 4, "dt.TPEx": 3.2,                                       # 第 55 輪
+                    **{k: 3.2 for k in HOLDINGS_KEYS}}
+ SHARED = {"etf.TWSE": "prices.TWSE", "etf.TPEx": "prices.TPEx"}   # 同一天也要抓行情時共用回應，不另計時
+ SECONDS_PER_MONTH = 3.2
+--- a/twstock/db.py
++++ b/twstock/db.py
+@@ -559,8 +559,59 @@
+         note         NVARCHAR(20)  NULL,
+         created_at   DATETIME      NOT NULL DEFAULT GETDATE(),
+         CONSTRAINT UQ_etf_sbl UNIQUE (etf_id, trade_date)
++    )
++    """,
++    # 第 55 輪 F55-1：當沖（上市 TWTB4U、上櫃 intraday/stat；股、元）。股票 day_trades、ETF etf_day_trades 欄位相同；官方合計 day_trade_market
++    """
++    IF OBJECT_ID('day_trades') IS NULL
++    CREATE TABLE day_trades (
++        id             BIGINT IDENTITY(1,1) PRIMARY KEY,
++        stock_id       INT           NOT NULL REFERENCES stocks(stock_id),
++        trade_date     DATE          NOT NULL,
++        dt_volume      BIGINT        NOT NULL,   -- 當沖成交股數（股）
++        buy_value      BIGINT        NOT NULL,   -- 當沖買方成交金額（元）
++        sell_value     BIGINT        NOT NULL,   -- 當沖賣方成交金額（元）
++        no_sell_first  BIT           NOT NULL DEFAULT 0,   -- 暫停先賣後買（官方註記）
++        created_at     DATETIME      NOT NULL DEFAULT GETDATE(),
++        updated_at     DATETIME      NOT NULL DEFAULT GETDATE(),
++        CONSTRAINT UQ_day_trades UNIQUE (stock_id, trade_date)
++    )
++    """,
++    """
++    IF OBJECT_ID('etf_day_trades') IS NULL
++    CREATE TABLE etf_day_trades (
++        id             BIGINT IDENTITY(1,1) PRIMARY KEY,
++        etf_id         INT           NOT NULL REFERENCES etfs(etf_id),
++        trade_date     DATE          NOT NULL,
++        dt_volume      BIGINT        NOT NULL,
++        buy_value      BIGINT        NOT NULL,
++        sell_value     BIGINT        NOT NULL,
++        no_sell_first  BIT           NOT NULL DEFAULT 0,
++        created_at     DATETIME      NOT NULL DEFAULT GETDATE(),
++        updated_at     DATETIME      NOT NULL DEFAULT GETDATE(),
++        CONSTRAINT UQ_etf_day_trades UNIQUE (etf_id, trade_date)
+     )
+     """,
++    """
++    IF OBJECT_ID('day_trade_market') IS NULL
++    CREATE TABLE day_trade_market (
++        id          INT IDENTITY(1,1) PRIMARY KEY,
++        trade_date  DATE          NOT NULL,
++        market      NVARCHAR(10)  NOT NULL CHECK (market IN ('TWSE','TPEx')),
++        dt_volume   BIGINT        NOT NULL,   -- 官方合計當沖股數（含 ETF 與其他證券）
++        vol_pct     DECIMAL(5,2)  NOT NULL,   -- 占市場成交股數比重 %（分母含一般、盤後定價、零股、鉅額）
++        buy_value   BIGINT        NOT NULL,   -- 買方成交金額（元）
++        buy_pct     DECIMAL(5,2)  NOT NULL,
++        sell_value  BIGINT        NOT NULL,   -- 賣方成交金額（元）
++        sell_pct    DECIMAL(5,2)  NOT NULL,
++        n_rows      INT           NOT NULL,   -- 官方明細列數（含 ETF、其他證券、0 股列）
++        fetched_on  DATE          NOT NULL,   -- 最後一次抓取的台灣日期（Python 傳入）
++        fin         BIT           NOT NULL DEFAULT 0,   -- 1 = 已是官方 T+2 最終數字
++        created_at  DATETIME      NOT NULL DEFAULT GETDATE(),
++        updated_at  DATETIME      NOT NULL DEFAULT GETDATE(),
++        CONSTRAINT UQ_day_trade_market UNIQUE (trade_date, market)
++    )
++    """,
+     # 第 24 輪 F24-5：ETF 除息（官方 TWT49U、櫃買 exDailyQ；和 price_events 分開，個股統計不會讀到）
+     """
+     IF OBJECT_ID('etf_events') IS NULL
+@@ -652,6 +703,8 @@
+     "CREATE INDEX IX_margin_trades_date ON margin_trades(trade_date)",
+     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_sbl_trades_date') "
+     "CREATE INDEX IX_sbl_trades_date ON sbl_trades(trade_date)",
++    "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_day_trades_date') "
++    "CREATE INDEX IX_day_trades_date ON day_trades(trade_date)",                 # 第 55 輪
+     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_foreign_holdings_date') "
+     "CREATE INDEX IX_foreign_holdings_date ON foreign_holdings(trade_date)",
+     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_share_distribution_date') "
+@@ -681,4 +734,5 @@
+           "institutional_trades、futures_daily_prices、futures_institutional、industry_chains、"
+           "market_index、stock_alerts、price_events、insti_amount、collect_runs、market_holidays、"
+           "etfs、etf_daily、margin_trades、etf_margin、margin_market、etf_holdings、etf_holding_summary、market_breadth、quarterly_financials、quarterly_balance（第 52 輪）、material_news（第 53 輪）、"
++          "day_trades、etf_day_trades、day_trade_market（第 55 輪）、"
+           "sbl_trades、etf_sbl（第 11 輪另加 stocks.shares）、etf_events（第 24 輪另加 price_events 股利欄）、foreign_holdings（第 29 輪）、dividend_notices（第 40 輪）、share_distribution（第 43 輪）、twse_index（第 51 輪）、etf_holding_gaps")
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -57,6 +57,7 @@
+                "rm", "ry", "rc", "rh", "r3", "cap", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
+                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
+                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
++               "dtr", "dtr20", "dtl",                                                                 # 第 55 輪
+                "roe", "dr")                                                                           # 第 52 輪 F52-4：ROE、負債比
+ VAL_DAYS = 242                  # F9-4：估值一年位置的窗口 = 最近 242 個有官方本益比資料的交易日
+ VAL_MIN = 120                   # 個股窗口內有效天數少於此值不算位置（新上市）
+@@ -1709,8 +1710,59 @@
+     gap = lambda mk, label: f"{label} {len(base[mk]['x'])} 天" if mk in base else f"{label} --"
+     return (f"  📌 重大訊息：{one('TWSE', '上市')}、{one('TPEx', '上櫃')}；最新發言日 {mn['d'] if mn else '--'}；"
+             f"近 30 天漏收 {gap('TWSE', '上市')}、{gap('TPEx', '上櫃')}")
++
++
++def _load_dt(cur, since):
++    """第 55 輪 F55-4：表不存在 → None；否則 ({市場: (最新當沖日, fin, 官方比重)}, {代號: {日期: (當沖股數, 買方, 賣方, 註記)}})，股票與 ETF 同一個 dict。"""
++    if cur.execute("SELECT OBJECT_ID('day_trade_market')").fetchone()[0] is None:
++        return None
++    top = {m: (d, int(fin), float(vp)) for m, d, fin, vp in cur.execute("""
++        SELECT market, trade_date, fin, vol_pct FROM day_trade_market x
++        WHERE trade_date = (SELECT MAX(y.trade_date) FROM day_trade_market y WHERE y.market = x.market)""")}
++    rows = defaultdict(dict)
++    for code, d, *r in cur.execute("""
++        SELECT s.stock_code, x.trade_date, x.dt_volume, x.buy_value, x.sell_value, x.no_sell_first
++        FROM day_trades x JOIN stocks s ON s.stock_id = x.stock_id WHERE x.trade_date >= ?
++        UNION ALL
++        SELECT e.etf_code, x.trade_date, x.dt_volume, x.buy_value, x.sell_value, x.no_sell_first
++        FROM etf_day_trades x JOIN etfs e ON e.etf_id = x.etf_id WHERE x.trade_date >= ?""", since, since):
++        rows[code][d] = tuple(r)
++    return top, rows
++
++
++def dt_stock(d_, v, rows: dict, top):
++    """
++    第 55 輪 F55-4：個股／ETF 的 dt。d_、v：行情日期與成交股數；rows：該檔 {日期: (當沖股數, 買方, 賣方, 註記)}；top：(該市場最新當沖日, fin)。
++    比例 = 當沖股數 ÷ 成交股數 × 100（2 位；沒有當沖列、成交 0 或 None → None）；r5、r20 = 有比例的日子合計相除（D271）。dd 為空 → None。
++    """
++    d, fin = top[:2]
++    ix = [i for i, x in enumerate(d_) if x <= d][-20:]
++    if not ix:
++        return None
++    r = lambda i: round(rows[d_[i]][0] / v[i] * 100, 2) if d_[i] in rows and v[i] else None
++
++    def span(js):
++        ok = [i for i in js if r(i) is not None]
++        return (round(sum(rows[d_[i]][0] for i in ok) / sum(v[i] for i in ok) * 100, 2) if ok else None), len(ok)
++    (r5, n5), (r20, n20), j = span(ix[-5:]), span(ix), ix[-1] if d_[ix[-1]] == d else None
++    out = {"d": str(d), "fin": fin, "dd": [str(d_[i]) for i in ix], "rr": [r(i) for i in ix], "r": None if j is None else r(j),
++           "t": lots(v[j]) if j is not None and v[j] else None, "r5": r5, "n5": n5, "r20": r20, "n20": n20}
++    if d in rows:
++        x = rows[d]
++        out.update({"v": lots(x[0]), "b": round(x[1] / YI, 2), "s": round(x[2] / YI, 2), **({"ns": 1} if x[3] else {})})
++    return out
+ 
+ 
++def dt_note(top, seen) -> str:
++    """第 55 輪 F55-4：匯出 📌 一行。seen = [(市場, 代號, 比例)]：最新當沖日有比例的股票與 ETF。"""
++    if top is None:
++        return "  📌 當沖：尚未建立 day_trades（請執行 setup-db），當沖資料不輸出"
++    one = lambda m, label: (f"{label} {top[m][0]}（{sum(x[0] == m for x in seen):,} 檔，{'最終版' if top[m][1] else '參考值'}）"
++                            if m in top else f"{label} --")
++    over = [c for _, c, r in seen if r > 100]
++    return f"  📌 當沖 {one('TWSE', '上市')}、{one('TPEx', '上櫃')}" + (f"；⚠️ 比例超過 100%：{len(over)} 檔（{'、'.join(over[:5])}）" if over else "")
++
++
+ def _load_balance(cur):
+     """{代號: {(年, 季): (資產, 負債, 母公司權益, 權益總計, 每股淨值)}}；資料表不存在 → None。"""
+     if cur.execute("SELECT OBJECT_ID('quarterly_balance')").fetchone()[0] is None:
+@@ -1941,6 +1993,9 @@
+     eev = _load_etf_events(cur)                                # 第 36 輪 F36-1：ETF 官方除息
+     sh_stock, sh_etf = share_export(_load_share(cur))          # 第 43 輪 F43-2：集保股權分散（表不存在時兩者皆空）
+     news = news_state(cur, latest_date - timedelta(days=45))   # 第 53 輪 F53-4：重大訊息（表不存在時 (False, {})）
++    dtx = _load_dt(cur, latest_date - timedelta(days=60))      # 第 55 輪 F55-4：當沖（表不存在時 None）
++    dtm, dtr = dtx or ({}, {})
++    dt_seen = []
+     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
+     conn.close()
+     mlast = {m: ds[-1] for m, ds in mdates.items()}
+@@ -2052,7 +2107,10 @@
+             "dv": dividends(d_, c, ev, events.get(code, [])),      # 第 24 輪 F24-6：股利與填息（沒有紀錄是 []）
+             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
+             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
++            **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_]) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
+         })
++        if dts and dts["r"] is not None:
++            dt_seen.append((mk_, code, dts["r"]))
+         # 市場寬度：還原收盤（無成交日不列入）、成交額
+         b_series[info["market"]].append({d_[i]: float(c[i]) * af[i] for i in range(len(d_)) if d_[i] >= b_from and c[i] is not None})
+         for i in range(len(d_)):
+@@ -2143,6 +2201,7 @@
+                         "mc": mc, "to": to,                                               # 第 12 輪 B11
+                         "rb": rev_base(rev_rows), "eb": fin_base(fin.get(code)),         # 第 14 輪 F14-1、F14-2：基期
+                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
++                        "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
+                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
+ 
+     industries = defaultdict(list)
+@@ -2171,6 +2230,10 @@
+                 E["sh"] = sh_etf[code]                         # 第 43 輪 F43-2：集保股權分散（放在最後；沒有就不輸出）
+             if (epf := etf_perf(epx[code], m, eev.get(code, ()), p_days, idx_close["TWSE"], w52_start)) is not None:
+                 E["epf"] = epf                                 # 第 46 輪 F46-1：近期表現（含息；放在最後；沒有就不輸出）
++            if m in dtm and (edt := dt_stock([r[0] for r in epx[code]], [r[5] for r in epx[code]], dtr.get(code, {}), dtm[m])):
++                E["dt"] = edt                                  # 第 55 輪 F55-4：當沖（分母 etf_daily.volume；放在最後）
++                if edt["r"] is not None:
++                    dt_seen.append((m, code, edt["r"]))
+             _write(p, E)
+             edv[code] = etf_div_row(E.get("dv", []), latest_date)
+             for k, _, r, i, _ in epf or ():                    # 第 46 輪 F46-3：ETF 列表的含息報酬欄（放在配息欄之後；缺值不輸出）與加權同期
+@@ -2238,9 +2301,11 @@
+         latest["ixr"] = {"d": str(latest_date), "pf": ixr_perf(p_days, ixr_close, w52_start)}   # 第 51 輪 F51-5：近期表現的加權報酬指數同期
+     if mn_latest:
+         latest["mn"] = mn_latest                                 # 第 53 輪 F53-4：今日卡的重大訊息（最新一個交易日發言日）
++    if dtm:
++        latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}   # 第 55 輪 F55-4：官方比重
+     # screen.json 在 latest.json 之前寫：中途失敗時前端比對 d／fd 會顯示不同步
+     S = screen_build(screen, {"d": str(latest_date), "fd": str(dates[-1]), "md": {m: str(d) for m, d in mlast.items()},
+-                              "sd": {m: str(d) for m, d in slast.items()}})
++                              "sd": {m: str(d) for m, d in slast.items()}, "dtd": {m: [str(d), fin] for m, (d, fin, _) in dtm.items()}})
+     _write(SITE_DATA_DIR / "screen.json", S)
+     _write(SITE_DATA_DIR / "latest.json", latest)
+     size = (SITE_DATA_DIR / "latest.json").stat().st_size / 1024
+@@ -2267,6 +2332,7 @@
+               "、".join(f"{c} {d}" for c, d in miss_all[:10]))
+     print(bs_note(bal is not None, bs_all))                     # 第 52 輪 F52-4（放在 ⚠️ 之後：test_iter51 執行「ETF 個股」到 if bad_all 這一段）
+     print(news_note(news, mn_base, mn_latest))                  # 第 53 輪 F53-4
++    print(dt_note(dtx and dtm, dt_seen))                        # 第 55 輪 F55-4
+     print(f"✅ 匯出完成：資料日 {latest_date}，個股 {len(prices)} 檔，"
+           f"類股 {len(latest['groups']['industry'])}、產業鏈 {len(latest['groups']['chain'])}、"
+           f"概念 {len(latest['groups']['concept'])}，台指期 {len(futures['d']) if futures else 0} 天，"
+--- a/twstock/health.py
++++ b/twstock/health.py
+@@ -55,6 +55,7 @@
+     Spec("margin.TWSE", "上市融資融券", 800, False), Spec("margin.TPEx", "上櫃融資融券", 550, False),
+     Spec("sbl.TWSE", "上市借券", 800, False), Spec("sbl.TPEx", "上櫃借券", 550, False),     # 第 11 輪 B14：股票檔數
+     Spec("qfii.TWSE", "上市外資持股", 800, False), Spec("qfii.TPEx", "上櫃外資持股", 650, False),   # 第 29 輪 F29-4：股票檔數
++    Spec("dt.TWSE", "上市當沖", 800, False), Spec("dt.TPEx", "上櫃當沖", 550, False),     # 第 55 輪：股票檔數
+     Spec("breadth.TWSE", "上市漲跌家數", 1, False, BREADTH_FROM), Spec("breadth.TPEx", "上櫃漲跌家數", 1, False, BREADTH_FROM),
+ ) + tuple(Spec(f"holdings.{c}", f"{c}持股", 1, False, f.since, f.delay) for c, f in HOLDINGS.items())
+ SPEC = {s.key: s for s in SPECS}
+@@ -67,6 +68,7 @@
+     "margin": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM margin_trades x",
+     "sbl": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM sbl_trades x",
+     "qfii": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM foreign_holdings x",
++    "dt": "SELECT x.trade_date, s.market_type, COUNT(*), 0, 0, 0 FROM day_trades x",       # 第 55 輪
+ }
+ 
+ 
+@@ -435,7 +437,7 @@
+     return ABNORMAL, f"{head}，最後一次收集季報 {fin_on or '尚無紀錄'}"
+ 
+ 
+-def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None) -> tuple:
++def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None, dt=None) -> tuple:
+     """回傳 (輸出文字, 回傳碼)。純函式：不連資料庫、不發請求；schedule 由呼叫端傳入（schedule_status()）；revenue = 各月營收家數（None 不印營收一行）；
+     financials = 各季季報家數 {(年, 季): (總家數, 金融業家數)}（None 不印季報一行）；share = share_state 的結果（None 不印集保股權分散一行）。"""
+     items, med = evaluate(days, snap, now), medians(snap)
+@@ -478,6 +480,8 @@
+         out.append(share_line(share, now.date(), closed))                      # 第 43 輪 F43-1：只顯示，不算異常
+     if news is not None:
+         out.append(news_line(news, state.get("news"), now.date(), closed, days=state.get("news_days")))     # 第 53 輪 F53-3：只顯示，不算異常
++    if dt is not None:
++        out.append(dt_line(dt, days, now.date(), closed))                       # 第 55 輪 F55-3：只顯示，不算異常
+     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
+     if rev:
+         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
+@@ -598,8 +602,41 @@
+         if lag >= 2:
+             line += f"；⚠️ {label[mk]}已 {lag} 個交易日沒有收到新的發言日"
+     return line
++
++
++def t2_day(d: date, closed) -> date:
++    """第 55 輪：d 之後第 2 個交易日（當沖的官方最終版日）。"""
++    return trading_days(d + timedelta(days=1), d + timedelta(days=30), closed)[1]
++
++
++def dt_state(cur, since) -> tuple:
++    """第 55 輪：(表是否存在, {市場: {日期: (fin, fetched_on, n_rows)}})，只取 since 之後；catch-up 的 dt_fix 與 check 共用。"""
++    row = cur.execute("SELECT OBJECT_ID('day_trade_market')").fetchone()
++    if not (row and row[0] is not None):
++        return False, {}
++    out = {}
++    for d, mk, fin, on, n in cur.execute("SELECT trade_date, market, fin, fetched_on, n_rows FROM day_trade_market WHERE trade_date >= ?",
++                                         since).fetchall():
++        out.setdefault(mk, {})[d] = (int(fin), on, n)
++    return True, out
+ 
+ 
++def dt_line(dt, days, today: date, closed) -> str:
++    """第 55 輪 F55-3：check 的當沖一行（只顯示，不算異常）。參考值 = 評估範圍內 fin = 0 的日子；T+2 已早於今天仍是 0 的另加 ⚠️。"""
++    ok, mks = dt
++    if not ok:
++        return "當沖：尚未建立資料表，請執行一次 python -m twstock setup-db"
++    if not any(mks.values()):
++        return "當沖：尚無資料"
++    label = {"TWSE": "上市", "TPEx": "上櫃"}
++    one = lambda mk: f"{label[mk]} {max(mks[mk])}（{mks[mk][max(mks[mk])][2]:,} 筆）" if mks.get(mk) else f"{label[mk]} 尚無資料"
++    ref = sorted({d for v in mks.values() for d, x in v.items() if d in days and not x[0]})
++    late = [d for d in ref if t2_day(d, closed) < today]
++    md = lambda ds: "、".join(f"{d:%m/%d}" for d in ds)
++    return (f"當沖最新：{one('TWSE')}、{one('TPEx')}；" + (f"參考值（未到 T+2）：{md(ref)}" if ref else "全部已是最終版")
++            + (f"；⚠️ 已過 T+2 仍是參考值：{md(late)}" if late else ""))
++
++
+ def revenue_counts(cur) -> dict:
+     """{(年, 月): 家數}；SQL 與 collectors.catchup._revenue_counts 相同。"""
+     return {(y, m): n for y, m, n in cur.execute(
+@@ -627,11 +664,12 @@
+         financials = financial_counts(cur)
+         share = share_state(cur)                                    # 第 43 輪 F43-1
+         news = news_state(cur, now.date() - timedelta(days=45))     # 第 53 輪 F53-3
++        dt = dt_state(cur, start)                                   # 第 55 輪 F55-3
+         adhoc = [r[0] for r in cur.execute("SELECT holiday_date FROM market_holidays WHERE source = 'adhoc' AND holiday_date BETWEEN ? AND ? "
+                                            "ORDER BY holiday_date", start, days[-1]).fetchall()]
+     finally:
+         conn.close()
+-    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news)
++    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt)
+     print(text)
+     return rc
+ 

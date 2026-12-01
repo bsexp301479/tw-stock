@@ -561,6 +561,57 @@ DDL = [
         CONSTRAINT UQ_etf_sbl UNIQUE (etf_id, trade_date)
     )
     """,
+    # 第 55 輪 F55-1：當沖（上市 TWTB4U、上櫃 intraday/stat；股、元）。股票 day_trades、ETF etf_day_trades 欄位相同；官方合計 day_trade_market
+    """
+    IF OBJECT_ID('day_trades') IS NULL
+    CREATE TABLE day_trades (
+        id             BIGINT IDENTITY(1,1) PRIMARY KEY,
+        stock_id       INT           NOT NULL REFERENCES stocks(stock_id),
+        trade_date     DATE          NOT NULL,
+        dt_volume      BIGINT        NOT NULL,   -- 當沖成交股數（股）
+        buy_value      BIGINT        NOT NULL,   -- 當沖買方成交金額（元）
+        sell_value     BIGINT        NOT NULL,   -- 當沖賣方成交金額（元）
+        no_sell_first  BIT           NOT NULL DEFAULT 0,   -- 暫停先賣後買（官方註記）
+        created_at     DATETIME      NOT NULL DEFAULT GETDATE(),
+        updated_at     DATETIME      NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT UQ_day_trades UNIQUE (stock_id, trade_date)
+    )
+    """,
+    """
+    IF OBJECT_ID('etf_day_trades') IS NULL
+    CREATE TABLE etf_day_trades (
+        id             BIGINT IDENTITY(1,1) PRIMARY KEY,
+        etf_id         INT           NOT NULL REFERENCES etfs(etf_id),
+        trade_date     DATE          NOT NULL,
+        dt_volume      BIGINT        NOT NULL,
+        buy_value      BIGINT        NOT NULL,
+        sell_value     BIGINT        NOT NULL,
+        no_sell_first  BIT           NOT NULL DEFAULT 0,
+        created_at     DATETIME      NOT NULL DEFAULT GETDATE(),
+        updated_at     DATETIME      NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT UQ_etf_day_trades UNIQUE (etf_id, trade_date)
+    )
+    """,
+    """
+    IF OBJECT_ID('day_trade_market') IS NULL
+    CREATE TABLE day_trade_market (
+        id          INT IDENTITY(1,1) PRIMARY KEY,
+        trade_date  DATE          NOT NULL,
+        market      NVARCHAR(10)  NOT NULL CHECK (market IN ('TWSE','TPEx')),
+        dt_volume   BIGINT        NOT NULL,   -- 官方合計當沖股數（含 ETF 與其他證券）
+        vol_pct     DECIMAL(5,2)  NOT NULL,   -- 占市場成交股數比重 %（分母含一般、盤後定價、零股、鉅額）
+        buy_value   BIGINT        NOT NULL,   -- 買方成交金額（元）
+        buy_pct     DECIMAL(5,2)  NOT NULL,
+        sell_value  BIGINT        NOT NULL,   -- 賣方成交金額（元）
+        sell_pct    DECIMAL(5,2)  NOT NULL,
+        n_rows      INT           NOT NULL,   -- 官方明細列數（含 ETF、其他證券、0 股列）
+        fetched_on  DATE          NOT NULL,   -- 最後一次抓取的台灣日期（Python 傳入）
+        fin         BIT           NOT NULL DEFAULT 0,   -- 1 = 已是官方 T+2 最終數字
+        created_at  DATETIME      NOT NULL DEFAULT GETDATE(),
+        updated_at  DATETIME      NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT UQ_day_trade_market UNIQUE (trade_date, market)
+    )
+    """,
     # 第 24 輪 F24-5：ETF 除息（官方 TWT49U、櫃買 exDailyQ；和 price_events 分開，個股統計不會讀到）
     """
     IF OBJECT_ID('etf_events') IS NULL
@@ -652,6 +703,8 @@ DDL = [
     "CREATE INDEX IX_margin_trades_date ON margin_trades(trade_date)",
     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_sbl_trades_date') "
     "CREATE INDEX IX_sbl_trades_date ON sbl_trades(trade_date)",
+    "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_day_trades_date') "
+    "CREATE INDEX IX_day_trades_date ON day_trades(trade_date)",                 # 第 55 輪
     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_foreign_holdings_date') "
     "CREATE INDEX IX_foreign_holdings_date ON foreign_holdings(trade_date)",
     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_share_distribution_date') "
@@ -681,4 +734,5 @@ def setup_database():
           "institutional_trades、futures_daily_prices、futures_institutional、industry_chains、"
           "market_index、stock_alerts、price_events、insti_amount、collect_runs、market_holidays、"
           "etfs、etf_daily、margin_trades、etf_margin、margin_market、etf_holdings、etf_holding_summary、market_breadth、quarterly_financials、quarterly_balance（第 52 輪）、material_news（第 53 輪）、"
+          "day_trades、etf_day_trades、day_trade_market（第 55 輪）、"
           "sbl_trades、etf_sbl（第 11 輪另加 stocks.shares）、etf_events（第 24 輪另加 price_events 股利欄）、foreign_holdings（第 29 輪）、dividend_notices（第 40 輪）、share_distribution（第 43 輪）、twse_index（第 51 輪）、etf_holding_gaps")

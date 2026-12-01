@@ -298,7 +298,7 @@ def test_route_and_version():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    assert "help.js?v=a5a5a7e8" in HTML and HTML.count("https://") == 2
+    assert "help.js?v=5c260c9a" in HTML and HTML.count("https://") == 2
     assert "python3 tests/test_iter48.py" in README and "第 48 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
     r = next(l for l in README.splitlines() if l.startswith("- 多檔報酬率比較（第 48 輪"))
     for s in ("ix.json", "#/compare/", "R62", "R64", "R67", "R68", "√250", "二代健保"):
@@ -356,7 +356,7 @@ MUTANTS = [
     ("用詞", "cmp", "不代表之後的走勢。", "不代表之後的走勢，不是建議。"),
     ("入口加在卡片外", "stk", "pfh.parentElement.insertAdjacentHTML('beforeend'", "pfh.parentElement.insertAdjacentHTML('afterend'"),
     ("路由沒有標題", "app", ", compare: '報酬率比較' }[page]", " }[page]"),
-    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=a5a5a7e8" defer></script>\n<script src="compare.js', '<script src="compare.js'),
+    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=5c260c9a" defer></script>\n<script src="compare.js', '<script src="compare.js'),
 ]
 CHECKS = {"fn": lambda f: check_ix(f), "src": check_wiring, "stk": check_entry, "app": lambda a: check_route(app=a), "html": lambda h: check_route(html=h),
           "cmp": lambda c: check_unit(c) and check_full(c) and check_examples(c) and check_norm(c) and check_dom(c) and check_words(cmp=c)}

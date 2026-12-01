@@ -9,7 +9,8 @@ from datetime import date
 
 from .. import db
 from ..fetch import FetchError, SchemaError, clean_number, is_etf_code, is_valid_stock_code, request
-from ..health import HOLDINGS
+from ..config import tw_now
+from ..health import HOLDINGS, t2_day
 from ..tradingcal import load_closed
 from .holdings import GAP_REASON, Gap, fetch_holdings, merge_gap, merge_holdings
 
@@ -20,17 +21,20 @@ TPEX = "https://www.tpex.org.tw/www/zh-tw"
 PRICES, PE, INSTI, INDEX, AMOUNT, TPEX_INDEX = "prices", "pe", "insti", "index", "amount", "tpex_index"
 ETF, MARGIN, HOLDINGS_DS, SBL = "etf", "margin", "holdings", "sbl"
 QFII = "qfii"                   # 第 29 輪 F29-4：外資及陸資持股
+DT = "dt"                       # 第 55 輪 F55-1：當沖（只有 history --only dt 才補，不在 ALL_DATASETS）
 ALL_DATASETS = (PRICES, PE, INSTI, ETF, MARGIN)
 HOLDINGS_KEYS = tuple(f"holdings.{c}" for c in HOLDINGS)
 # 每個資料集對應的細項（分市場），也是 collect_for_date 與 health.SPECS 共用的鍵
 DATASET_KEYS = {PRICES: ("prices.TWSE", "prices.TPEx"), PE: ("pe.TWSE", "pe.TPEx"),
                 INSTI: ("insti.TWSE", "insti.TPEx"), INDEX: ("index.TAIEX",), AMOUNT: ("amount", "amount.TPEx"),
                 ETF: ("etf.TWSE", "etf.TPEx"), MARGIN: ("margin.TWSE", "margin.TPEx"), HOLDINGS_DS: HOLDINGS_KEYS,
-                SBL: ("sbl.TWSE", "sbl.TPEx"), QFII: ("qfii.TWSE", "qfii.TPEx")}
+                SBL: ("sbl.TWSE", "sbl.TPEx"), QFII: ("qfii.TWSE", "qfii.TPEx"),
+                DT: ("dt.TWSE", "dt.TPEx")}
 # 一天之內的收集順序：行情先於本益比、法人；ETF 行情先於融資融券、借券與持股（都只寫入 etfs 已有的 ETF）
 # 漲跌家數不補歷史（health.BREADTH_FROM），所以不在 DATASET_KEYS；上市家數與行情共用同一個 MI_INDEX 回應
 DAY_KEYS = ("prices.TWSE", "prices.TPEx", "index.TAIEX", "etf.TWSE", "etf.TPEx", "pe.TWSE", "pe.TPEx",
             "insti.TWSE", "insti.TPEx", "amount", "amount.TPEx", "margin.TWSE", "margin.TPEx", "sbl.TWSE", "sbl.TPEx", "qfii.TWSE", "qfii.TPEx",
+            "dt.TWSE", "dt.TPEx",                                   # 第 55 輪 F55-1
             "breadth.TWSE", "breadth.TPEx") + HOLDINGS_KEYS
 PARSE_ERRORS = (SchemaError, KeyError, IndexError, TypeError, ValueError, AttributeError)
 
@@ -751,6 +755,138 @@ def merge_qfii(cursor, trade_date, rows: list):
     """, db.to_json(rows), trade_date, trade_date)
 
 
+# ─── 當沖（第 55 輪 F55-1；上市 TWTB4U、上櫃 intraday/stat；股、元；官方 T+2 日為最終數字）──
+DT_FIELDS = ["證券代號", "證券名稱", "暫停現股賣出後現款買進當沖註記", "當日沖銷交易成交股數", "當日沖銷交易買進成交金額", "當日沖銷交易賣出成交金額"]
+DT_TOTAL = ["當日沖銷交易總成交股數", "當日沖銷交易總成交股數占市場比重", "當日沖銷交易總買進成交金額", "當日沖銷交易總買進成交金額占市場比重",
+            "當日沖銷交易總賣出成交金額", "當日沖銷交易總賣出成交金額占市場比重"]
+DT_COLS = ("dt_volume", "buy_value", "sell_value")
+
+
+def parse_daytrade(data: dict, d: date, market: str) -> tuple:
+    """
+    第 55 輪：→ (detail, total)。detail = [{stock_code, dt_volume, buy_value, sell_value, no_sell_first}]（含 ETF、其他證券，由呼叫端分流）；
+    total = {dt_volume, vol_pct, buy_value, buy_pct, sell_value, sell_pct, n_rows}。stat 含「參數」→ SchemaError；
+    stat 不是 ok、日期不是 d、沒有資料列 → ([], None)（尚未公布；週日的回應欄位不同，不檢查）。有資料列時才檢查欄位。
+    """
+    stat = str(data.get("stat", ""))
+    if "參數" in stat:
+        raise SchemaError(f"當沖（{market}）格式不符：{stat[:200]}")
+    tables = data.get("tables") or []
+    if stat.lower() != "ok" or str(data.get("date")) != f"{d:%Y%m%d}" or not any(t.get("data") for t in tables):
+        return [], None
+    head = [str(f).replace("%", "") for f in (tables[0].get("fields") or [])] if tables else []
+    if len(tables) < 2 or tables[1].get("fields") != DT_FIELDS or head != DT_TOTAL or len(tables[0].get("data") or []) != 1:
+        why = f"表 {len(tables)} 張，明細欄位 {tables[1].get('fields') if len(tables) > 1 else None}，合計欄位 {head}"
+        raise SchemaError(f"當沖（{market}）格式不符：{why[:200]}")
+    detail = []
+    for r in tables[1].get("data") or []:
+        if len(r) < 6:
+            continue
+        row = {"stock_code": str(r[0]).strip(), **{c: clean_number(r[3 + i], int) for i, c in enumerate(DT_COLS)},
+               "no_sell_first": int(bool(str(r[2] or "").strip()))}
+        if all(row[c] is not None for c in DT_COLS):
+            detail.append(row)                          # 無法解析的列略過
+    t = tables[0]["data"][0]
+    total = {"dt_volume": clean_number(t[0], int), "vol_pct": clean_number(str(t[1]).replace("%", "")),
+             "buy_value": clean_number(t[2], int), "buy_pct": clean_number(str(t[3]).replace("%", "")),
+             "sell_value": clean_number(t[4], int), "sell_pct": clean_number(str(t[5]).replace("%", "")),
+             "n_rows": len(tables[1].get("data") or [])}
+    if any(v is None for v in total.values()):          # 第 55 輪 QA55-01（D276）：合計列無法解析 → 格式不符
+        raise SchemaError(f"當沖（{market}）格式不符：合計列無法解析 {t}"[:200])
+    return detail, total
+
+
+def fetch_daytrade(d: date, market: str) -> tuple:
+    if market == "TWSE":
+        data = request("GET", f"{TWSE}/dayTrading/TWTB4U", params={"date": f"{d:%Y%m%d}", "selectType": "All", "response": "json"})
+    else:
+        data = request("POST", f"{TPEX}/intraday/stat", data={"type": "Daily", "date": f"{d:%Y/%m/%d}", "response": "json"})
+    return parse_daytrade(data, d, market)
+
+
+_DT_TABLE = {"stock": ("day_trades", "stocks", "stock_id", "stock_code"), "etf": ("etf_day_trades", "etfs", "etf_id", "etf_code")}
+
+
+def merge_daytrade(cursor, trade_date, rows: list, kind: str, market: str):
+    """第 55 輪：當沖個股表（只寫 stocks／etfs 已有的代號）；覆蓋整天：同一天、同市場這次沒有的代號刪除（只在這次有資料列時呼叫）。"""
+    table, ref, key, code = _DT_TABLE[kind]
+    data = db.to_json(rows)
+    cursor.execute(f"""
+        DELETE x FROM {table} x JOIN {ref} r ON r.{key} = x.{key}
+        WHERE x.trade_date = ? AND r.market_type = ?
+          AND r.{code} NOT IN (SELECT stock_code FROM OPENJSON(?) WITH (stock_code NVARCHAR(10)))""", trade_date, market, data)
+    cursor.execute(f"""
+        MERGE {table} AS t
+        USING (
+            SELECT r.{key}, j.*
+            FROM OPENJSON(?) WITH (
+                stock_code NVARCHAR(10), dt_volume BIGINT, buy_value BIGINT, sell_value BIGINT, no_sell_first BIT
+            ) AS j
+            JOIN {ref} r ON r.{code} = j.stock_code
+        ) AS s
+        ON t.{key} = s.{key} AND t.trade_date = ?
+        WHEN MATCHED THEN UPDATE SET
+            dt_volume = s.dt_volume, buy_value = s.buy_value, sell_value = s.sell_value, no_sell_first = s.no_sell_first, updated_at = GETDATE()
+        WHEN NOT MATCHED THEN
+            INSERT ({key}, trade_date, dt_volume, buy_value, sell_value, no_sell_first)
+            VALUES (s.{key}, ?, s.dt_volume, s.buy_value, s.sell_value, s.no_sell_first);
+    """, data, trade_date, trade_date)
+
+
+def merge_daytrade_market(cursor, trade_date, market: str, total: dict, today: date, fin: int):
+    """第 55 輪：官方合計一天一市場一列；fetched_on = 抓取的台灣日期，重抓覆寫全部欄位。"""
+    cursor.execute("""
+        MERGE day_trade_market AS t
+        USING OPENJSON(?) WITH (
+            trade_date DATE, market NVARCHAR(10), dt_volume BIGINT, vol_pct DECIMAL(5,2), buy_value BIGINT, buy_pct DECIMAL(5,2),
+            sell_value BIGINT, sell_pct DECIMAL(5,2), n_rows INT, fetched_on DATE, fin BIT
+        ) AS s
+        ON t.trade_date = s.trade_date AND t.market = s.market
+        WHEN MATCHED THEN UPDATE SET
+            dt_volume = s.dt_volume, vol_pct = s.vol_pct, buy_value = s.buy_value, buy_pct = s.buy_pct, sell_value = s.sell_value,
+            sell_pct = s.sell_pct, n_rows = s.n_rows, fetched_on = s.fetched_on, fin = s.fin, updated_at = GETDATE()
+        WHEN NOT MATCHED THEN
+            INSERT (trade_date, market, dt_volume, vol_pct, buy_value, buy_pct, sell_value, sell_pct, n_rows, fetched_on, fin)
+            VALUES (s.trade_date, s.market, s.dt_volume, s.vol_pct, s.buy_value, s.buy_pct, s.sell_value, s.sell_pct, s.n_rows, s.fetched_on, s.fin);
+    """, db.to_json([{"trade_date": str(trade_date), "market": market, **total, "fetched_on": str(today), "fin": fin}]))
+
+
+def dt_final(d: date, market: str, today: date, closed, cur) -> int:
+    """第 55 輪（R117）：抓取日晚於 T+2，或等於 T+2 而且 day_trade_market 已有同市場 T+2 那天的列（官方當晚已公布）→ 1。"""
+    t2 = t2_day(d, closed)
+    if today != t2:
+        return int(today > t2)
+    return int(cur.execute("SELECT COUNT(*) FROM day_trade_market WHERE trade_date = ? AND market = ?", t2, market).fetchone()[0] > 0)
+
+
+def collect_daytrade(d: date, market: str, cache: dict, today=None, fix=False) -> int:
+    """第 55 輪：抓取並寫入一市場一天的當沖，回傳股票筆數（0 = 官方尚無資料）。fix = catch-up 的 dt_fix 重抓（印 🔁／ℹ️）。"""
+    detail, total = fetch_daytrade(d, market)
+    stocks = [r for r in detail if is_valid_stock_code(r["stock_code"])]
+    etfs = [r for r in detail if is_etf_code(r["stock_code"])]
+    name = "上市" if market == "TWSE" else "上櫃"
+    if not stocks:
+        if fix:
+            print(f"  ℹ️  當沖重抓 {d} {name}：官方這次沒有資料，保留原本的數字")
+        return 0
+    if sum(r["dt_volume"] for r in detail) != total["dt_volume"]:
+        print(f"  ⚠️  dt.{market} 明細股數合計 {sum(r['dt_volume'] for r in detail):,} 和官方合計 {total['dt_volume']:,} 不同（照存）")
+    today = today or tw_now().date()
+
+    def write(cur):
+        closed = cache["closed"] if "closed" in cache else cache.setdefault("closed", load_closed(cur))
+        fin = dt_final(d, market, today, closed, cur)
+        merge_daytrade(cur, d, stocks, "stock", market)
+        if etfs:
+            merge_daytrade(cur, d, etfs, "etf", market)
+        merge_daytrade_market(cur, d, market, total, today, fin)
+        return fin
+    fin = _save(write)
+    if fix:
+        print(f"  🔁 當沖重抓 {d} {name}：股票 {len(stocks):,} 筆、ETF {len(etfs):,} 筆，{'最終版' if fin else '參考值'}")
+    return len(stocks)
+
+
 def merge_margin_market(cursor, trade_date, market: str, total: dict):
     cursor.execute("""
         MERGE margin_market AS t
@@ -1058,6 +1194,8 @@ def _collect_key(key: str, d: date, cache: dict) -> int:
             print(f"  ⚠️  {key} 有 {len(bad)} 檔不符「前日 + 賣出 − 還券 + 調整 = 餘額」（照存）：{'、'.join(bad[:5])}")
         _save(lambda cur: (merge_sbl(cur, d, stocks, "stock"), etfs and merge_sbl(cur, d, etfs, "etf")))
         return len(stocks)
+    if dataset == DT:
+        return collect_daytrade(d, market, cache)       # 第 55 輪 F55-1
     if dataset == QFII:
         stocks = [r for r in fetch_qfii(d, market) if is_valid_stock_code(r["stock_code"])]
         if stocks:
@@ -1080,7 +1218,7 @@ def collect_for_date(d: date, keys=DAY_KEYS) -> tuple:
     for key in keys:
         dataset, _, market = key.partition(".")
         # "amount"（上市法人金額）partition 後市場是空字串：視為 TWSE（第 10 輪 P24；鍵名不改）
-        if dataset in ("pe", "insti", MARGIN, SBL, QFII, "breadth", AMOUNT) and written.get(f"prices.{market or 'TWSE'}") == 0:
+        if dataset in ("pe", "insti", MARGIN, SBL, QFII, DT, "breadth", AMOUNT) and written.get(f"prices.{market or 'TWSE'}") == 0:
             continue                # 同市場行情還沒有：本益比、法人、融資融券、借券、外資持股、漲跌家數、法人金額不可能先有，不發請求
         if dataset == "pe" and f"prices.{market}" in errors:
             continue                # 本益比只寫入有行情列的股票
@@ -1101,4 +1239,4 @@ def collect_for_date(d: date, keys=DAY_KEYS) -> tuple:
     return written, errors
 
 
-__all__ = ["collect_for_date", "FetchError", "PRICES", "PE", "INSTI", "ETF", "MARGIN", "HOLDINGS_DS", "SBL", "QFII", "ALL_DATASETS"]
+__all__ = ["collect_for_date", "FetchError", "PRICES", "PE", "INSTI", "ETF", "MARGIN", "HOLDINGS_DS", "SBL", "QFII", "DT", "ALL_DATASETS"]
