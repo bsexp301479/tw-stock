@@ -342,8 +342,8 @@ def check_help(src=HELP):
     if o is None or H is None:
         return "ETF 個股頁用原始價" not in src
     etf = [g for g in H if g[0] == "etf"][0][2]
-    return (o[0] == "#/help/tr" and o[2] == ["help-tr"] and '<div class="help-t on" id="help-tr"><b>含息報酬</b>' in o[1] and o[1].count('class="help-t') == 43
-            and [x[0] for x in etf] == ["units", "issuer", "tr"] and len(etf[2]) == 3 and "ETF 個股頁用原始價" not in src)
+    return (o[0] == "#/help/tr" and o[2] == ["help-tr"] and '<div class="help-t on" id="help-tr"><b>含息報酬</b>' in o[1] and o[1].count('class="help-t') == 49
+            and [x[0] for x in etf] == ["units", "pm", "issuer", "tr", "ixr"] and len(etf[3]) == 3 and "ETF 個股頁用原始價" not in src)
 
 
 def test_help():
