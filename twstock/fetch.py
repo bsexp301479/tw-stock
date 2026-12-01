@@ -35,6 +35,8 @@ def _build_ssl_context() -> ssl.SSLContext:
     if hasattr(ssl, "OP_LEGACY_SERVER_CONNECT"):
         ctx.options |= ssl.OP_LEGACY_SERVER_CONNECT
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    # 2026-11-30 起 mopsov 只接受 TLS 1.2 的 AES256-GCM-SHA384（RSA 金鑰交換）；保留預設清單並放在最後，其他網站不受影響
+    ctx.set_ciphers(":".join(c["name"] for c in ctx.get_ciphers() if not c["name"].startswith("TLS_")) + ":AES256-GCM-SHA384")
     return ctx
 
 
