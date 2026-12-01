@@ -1712,6 +1712,14 @@ def news_note(news, base: dict, mn) -> str:
             f"近 30 天漏收 {gap('TWSE', '上市')}、{gap('TPEx', '上櫃')}")
 
 
+def mn_recent(rows: dict, mn) -> dict:
+    """第 56 輪 F56-1（R127～R129）：{代號: [最近發言日, 近 7 天則數]}。rows = mn_export 的第二項（新到舊）；近 7 天 = 發言日 ≥ latest.mn.d − 6 日（晚於 latest.mn.d 的週末公告也算）；0 則不列；mn 為 None → {}。"""
+    if not mn:
+        return {}
+    w = str(date.fromisoformat(mn["d"]) - timedelta(days=6))
+    return {c: [r[0][0], n] for c, r in rows.items() if (n := sum(x[0] >= w for x in r))}
+
+
 def _load_dt(cur, since):
     """第 55 輪 F55-4：表不存在 → None；否則 ({市場: (最新當沖日, fin, 官方比重)}, {代號: {日期: (當沖股數, 買方, 賣方, 註記)}})，股票與 ETF 同一個 dict。"""
     if cur.execute("SELECT OBJECT_ID('day_trade_market')").fetchone()[0] is None:
@@ -1737,7 +1745,7 @@ def dt_stock(d_, v, rows: dict, top):
     """
     d, fin = top[:2]
     ix = [i for i, x in enumerate(d_) if x <= d][-20:]
-    if not ix:
+    if not ix or d_[-1] < d:                                   # 第 56 輪 D278（R132）：最後一筆行情早於當沖日（停止交易）也不輸出
         return None
     r = lambda i: round(rows[d_[i]][0] / v[i] * 100, 2) if d_[i] in rows and v[i] else None
 
@@ -1997,6 +2005,7 @@ def export_all() -> float:
     dtm, dtr = dtx or ({}, {})
     dt_seen = []
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
+    mn_r = mn_recent(mn_rows, mn_latest)                       # 第 56 輪 F56-1：latest 股票列的近 7 天重大訊息
     conn.close()
     mlast = {m: ds[-1] for m, ds in mdates.items()}
     m5 = {m: ds[-6] if len(ds) >= 6 else None for m, ds in mdates.items()}
@@ -2188,6 +2197,7 @@ def export_all() -> float:
             **({"pe": _f(fund[code][0]), "pb": _f(fund[code][1]), "dy": _f(fund[code][2])}
                if code in fund else {}),
             **({"hl": hl} if hl else {}),
+            **({"mnr": mn_r[code]} if code in mn_r else {}),     # 第 56 輪 F56-1：[最近發言日, 近 7 天則數]（0 則不輸出）
         }
         mkt = info["market"]
         screen[code] = {**price_stats(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))],
