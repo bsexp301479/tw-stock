@@ -1,7 +1,8 @@
 """
 交易日曆：官方休市表（證交所 holidaySchedule）＋手寫表（備援與歷史）＋臨時休市。
 
-官方表只有「今年」（2026-10-31 實測：queryYear 參數無效，一律回傳今年），每 30 天更新一次；
+官方表一次只回傳一個年度（queryYear 參數無效）：2026-10-31 實測回傳今年，2026-12-02 實測回傳下一年；
+今年有官方資料、而且任一年度的官方資料最近一次抓取未超過 30 天時不重抓；
 某年沒有官方資料時用手寫表，手寫表也沒有時平日一律視為交易日並印警告。
 """
 from datetime import date, timedelta
@@ -89,9 +90,10 @@ def parse_holidays(data: dict) -> list:
 
 
 def calendar_due(rows, now) -> bool:
-    """rows: [(日期, source, fetched_at)]。今年沒有官方資料，或最後更新超過 30 天。"""
-    fetched = [f for d, source, f in rows if source == "official" and d.year == now.year]
-    return not fetched or (now.replace(tzinfo=None) - max(fetched)).days > CAL_REFRESH_DAYS
+    """rows: [(日期, source, fetched_at)]。今年沒有官方資料，或任一年度官方資料的最近一次抓取超過 30 天（第 58 輪：12 月官方只回下一年）。"""
+    fetched = [f for d, source, f in rows if source == "official"]
+    this_year = any(source == "official" and d.year == now.year for d, source, _ in rows)
+    return not this_year or (now.replace(tzinfo=None) - max(fetched)).days > CAL_REFRESH_DAYS
 
 
 def update_calendar(now):
@@ -114,7 +116,10 @@ def update_calendar(now):
                 """, d, name, now.replace(tzinfo=None), d, name, now.replace(tzinfo=None))
             conn.commit()
             print(f"  🗓️  官方休市表：{sorted(years)} 年 {len(holidays)} 筆")
-            if now.year not in years:
+            kept = any(source == "official" and d.year == now.year for d, source, _ in rows)     # 第 58 輪：更新前已存今年官方列
+            if now.year not in years and now.year + 1 in years and kept:
+                print(f"  ℹ️  官方休市表已換成 {now.year + 1} 年，{now.year} 年沿用已存的官方表")
+            elif now.year not in years:
                 print(f"  ⚠️  官方尚未提供 {now.year} 年休市表")
     except Exception as e:      # FetchError、欄位不符都不可中斷收集；資料庫錯誤下一步就會浮現
         kept = any(source == "official" and d.year == now.year for d, source, _ in rows)

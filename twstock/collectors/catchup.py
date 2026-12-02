@@ -19,6 +19,7 @@ from ..health import (REVENUE_DONE_RATIO, Row, due_days, evaluate, fin_done, fin
 from ..tradingcal import (add_adhoc, is_adhoc_closure, is_trading_day, last_full_week, load_closed, remove_adhoc, trading_days,
                           update_calendar, warn_uncovered, week_of)
 from .alerts import collect_alerts
+from .balance import collect_balance
 from .chains import chains_age_days, update_chains
 from .daily import DAY_KEYS, PARSE_ERRORS, collect_daytrade, collect_for_date, collect_tpex_index
 from .events import LOOKBACK_DAYS, collect_events
@@ -39,7 +40,7 @@ def month_key(d: date) -> tuple:
     return d.year, d.month
 
 
-def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None, dt=None) -> dict:
+def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None, dt=None, bal=None) -> dict:
     """
     純函式：輸入現在時間、資料現況、執行紀錄、日曆；輸出待抓清單（不連網、不連資料庫）。
     days：評估範圍；by_date：[(日期, 鍵)]；tpex_months；futures、futures_oi：(起, 迄)；alerts：bool；
@@ -52,6 +53,8 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     昨天只在這次不抓 OpenAPI 時排；表不存在或還沒有 OpenAPI 紀錄 → []）。
     dt_fix：[(日期, 市場)]（第 55 輪 F55-2：當沖重抓。dt = dt_state 的第 2 項，None 不排；評估範圍內 fin = 0，而且
     fetched_on 早於今天，或今天就是 T+2 而且已有今天的列；舊到新、同一天上市先）。
+    balance：(年, 季, 缺的家數)，只在要排時才有這個鍵（第 58 輪 F58-1：bal = health.balance_gap 的結果；季報窗口內、這次沒排季報、
+    今天還沒成功收過季報也還沒補過資產負債表、本季有損益表沒有資產負債表的公司 ≥ 1 家）。
     """
     days = due_days(now, n, closed)
     plan = {"days": days, "by_date": [], "tpex_months": [], "futures": None, "futures_oi": None,
@@ -97,6 +100,8 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     fq = fin_quarter_for(now.date())
     if fq and fin_counts is not None and state.get("financials_on") != now.date() and not fin_done(fin_counts, *fq, now.date(), closed):
         plan["financials"] = fq
+    if fq and not plan["financials"] and state.get("financials_on") != now.date() and state.get("balance_on") != now.date() and bal:
+        plan["balance"] = (*fq, bal)                # 第 58 輪 F58-1
     return plan
 
 
@@ -119,7 +124,7 @@ def plan_for_date(d: date, now: datetime, closed_by_calendar: bool, fin_counts=N
 def plan_is_empty(plan: dict) -> bool:
     return not (plan["by_date"] or plan["tpex_months"] or plan["futures"] or plan["futures_oi"]
                 or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news")
-                or plan.get("news_days") or plan.get("dt_fix"))
+                or plan.get("news_days") or plan.get("balance") or plan.get("dt_fix"))
 
 
 def _guard(key, errors, fn, *args):
@@ -193,6 +198,11 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
             undated["revenue"] = str(now.date())
     if plan.get("financials") and _guard("financials", errors, collect_financials, *plan["financials"], now.date()):
         undated["financials"] = str(now.date())     # 0 家（窗口剛開始）也算成功：同一天不再抓
+    if plan.get("balance"):         # 第 58 輪 F58-1：單獨補抓資產負債表（失敗算異常；附掛在季報的仍只 ⚠️）
+        y, q, n = plan["balance"]
+        print(f"  📑 資產負債表 {y}Q{q}：有損益表、沒有資產負債表的公司 {n:,} 家，補抓上市、上櫃")
+        if _guard("balance", errors, collect_balance, y, q, now.date()):
+            undated["balance"] = str(now.date())
     if wrote_prices:        # 新股票要有產業別；產業鏈 30 天更新一次
         _guard("industry", errors, update_industry)
         age = chains_age_days()
@@ -306,8 +316,9 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
                 print(f"ℹ️  {date_} 休市，不發行情請求")
             plan = plan_for_date(date_, now, is_closed, financial_counts(cur), closed)
         else:
+            fq = fin_quarter_for(now.date())          # 第 58 輪 F58-1：窗口外不查資產負債表缺口
             plan = make_plan(now, days, before, state, closed, _revenue_counts(cur), financial_counts(cur), share=share, news=news,
-                             dt=dt[1] if dt[0] else None)
+                             dt=dt[1] if dt[0] else None, bal=health.balance_gap(cur, *fq) if fq else None)
     finally:
         conn.close()
 
@@ -347,9 +358,11 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         changed = changed or any(v.get("new") for v in (undated.get("news") or {}).values())    # 第 53 輪：有新增的重大訊息才算有新資料
         changed = changed or bool((undated.get("news_days") or {}).get("new"))      # 第 54 輪：依日期補抓有新增才算有新資料
         changed = changed or bool((undated.get("dt_fix") or {}).get("n"))      # 第 55 輪：重抓當沖（覆蓋、最終版）也算有新資料
+        changed = changed or bool(undated.get("balance"))      # 第 58 輪 D303：資產負債表補抓成功就匯出
         items = evaluate(day_list, after, now, errors)
         result = health.outcome(items)
         undated_errors = [k for k in errors if k in ("alerts", "events", "revenue", "financials", "industry", "chains")]
+        undated_errors += [k for k in ("balance",) if k in errors]      # 第 58 輪 D302：單獨補抓失敗算異常
         if undated_errors:
             result = health.ABNORMAL
     finally:

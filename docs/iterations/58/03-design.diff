@@ -1,0 +1,725 @@
+diff --git a/twstock/health.py b/twstock/health.py
+--- a/twstock/health.py
++++ b/twstock/health.py
+@@ -38,6 +38,9 @@
+ AMOUNT_TPEX_FROM = date(2026, 7, 31)    # 上櫃官方法人金額（第 9 輪）：和上市 insti_amount 同一個起點
+ REVENUE_DONE_RATIO = 0.98               # 月營收：該月家數 ≥ 前一月 × 98% 視為公布完成（catchup 共用）
+ REVENUE_DUE_DAY = 10                    # 月營收法定公布期限：每月 10 日
++# 第 58 輪 F58-3：check 列出失敗的收集（鍵：(名稱, 「之後成功」依據的 detail.undated 鍵)；None = 沒有依據，不加結尾）
++RUN_FAILS = {"alerts": ("處置／注意股", "alerts"), "events": ("除權息事件", "events_to"), "revenue": ("月營收", "revenue"),
++             "financials": ("季報", "financials"), "balance": ("資產負債表", "balance"), "industry": ("產業別", None), "chains": ("產業鏈", None)}
+ # 季報（第 10 輪 B5）：收集窗口 = 季底後第 15 天起，到「金融業截止日 + 7 天」；Q4（年報）窗口在次年。月、日
+ FIN_WINDOW = {1: ((4, 15), (6, 6)), 2: ((7, 15), (9, 7)), 3: ((10, 15), (12, 6)), 4: ((1, 15), (4, 7))}
+ # 申報期限（mopsov 註 1）：(一般業, 金融業)。金融業 = 金控、銀行、證券、保險，取最晚的金控；Q2 的銀行、證券、保險也是 8/31
+@@ -238,11 +241,14 @@
+     第 43 輪：tdcc_on = 最近一次抓到集保股權分散的抓取日（不論官方有沒有更新），同一天不再抓。
+     第 53 輪：news = {市場: (抓取日, 出表日期, 最新發言日, 筆數)}，兩個市場各自取最新一筆；從沒成功的市場沒有鍵。
+     第 54 輪：news_seen = {市場: {OpenAPI 收過的最新發言日}}；news_days = {依日期查過的發言日: (抓取日, 筆數)}，同一天查過兩次取最新那次。
++    第 58 輪：balance_on = 最近一次單獨補抓資產負債表成功的日期；run_errors = [(完成時間, {RUN_FAILS 的鍵: 訊息})]（abnormal 的紀錄，新到舊）；
++    ok_at = {RUN_FAILS 的鍵: 最近一次成功的完成時間}。
+     """
+     state = {"alerts_at": None, "events_to": None, "revenue_on": None, "financials_on": None, "collected_at": None, "last_run": None,
+              "events_at": None, "events_n": None, "warnings": [], "export_failed": None, "notices": {}, "tdcc_on": None}
+     state["news"] = {}                                              # 第 53 輪 F53-3
+     state["news_seen"], state["news_days"] = {}, {}                 # 第 54 輪 F54-2
++    state["balance_on"], state["run_errors"], state["ok_at"] = None, [], {}      # 第 58 輪
+     for finished, new_data, detail, *extra in cur.execute(
+             "SELECT TOP 200 finished_at, new_data, detail, command, outcome, export_seconds FROM collect_runs ORDER BY run_id DESC").fetchall():
+         d = json.loads(detail)
+@@ -273,6 +279,14 @@
+         nd = und.get("news_days") or {}
+         for k, v in (nd.get("days") or {}).items():                                        # 第 54 輪：新到舊，先看到的就是最新一次
+             state["news_days"].setdefault(date.fromisoformat(k), (date.fromisoformat(nd["on"]), v["n"]))
++        if und.get("balance") and state["balance_on"] is None:                              # 第 58 輪 F58-1
++            state["balance_on"] = date.fromisoformat(und["balance"])
++        errs = {k: v for k, v in (d.get("errors") or {}).items() if k in RUN_FAILS}         # 第 58 輪 F58-3
++        if errs and len(extra) > 1 and extra[1] == ABNORMAL:
++            state["run_errors"].append((finished, errs))
++        for k, (_, u) in RUN_FAILS.items():
++            if u and und.get(u):
++                state["ok_at"].setdefault(k, finished)
+     return state
+ 
+ 
+@@ -367,6 +381,15 @@
+     if revenue_on and (revenue_on >= today or (before and revenue_on >= before[-1])):
+         return PENDING, f"{head}，⏳ 晚交公司陸續補進（最後收集 {revenue_on:%m/%d}）"
+     return ABNORMAL, f"{head}，最後一次收集營收 {revenue_on or '尚無紀錄'}"
++
++
++def balance_gap(cur, y: int, q: int):
++    """第 58 輪 F58-1：(y, q) 有損益表、沒有資產負債表的公司數；quarterly_balance 不存在時 None（catch-up 不排）。"""
++    row = cur.execute("SELECT OBJECT_ID('quarterly_balance')").fetchone()
++    if not (row and row[0] is not None):
++        return None
++    return cur.execute("SELECT COUNT(*) FROM quarterly_financials f WHERE f.fin_year = ? AND f.fin_quarter = ? AND NOT EXISTS (SELECT 1 FROM "
++                       "quarterly_balance b WHERE b.stock_id = f.stock_id AND b.fin_year = f.fin_year AND b.fin_quarter = f.fin_quarter)", y, q).fetchone()[0]
+ 
+ 
+ def fin_quarter_for(d: date):
+@@ -488,6 +511,8 @@
+     fin = financials_status(now.date(), financials, state.get("financials_on"), closed) if financials is not None else None
+     if fin:
+         out.append(fin[1] if fin[0] != ABNORMAL else f"{fin[1]}，❌ 異常")
++    fails = run_fail_lines(state, days[-1]) if "run_errors" in state else []      # 第 58 輪 F58-3：只顯示，不算異常
++    out += fails
+     lines = problem_lines(items, state.get("last_run"))
+     # 處置／注意股端點只有近幾日，錯過無法回補：落後 2 個交易日以上算異常；沒有紀錄不算（還沒跑過）
+     stale = alerts and len(trading_days(alerts.date() + timedelta(days=1), days[-1], closed)) >= 2
+@@ -499,12 +524,29 @@
+         lines.append(f"❌ {fin[1]}：已過申報截止日仍未收齊，收集可能停了")
+     abnormal = sum(ln.startswith("❌") for ln in lines)
+     out += ["", *lines] if lines else []
+-    out.append(f"\n結果：異常 {abnormal} 項" if abnormal else "\n結果：無異常")
++    note = (f"（另有最近收集 {len(fails)} 項失敗，見上方 ⚠️）" if abnormal else f"（最近收集有 {len(fails)} 項失敗，見上方 ⚠️）") if fails else ""
++    out.append((f"\n結果：異常 {abnormal} 項" if abnormal else "\n結果：無異常") + note)
+     if abnormal:
+         out.append(suggest(items, days, bool(stale) or bool(rev and rev[0] == ABNORMAL) or bool(fin and fin[0] == ABNORMAL)))
+     return "\n".join(out), (1 if abnormal else 0)
+ 
+ 
++def run_fail_lines(state, last_day: date) -> list:
++    """第 58 輪 F58-3：last_day 00:00 起 abnormal 收集中失敗的資料集，每個一行（RUN_FAILS 的順序）。"""
++    recent = sorted((r for r in state["run_errors"] if r[0] >= datetime.combine(last_day, time(0, 0))), key=lambda r: r[0])
++    out, ok_at = [], state.get("ok_at") or {}
++    for k, (name, u) in RUN_FAILS.items():
++        ts = [t for t, e in recent if k in e]
++        if not ts:
++            continue
++        msg = (str(next(e[k] for t, e in reversed(recent) if k in e)).splitlines() or [""])[0][:120]
++        when = "、".join(f"{t:%m/%d %H:%M}" for t in ts[:3]) + (f" 等 {len(ts)} 次" if len(ts) > 3 else "")
++        ok = ok_at.get(k)
++        tail = "" if not u else f"；之後已成功（{ok:%m/%d %H:%M}）" if ok and ok > ts[-1] else "；之後還沒有成功紀錄"
++        out.append(f"⚠️  最近收集失敗：{name}，{when}，訊息：{msg}{tail}")
++    return out
++
++
+ def notices_line(notices, last_day: date, closed) -> str:
+     """第 40 輪 F40-1：check 的預告表一行（只顯示，不算異常）。距 last_day 已 ≥ 3 個交易日沒有成功的市場加 ⚠️。"""
+     if not notices:
+diff --git a/twstock/collectors/catchup.py b/twstock/collectors/catchup.py
+--- a/twstock/collectors/catchup.py
++++ b/twstock/collectors/catchup.py
+@@ -19,6 +19,7 @@
+ from ..tradingcal import (add_adhoc, is_adhoc_closure, is_trading_day, last_full_week, load_closed, remove_adhoc, trading_days,
+                           update_calendar, warn_uncovered, week_of)
+ from .alerts import collect_alerts
++from .balance import collect_balance
+ from .chains import chains_age_days, update_chains
+ from .daily import DAY_KEYS, PARSE_ERRORS, collect_daytrade, collect_for_date, collect_tpex_index
+ from .events import LOOKBACK_DAYS, collect_events
+@@ -39,7 +40,7 @@
+     return d.year, d.month
+ 
+ 
+-def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None, dt=None) -> dict:
++def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, revenue_counts=None, fin_counts=None, *, share=None, news=None, dt=None, bal=None) -> dict:
+     """
+     純函式：輸入現在時間、資料現況、執行紀錄、日曆；輸出待抓清單（不連網、不連資料庫）。
+     days：評估範圍；by_date：[(日期, 鍵)]；tpex_months；futures、futures_oi：(起, 迄)；alerts：bool；
+@@ -52,6 +53,8 @@
+     昨天只在這次不抓 OpenAPI 時排；表不存在或還沒有 OpenAPI 紀錄 → []）。
+     dt_fix：[(日期, 市場)]（第 55 輪 F55-2：當沖重抓。dt = dt_state 的第 2 項，None 不排；評估範圍內 fin = 0，而且
+     fetched_on 早於今天，或今天就是 T+2 而且已有今天的列；舊到新、同一天上市先）。
++    balance：(年, 季, 缺的家數)，只在要排時才有這個鍵（第 58 輪 F58-1：bal = health.balance_gap 的結果；季報窗口內、這次沒排季報、
++    今天還沒成功收過季報也還沒補過資產負債表、本季有損益表沒有資產負債表的公司 ≥ 1 家）。
+     """
+     days = due_days(now, n, closed)
+     plan = {"days": days, "by_date": [], "tpex_months": [], "futures": None, "futures_oi": None,
+@@ -97,6 +100,8 @@
+     fq = fin_quarter_for(now.date())
+     if fq and fin_counts is not None and state.get("financials_on") != now.date() and not fin_done(fin_counts, *fq, now.date(), closed):
+         plan["financials"] = fq
++    if fq and not plan["financials"] and state.get("financials_on") != now.date() and state.get("balance_on") != now.date() and bal:
++        plan["balance"] = (*fq, bal)                # 第 58 輪 F58-1
+     return plan
+ 
+ 
+@@ -119,7 +124,7 @@
+ def plan_is_empty(plan: dict) -> bool:
+     return not (plan["by_date"] or plan["tpex_months"] or plan["futures"] or plan["futures_oi"]
+                 or plan["alerts"] or plan["events"] or plan["revenue"] or plan.get("financials") or plan.get("tdcc") or plan.get("news")
+-                or plan.get("news_days") or plan.get("dt_fix"))
++                or plan.get("news_days") or plan.get("balance") or plan.get("dt_fix"))
+ 
+ 
+ def _guard(key, errors, fn, *args):
+@@ -193,6 +198,11 @@
+             undated["revenue"] = str(now.date())
+     if plan.get("financials") and _guard("financials", errors, collect_financials, *plan["financials"], now.date()):
+         undated["financials"] = str(now.date())     # 0 家（窗口剛開始）也算成功：同一天不再抓
++    if plan.get("balance"):         # 第 58 輪 F58-1：單獨補抓資產負債表（失敗算異常；附掛在季報的仍只 ⚠️）
++        y, q, n = plan["balance"]
++        print(f"  📑 資產負債表 {y}Q{q}：有損益表、沒有資產負債表的公司 {n:,} 家，補抓上市、上櫃")
++        if _guard("balance", errors, collect_balance, y, q, now.date()):
++            undated["balance"] = str(now.date())
+     if wrote_prices:        # 新股票要有產業別；產業鏈 30 天更新一次
+         _guard("industry", errors, update_industry)
+         age = chains_age_days()
+@@ -306,8 +316,9 @@
+                 print(f"ℹ️  {date_} 休市，不發行情請求")
+             plan = plan_for_date(date_, now, is_closed, financial_counts(cur), closed)
+         else:
++            fq = fin_quarter_for(now.date())          # 第 58 輪 F58-1：窗口外不查資產負債表缺口
+             plan = make_plan(now, days, before, state, closed, _revenue_counts(cur), financial_counts(cur), share=share, news=news,
+-                             dt=dt[1] if dt[0] else None)
++                             dt=dt[1] if dt[0] else None, bal=health.balance_gap(cur, *fq) if fq else None)
+     finally:
+         conn.close()
+ 
+@@ -347,9 +358,11 @@
+         changed = changed or any(v.get("new") for v in (undated.get("news") or {}).values())    # 第 53 輪：有新增的重大訊息才算有新資料
+         changed = changed or bool((undated.get("news_days") or {}).get("new"))      # 第 54 輪：依日期補抓有新增才算有新資料
+         changed = changed or bool((undated.get("dt_fix") or {}).get("n"))      # 第 55 輪：重抓當沖（覆蓋、最終版）也算有新資料
++        changed = changed or bool(undated.get("balance"))      # 第 58 輪 D303：資產負債表補抓成功就匯出
+         items = evaluate(day_list, after, now, errors)
+         result = health.outcome(items)
+         undated_errors = [k for k in errors if k in ("alerts", "events", "revenue", "financials", "industry", "chains")]
++        undated_errors += [k for k in ("balance",) if k in errors]      # 第 58 輪 D302：單獨補抓失敗算異常
+         if undated_errors:
+             result = health.ABNORMAL
+     finally:
+diff --git a/twstock/tradingcal.py b/twstock/tradingcal.py
+--- a/twstock/tradingcal.py
++++ b/twstock/tradingcal.py
+@@ -1,7 +1,8 @@
+ """
+ 交易日曆：官方休市表（證交所 holidaySchedule）＋手寫表（備援與歷史）＋臨時休市。
+ 
+-官方表只有「今年」（2026-10-31 實測：queryYear 參數無效，一律回傳今年），每 30 天更新一次；
++官方表一次只回傳一個年度（queryYear 參數無效）：2026-10-31 實測回傳今年，2026-12-02 實測回傳下一年；
++今年有官方資料、而且任一年度的官方資料最近一次抓取未超過 30 天時不重抓；
+ 某年沒有官方資料時用手寫表，手寫表也沒有時平日一律視為交易日並印警告。
+ """
+ from datetime import date, timedelta
+@@ -89,9 +90,10 @@
+ 
+ 
+ def calendar_due(rows, now) -> bool:
+-    """rows: [(日期, source, fetched_at)]。今年沒有官方資料，或最後更新超過 30 天。"""
+-    fetched = [f for d, source, f in rows if source == "official" and d.year == now.year]
+-    return not fetched or (now.replace(tzinfo=None) - max(fetched)).days > CAL_REFRESH_DAYS
++    """rows: [(日期, source, fetched_at)]。今年沒有官方資料，或任一年度官方資料的最近一次抓取超過 30 天（第 58 輪：12 月官方只回下一年）。"""
++    fetched = [f for d, source, f in rows if source == "official"]
++    this_year = any(source == "official" and d.year == now.year for d, source, _ in rows)
++    return not this_year or (now.replace(tzinfo=None) - max(fetched)).days > CAL_REFRESH_DAYS
+ 
+ 
+ def update_calendar(now):
+@@ -114,7 +116,10 @@
+                 """, d, name, now.replace(tzinfo=None), d, name, now.replace(tzinfo=None))
+             conn.commit()
+             print(f"  🗓️  官方休市表：{sorted(years)} 年 {len(holidays)} 筆")
+-            if now.year not in years:
++            kept = any(source == "official" and d.year == now.year for d, source, _ in rows)     # 第 58 輪：更新前已存今年官方列
++            if now.year not in years and now.year + 1 in years and kept:
++                print(f"  ℹ️  官方休市表已換成 {now.year + 1} 年，{now.year} 年沿用已存的官方表")
++            elif now.year not in years:
+                 print(f"  ⚠️  官方尚未提供 {now.year} 年休市表")
+     except Exception as e:      # FetchError、欄位不符都不可中斷收集；資料庫錯誤下一步就會浮現
+         kept = any(source == "official" and d.year == now.year for d, source, _ in rows)
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -48,7 +48,7 @@
+ python -m twstock collect --catch-up --days 20   # 回溯 20 個交易日（上限 30，更早用 history）
+ python -m twstock collect                        # 今天全部重抓覆寫（含指數、台指期、處置／注意股、除權息事件、三大法人金額（上市、上櫃））並匯出網站 JSON
+ python -m twstock collect --date 2026-10-28      # 指定日期全部重抓覆寫；也用來復原被誤判的臨時休市
+-python -m twstock check                          # 檢查近 20 個交易日各資料集的完整性（唯讀、不連外）；開頭列最後一次收集與排程狀態；有異常時印建議指令並回傳 1（--days 至少 1）。第 24 輪起另列除權息事件最後成功的時間與筆數（股票、ETF）、最後一次收集的警告（只顯示，不算異常）。第 40 輪起另列除權除息預告最後成功的日期與筆數（上市、上櫃各自；3 個交易日以上沒有更新加 ⚠️，只顯示，不算異常）。第 43 輪起另列集保股權分散最新一週與該週股票、ETF 檔數（漏收 2 週以上加 ⚠️，只顯示，不算異常；資料表還沒建立時提示執行 setup-db）
++python -m twstock check                          # 檢查近 20 個交易日各資料集的完整性（唯讀、不連外）；開頭列最後一次收集與排程狀態；有異常時印建議指令並回傳 1（--days 至少 1）。第 24 輪起另列除權息事件最後成功的時間與筆數（股票、ETF）、最後一次收集的警告（只顯示，不算異常）。第 40 輪起另列除權除息預告最後成功的日期與筆數（上市、上櫃各自；3 個交易日以上沒有更新加 ⚠️，只顯示，不算異常）。第 43 輪起另列集保股權分散最新一週與該週股票、ETF 檔數（漏收 2 週以上加 ⚠️，只顯示，不算異常；資料表還沒建立時提示執行 setup-db）。第 58 輪起另列最近一個應有資料的交易日 00:00 以來失敗的收集（處置／注意股、除權息事件、月營收、季報、資產負債表、產業別、產業鏈；每項一行 ⚠️，含時間、訊息與之後是否已成功；只顯示，不算異常，回傳碼不變），結果行加註失敗項數
+ python -m twstock history --start 2026-01-02     # 補抓歷史（行情、本益比、法人、ETF、融資融券），只補缺的，可中斷重跑
+ python -m twstock history --start 2025-10-30 --only etf margin   # 只補 ETF 行情與融資融券（同一天 ETF 先於融資融券；一年約 976 個請求、40 分鐘）
+ python -m twstock history --start 2025-10-30 --only holdings   # 只補主動型 ETF 持股（統一、群益投信 8 檔；上市日之前自動略過；一年約 1,250 個請求、1～2 小時：群益偶爾逾時重試，第 7 輪實測群益 596 次花 52 分鐘）
+@@ -100,6 +100,7 @@
+ python3 tests/test_iter55.py                     # 第 55 輪測試（當沖收集、T+2 重抓、check、匯出、籌碼分頁、排行與選股）
+ python3 tests/test_iter56.py                     # 第 56 輪測試（近 7 天重大訊息匯出、自選卡、今日小卡、選股條件、停止交易不輸出當沖）
+ python3 tests/test_iter57.py                     # 第 57 輪測試（名詞說明補 6 條）
++python3 tests/test_iter58.py                     # 第 58 輪測試（資產負債表自動補、休市表新鮮度、check 顯示失敗的收集）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -175,6 +176,7 @@
+ - 第 55 輪個股當沖比率：每晚收集上市 `TWTB4U`（`GET …/rwd/zh/dayTrading/TWTB4U`，`selectType=All`）與上櫃 `intraday/stat`（`POST …/www/zh-tw/intraday/stat`，`type=Daily`）的當沖明細與官方合計，股票寫 `day_trades`、ETF 寫 `etf_day_trades`、官方合計寫 `day_trade_market`（股、元；更新程式後要先執行一次 `setup-db`）。資料集鍵 `dt.TWSE`、`dt.TPEx` 併入每晚 catch-up 的依日期收集；官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字，catch-up 的計畫鍵 `dt_fix` 重抓評估範圍內還不是最終版的日子（通常前 1、前 2 個交易日 × 2 市場），覆蓋整天（新版沒有的代號刪除，官方回 0 列時不動），重抓失敗只印一行 ⚠️（不算異常、不通知）。歷史用 `history --only dt` 回補（上市、上櫃各 1 個請求／天，寫入時已過 T+2 的日子直接標最終版）。`check` 多一行當沖最新日與還是參考值的日子。匯出：個股與 ETF 的 `dt`（最新當沖日的當沖占成交量、近 5 日與近 20 日的合計相除、近 20 個交易日的比例），`screen.json` 的 `dtr`、`dtr20`、`dtl`，`latest.json` 的官方比重。網站：籌碼分頁「當沖」段（卡片、20 日長條，縱軸固定 0～100%，不在當沖名單的日子寫「--」），排行「價量 › 當沖比率」（只列成交量 1,000 張以上的股票），選股「當沖比率 ≥ 40%」，今日總覽一行官方當沖占市場成交量，辭典「當沖比率」。比例只描述成交結構，不代表之後的走勢。
+ - 第 56 輪自選與選股的近期重大訊息：匯出時 `latest.json` 的股票列多一個 `mnr` = [最近發言日, 近 7 天則數]（近 7 天以本站最新一個交易日的發言日為終點，往前 6 個日曆天；含更正、補充；0 則不輸出；不新增資料表、不發外部請求）。網站：自選頁「近期新訊號、處置／注意、重大訊息」卡每檔一行「重大訊息 N 則（最近 M/D）」，今日頁「我的自選」小卡多「重大訊息 N 檔」，選股「基本面 › 近 1／3／7 天有重大訊息」與「重大訊息」欄。只顯示則數與日期，不分類；官方當天的公告隔天才收到，本站沒收到的日子不會算入。另外，最後一筆行情早於當沖資料日的股票、ETF（停止交易）不再輸出當沖段。
+ - 第 57 輪名詞說明補齊：`#/help` 加 6 個名詞：資金流組「類股指數」（`sx`）、價量與技術組「漲停、跌停」（`lm`）、基本面組「ROE、負債比、每股淨值」（`roe`）與「重大訊息」（`mn`）、ETF 組「折溢價」（`pm`）與「報酬指數」（`ixr`），共 8 組 49 個名詞、30 個連結（報酬指數沒有連結）。定義只寫本站的算法、資料來源與限制；漲跌停價的倍數與升降單位、重大訊息的天數、ROE 與負債比的分子分母、折溢價公式等關鍵字句由 `tests/test_iter57.py` 和匯出程式與各頁說明逐字比對，改算法時要同步修改 `help.js`。
++- 第 58 輪收集穩健性：（1）`collect --catch-up` 在季報窗口內、這次沒有排季報、今天還沒成功收過季報也還沒補過資產負債表，而且本季有損益表、沒有資產負債表的公司至少 1 家時，單獨補抓兩個市場的資產負債表（成功時每天 2 個請求，收集輸出多一行「📑 資產負債表 …：有損益表、沒有資產負債表的公司 N 家，補抓上市、上櫃」）；補抓失敗算這次收集異常（❌ balance、通知），補抓成功就匯出；`collect --date` 不補，窗口結束後的缺口照舊用 `history --only balance`；附掛在季報的資產負債表失敗仍只印 ⚠️。（2）官方休市表改成「當年有官方資料、而且任一年度最近一次抓取未超過 30 天」就不重抓，12 月不再每次收集多 1 個請求；12 月官方只回下一年時印「ℹ️ 官方休市表已換成下一年，今年沿用已存的官方表」，不再印 ⚠️；第 15 輪說明的「下一年官方休市表要到 1 月才抓得到」已不成立（匯出端加「下一年 1/1」的規則不變）。（3）`check` 另列最近一個應有資料的交易日以來失敗的收集（見上方 `check` 說明）。不新增資料表、不改匯出格式與網站。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+@@ -208,7 +210,7 @@
+ - 主動 ETF 彙總（`#/etf/active`，今日頁另有加碼、減碼前 5 名小卡；第 7 輪）：把已支援持股的主動 ETF 最新一天的張數增減合計（只算台股），列出合計加碼、減碼各 20 名與被最多檔持有的 20 檔。**估算金額 = 各 ETF 張數增減 × 該 ETF 持股日收盤**（無成交用最近收盤），不是實際成交金額；沒有收盤的股票不列入加減碼排行。各 ETF 用自己的最新持股日（跨境 ETF 晚一個交易日）；某檔當天還沒收到持股（持股日比同類 ETF 舊）時不列入，頁首標示「未更新」。標題寫明「統一、群益 8 檔」，頂端列出各檔單位數 1 日變化（多檔同時淨申購的日子，合計加碼會偏多）。5 日張數只計入最新或前一持股日仍持有的股票（5 天前持有、這兩天都已出清的不列入）。
+ - 市場寬度：今日頁成交額卡的漲跌家數改用**官方**（股票）：上市取自與行情同一個 `MI_INDEX` 回應的「漲跌證券數合計」（不增加請求）、上櫃取自櫃買 `afterTrading/highlight`（每日 +1 請求），2026-11-03 起，歷史不補；沒有官方家數時退回網站自算並註明。**官方與網站自算的差別**：上市官方「股票」欄不含 TDR、另列「無比價」，網站自算把 TDR 算成股票、無比價依參考價算漲跌，2026-11-03 網站自算多 3 漲 3 跌（上櫃一致）。市場寬度卡為自算（股票，不含 ETF，還原收盤）：站上 MA20／MA60 = 收盤 > 含當天的 20／60 日均價的比例，分母 = 當天有收盤且有 20／60 個以上收盤的股票；20 日新高／新低 = 收盤高於／低於前 20 個收盤；量能 = 當天成交額 ÷ 前 20 個交易日平均。
+ - 資料完整性：每個資料集分市場判斷。**齊全** = 筆數 ≥ max(下限, 近 20 日中位數 × 80%)，且本益比、淨值比、殖利率的非空比例都 ≥ 50%。狀態：**正常**；**尚未公布**（當天 22:00 前還沒有）；**異常**（22:00 後或隔日仍缺、抓取失敗、欄位不符）；**休市**（不列入）。`collect --catch-up` 回傳 0 = 正常、尚未公布、休市或另一個程序正在執行；1 = 有異常；2 = 連不上資料庫（`history`、`export` 等指令連不上資料庫或資料表不存在時也印一行說明並回傳 2，不印 Traceback）。第 4 輪新增上市／上櫃 ETF、上市／上櫃融資融券 4 個資料集。第 5 輪新增上市／上櫃漲跌家數（2026-11-03 起）與 4 檔主動 ETF 持股 6 個資料集；持股在 ETF 上市日之前不算缺；跨境 ETF（00411A、00988A）的持股日晚一個交易日，公布日 22:00 後仍沒有才算異常。`check` 開頭列最後一次收集（時間、指令、有無新資料）與排程狀態（只看 `~/Library/LaunchAgents/com.twstock.collect.plist` 是否存在，不呼叫 `launchctl`；非 Mac 顯示「無法判斷」）；同一交易日所有資料集都缺時合併成一行；有異常時最後印建議指令（缺口 10 天內 `collect --catch-up`、30 天內加 `--days N`、更早用 `history --start`）。網站橫幅在「可能尚未收集」後提示「請在收集資料的電腦執行 python3 -m twstock collect --catch-up」。第 6 輪：主動 ETF 持股遇到投信確定沒有明細的日期（見「主動型 ETF 持股」），算齊全，涵蓋數含這些日期，`check` 另列「投信沒有持股明細（不算缺）」。第 9 輪：新增「上櫃法人金額」一列（2026-07-31 以前不判缺；上市「法人金額」一列只計上市）；「處置／注意股最後成功」之後加「月營收」一行：該月家數 ≥ 前一月 × 98% 為 ✅ 已齊；未達且今天是 1～10 日為 ⏳ 公布期間；已過 10 日但最後一次收集營收是今天或前一個交易日為 ⏳ 晚交公司陸續補進；其餘為 ❌（計入異常，建議執行 `collect --catch-up`）。第 10 輪：月營收一行之後加「季報」一行（例如「第 3 季財報 2026Q3：已收 404 家（前一季 1,984 家的 20%），金融業 3／38 家，⏳ 公布期間（一般業 11/14、金融業 11/29 截止）」；窗口內顯示該季，窗口外顯示最近一個窗口的季別）：收齊條件成立為 ✅ 已齊；窗口外未齊為 ℹ️ 收集期間已結束（**不計異常、不影響回傳碼**）；今天 ≤ 一般業截止後第一個交易日，或總家數已達 98% 且今天 ≤ 金融業截止後第一個交易日為 ⏳ 公布期間；最後一次收集季報是今天或前一個交易日為 ⏳ 晚交公司陸續補進；其餘為 ❌（計入異常，建議執行 `collect --catch-up`）。第 11 輪：新增上市／上櫃借券 2 個資料集（下限上市 800、上櫃 550 檔）。
+-- 交易日曆：優先用證交所官方休市表（`market_holidays`，只有當年，30 天更新一次），抓不到時只印警告、不影響當次收集，沿用已存的官方表；沒有該年資料時用程式內的手寫表；都沒有時平日一律視為交易日並印警告，**每年年底請確認新年度的休市表**。
++- 交易日曆：優先用證交所官方休市表（`market_holidays`；官方一次只回傳一個年度，1～11 月是當年、12 月起是下一年（2026-12-02 實測）；當年有官方資料、而且最近一次抓取未超過 30 天時不重抓），抓不到時只印警告、不影響當次收集，沿用已存的官方表；沒有該年資料時用程式內的手寫表；都沒有時平日一律視為交易日並印警告，**每年年底請確認新年度的休市表**。
+ - 臨時休市（颱風假）：日期已過，且上市、上櫃、期交所都沒有資料、查詢都沒有失敗時，自動登記為臨時休市，不再算缺漏。判定錯誤時執行 `python -m twstock collect --date 該日`，查到資料就會移除判定。
+ - 網站的「更新於」是**最後一次收集到新資料的時間**，不是匯出時間；還沒有執行紀錄時退回資料寫入時間，並標示「（依資料寫入時間）」。`history` 補抓不算。依交易日曆資料落後時（交易日 18:00 前看前一交易日，之後看當天，台灣時間），顯示橘色提示；部分資料異常時顯示局部提示。分頁回到前景時會重新檢查，有新資料會提示重新整理，不會自動跳轉。
+ - 補抓舊日期（`collect --date`、`history`）不會覆蓋股票的名稱與市場別；只有最新日期的資料會更新。
+diff --git a/docs/iterations/README.md b/docs/iterations/README.md
+--- a/docs/iterations/README.md
++++ b/docs/iterations/README.md
+@@ -47,4 +47,5 @@
+ - 第 55 輪（2026-12-01 使用者選 F42-14 個股當沖比率，五角色）。分析師 `55/01-analyst.md`：F55-1～F55-8、R117～R126、Q55-1～Q55-7，D257～D268 全 A。PM `55/02-pm.md`：驗收 68 條；D269～D271 全 A，PM 自行決定 24 點照 PM。設計 `55/03-design.md`（＋`03-design.diff`）：SA 實測與原型；新增 3 張表 `day_trades`、`etf_day_trades`、`day_trade_market`（`docs/dblayout.md` 同步）。
+ - 第 56 輪（2026-12-02 使用者照建議選 F53-延伸a＋b 自選與選股的近期重大訊息＋D278，五角色）。分析師 `56/01-analyst.md`：F56-1～F56-4、R127～R134、Q56-1～Q56-5，D280～D286 全 A。PM `56/02-pm.md`：驗收 39 條；D287 = A（「即將除息」欄不上色），PM 自行決定 14 點照 PM。設計 `56/03-design.md`（＋`03-design.diff`）：0 個外部請求、不改 DDL；`export.py` 新函式 `mn_recent`、`latest.json` 股票列 `mnr`、D278 `dt_stock` 改 1 行；`app.js` 自選事件卡、今日小卡、選股條件 `mnd` 與欄 `mn`；舊測試 0 行，新測試 `test_iter56`。PG `56/04-dev.md`：`git apply` 無手動修改，numstat 與設計一致，`app.js?v=a18b2718`；`export` 後 `mnr` 524 檔／857 則、`mnd=1／3／7` = 155／164／524，12 檔停止交易股票不再輸出 `dt`（1,990 檔照舊）、`etfp` 370 檔不變；`test_iter01`～`test_iter56` export 前後皆 0 FAIL；8001 冒煙通過。QA `56/05-qa.md`：39 ✅；`test_iter01`～`test_iter56` 56 檔 0 FAIL；獨立重算 `mnr` 524 檔／857 則與 DB 逐檔相同；QA 反證 22 項 19 項由 `test_iter56` 擋下（另 1 項由舊測試擋下）；1024／375／320 × 淺深色無橫向捲動、無主控台錯誤；QA56-01（測試缺口，修補 `logs/iter56_qa_fix1.diff`）、QA56-02、QA56-03 低嚴重度；D288～D290 = A（D288 測試已補）。
+ - 第 57 輪（2026-12-02 使用者照建議選 F56-延伸a＋F52-延伸d＋F51-延伸d＋F50-1 延伸e 名詞說明補 6 條，五角色）。分析師 `57/01-analyst.md`：F57-1～F57-6、R135～R141、Q57-1～Q57-4，D291～D297 全 A。PM `57/02-pm.md`：驗收 25 條、6 條名詞逐字，PM 自行決定 7 點照 PM。設計 `57/03-design.md`（＋`03-design.diff`）：0 個外部請求、不讀寫資料庫、不需 `export`；`help.js` 加 6 行（8 組 49 個名詞、30 個連結），`help.js?v=2828a8d1`；舊測試 15 行（D297 的 14 行＋D298 = A 的 `test_iter47:346`），新測試 `test_iter57`。PG `57/04-dev.md`：`git apply` 無手動修改，numstat 與設計一致（舊測試正好 15 行），`help.js?v=2828a8d1`、其他 5 個 `?v=` 不變；`test_iter01`～`test_iter57` 57 檔 0 FAIL；8001 冒煙 49 個名詞、6 個新代號有標示、5 個連結可點，面板隱藏，捲動定位留給 QA。 QA `57/05-qa.md`：24 ✅、1 ⏳（驗收 22 自動捲動：內建瀏覽器面板隱藏，第二次量測 6 個代號都捲到頂欄下方）；`test_iter01`～`test_iter57` 57 檔 0 FAIL；舊測試 diff 正好 15 行、其他程式 0 變更；6 個名詞逐句對照程式與 `site/data/` 無不一致（每股淨值 1,946／1,960 檔和官方淨值比反推相差 1% 內、8 檔折溢價重算相同）；QA 反證 26 項 18 項由 `test_iter57` 擋下、其餘 8 項（改算法本身）全由舊測試擋下；1024／375／320 × 淺深色無橫向捲動、無主控台錯誤；QA57-01、QA57-02 只記錄（D299、D300 = A），無修補 diff。
++- 第 58 輪（2026-12-02 使用者選收集穩健性小修：資產負債表自動補、休市表新鮮度、check 顯示失敗的收集，五角色）。分析師 `58/01-analyst.md`：F58-1～F58-4、R142～R152、Q58-1～Q58-6，D301～D309 全 A。PM `58/02-pm.md`：驗收 46 條；D310、D311 = A，PM 自行決定 10 點照 PM。設計 `58/03-design.md`（＋`03-design.diff`）：0 個外部請求、不讀寫資料庫、不新增或修改資料表；`health.py`、`collectors/catchup.py`、`tradingcal.py` 共加 69 行、刪 9 行，新測試 `test_iter58`，舊測試 0 行；`test_iter01`～`test_iter58` 58 檔 0 FAIL。
+ - 規範：回應與文件用繁體中文；程式風格比照既有程式碼；只改必要的地方；外部網站請求要經過 `twstock/fetch.py` 的 `request`（有節流）；不要 commit 或 push；不要動 `.env`（建立專案副本時也不要複製 `.env`）；不要安裝排程或改系統設定（launchd、crontab、pmset、docker 設定），這些由使用者自行執行；埠 8000 是使用者自己的伺服器，測試用 8001 並在結束時關掉。改了 `site/` 的 js 或 css 要同步更新 `index.html` 的 `?v=`（sha1 前 8 碼，`test_iter23` 失敗時會印出正確的 3 行）。
+diff --git a/tests/test_iter58.py b/tests/test_iter58.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_iter58.py
+@@ -0,0 +1,454 @@
++"""第 58 輪（不連網、不連資料庫）：收集穩健性小修（F58-1 資產負債表自動補、F58-2 休市表新鮮度、F58-3 check 列最近失敗的收集）。
++計畫與 check 測純函式；缺口查詢用 sqlite 記憶體資料庫執行同一段 SQL；收集流程用 test_iter03 的假世界加上 mopsov 資產負債表端點
++（回應用 test_iter52 的 t163sb05 fixture）。檢查函式都接受原始碼字串，最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++
++  python3 tests/test_iter58.py
++"""
++import contextlib
++import io
++import json
++import re
++import sqlite3
++import sys
++from datetime import date, datetime, timedelta
++from pathlib import Path
++from unittest import mock
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tests"))
++from twstock import db, fetch, health, tradingcal  # noqa: E402
++from twstock.collectors import balance, catchup  # noqa: E402
++from twstock.fetch import FetchError  # noqa: E402
++import test_iter03 as t3  # noqa: E402
++import test_iter52 as T52  # noqa: E402
++import test_iter57 as T57  # noqa: E402
++
++D, TM, CLOSED = t3.D, t3.T, t3.CLOSED
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++CAT, HEA, TC, README, ITER = (SRC(p) for p in ("twstock/collectors/catchup.py", "twstock/health.py", "twstock/tradingcal.py", "README.md",
++                                                 "docs/iterations/README.md"))
++ADVICE = T57.WORDS | T52.ADVICE
++_grab_py, _fn, _fns, _mut = T52._grab_py, T52._fn, T52._fns, T52._mut
++N = lambda m, d, hh=0, mm=0, y=2026: datetime(y, m, d, hh, mm)          # collect_runs.finished_at（沒有時區）
++FULL = {(y, q): (1984, 38) for y in range(2024, 2028) for q in range(1, 5)}
++START = "  📑 資產負債表 2026Q3：有損益表、沒有資產負債表的公司 3 家，補抓上市、上櫃\n"
++
++
++# ─── F58-1 計畫（驗收 1～5）──────────────────────────────────────
++def _plan(now, st, bal="-", cat=CAT, fin=FULL):
++    mp = _fn(catchup, cat, "make_plan")
++    days = health.due_days(now, 10, CLOSED)
++    base = {"alerts_at": now, "events_to": days[-1], "revenue_on": now.date()}
++    kw = {} if bal == "-" else {"bal": bal}
++    return mp(now, 10, t3._full_snapshot(days), {**base, **st}, CLOSED, {}, fin, **kw)
++
++
++def check_plan(cat=CAT):
++    now, ok = TM(12, 1, 22), {"financials_on": D(11, 27), "balance_on": None}
++    pie = _fn(catchup, cat, "plan_is_empty")
++    empty = {"by_date": [], "tpex_months": [], "futures": None, "futures_oi": None, "alerts": False, "events": None, "revenue": []}
++    rows = [
++        ("五個條件都成立", _plan(now, ok, 3, cat).get("balance") == (2026, 3, 3)),
++        ("昨天補過也排", _plan(now, {**ok, "balance_on": D(11, 30)}, 3, cat).get("balance") == (2026, 3, 3)),
++        ("窗口外", _plan(TM(12, 7, 22), ok, 3, cat).get("balance") is None),
++        ("這次排了季報", _plan(now, ok, 3, cat, fin={})["financials"] == (2026, 3) and _plan(now, ok, 3, cat, fin={}).get("balance") is None),
++        ("季報今天成功", _plan(now, {**ok, "financials_on": D(12, 1)}, 3, cat).get("balance") is None),
++        ("今天已補", _plan(now, {**ok, "balance_on": D(12, 1)}, 3, cat).get("balance") is None),
++        ("缺 0 家", _plan(now, ok, 0, cat).get("balance") is None),
++        ("表不存在", _plan(now, ok, None, cat).get("balance") is None),
++        ("不傳 bal", _plan(now, ok, cat=cat) == _plan(now, ok, None, cat) and "balance" not in _plan(now, ok, cat=cat)),
++        ("初始 dict", '"alerts": False, "events": None, "revenue": [], "financials": None, "notices": False}' in _grab_py(cat, "make_plan")),
++        ("collect --date", "balance" not in _fn(catchup, cat, "plan_for_date")(D(12, 1), now, False, {}, CLOSED)),
++        ("plan_is_empty", not pie({**empty, "balance": (2026, 3, 3)}) and pie(empty)),
++    ]
++    return [n for n, good in rows if not good]
++
++
++def test_plan():
++    assert check_plan() == []
++    for d in (date(2026, 1, 1) + timedelta(days=k) for k in range(730)):        # 驗收 8：已結束的季別不會再被查詢或排程
++        assert health.fin_quarter_for(d) not in {(2024, q) for q in range(1, 5)} | {(2025, q) for q in (1, 2, 3)}
++
++
++# ─── F58-1 缺口查詢（驗收 6）：同一段 SQL 在 sqlite 執行 ─────────────
++class SqlCur:
++    def __init__(self, exists):
++        self.exists, self.sql, self.r = exists, [], []
++        self.db = sqlite3.connect(":memory:")
++        self.db.executescript("CREATE TABLE quarterly_financials (stock_id INT, fin_year INT, fin_quarter INT);"
++                              "CREATE TABLE quarterly_balance (stock_id INT, fin_year INT, fin_quarter INT);")
++        self.db.executemany("INSERT INTO quarterly_financials VALUES (?, ?, ?)", [(i, 2026, 3) for i in range(1, 6)] +
++                            [(i, 2026, 2) for i in range(1, 5)] + [(9, 2025, 3)])
++        self.db.executemany("INSERT INTO quarterly_balance VALUES (?, ?, ?)", [(1, 2026, 3), (2, 2026, 3)] + [(i, 2026, 2) for i in range(1, 5)])
++
++    def execute(self, sql, *p):
++        self.sql.append(sql)
++        if "OBJECT_ID" in sql:
++            self.r = [(1 if self.exists else None,)]
++        elif not self.exists:
++            raise AssertionError("表不存在時不可查詢：" + sql)
++        else:
++            self.r = self.db.execute(sql, p).fetchall()
++        return self
++
++    def fetchone(self):
++        return self.r[0] if self.r else None
++
++
++def check_gap(hea=HEA):
++    gap = _fn(health, hea, "balance_gap")
++    cur = SqlCur(False)
++    rows = [("表不存在", gap(cur, 2026, 3) is None and cur.sql == ["SELECT OBJECT_ID('quarterly_balance')"]),
++            ("2026Q3 缺 3 家（另一季有的不算）", gap(SqlCur(True), 2026, 3) == 3), ("2026Q2 缺 0 家", gap(SqlCur(True), 2026, 2) == 0),
++            ("2025Q3 缺 1 家", gap(SqlCur(True), 2025, 3) == 1), ("test_iter03:703", "fin_year, fin_quarter, COUNT" not in _grab_py(hea, "balance_gap"))]
++    return [n for n, good in rows if not good]
++
++
++def test_gap():
++    assert check_gap() == []
++
++
++# ─── F58-1 收集流程（驗收 7、9～17）───────────────────────────────
++class Html:
++    status_code = 200
++
++    def __init__(self, text):
++        self.content = text.encode("utf-8")
++
++    def raise_for_status(self):
++        pass
++
++
++CODES = [(c,) for c in [*balance.parse_balance(T52.SII), *balance.parse_balance(T52.OTC)]]
++
++
++class BalWorld(t3.World):
++    def __init__(self, seed, gap=3):
++        super().__init__(seed)
++        self.gap, self.bal_down, self.bal_sql, self.first_seen = gap, False, [], []
++
++    def http(self, method, url, timeout=30, params=None, data=None, json=None):
++        if "t163sb05" in url:
++            self.requests.append(("t163sb05", data["TYPEK"]))
++            return t3.Resp(status=500) if self.bal_down else Html(T52.SII if data["TYPEK"] == "sii" else T52.OTC)
++        return super().http(method, url, timeout, params, data, json)
++
++
++class BalCursor(t3.FakeCursor):
++    def execute(self, sql, *p):
++        w, self.result = self.w, []
++        if "quarterly_balance" in sql and "MERGE" not in sql:
++            w.bal_sql.append(sql)
++        if "OBJECT_ID('quarterly_balance')" in sql:
++            self.result = [(1,)]
++        elif "NOT EXISTS" in sql and "quarterly_balance" in sql:
++            self.result = [(w.gap,)]
++        elif "SELECT stock_code FROM stocks" in sql:
++            self.result = CODES
++        elif "MERGE quarterly_balance" in sql:
++            w.first_seen.append(p[-1])
++            self.rowcount = len(json.loads(p[0]))
++        else:
++            return super().execute(sql, *p)
++        return self
++
++
++@contextlib.contextmanager
++def _env(w, cat=None):
++    with mock.patch.object(t3.FakeConn, "cursor", lambda self: BalCursor(self.w)), t3.env(w), contextlib.ExitStack() as st:
++        if cat:
++            fns = _fns(catchup, cat, ("make_plan", "plan_is_empty", "execute_plan", "_run_locked"))
++            st.enter_context(mock.patch.object(catchup, "_run_locked", fns[3]))
++            st.enter_context(mock.patch.object(catchup, "execute_plan", fns[2]))
++        yield
++
++
++def run58(w, now, cat=None, date_=None):
++    w.requests.clear()
++    buf = io.StringIO()
++    with _env(w, cat), contextlib.redirect_stdout(buf):
++        rc = catchup.run(days=10, date_=date_, now=now, notify=True)
++    return rc, buf.getvalue(), [r for r in w.requests if r[0] == "t163sb05"], json.loads(w.runs[-1][2])
++
++
++def check_world(cat=CAT):
++    bad, both = [], [("t163sb05", "sii"), ("t163sb05", "otc")]
++    w = BalWorld(D(11, 30))                                         # 11/30 情境：季報已齊、季報那次失敗（financials_on 不是今天），缺 3 家
++    rc, out, reqs, d = run58(w, TM(11, 30, 23, 56), cat)
++    if reqs != both or d["undated"].get("balance") != "2026-11-30" or rc != 0 or w.exports != 1 or w.first_seen != [D(11, 30)] * 2 \
++            or START not in out or out.index(START) > out.index("    📑 TWSE 2026Q3 資產負債表：回應 16 家，新增或更正 16 家\n"):
++        bad.append(("成功", reqs, d["undated"], rc, w.exports, w.first_seen))
++    rc, out, reqs, d = run58(w, TM(11, 30, 23, 58), cat)            # 同一天再跑：0 個資產負債表請求（缺口仍在也不排）
++    if reqs or START in out:
++        bad.append(("同一天第二次", reqs))
++    w = BalWorld(D(11, 30))
++    w.bal_down = True
++    rc, out, reqs, d = run58(w, TM(11, 30, 23, 56), cat)            # 上市失敗：上櫃不發、算異常、通知、不匯出
++    if reqs != both[:1] or rc != 1 or "balance" not in d["errors"] or "balance" in d["undated"] or w.exports != 0 \
++            or "  ⚠️  balance 失敗：mopsov.twse.com.tw 連續失敗" not in out or "  ❌ balance：mopsov.twse.com.tw 連續失敗" not in out \
++            or w.notices != [{"balance": "balance 失敗"}]:
++        bad.append(("失敗", reqs, rc, d["undated"], w.exports, w.notices))
++    w.bal_down = False
++    if run58(w, TM(11, 30, 23, 58), cat)[2] != both:                # 沒有 balance_on → 同一天下一次再試
++        bad.append("失敗後再試")
++    w = BalWorld(D(12, 7))
++    if run58(w, TM(12, 7, 23), cat)[2] or w.bal_sql:                # 窗口外：0 次查詢
++        bad.append(("窗口外", w.bal_sql))
++    w = BalWorld(D(11, 30))
++    if run58(w, TM(11, 30, 23, 56), cat, date_=D(11, 30))[2] or w.bal_sql:     # collect --date：0 次查詢
++        bad.append(("--date", w.bal_sql))
++    w = BalWorld(D(11, 30))                                         # 同次執行 mopsov 已連續失敗：0 個請求、直接失敗
++    plan = {"by_date": [], "futures": None, "futures_oi": None, "tpex_months": [], "alerts": False, "events": None, "revenue": [], "balance": (2026, 3, 3)}
++    with _env(w, cat), contextlib.redirect_stdout(io.StringIO()):
++        fetch._dead_hosts.add("mopsov.twse.com.tw")
++        written, errors, undated = catchup.execute_plan(plan, TM(11, 30, 23))
++    if w.requests or "balance" not in errors or undated:
++        bad.append(("dead host", w.requests, undated))
++    return bad
++
++
++def test_world():
++    assert check_world() == []
++    run = _grab_py(CAT, "_run_locked")
++    assert run.count('("alerts", "events", "revenue", "financials", "industry", "chains")') == 1               # test_iter40:516、test_iter43:520
++    ex = _grab_py(CAT, "execute_plan")
++    assert ex.index('plan.get("financials")') < ex.index('plan.get("balance")') < ex.index("if wrote_prices:")
++    assert "quarterly_balance" not in _grab_py(CAT, "_undated_counts")
++
++
++# ─── load_state（驗收 16、29）──────────────────────────────────────
++MSG = ("mopsov.twse.com.tw 連續失敗，可能已被封鎖，請稍後再跑：HTTPSConnectionPool(host='mopsov.twse.com.tw', port=443): Max retries exceeded "
++       "with url: /mops/web/ajax_t163sb04 (Caused by SSLError(SSLError(1, '[SSL: SSLV3_ALERT_HANDSHAKE_FAILURE]')))\n第二行")
++R = lambda t, und=None, err=None, oc="ok": (t, 1, json.dumps({"undated": und or {}, "errors": err or {}}), "catch-up", oc, 1.0)
++RUNS = [R(N(12, 2, 22, 17), {"revenue": "2026-12-02"}), R(N(12, 1, 23, 1)), R(N(12, 1, 22, 56), {"revenue": "2026-12-01"}),     # run 40～34，新到舊
++        R(N(12, 1, 21, 47), err={"revenue": MSG}, oc="abnormal"), R(N(11, 30, 23, 57)),
++        R(N(11, 30, 23, 56), err={"financials": MSG}, oc="abnormal"), R(N(11, 30, 22, 44), err={"financials": MSG}, oc="abnormal")]
++
++
++class RunCur:
++    def __init__(self, rows):
++        self.rows = rows
++
++    def execute(self, sql, *p):
++        return self
++
++    def fetchall(self):
++        return self.rows
++
++
++def _hns(src=HEA):
++    """health 的名稱空間複本（含 RUN_FAILS 常數與第 58 輪相關函式，改壞的原始碼也從這裡執行）。"""
++    ns = dict(vars(health))
++    exec(re.search(r"^RUN_FAILS = \{.*?\}\n", src, re.M | re.S).group(0), ns)
++    for n in ("balance_gap", "load_state", "run_fail_lines", "check_report"):
++        exec(_grab_py(src, n), ns)
++    return ns
++
++
++def check_state(hea=HEA):
++    rows = [R(N(12, 2, 22, 17), {"balance": "2026-12-02"}), R(N(12, 1, 22, 56), {"revenue": "2026-12-01"}),
++            R(N(12, 1, 21, 47), err={"revenue": "m", "('prices.TWSE', datetime.date(2026, 12, 1))": "x", "notices.TWSE": "y", "news_days": "z"}, oc="abnormal"),
++            R(N(11, 30, 23, 57), {"balance": "2026-11-30", "alerts": "2026-11-30T23:50:00+08:00", "events_to": "2026-11-30"}),
++            R(N(11, 30, 23, 56), err={"financials": "m2", "tdcc": "t"}, oc="abnormal"), R(N(11, 30, 22, 44), err={"financials": "m1", "futures": "f"}, oc="abnormal"),
++            R(N(11, 29, 22), err={"dt_fix.TWSE": "q", "index.TPEX": "i"}, oc="abnormal"), R(N(11, 29, 21), err={"chains": "c"}),     # 不是 abnormal 不收
++            (N(11, 28), 0, json.dumps({}), "catch-up"), (N(11, 27), 0, json.dumps({"undated": {"balance": "2026-11-27"}}))]     # 4 欄、3 欄舊列
++    st = _hns(hea)["load_state"](RunCur(rows))
++    want = {"balance_on": D(12, 2), "run_errors": [(N(12, 1, 21, 47), {"revenue": "m"}), (N(11, 30, 23, 56), {"financials": "m2"}),
++                                                   (N(11, 30, 22, 44), {"financials": "m1"})],
++            "ok_at": {"balance": N(12, 2, 22, 17), "revenue": N(12, 1, 22, 56), "alerts": N(11, 30, 23, 57), "events": N(11, 30, 23, 57)}}
++    old = _hns(hea)["load_state"](RunCur([r[:3] for r in rows]))
++    return [k for k, v in want.items() if st[k] != v] + ([] if list(st)[-3:] == list(want) and old["run_errors"] == [] else ["欄位"])
++
++
++def test_state():
++    assert check_state() == []
++
++
++# ─── check（驗收 30～38）─────────────────────────────────────────
++def _rep(now, runs, hea=HEA, skip=()):
++    """(改後輸出, 回傳碼, 同一份 state 拿掉第 58 輪三個鍵的輸出, 回傳碼)；只看 now 之前完成的紀錄。"""
++    ns = _hns(hea)
++    st = ns["load_state"](RunCur([r for r in runs if r[0] <= now.replace(tzinfo=None)]))
++    days = health.due_days(now, 10, CLOSED)
++    rep = lambda s: ns["check_report"](days, t3._full_snapshot(days, skip), now, s, CLOSED, financials=FULL)
++    return (*rep(st), *rep({k: v for k, v in st.items() if k not in ("balance_on", "run_errors", "ok_at")}))
++
++
++def _expect(text0, fails, abnormal):
++    lines = text0.split("\n")
++    i = next(k for k, s in enumerate(lines) if s.startswith("第 3 季財報")) + 1
++    lines[i:i] = fails
++    j = next(k for k, s in enumerate(lines) if s.startswith("結果："))
++    lines[j] += (f"（另有最近收集 {len(fails)} 項失敗，見上方 ⚠️）" if abnormal else f"（最近收集有 {len(fails)} 項失敗，見上方 ⚠️）") if fails else ""
++    return "\n".join(lines)
++
++
++def check_report(hea=HEA):
++    bad, fin = [], "⚠️  最近收集失敗：季報，11/30 22:44、11/30 23:56，訊息：" + MSG[:120] + "；之後還沒有成功紀錄"
++    rev = "⚠️  最近收集失敗：月營收，12/01 21:47，訊息：" + MSG[:120] + "；之後已成功（12/01 22:56）"
++    for now, fails in ((TM(11, 30, 23, 59), [fin]), (TM(12, 1, 9), [fin]), (TM(12, 1, 23, 10), [rev]), (TM(12, 2, 23), [])):
++        t1, rc1, t0, rc0 = _rep(now, RUNS, hea)
++        if t1 != _expect(t0, fails, rc0) or rc1 != rc0 or rc0 != 0 or (fails and "\n結果：無異常（最近收集有 1 項失敗，見上方 ⚠️）" not in t1):
++            bad.append((now, t1[-400:]))
++    t1, rc1, t0, rc0 = _rep(TM(12, 1, 23, 10), RUNS, hea, skip={("prices.TWSE", D(11, 27))})       # 有 ❌：回傳碼 1、👉 仍在最後
++    if t1 != _expect(t0, [rev], 1) or rc1 != 1 or rc0 != 1 or not t1.split("\n")[-1].startswith("👉") or "（另有最近收集 1 項失敗，見上方 ⚠️）" not in t1:
++        bad.append(("❌", t1[-300:]))
++    lines = _hns(hea)["run_fail_lines"]
++    edge = {"run_errors": [(N(11, 30), {"alerts": "a"}), (N(11, 29, 23, 59), {"alerts": "b"})], "ok_at": {}}
++    if lines(edge, D(11, 30)) != ["⚠️  最近收集失敗：處置／注意股，11/30 00:00，訊息：a；之後還沒有成功紀錄"]:
++        bad.append("邊界")
++    errs = [(N(12, 1, 22, 30), {"alerts": "a2"}), (N(12, 1, 22), {"chains": "c5"}), (N(12, 1, 21, 47), {"alerts": "a1", "chains": "c4"}),
++            (N(12, 1, 20), {"events": "e", "chains": "c3"}), (N(12, 1, 19), {"balance": "b\n2", "industry": "i", "chains": "c2"}), (N(12, 1, 18), {"chains": "c1"})]
++    ok_at = {"alerts": N(12, 1, 22), "events": N(12, 1, 21), "balance": N(11, 30, 23)}
++    if lines({"run_errors": errs, "ok_at": ok_at}, D(12, 1)) != [
++            "⚠️  最近收集失敗：處置／注意股，12/01 21:47、12/01 22:30，訊息：a2；之後還沒有成功紀錄",
++            "⚠️  最近收集失敗：除權息事件，12/01 20:00，訊息：e；之後已成功（12/01 21:00）",
++            "⚠️  最近收集失敗：資產負債表，12/01 19:00，訊息：b；之後還沒有成功紀錄",
++            "⚠️  最近收集失敗：產業別，12/01 19:00，訊息：i",
++            "⚠️  最近收集失敗：產業鏈，12/01 18:00、12/01 19:00、12/01 20:00 等 5 次，訊息：c5"]:
++        bad.append(("順序、次數、結尾", lines({"run_errors": errs, "ok_at": ok_at}, D(12, 1))))
++    return bad
++
++
++def test_report():
++    assert check_report() == []
++    days = health.due_days(TM(12, 2, 22), 10, CLOSED)
++    st = {"last_run": None, "notices": None}                                       # 舊測試手寫的 state：沒有 run_errors
++    assert health.check_report(days, t3._full_snapshot(days), TM(12, 2, 22), st, CLOSED) == \
++        health.check_report(days, t3._full_snapshot(days), TM(12, 2, 22), {**st, "run_errors": [], "ok_at": {}}, CLOSED)
++
++
++# ─── F58-2 休市表（驗收 19～28）──────────────────────────────────
++REAL = [(D(1, 1), "official", datetime(2026, 10, 31, 13, 8)), (D(2, 16), "official", datetime(2026, 10, 31, 13, 8)),
++        (date(2027, 1, 1), "official", datetime(2026, 12, 2, 22, 15, 20))]
++
++
++def check_due(tc=TC):
++    due = _fn(tradingcal, tc, "calendar_due")
++    one = lambda y, f, s="official": [(date(y, 1, 1), s, f)]
++    rows = [(REAL, TM(12, 2, 23), False), (REAL, TM(12, 3, 17, 30), False), (REAL, TM(12, 31, 22, 30), False),
++            (REAL, TM(1, 2, 22, 14, y=2027), False), (REAL, TM(1, 2, 22, 16, y=2027), True),
++            (one(2026, datetime(2026, 12, 20)), TM(1, 4, y=2027), True), ([], TM(12, 2, 23), True), (one(2026, datetime(2026, 12, 1), "adhoc"), TM(12, 2, 23), True),
++            (one(2026, datetime(2026, 10, 20)), TM(10, 31, 12), False), (one(2026, datetime(2026, 9, 20)), TM(10, 31, 12), True)]    # 後兩列同 test_iter03
++    return [(r[1], r[2]) for r in rows if due(r[0], r[1]) is not r[2]]
++
++
++class CalCursor(t3.FakeCursor):
++    def execute(self, sql, *p):
++        if "DELETE FROM market_holidays WHERE source = 'official' AND YEAR" in sql:
++            self.w.holidays = [h for h in self.w.holidays if not (h[1] == "official" and h[0].year == p[0])]
++            self.result = []
++            return self
++        return super().execute(sql, *p)
++
++
++def _upd(rows, years, now, tc=TC, err=None):
++    """回傳 (回傳值, 輸出, 請求數, 更新後的 market_holidays)。"""
++    w, calls, buf = t3.World(D(10, 30)), [], io.StringIO()
++    w.holidays = list(rows)
++    data = {"stat": "ok", "fields": ["日期", "名稱", "說明"], "data": [[f"{y}-{md}", "休市", ""] for y in years for md in ("01-01", "02-28")]}
++    fn = _fn(tradingcal, tc, "update_calendar")
++    req = lambda *a, **k: (calls.append(a), (_ for _ in ()).throw(err) if err else data)[1]
++    with mock.patch.dict(fn.__globals__, {"request": req}), mock.patch.object(db, "connect", lambda: t3.FakeConn(w)), \
++            mock.patch.object(t3.FakeConn, "cursor", lambda self: CalCursor(self.w)), contextlib.redirect_stdout(buf):
++        r = fn(now)
++    return r, buf.getvalue(), len(calls), w.holidays
++
++
++def check_update(tc=TC):
++    bad, old = [], [r for r in REAL if r[0].year == 2026]
++    cal = "  🗓️  官方休市表：[2027] 年 2 筆\n"
++    r, out, n, after = _upd(old, (2027,), TM(12, 2, 23), tc)
++    kept = [h for h in after if h[0].year == 2026]
++    if (r, n) != (None, 1) or out != cal + "  ℹ️  官方休市表已換成 2027 年，2026 年沿用已存的官方表\n" or kept != old \
++            or {d for d in tradingcal.closed_from_rows([h[:2] for h in after]) if d.year == 2026} != \
++            {d for d in tradingcal.closed_from_rows([h[:2] for h in old]) if d.year == 2026}:
++        bad.append(("ℹ️", r, out, after))
++    if _upd([], (2026,), TM(10, 31, 12), tc)[1] != "  🗓️  官方休市表：[2026] 年 2 筆\n":
++        bad.append("回應有今年")
++    if _upd([], (2027,), TM(12, 2, 23), tc)[1] != cal + "  ⚠️  官方尚未提供 2026 年休市表\n":
++        bad.append("沒有已存今年官方列")
++    if _upd(old, (2025,), TM(12, 2, 23), tc)[1] != "  🗓️  官方休市表：[2025] 年 2 筆\n  ⚠️  官方尚未提供 2026 年休市表\n":
++        bad.append("既沒有今年也沒有下一年")
++    if _upd(old, (), TM(12, 2, 23), tc, FetchError("x"))[0] != "官方休市表更新失敗，沿用已存的官方表：x" or \
++            _upd([], (), TM(12, 2, 23), tc, FetchError("x"))[0] != "官方休市表更新失敗，改用手寫表：x":
++        bad.append("失敗分支")
++    if any(_upd(REAL, (2027,), now, tc)[2] for now in (TM(12, 3, 17, 30), TM(12, 31, 22, 30), TM(1, 2, 22, 14, y=2027))):
++        bad.append("12/03 起 0 個請求")
++    return bad
++
++
++def test_calendar():
++    assert check_due() == [] and check_update() == []
++    assert "".join(HEAD) in TC and "官方表只有「今年」" not in TC
++
++
++HEAD = ["官方表一次只回傳一個年度（queryYear 參數無效）：2026-10-31 實測回傳今年，2026-12-02 實測回傳下一年；\n",
++        "今年有官方資料、而且任一年度的官方資料最近一次抓取未超過 30 天時不重抓；\n"]
++
++
++# ─── 文件、用詞（驗收 41、42）──────────────────────────────────────
++DOC = ["。第 58 輪起另列最近一個應有資料的交易日 00:00 以來失敗的收集（處置／注意股、除權息事件、月營收、季報、資產負債表、產業別、產業鏈；"
++       "每項一行 ⚠️，含時間、訊息與之後是否已成功；只顯示，不算異常，回傳碼不變），結果行加註失敗項數\n",
++       "（`market_holidays`；官方一次只回傳一個年度，1～11 月是當年、12 月起是下一年（2026-12-02 實測）；當年有官方資料、而且最近一次抓取未超過 30 天時不重抓）",
++       "python3 tests/test_iter57.py                     # 第 57 輪測試（名詞說明補 6 條）\n"
++       "python3 tests/test_iter58.py                     # 第 58 輪測試（資產負債表自動補、休市表新鮮度、check 顯示失敗的收集）\n"]
++
++
++def check_words(cat=CAT, hea=HEA, tc=TC, readme=README):
++    segs = [re.search(r'print\(f"  📑 資產負債表.*?"\)', cat).group(0), re.search(r"^RUN_FAILS = \{.*?\}\n", hea, re.M | re.S).group(0),
++            _grab_py(hea, "run_fail_lines"), re.search(r"    note = .*\n", hea).group(0), re.search(r'print\(f"  ℹ️  官方休市表.*?"\)', tc).group(0),
++            *[s for s in HEAD if s in tc], *re.findall(r"^- 第 58 輪收集穩健性：.*$", readme, re.M), *[s for s in DOC if s in readme]]
++    return [w for s in segs for w in ADVICE if w in s] + ([] if len(segs) == 11 else ["段落數"])
++
++
++def test_docs_words():
++    assert check_words() == []
++    assert all(s in README for s in DOC) and README.count("- 第 58 輪收集穩健性：") == 1 and "\n- 第 58 輪（" in ITER
++
++
++# ─── 反證：原始碼改壞，對應的檢查要失敗 ─────────────────────────
++def test_contrast():
++    rows = [
++        ("拿掉條件 (b) 沒排季報", check_plan, CAT, 'not plan["financials"] and ', ""),
++        ("拿掉條件 (c) financials_on", check_plan, CAT, 'state.get("financials_on") != now.date() and state.get("balance_on")', 'state.get("balance_on")'),
++        ("拿掉條件 (d) balance_on", check_plan, CAT, 'state.get("balance_on") != now.date() and ', ""),
++        ("拿掉條件 (e) 缺口 ≥ 1", check_plan, CAT, "now.date() and bal:", "now.date() and bal is not None:"),
++        ("plan_is_empty 不看 balance", check_plan, CAT, ' or plan.get("balance")', ""),
++        ("缺口 SQL 數全部損益表", check_gap, HEA, "f.fin_quarter = ? AND NOT EXISTS", "f.fin_quarter = ? OR NOT EXISTS"),
++        ("不看表是否存在", check_gap, HEA, "    if not (row and row[0] is not None):\n        return None\n    return cur", "    return cur"),
++        ("成功不寫 undated", check_world, CAT, '            undated["balance"] = str(now.date())', "            pass"),
++        ("balance 不併入 undated_errors", check_world, CAT, 'for k in ("balance",) if k in errors]', "for k in () if k in errors]"),
++        ("changed 不看 balance", check_world, CAT, 'changed = changed or bool(undated.get("balance"))', "changed = changed"),
++        ("first_seen 傳 None", check_world, CAT, "collect_balance, y, q, now.date())", "collect_balance, y, q, None)"),
++        ("load_state balance_on 取最舊", check_state, HEA, 'if und.get("balance") and state["balance_on"] is None:', 'if und.get("balance"):'),
++        ("列入 notices.TWSE", check_state, HEA, '"chains": ("產業鏈", None)}', '"chains": ("產業鏈", None), "notices.TWSE": ("預告", None)}'),
++        ("calendar_due 只看今年", check_due, TC, 'if source == "official"]', 'if source == "official" and d.year == now.year]'),
++        ("拿掉今年必須有官方列", check_due, TC, "return not this_year or", "return not fetched or"),
++        ("ℹ️ 不看已存今年官方列", check_update, TC, "now.year + 1 in years and kept:", "now.year + 1 in years:"),
++        ("ℹ️ 寫進 warnings", check_update, TC, '                print(f"  ℹ️  官方休市表', '                return "官方休市表已換成" if 1 else print(f"  ℹ️  官方休市表'),
++        ("刪除今年官方列", check_update, TC, "for y in years:", "for y in years | {now.year}:"),
++        ("範圍只看最後一筆", check_report, HEA, 'state["run_errors"] if r[0]', 'state["run_errors"][:1] if r[0]'),
++        ("範圍提前一天", check_report, HEA, "datetime.combine(last_day, time(0, 0))", "datetime.combine(last_day - timedelta(days=1), time(0, 0))"),
++        ("結尾比最舊一次失敗", check_report, HEA, "ok > ts[-1]", "ok > ts[0]"),
++        ("失敗行放進 lines", check_report, HEA, 'lines = problem_lines(items, state.get("last_run"))', 'lines = problem_lines(items, state.get("last_run")) + ["❌ " + x for x in fails]'),
++        ("結果行沒有加註", check_report, HEA, ") + note)", "))"),
++        ("名稱季報改財報", check_report, HEA, '"financials": ("季報", "financials")', '"financials": ("財報", "financials")'),
++        ("時間清單新到舊", check_report, HEA, "key=lambda r: r[0])", "key=lambda r: r[0], reverse=True)"),
++        ("用詞（清單中的任一詞）", lambda s: check_words(cat=s), CAT, "有損益表、沒有資產負債表的公司 {n:,} 家", f"有損益表、沒有資產負債表的公司 {{n:,}} 家，{sorted(ADVICE)[0]}"),
++    ]
++    for name, check, src, old, new in rows:
++        try:
++            ok = check(_mut(src, old, new)) in ([], True)
++        except Exception:
++            ok = False
++        assert not ok, f"反證沒有被擋下：{name}"
++        print(f"  ✔ 反證擋下：{name}")
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            f()
++            print(f"✅ {n}")

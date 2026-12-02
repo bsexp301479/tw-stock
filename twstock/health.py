@@ -38,6 +38,9 @@ BREADTH_FROM = date(2026, 11, 3)        # 官方漲跌家數不補歷史，從�
 AMOUNT_TPEX_FROM = date(2026, 7, 31)    # 上櫃官方法人金額（第 9 輪）：和上市 insti_amount 同一個起點
 REVENUE_DONE_RATIO = 0.98               # 月營收：該月家數 ≥ 前一月 × 98% 視為公布完成（catchup 共用）
 REVENUE_DUE_DAY = 10                    # 月營收法定公布期限：每月 10 日
+# 第 58 輪 F58-3：check 列出失敗的收集（鍵：(名稱, 「之後成功」依據的 detail.undated 鍵)；None = 沒有依據，不加結尾）
+RUN_FAILS = {"alerts": ("處置／注意股", "alerts"), "events": ("除權息事件", "events_to"), "revenue": ("月營收", "revenue"),
+             "financials": ("季報", "financials"), "balance": ("資產負債表", "balance"), "industry": ("產業別", None), "chains": ("產業鏈", None)}
 # 季報（第 10 輪 B5）：收集窗口 = 季底後第 15 天起，到「金融業截止日 + 7 天」；Q4（年報）窗口在次年。月、日
 FIN_WINDOW = {1: ((4, 15), (6, 6)), 2: ((7, 15), (9, 7)), 3: ((10, 15), (12, 6)), 4: ((1, 15), (4, 7))}
 # 申報期限（mopsov 註 1）：(一般業, 金融業)。金融業 = 金控、銀行、證券、保險，取最晚的金控；Q2 的銀行、證券、保險也是 8/31
@@ -238,11 +241,14 @@ def load_state(cur) -> dict:
     第 43 輪：tdcc_on = 最近一次抓到集保股權分散的抓取日（不論官方有沒有更新），同一天不再抓。
     第 53 輪：news = {市場: (抓取日, 出表日期, 最新發言日, 筆數)}，兩個市場各自取最新一筆；從沒成功的市場沒有鍵。
     第 54 輪：news_seen = {市場: {OpenAPI 收過的最新發言日}}；news_days = {依日期查過的發言日: (抓取日, 筆數)}，同一天查過兩次取最新那次。
+    第 58 輪：balance_on = 最近一次單獨補抓資產負債表成功的日期；run_errors = [(完成時間, {RUN_FAILS 的鍵: 訊息})]（abnormal 的紀錄，新到舊）；
+    ok_at = {RUN_FAILS 的鍵: 最近一次成功的完成時間}。
     """
     state = {"alerts_at": None, "events_to": None, "revenue_on": None, "financials_on": None, "collected_at": None, "last_run": None,
              "events_at": None, "events_n": None, "warnings": [], "export_failed": None, "notices": {}, "tdcc_on": None}
     state["news"] = {}                                              # 第 53 輪 F53-3
     state["news_seen"], state["news_days"] = {}, {}                 # 第 54 輪 F54-2
+    state["balance_on"], state["run_errors"], state["ok_at"] = None, [], {}      # 第 58 輪
     for finished, new_data, detail, *extra in cur.execute(
             "SELECT TOP 200 finished_at, new_data, detail, command, outcome, export_seconds FROM collect_runs ORDER BY run_id DESC").fetchall():
         d = json.loads(detail)
@@ -273,6 +279,14 @@ def load_state(cur) -> dict:
         nd = und.get("news_days") or {}
         for k, v in (nd.get("days") or {}).items():                                        # 第 54 輪：新到舊，先看到的就是最新一次
             state["news_days"].setdefault(date.fromisoformat(k), (date.fromisoformat(nd["on"]), v["n"]))
+        if und.get("balance") and state["balance_on"] is None:                              # 第 58 輪 F58-1
+            state["balance_on"] = date.fromisoformat(und["balance"])
+        errs = {k: v for k, v in (d.get("errors") or {}).items() if k in RUN_FAILS}         # 第 58 輪 F58-3
+        if errs and len(extra) > 1 and extra[1] == ABNORMAL:
+            state["run_errors"].append((finished, errs))
+        for k, (_, u) in RUN_FAILS.items():
+            if u and und.get(u):
+                state["ok_at"].setdefault(k, finished)
     return state
 
 
@@ -367,6 +381,15 @@ def revenue_status(today: date, counts: dict, revenue_on, closed) -> tuple:
     if revenue_on and (revenue_on >= today or (before and revenue_on >= before[-1])):
         return PENDING, f"{head}，⏳ 晚交公司陸續補進（最後收集 {revenue_on:%m/%d}）"
     return ABNORMAL, f"{head}，最後一次收集營收 {revenue_on or '尚無紀錄'}"
+
+
+def balance_gap(cur, y: int, q: int):
+    """第 58 輪 F58-1：(y, q) 有損益表、沒有資產負債表的公司數；quarterly_balance 不存在時 None（catch-up 不排）。"""
+    row = cur.execute("SELECT OBJECT_ID('quarterly_balance')").fetchone()
+    if not (row and row[0] is not None):
+        return None
+    return cur.execute("SELECT COUNT(*) FROM quarterly_financials f WHERE f.fin_year = ? AND f.fin_quarter = ? AND NOT EXISTS (SELECT 1 FROM "
+                       "quarterly_balance b WHERE b.stock_id = f.stock_id AND b.fin_year = f.fin_year AND b.fin_quarter = f.fin_quarter)", y, q).fetchone()[0]
 
 
 def fin_quarter_for(d: date):
@@ -488,6 +511,8 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     fin = financials_status(now.date(), financials, state.get("financials_on"), closed) if financials is not None else None
     if fin:
         out.append(fin[1] if fin[0] != ABNORMAL else f"{fin[1]}，❌ 異常")
+    fails = run_fail_lines(state, days[-1]) if "run_errors" in state else []      # 第 58 輪 F58-3：只顯示，不算異常
+    out += fails
     lines = problem_lines(items, state.get("last_run"))
     # 處置／注意股端點只有近幾日，錯過無法回補：落後 2 個交易日以上算異常；沒有紀錄不算（還沒跑過）
     stale = alerts and len(trading_days(alerts.date() + timedelta(days=1), days[-1], closed)) >= 2
@@ -499,10 +524,27 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
         lines.append(f"❌ {fin[1]}：已過申報截止日仍未收齊，收集可能停了")
     abnormal = sum(ln.startswith("❌") for ln in lines)
     out += ["", *lines] if lines else []
-    out.append(f"\n結果：異常 {abnormal} 項" if abnormal else "\n結果：無異常")
+    note = (f"（另有最近收集 {len(fails)} 項失敗，見上方 ⚠️）" if abnormal else f"（最近收集有 {len(fails)} 項失敗，見上方 ⚠️）") if fails else ""
+    out.append((f"\n結果：異常 {abnormal} 項" if abnormal else "\n結果：無異常") + note)
     if abnormal:
         out.append(suggest(items, days, bool(stale) or bool(rev and rev[0] == ABNORMAL) or bool(fin and fin[0] == ABNORMAL)))
     return "\n".join(out), (1 if abnormal else 0)
+
+
+def run_fail_lines(state, last_day: date) -> list:
+    """第 58 輪 F58-3：last_day 00:00 起 abnormal 收集中失敗的資料集，每個一行（RUN_FAILS 的順序）。"""
+    recent = sorted((r for r in state["run_errors"] if r[0] >= datetime.combine(last_day, time(0, 0))), key=lambda r: r[0])
+    out, ok_at = [], state.get("ok_at") or {}
+    for k, (name, u) in RUN_FAILS.items():
+        ts = [t for t, e in recent if k in e]
+        if not ts:
+            continue
+        msg = (str(next(e[k] for t, e in reversed(recent) if k in e)).splitlines() or [""])[0][:120]
+        when = "、".join(f"{t:%m/%d %H:%M}" for t in ts[:3]) + (f" 等 {len(ts)} 次" if len(ts) > 3 else "")
+        ok = ok_at.get(k)
+        tail = "" if not u else f"；之後已成功（{ok:%m/%d %H:%M}）" if ok and ok > ts[-1] else "；之後還沒有成功紀錄"
+        out.append(f"⚠️  最近收集失敗：{name}，{when}，訊息：{msg}{tail}")
+    return out
 
 
 def notices_line(notices, last_day: date, closed) -> str:
