@@ -2,7 +2,7 @@
 
 - 資料庫：`TwStock`（Docker 容器 `MySqlServer`，Azure SQL Edge）
 - 依據：實際資料庫的 `sys.tables`／`sys.columns`／`sys.indexes`／`sys.foreign_keys`（唯讀查詢），欄位說明取自 `twstock/db.py` 的 DDL 註解
-- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數於 2026-12-01 setup-db、回補後依 sys.indexes 與當天筆數補上
+- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數於 2026-12-01 setup-db、回補後依 sys.indexes 與當天筆數補上。第 59 輪的 company_profile 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後依 sys.indexes 與當天筆數補上
 - 建表／遷移：`python3 -u -m twstock setup-db`（可重複執行）
 
 ## 共通慣例
@@ -21,6 +21,7 @@
 | 基本資料 | [`etfs`](#etfs) | ETF 基本資料 | 4 | 370 |
 | 基本資料 | [`industry_chains`](#industry_chains) | 產業鏈族群 | 第 4 輪前 | 6,537 |
 | 基本資料 | [`market_holidays`](#market_holidays) | 休市日 | 第 4 輪前 | 24 |
+| 基本資料 | [`company_profile`](#company_profile) | 公司基本資料（上市、上櫃官方每日快照） | 59 | 1,998 |
 | 行情 | [`daily_prices`](#daily_prices) | 股票日成交 | 第 4 輪前 | 503,177 |
 | 行情 | [`etf_daily`](#etf_daily) | ETF 日成交 | 4 | 86,623 |
 | 行情 | [`market_index`](#market_index) | 大盤指數 | 第 4 輪前 | 532 |
@@ -82,7 +83,7 @@ etfs.etf_id
   └─ etf_sbl
 ```
 
-沒有外鍵、以代號字串關聯的表：`industry_chains.stock_code`（含興櫃）、`dividend_notices.code`、`share_distribution.code`（股票與 ETF 同表，寫入時只收 `stocks`／`etfs` 已有代號）、`material_news.code`（官方代號原樣，可能不在 `stocks`）。`twse_index` 以官方指數名稱為鍵，不關聯其他表。
+沒有外鍵、以代號字串關聯的表：`industry_chains.stock_code`（含興櫃）、`dividend_notices.code`、`share_distribution.code`（股票與 ETF 同表，寫入時只收 `stocks`／`etfs` 已有代號）、`material_news.code`（官方代號原樣，可能不在 `stocks`）、`company_profile.code`（官方代號原樣，含 DR 與已下市，不關聯 `stocks`）。`twse_index` 以官方指數名稱為鍵，不關聯其他表。
 
 ## 一、基本資料
 
@@ -97,7 +98,7 @@ etfs.etf_id
 | 3 | `stock_name` | NVARCHAR(50) |  |  | 股票名稱 |
 | 4 | `market_type` | NVARCHAR(10) |  |  | 市場：TWSE 上市／TPEx 上櫃 |
 | 5 | `industry` | NVARCHAR(50) | Y |  | 產業別 |
-| 6 | `listed_date` | DATE | Y |  | 上市櫃日期 |
+| 6 | `listed_date` | DATE | Y |  | 上市櫃日期（不使用，全為 NULL；上市、上櫃日期見 company_profile.listed） |
 | 7 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
 | 8 | `updated_at` | DATETIME |  | GETDATE() | 更新時間（容器 GETDATE()，UTC） |
 | 9 | `shares` | BIGINT | Y |  | 第 11 輪：發行股數（update_industry 一併寫入；目前股數，不保留歷史） |
@@ -161,6 +162,45 @@ ETF 基本資料。約 370 筆。
 **索引／條件約束**
 
 - PK `PK__market_h__30A67917C66527E2`：(holiday_date)
+
+### company_profile
+
+公司基本資料（第 59 輪）。來源：上市 OpenAPI `t187ap03_L`、上櫃 `mopsfin_t187ap03_O`；每晚有新行情時沿用 `update_industry` 已拿到的同一份回應寫入（0 個新增請求）。只存最新一份，回應沒有的代號（已下市）保留最後一份；含 DR（本站沒有行情、不匯出）。文字欄 `html.unescape` 後去頭尾空白，空字串、「－」、「-」存 NULL；「不適用」只在 `par_text` 保留。地址、統一編號、私募股數只存不顯示。約 1,998 筆（2026-12-03 第一次寫入：上市 1,098、上櫃 900）。
+
+| # | 欄位 | 型別 | NULL | 預設 | 說明 |
+|---:|---|---|:---:|---|---|
+| 1 | `id` | INT |  |  | 自動編號主鍵 |
+| 2 | `code` | NVARCHAR(10) |  |  | 公司代號（官方原樣，不關聯 stocks） |
+| 3 | `market` | NVARCHAR(4) |  |  | 目前市場：TWSE 上市、TPEx 上櫃（CHECK；櫃轉市時跟著改） |
+| 4 | `full_name` | NVARCHAR(60) |  |  | 公司全名 |
+| 5 | `founded` | DATE | Y |  | 成立日期 |
+| 6 | `listed` | DATE | Y |  | 目前市場的上市／上櫃日期（櫃轉市、市轉櫃是轉換日）；匯出的新上市判斷用 |
+| 7 | `capital` | BIGINT | Y |  | 實收資本額（元） |
+| 8 | `par_text` | NVARCHAR(30) | Y |  | 每股面額原文（連續空白壓成一個半形空白） |
+| 9 | `par` | DECIMAL(10,4) | Y |  | 每股面額（新台幣元）；只有原文是「新台幣 x 元」才填，外幣、無面額、只有數字、不適用為 NULL |
+| 10 | `preferred` | BIGINT | Y |  | 特別股（股） |
+| 11 | `private_sh` | BIGINT | Y |  | 私募股數（股；只存） |
+| 12 | `chairman` | NVARCHAR(40) | Y |  | 董事長（官方原文） |
+| 13 | `president` | NVARCHAR(40) | Y |  | 總經理欄原文（可能是「總裁」「執行長」） |
+| 14 | `spokesman` | NVARCHAR(30) | Y |  | 發言人 |
+| 15 | `spokes_title` | NVARCHAR(30) | Y |  | 發言人職稱 |
+| 16 | `tax_id` | NVARCHAR(10) | Y |  | 統一編號（只存） |
+| 17 | `address` | NVARCHAR(150) | Y |  | 地址（只存；上市中文、上櫃多為英文） |
+| 18 | `website` | NVARCHAR(100) | Y |  | 網址原文（前端只連 http／https） |
+| 19 | `foreign_reg` | NVARCHAR(80) | Y |  | 外國企業註冊地 |
+| 20 | `out_date` | DATE |  |  | 最近一次看到的出表日期（每次寫入都更新） |
+| 21 | `first_seen` | DATE |  |  | 第一次收到的台灣日期（只在新增時寫） |
+| 22 | `updated_at` | DATETIME |  | GETDATE() | 業務欄（market～foreign_reg）最後一次變動的時間（容器 GETDATE()，UTC）；只有 out_date 變動時不更新 |
+
+- 同一個代號同時出現在兩個市場回應（轉換市場當天）時取 `listed` 較晚的一筆。
+- 沒有全名或文字超過欄寬的列略過（收集輸出寫出略過家數）。
+- 沒有外鍵；只存最新一份，不保留異動歷史。
+
+**索引／條件約束**
+
+- PK `PK__company___3213E83F0BA7CAA2`：(id)
+- UNIQUE `UQ_company_profile`：(code)
+- CHECK：`market IN ('TWSE','TPEx')`
 
 ## 二、行情
 

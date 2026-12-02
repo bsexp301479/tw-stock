@@ -1322,6 +1322,29 @@ def stock_perf(d_, adj, days, idx, w52_start):
     return out + [row("s", px[0][0])] if any(r[2] is None for r in out) else out
 
 
+def is_new_listing(listed, d0, days, fallback):
+    """
+    第 59 輪 F59-4（D320、R153～R156）：資料日 days[-1] 是否在新上市（櫃）前 5 個交易日（無漲跌幅限制）。
+    listed = 官方上市（櫃）日期（目前市場）；None（表不存在、官方還沒出表）→ fallback（第 50 輪的條件）。
+    本站在 listed 之前已有日線（轉換市場）或 listed 早於本站日曆（停止交易後恢復）→ False；
+    第 1 天 = days 中 listed 當天或之後的第一個交易日（listed 可能是非交易日）。
+    """
+    if listed is None:
+        return fallback
+    if d0 < listed or listed < days[0]:
+        return False
+    return 1 <= len(days) - bisect_left(days, listed) <= 5
+
+
+def pf_listed(pf, listed, d0, days):
+    """第 59 輪 F59-5：pf 最後一列是 "s"（上市以來），但本站第一筆日線 d0 不是官方 listed 之後的第一個交易日 → 改成 "r"（本站資料）；listed None 不改。"""
+    if pf and pf[-1][0] == "s" and listed is not None:
+        i = bisect_left(days, listed)
+        if d0 < listed or listed < days[0] or i == len(days) or days[i] != d0:
+            pf[-1][0] = "r"
+    return pf
+
+
 # 第 18 輪 F18-2：KD(9,3,3)、RSI(14)。和 site/stock.js 的 calcKD、calcRSI 同一套公式（改一邊要改另一邊）
 KD_N, RSI_N = 9, 14
 
@@ -1771,6 +1794,42 @@ def dt_note(top, seen) -> str:
     return f"  📌 當沖 {one('TWSE', '上市')}、{one('TPEx', '上櫃')}" + (f"；⚠️ 比例超過 100%：{len(over)} 檔（{'、'.join(over[:5])}）" if over else "")
 
 
+def _load_profile(cur):
+    """第 59 輪 F59-3：company_profile 全部列；資料表不存在（還沒 setup-db）→ None。"""
+    if cur.execute("SELECT OBJECT_ID('company_profile')").fetchone()[0] is None:
+        return None
+    return cur.execute("""
+        SELECT code, market, full_name, founded, listed, capital, par_text, par, preferred,
+               chairman, president, spokesman, spokes_title, website, foreign_reg, out_date
+        FROM company_profile""").fetchall()
+
+
+def profile_export(rows):
+    """
+    第 59 輪 F59-3：company_profile 列 → ({代號: co}, {代號: listed}, {市場: 最新出表日})。co 的值為 NULL 的鍵不輸出；
+    pv（面額原文）只在不是新台幣 10 元時、ps（特別股）只在 > 0 時輸出。統編、私募股數、地址不輸出。
+    """
+    co, listed, out = {}, {}, {}
+    for code, mk, n, f, l, cap, pvt, pv, ps, ch, pr, sp, st, w, fr, d in rows or ():
+        x = {"n": n, "f": f and str(f), "l": l and str(l), "c": cap, "pv": pvt if pvt and pv != 10 else None,
+             "ps": ps if ps and ps > 0 else None, "ch": ch, "pr": pr, "sp": sp, "st": st, "w": w, "fr": fr, "d": str(d)}
+        co[code] = {k: v for k, v in x.items() if v is not None}
+        if l is not None:
+            listed[code] = l
+        out[mk] = max(out.get(mk, d), d)
+    return co, listed, out
+
+
+def co_note(exists: bool, n: int, out: dict, j: int) -> str:
+    """第 59 輪 F59-3：匯出 📌 一行。n = 寫出 co 的個股檔數、out = {市場: 最新出表日}、j = 快照中沒有 listed（走退回條件）的股票數。"""
+    if not exists:
+        return "  📌 公司基本資料：尚未建立 company_profile（請執行 setup-db），co 不輸出，新上市判斷沿用本站日線"
+    if not out:
+        return "  📌 公司基本資料：company_profile 還沒有資料，co 不輸出，新上市判斷沿用本站日線"
+    o = lambda m: out[m].strftime("%m/%d") if m in out else "--"
+    return f"  📌 公司基本資料：個股 {n:,} 檔有 co（出表 上市 {o('TWSE')}、上櫃 {o('TPEx')}）；新上市判斷沿用本站日線 {j:,} 檔"
+
+
 def _load_balance(cur):
     """{代號: {(年, 季): (資產, 負債, 母公司權益, 權益總計, 每股淨值)}}；資料表不存在 → None。"""
     if cur.execute("SELECT OBJECT_ID('quarterly_balance')").fetchone()[0] is None:
@@ -2002,6 +2061,8 @@ def export_all() -> float:
     sh_stock, sh_etf = share_export(_load_share(cur))          # 第 43 輪 F43-2：集保股權分散（表不存在時兩者皆空）
     news = news_state(cur, latest_date - timedelta(days=45))   # 第 53 輪 F53-4：重大訊息（表不存在時 (False, {})）
     dtx = _load_dt(cur, latest_date - timedelta(days=60))      # 第 55 輪 F55-4：當沖（表不存在時 None）
+    prof = _load_profile(cur)                                  # 第 59 輪 F59-3：公司基本資料（表不存在時 None）
+    co_all, listed, co_out = profile_export(prof)
     dtm, dtr = dtx or ({}, {})
     dt_seen = []
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
@@ -2078,7 +2139,7 @@ def export_all() -> float:
             t_lots = round(tn[d_.index(dates[-1])] / 1000)
             act = {"d": str(dates[-1]), "t": t_lots, "e": act_lots[code], "p": trust_share(t_lots, act_lots[code])}
 
-        _write(SITE_DATA_DIR / "stocks" / f"{code}.json", {
+        sj = {
             "code": code, **info, "concepts": concept_of.get(code, []), "chains": chain_of.get(code, []),
             "prices": {"d": [str(x) for x in d_], "o": [_f(x) for x in o], "h": [_f(x) for x in h],
                        "l": [_f(x) for x in l], "c": [_f(x) for x in c],
@@ -2117,7 +2178,10 @@ def export_all() -> float:
             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
             **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_]) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
-        })
+            **({"co": co_all[code]} if code in co_all else {}),         # 第 59 輪 F59-3：公司基本資料（沒有該代號不輸出）
+        }
+        pf_listed(sj.get("pf"), listed.get(code), d_[0], p_days)       # 第 59 輪 F59-5：「上市以來」不是官方上市日 → "r"（本站資料）
+        _write(SITE_DATA_DIR / "stocks" / f"{code}.json", sj)
         if dts and dts["r"] is not None:
             dt_seen.append((mk_, code, dts["r"]))
         # 市場寬度：還原收盤（無成交日不列入）、成交額
@@ -2178,7 +2242,7 @@ def export_all() -> float:
             "c": _f(c[j]), "ch": None if no_trade else chs[-1], "p": _f(pct),
             **({"nt": str(d_[j])} if no_trade else {}),
             **({"rel": str(rel[-1])} if not no_trade and rel[-1] else {}),
-            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], d_[0] > db_first and len(d_) <= 5)) else {}),   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1
+            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5))) else {}),   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1
             "v": round((v[-1] or 0) / 1000), "tv": _f((tv[-1] or 0) / YI),
             "n1": _f(net_value[-1]) if net_value else None,
             "n5": _f(sum(net_value[-5:])), "n20": _f(sum(net_value[-20:])),
@@ -2343,6 +2407,7 @@ def export_all() -> float:
     print(bs_note(bal is not None, bs_all))                     # 第 52 輪 F52-4（放在 ⚠️ 之後：test_iter51 執行「ETF 個股」到 if bad_all 這一段）
     print(news_note(news, mn_base, mn_latest))                  # 第 53 輪 F53-4
     print(dt_note(dtx and dtm, dt_seen))                        # 第 55 輪 F55-4
+    print(co_note(prof is not None, sum(c in co_all for c in prices if c in stocks), co_out, sum(c not in listed for c in snapshot)))   # 第 59 輪 F59-3
     print(f"✅ 匯出完成：資料日 {latest_date}，個股 {len(prices)} 檔，"
           f"類股 {len(latest['groups']['industry'])}、產業鏈 {len(latest['groups']['chain'])}、"
           f"概念 {len(latest['groups']['concept'])}，台指期 {len(futures['d']) if futures else 0} 天，"

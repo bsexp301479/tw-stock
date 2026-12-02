@@ -40,14 +40,35 @@ function perfHTML(pf, mkt, nt, etf = false) {
   const full = etf ? `差距 = 本檔 − 加權指數（百分點）。本檔用含息還原收盤：除息日依證交所、櫃買中心除息表的參考價 ÷ 除息前收盤，調整之前的價格，等於把配息在除息日以參考價再投入同一檔；上市 ETF 推測的其他價格調整（多為分割、合併）也一起調整，上櫃 ETF 的分割、合併本站無法辨識。K 線、52 週高低仍是原始價。不含手續費、稅與二代健保補充保費。今天無成交時用最後成交的收盤。加權指數是價格指數，不含股息，所以區間越長，差距越偏向 ETF；ETF 追蹤的指數和加權指數不同，債券、海外、槓桿／反向、期貨 ETF 的差距只能當參考。N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}。`
     : `差距 = 本股 − ${ix}（百分點）。本股用還原收盤（除權息、減資、現金增資依官方參考價調整，和 K 線、52 週高低、選股相同），今天無成交時用最後成交的收盤；${ix}是價格指數，不含股息，所以區間越長，差距越偏向本股（大約是期間的殖利率）。` +
     `N 日 = 從往前第 N 個交易日的收盤起算，5、20、60 日和選股的 5／20／60 日報酬、20／60 日相對強度相同；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。` +
-    `「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是承銷價（本站日線從 2025-10-30 起，復牌或轉換為控股公司的股票也從第一個成交日起算）` : ''}。`;
+    `「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是承銷價（本站日線從 2025-10-30 起，復牌或轉換為控股公司的股票也從第一個成交日起算）` : ''}` +
+    `${at('r') ? `；本站資料從本站第一個成交日 ${at('r')} 的收盤起算，不是${ls}：官方${ls.slice(0, 2)}日期之後的第一個交易日不是這一天（停止交易後恢復、轉換市場，或在本站日線起始日 2025-10-30 之前就已${ls.slice(0, 2)}）` : ''}。`;   // 第 59 輪 F59-5
   const tip = etf && { B: '債券 ETF 和股價指數走勢不同，差距只能當參考。', L: '槓桿、反向 ETF 每日追蹤指數報酬的倍數，區間報酬不等於指數報酬乘以倍數。',
     U: '期貨 ETF 追蹤期貨價格，和股價指數走勢不同，差距只能當參考。' }[etf.slice(-1).replace('R', 'L')], me = etf ? '本檔' : '本股';
   const X = App.latest.ixr, xr = X && X.d === App.latest.date && (mkt === 'TWSE' || etf) ? `<div class="muted small" style="margin-top:6px" title="證交所發行量加權股價報酬指數：成分股的現金股利再投入指數計算；表格的加權指數欄是價格指數，不含股息">加權報酬指數（含息）同期：${X.pf.map(([k, , v]) => `${PF_NAME[k]} ${v == null ? '--' : sgn(v) + '%'}`).join('、')}</div>` : '';   // 第 51 輪 F51-5：上市股票與所有 ETF；沒有 latest.ixr 時輸出不變
   return `<section class="sec card"><div class="sec-h"><h2>${etf ? '近期表現（含息）' : '近期表現'}</h2><span class="muted small">至 ${md(App.latest.date)}${nt ? `，${me}最後成交 ${md(nt)}` : ''}</span></div>${tip ? `<div class="muted small">${tip}</div>` : ''}
     <div class="tbl-wrap"><table class="tbl pf-tbl"><thead><tr><th>區間</th><th>${me}</th><th>${ix}</th><th>差距</th></tr></thead><tbody>` +
-    pf.map(([k, b, s, i, g]) => `<tr><td>${k === 's' ? `${ls}<span>${md(b)} 起</span>` : PF_NAME[k]}</td>${td(s, '%')}${td(i, '%')}${td(g, '')}</tr>`).join('') +
+    pf.map(([k, b, s, i, g]) => `<tr><td>${k === 's' ? `${ls}<span>${md(b)} 起</span>` : k === 'r' ? `本站資料<span>${md(b)} 起</span>` : PF_NAME[k]}</td>${td(s, '%')}${td(i, '%')}${td(g, '')}</tr>`).join('') +
     `</tbody></table></div>${xr}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
+}
+
+// 第 59 輪 F59-6：公司資料卡（基本面分頁最上方；匯出端 co，沒有 co 不輸出）。官方文字一律 esc；網址只連 http／https 且主機名稱含「.」
+function coLink(w) {
+  const h = /^https?:\/\//i.test(w) ? w : 'https://' + w;
+  try {
+    const u = new URL(h);
+    if (/^https?:$/.test(u.protocol) && u.hostname.includes('.') && !/\s/.test(u.hostname)) return `<a href="${esc(h)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(w)}</a>`;
+  } catch (e) { /* 解析失敗 → 純文字 */ }
+  return esc(w);
+}
+const coYears = (d, t) => { const [y, m, n] = d.split('-').map(Number), [ty, tm, tn] = t.split('-').map(Number); return ty - y - (tm < m || (tm === m && tn < n) ? 1 : 0); };
+function coHTML(co, mkt) {
+  const v = x => x == null ? '--' : esc(x), dt = d => d ? `${d.replace(/-/g, '/')}（${coYears(d, App.latest.date) >= 1 ? `滿 ${coYears(d, App.latest.date)} 年` : '未滿 1 年'}）` : '--';
+  const rows = [['公司全名', v(co.n)], ['董事長', v(co.ch)], ['總經理', v(co.pr)], ['發言人', co.sp ? v(co.sp) + (co.st ? `（${esc(co.st)}）` : '') : '--'],
+    ['成立日期', dt(co.f)], [mkt === 'TWSE' ? '上市日期' : '上櫃日期', dt(co.l)], ['實收資本額', co.c == null ? '--' : `${fmt(co.c / 1e8, 2)} 億元`],
+    co.pv && ['每股面額', esc(co.pv)], co.ps > 0 && ['特別股', `${fmt(co.ps)} 股`], co.fr && ['外國企業註冊地', esc(co.fr)], co.w && ['公司網址', coLink(co.w)]];
+  return `<section class="sec card"><div class="sec-h"><h2>公司資料</h2><span class="muted small">官方基本資料 ${md(co.d)}</span></div>` +
+    rows.filter(Boolean).map(([k, x]) => `<div class="al-near al-l"><span class="muted" style="flex:none;min-width:7.5em">${k}</span><span>${x}</span></div>`).join('') +
+    `<div class="muted small">依證交所、櫃買中心每日公開的公司基本資料；姓名、職稱照官方原文。</div></section>`;
 }
 
 // 第 24 輪 F24-6：股利與填息（匯出端 dv：d 除權息日、t 類型、k 分類、c 現金股利、s 每仟股配股、a 權值＋息值（沒有 c 時）、p 除權息前收盤、
@@ -350,7 +371,7 @@ window.renderStock = async function (code, sub) {
     ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`借券賣出餘額（張${GK}）`, 'clC', 110) : '',
       `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : '占股本以目前發行股數計算。'}</div>`)}
     ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
-    ${acHTML}` : tab === 'fund' ? `${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}
+    ${acHTML}` : tab === 'fund' ? `${data.co ? coHTML(data.co, data.market) : ''}${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}
     ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）：本益比會因獲利增加而下降，位置低不代表股價便宜；請看下方季報卡的單季 EPS 是否已經轉弱。</div>` : ''}
     ${bandHTML(data, capSub)}
     <section class="sec grid ${F ? 'g2' : 'g-one'}">

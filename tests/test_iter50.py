@@ -88,7 +88,7 @@ def test_limit_flag():
 
 
 # ─── F50-1a snapshot 接法、匯出訊息（驗收 5）─────────────────────────
-LM_LINE = ('            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], d_[0] > db_first and len(d_) <= 5)) else {}),'
+LM_LINE = ('            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5))) else {}),'
            '   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1\n')
 REL_LINE = '            **({"rel": str(rel[-1])} if not no_trade and rel[-1] else {}),\n'
 LOCKED = {"_tick_round": "fd737ff5b81b", "_changes": "34897f07a8a6", "_side": "f0725ca1cd87"}

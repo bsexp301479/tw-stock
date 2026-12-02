@@ -680,6 +680,36 @@ DDL = [
         CONSTRAINT UQ_share_distribution UNIQUE (code, data_date)
     )
     """,
+    # 第 59 輪 F59-1：公司基本資料（上市 t187ap03_L、上櫃 mopsfin_t187ap03_O 的每日快照，update_industry 沿用同一份回應；
+    # 只存最新一份，回應沒有的代號（已下市）保留最後一份；代號是官方原樣，含 DR，不關聯 stocks）
+    """
+    IF OBJECT_ID('company_profile') IS NULL
+    CREATE TABLE company_profile (
+        id            INT IDENTITY(1,1) PRIMARY KEY,
+        code          NVARCHAR(10)   NOT NULL,
+        market        NVARCHAR(4)    NOT NULL CHECK (market IN ('TWSE','TPEx')),   -- 目前市場（櫃轉市時跟著改）
+        full_name     NVARCHAR(60)   NOT NULL,
+        founded       DATE           NULL,     -- 成立日期
+        listed        DATE           NULL,     -- 目前市場的上市／上櫃日期
+        capital       BIGINT         NULL,     -- 實收資本額（元）
+        par_text      NVARCHAR(30)   NULL,     -- 每股面額原文（連續空白壓成一個）
+        par           DECIMAL(10,4)  NULL,     -- 只有「新台幣 x 元」才填
+        preferred     BIGINT         NULL,     -- 特別股（股）
+        private_sh    BIGINT         NULL,     -- 私募股數（股）
+        chairman      NVARCHAR(40)   NULL,
+        president     NVARCHAR(40)   NULL,     -- 總經理欄原文（可能是「總裁」「執行長」）
+        spokesman     NVARCHAR(30)   NULL,
+        spokes_title  NVARCHAR(30)   NULL,
+        tax_id        NVARCHAR(10)   NULL,     -- 統一編號
+        address       NVARCHAR(150)  NULL,     -- 只存不顯示（上櫃多為英文）
+        website       NVARCHAR(100)  NULL,
+        foreign_reg   NVARCHAR(80)   NULL,     -- 外國企業註冊地
+        out_date      DATE           NOT NULL, -- 最近一次看到的出表日期
+        first_seen    DATE           NOT NULL, -- 第一次收到的台灣日期（只在新增時寫）
+        updated_at    DATETIME       NOT NULL DEFAULT GETDATE(),   -- 業務欄最後一次變動（容器 UTC）
+        CONSTRAINT UQ_company_profile UNIQUE (code)
+    )
+    """,
     # 第 11 輪：發行股數（update_industry 一併寫入；目前股數，不保留歷史）
     "IF COL_LENGTH('stocks', 'shares') IS NULL ALTER TABLE stocks ADD shares BIGINT NULL",
     # 第 19 輪：減除股利參考價（只扣股利、不扣現金增資；TWT49U、TPEX_EX 才有，其他來源 NULL），分辨配股與現金增資
@@ -735,4 +765,5 @@ def setup_database():
           "market_index、stock_alerts、price_events、insti_amount、collect_runs、market_holidays、"
           "etfs、etf_daily、margin_trades、etf_margin、margin_market、etf_holdings、etf_holding_summary、market_breadth、quarterly_financials、quarterly_balance（第 52 輪）、material_news（第 53 輪）、"
           "day_trades、etf_day_trades、day_trade_market（第 55 輪）、"
+          "company_profile（第 59 輪）、"
           "sbl_trades、etf_sbl（第 11 輪另加 stocks.shares）、etf_events（第 24 輪另加 price_events 股利欄）、foreign_holdings（第 29 輪）、dividend_notices（第 40 輪）、share_distribution（第 43 輪）、twse_index（第 51 輪）、etf_holding_gaps")
