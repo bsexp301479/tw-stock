@@ -1210,6 +1210,7 @@ function screenRow(code, st, S) {             // st = latest.json stocks 的一�
   }
   const n = S && App.latest?.nx?.[code];   // 第 49 輪 F47-12（R71）：預告表的下一次除息（日曆天，相對選股資料日）；「權」不算
   if (n && (n[1] === '息' || n[1] === '權息')) { x.nxd = n[0]; x.nxt = n[1]; x.nxa = Math.round((Date.parse(n[0]) - Date.parse(S.d)) / 864e5); }
+  if (x.ld && S) { x.lda = Math.round((Date.parse(S.d) - Date.parse(x.ld)) / 864e5); x.ly = S.d.slice(0, 4) - x.ld.slice(0, 4) - (S.d.slice(5) < x.ld.slice(5) ? 1 : 0); }   // 第 60 輪 F60-1（R167）：上市天數、滿幾年（相對選股資料日，算法同 stock.js 的 coYears）
   if (x.mnr && App.latest?.mn) x.mna = Math.max(0, Math.round((Date.parse(App.latest.mn.d) - Date.parse(x.mnr[0])) / 864e5));   // 第 56 輪 F56-4（R127）：距本站最新發言日的日曆天（較晚的週末公告算 0）
   for (const n of [1, 5]) {
     const v = x['m' + n];
@@ -1277,6 +1278,7 @@ const SCR_COLS = {
   dvg: ['距填息價', x => x.dvg, spct, 1],
   nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + v + ' 天後' + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
   mn: ['重大訊息', x => x.mna, (v, x) => md(x.mnr[0]) + '<span class="sub2">近 7 天 ' + x.mnr[1] + ' 則</span>', 1],   // 第 56 輪 F56-4：排序 = 距本站最新發言日天數，近的在前
+  ld: ['上市櫃日期', x => x.lda, (v, x) => x.ld.replace(/-/g, '/') + '<span class="sub2">' + (x.ly >= 1 ? '滿 ' + x.ly + ' 年' : '未滿 1 年') + '</span>', 1],   // 第 60 輪 F60-1：排序 = 上市天數，少的在前
   mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'], to: ['週轉率', x => x.to, v => fmt(v, 2) + '%'],   // 第 12 輪 B11
   lb: ['借券餘額', x => x.lb, v => fmt(v)], l5: ['借券5日', x => x.l5, v => sgn(v, 0)], lp: ['借券占股本', x => x.lp, v => fmt(v, 2) + '%'],
   dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],   // 第 55 輪
@@ -1301,7 +1303,7 @@ function screenTable(list, cols, o = {}) {
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${fmt(x.tv, 1)}億</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
-        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
     '</tbody></table></div>';
 }
 
@@ -1380,6 +1382,7 @@ const SCREEN_CONDS = [
   { id: 'dvr', g: '基本面', label: '近 {v} 天內除息', opts: [30, 60, 90], def: 60, f: (x, v) => isNum(x.dva) && x.dva <= v, cols: ['dv'] },
   { id: 'nxd', g: '基本面', label: '{v} 天內將除息', opts: [7, 14, 30], def: 14, f: (x, v) => isNum(x.nxa) && x.nxa <= v, cols: ['nx'], title: '證交所、櫃買中心除權除息預告表中，資料日之後的下一次除息或除權息；天數為日曆天；只有除權（多為現金增資）的不算；以公司公告為準' },   // 第 49 輪 F47-12（R71）
   { id: 'mnd', g: '基本面', label: '近 {v} 天有重大訊息', opts: [1, 3, 7], def: 3, f: (x, v) => isNum(x.mna) && x.mna < v, cols: ['mn'], title: '公開資訊觀測站的重大訊息（含更正、補充，不分類）；天數為日曆天，以本站最新一個交易日的發言日為終點（同今日頁重大訊息卡），1 天 = 只看那一天；官方當天的公告隔天才收到；本站沒收到的日子不會算入' },   // 第 56 輪 F56-4（R127～R130）
+  { id: 'lyr', g: '基本面', label: '上市（櫃）未滿 {v} 年', opts: [1, 2, 3, 5], def: 1, f: (x, v) => isNum(x.ly) && x.ly < v, cols: ['ld'], title: '官方上市、上櫃日期（目前所在市場）；轉換市場（例如櫃轉市）以轉換後的日期起算；滿幾年以選股資料日計算，算法同個股頁公司資料卡' },   // 第 60 輪 F60-1（R167～R169）
   { id: 'pb', g: '基本面', label: '淨值比 ≤ {v}', opts: [1, 1.5, 2], def: 1, val: true, f: (x, v, st) => isNum(x.pb) && x.pb > 0 && x.pb <= v && valGuard(x, st), cols: ['pb'] },
   { id: 'pbp', g: '基本面', label: '淨值比一年位置 ≤ {v}%', opts: [10, 20, 30], def: 20, val: true, title: '近 242 個交易日中，淨值比小於或等於今天的天數比例',
     f: (x, v, st) => isNum(x.pbp) && x.pbp <= v && valGuard(x, st), cols: ['pb', 'pbp'] },
@@ -1733,7 +1736,7 @@ function renderWatch() {
       ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>${ev.map(([c, s]) => {
         const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
         return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] === App.latest.date ? '（最後一天）' : ''}</span>` : ''}` +
-          `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(hlTag).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>`; }).join('')}${ev.some(([, s]) => s.mnr) ? `<div class="muted small" style="margin-top:6px">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}</div>` : ''}
+          `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(hlTag).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>`; }).join('')}${ev.some(([, s]) => s.mnr) ? `<div class="muted small" style="margin-top:6px">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}</div>` : ''}
       ${list.length || etfs.length ? '<div class="muted small w-tip">按「✕」從自選移除；按住「≡」上下拖曳調整順序（也可按上下鍵）。完成後按「完成」</div>' : ''}</section>`;
   if ($('#rspanSeg')) onSeg('rspanSeg', v => { localStore('rspan', null, v); renderWatch(); });
   if ($('#wcolSeg')) onSeg('wcolSeg', v => { App.watchCols = v; renderWatch(); });

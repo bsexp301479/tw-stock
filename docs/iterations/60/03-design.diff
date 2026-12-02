@@ -1,0 +1,456 @@
+diff --git a/README.md b/README.md
+index c352104..de9b602 100644
+--- a/README.md
++++ b/README.md
+@@ -102,6 +102,7 @@ python3 tests/test_iter56.py                     # 第 56 輪測試（近 7 天
+ python3 tests/test_iter57.py                     # 第 57 輪測試（名詞說明補 6 條）
+ python3 tests/test_iter58.py                     # 第 58 輪測試（資產負債表自動補、休市表新鮮度、check 顯示失敗的收集）
+ python3 tests/test_iter59.py                     # 第 59 輪測試（公司基本資料、新上市判斷、公司資料卡）
++python3 tests/test_iter60.py                     # 第 60 輪測試（選股上市（櫃）未滿 N 年、上市櫃日期欄、自選卡重大訊息不斷行）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -179,6 +180,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker
+ - 第 57 輪名詞說明補齊：`#/help` 加 6 個名詞：資金流組「類股指數」（`sx`）、價量與技術組「漲停、跌停」（`lm`）、基本面組「ROE、負債比、每股淨值」（`roe`）與「重大訊息」（`mn`）、ETF 組「折溢價」（`pm`）與「報酬指數」（`ixr`），共 8 組 49 個名詞、30 個連結（報酬指數沒有連結）。定義只寫本站的算法、資料來源與限制；漲跌停價的倍數與升降單位、重大訊息的天數、ROE 與負債比的分子分母、折溢價公式等關鍵字句由 `tests/test_iter57.py` 和匯出程式與各頁說明逐字比對，改算法時要同步修改 `help.js`。
+ - 第 58 輪收集穩健性：（1）`collect --catch-up` 在季報窗口內、這次沒有排季報、今天還沒成功收過季報也還沒補過資產負債表，而且本季有損益表、沒有資產負債表的公司至少 1 家時，單獨補抓兩個市場的資產負債表（成功時每天 2 個請求，收集輸出多一行「📑 資產負債表 …：有損益表、沒有資產負債表的公司 N 家，補抓上市、上櫃」）；補抓失敗算這次收集異常（❌ balance、通知），補抓成功就匯出；`collect --date` 不補，窗口結束後的缺口照舊用 `history --only balance`；附掛在季報的資產負債表失敗仍只印 ⚠️。（2）官方休市表改成「當年有官方資料、而且任一年度最近一次抓取未超過 30 天」就不重抓，12 月不再每次收集多 1 個請求；12 月官方只回下一年時印「ℹ️ 官方休市表已換成下一年，今年沿用已存的官方表」，不再印 ⚠️；第 15 輪說明的「下一年官方休市表要到 1 月才抓得到」已不成立（匯出端加「下一年 1/1」的規則不變）。（3）`check` 另列最近一個應有資料的交易日以來失敗的收集（見上方 `check` 說明）。不新增資料表、不改匯出格式與網站。
+ - 第 59 輪公司基本資料：新資料表 `company_profile`（要先執行 `setup-db`），每晚有新行情時沿用產業別、股數已經在抓的上市 `t187ap03_L`、上櫃 `mopsfin_t187ap03_O` 回應寫入（每晚新增 0 個請求），收集輸出多一行「🏢  公司基本資料：上市 N 家（出表 M/D）、上櫃 N 家（出表 M/D）；新增 N、內容更新 N 家」；寫入失敗或表不存在只印 ⚠️，產業別、股數照常更新。只存最新一份（全名、董事長、總經理、發言人、成立與上市（櫃）日期、實收資本額、面額、特別股等），已下市的保留最後一份，地址只存不顯示。匯出：`stocks/{代號}.json` 多一個 `co`；收在漲停／跌停的新上市判斷改用官方上市日期：上市日期當天或之後第一個交易日起算的新上市前 5 個交易日不標，本站在上市日期之前已有日線（轉換市場）或上市日期早於本站日線起點（停止交易後恢復）不算新上市，沒有上市日期時沿用本站日線；近期表現的起算列在本站第一個成交日不是上市日期之後第一個交易日時寫「本站資料」。網站：個股頁基本面分頁最上方一張「公司資料」卡，網址只連 http／https。
++- 第 60 輪選股「上市（櫃）未滿 N 年」：匯出時 `screen.json` 多一欄 `ld`（官方上市、上櫃日期，取自第 59 輪的 `company_profile`；沒有資料時為 null；不新增資料表、不發外部請求、不改收集）。網站：選股「基本面 › 上市（櫃）未滿 1／2／3／5 年」與「上市櫃日期」欄（日期與「滿 N 年」，以選股資料日計算，算法同個股頁公司資料卡；按欄名排序時上市天數少的在前；不上漲跌色）。官方日期是目前所在市場的日期，轉換市場（例如櫃轉市）以轉換後的日期起算。另外，自選頁事件卡的「重大訊息 N 則（最近 M/D）」不在中間斷行。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+diff --git a/docs/iterations/README.md b/docs/iterations/README.md
+index b124b30..acee35a 100644
+--- a/docs/iterations/README.md
++++ b/docs/iterations/README.md
+@@ -49,4 +49,5 @@
+ - 第 57 輪（2026-12-02 使用者照建議選 F56-延伸a＋F52-延伸d＋F51-延伸d＋F50-1 延伸e 名詞說明補 6 條，五角色）。分析師 `57/01-analyst.md`：F57-1～F57-6、R135～R141、Q57-1～Q57-4，D291～D297 全 A。PM `57/02-pm.md`：驗收 25 條、6 條名詞逐字，PM 自行決定 7 點照 PM。設計 `57/03-design.md`（＋`03-design.diff`）：0 個外部請求、不讀寫資料庫、不需 `export`；`help.js` 加 6 行（8 組 49 個名詞、30 個連結），`help.js?v=2828a8d1`；舊測試 15 行（D297 的 14 行＋D298 = A 的 `test_iter47:346`），新測試 `test_iter57`。PG `57/04-dev.md`：`git apply` 無手動修改，numstat 與設計一致（舊測試正好 15 行），`help.js?v=2828a8d1`、其他 5 個 `?v=` 不變；`test_iter01`～`test_iter57` 57 檔 0 FAIL；8001 冒煙 49 個名詞、6 個新代號有標示、5 個連結可點，面板隱藏，捲動定位留給 QA。 QA `57/05-qa.md`：24 ✅、1 ⏳（驗收 22 自動捲動：內建瀏覽器面板隱藏，第二次量測 6 個代號都捲到頂欄下方）；`test_iter01`～`test_iter57` 57 檔 0 FAIL；舊測試 diff 正好 15 行、其他程式 0 變更；6 個名詞逐句對照程式與 `site/data/` 無不一致（每股淨值 1,946／1,960 檔和官方淨值比反推相差 1% 內、8 檔折溢價重算相同）；QA 反證 26 項 18 項由 `test_iter57` 擋下、其餘 8 項（改算法本身）全由舊測試擋下；1024／375／320 × 淺深色無橫向捲動、無主控台錯誤；QA57-01、QA57-02 只記錄（D299、D300 = A），無修補 diff。
+ - 第 58 輪（2026-12-02 使用者選收集穩健性小修：資產負債表自動補、休市表新鮮度、check 顯示失敗的收集，五角色）。分析師 `58/01-analyst.md`：F58-1～F58-4、R142～R152、Q58-1～Q58-6，D301～D309 全 A。PM `58/02-pm.md`：驗收 46 條；D310、D311 = A，PM 自行決定 10 點照 PM。設計 `58/03-design.md`（＋`03-design.diff`）：0 個外部請求、不讀寫資料庫、不新增或修改資料表；`health.py`、`collectors/catchup.py`、`tradingcal.py` 共加 69 行、刪 9 行，新測試 `test_iter58`，舊測試 0 行；`test_iter01`～`test_iter58` 58 檔 0 FAIL。PG `58/04-dev.md`：`git apply` 無手動修改，numstat 與設計一致；`test_iter01`～`test_iter58` 58 檔 0 FAIL（`test_iter58` 8 個 test、26 個反證）；唯讀 `check` 沒有「最近收集失敗」行、結果行「結果：無異常」和改前相同。
+ - 第 59 輪（2026-12-02 使用者照建議選 F50-5 公司基本資料，五角色）。分析師 `59/01-analyst.md`：F59-1～F59-6、R153～R166、Q59-1～Q59-8，D315～D327 全 A。PM `59/02-pm.md`：驗收 64 條；D328、D329 = A，PM 自行決定 15 點照 PM。設計 `59/03-design.md`（＋`03-design.diff`）：0 個外部請求；新表 `company_profile`（`docs/dblayout.md` 同步）、新檔 `collectors/profile.py`（沿用 `update_industry` 的 2 個回應，每晚新增 0 個請求）、匯出個股 `co`、新上市判斷改用官方上市日期（`is_new_listing`）、近期表現「本站資料」列、基本面分頁「公司資料」卡，`stock.js?v=22e72f70`；舊測試 3 行（`test_iter50:91`，D330 = A 的 `test_iter56:261`、`test_iter57:139`），新測試 `test_iter59`；D330～D332 = A。PG `59/04-dev.md`（使用者 12/03 00:40 指示提前執行）：`git apply` 無手動修改，numstat 與設計一致；`setup-db` 建表；第一次寫入 2 個請求，上市 1,098、上櫃 900、新增 1,998；`export` 後 1,992 檔有 `co`、新上市判斷沿用本站日線 0 檔；`test_iter01`～`test_iter59` 59 檔 0 FAIL；`check` 和改前相同；8001 冒煙通過。 QA `59/05-qa.md`：63 ✅、1 ⏳（12/03 晚排程）；`test_iter01`～`test_iter59` 59 檔 0 FAIL；舊測試 diff 正好 3 行、其他檔 0 變更；唯讀 SELECT 核對 `company_profile` 22 欄、PK／UNIQUE／CHECK 與 DDL、`dblayout.md` 一致，獨立重算 `co` 1,992 檔 0 不一致、新上市判斷只有 2832、8291 各 5 天不同、`pf` 只有 8291 為 `r`；QA 反證 32 項 27 項由 `test_iter59` 擋下；1024／375／320 × 淺深色無橫向捲動、無主控台錯誤；QA59-01（測試缺口：commit、`first_seen`、發言人括號、滿 N 年基準日，修補 `logs/iter59_qa_fix1.diff`）、QA59-02、QA59-03 低嚴重度；D333 = A（QA59-01 測試已補，反證 44）。
++- 第 60 輪（2026-12-03 使用者照建議選 F59-延伸d 選股上市（櫃）未滿 N 年＋D290，五角色）。分析師 `60/01-analyst.md`：F60-1、F60-2、R167～R175、Q60-1～Q60-3，D334～D341 全 A。PM `60/02-pm.md`：驗收 42 條，PM 自行決定 10 點照 PM，沒有新 D。設計 `60/03-design.md`（＋`03-design.diff`）：0 個外部請求、不讀寫資料庫、不改資料表；`export.py` 加 2 行（`SCREEN_KEYS` 與 `screen.json` 的 `ld`）、`app.js` 加 3 行改 2 行（`screenRow` 的 `lda`／`ly`、欄 `ld`、條件 `lyr`、不上色清單、自選卡重大訊息段 `class="small nw"`），`app.js?v=4869ad6b`；舊測試 8 行（D341：`test_iter57:139`、`test_iter56` 7 行），新測試 `test_iter60`；唯讀核對 12/02 資料未滿 1／2／3／5 年 = 76／151／217／305 檔。
+ - 規範：回應與文件用繁體中文；程式風格比照既有程式碼；只改必要的地方；外部網站請求要經過 `twstock/fetch.py` 的 `request`（有節流）；不要 commit 或 push；不要動 `.env`（建立專案副本時也不要複製 `.env`）；不要安裝排程或改系統設定（launchd、crontab、pmset、docker 設定），這些由使用者自行執行；埠 8000 是使用者自己的伺服器，測試用 8001 並在結束時關掉。改了 `site/` 的 js 或 css 要同步更新 `index.html` 的 `?v=`（sha1 前 8 碼，`test_iter23` 失敗時會印出正確的 3 行）。
+diff --git a/site/app.js b/site/app.js
+index 930ab76..d0b2292 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -1210,6 +1210,7 @@ function screenRow(code, st, S) {             // st = latest.json stocks 的一
+   }
+   const n = S && App.latest?.nx?.[code];   // 第 49 輪 F47-12（R71）：預告表的下一次除息（日曆天，相對選股資料日）；「權」不算
+   if (n && (n[1] === '息' || n[1] === '權息')) { x.nxd = n[0]; x.nxt = n[1]; x.nxa = Math.round((Date.parse(n[0]) - Date.parse(S.d)) / 864e5); }
++  if (x.ld && S) { x.lda = Math.round((Date.parse(S.d) - Date.parse(x.ld)) / 864e5); x.ly = S.d.slice(0, 4) - x.ld.slice(0, 4) - (S.d.slice(5) < x.ld.slice(5) ? 1 : 0); }   // 第 60 輪 F60-1（R167）：上市天數、滿幾年（相對選股資料日，算法同 stock.js 的 coYears）
+   if (x.mnr && App.latest?.mn) x.mna = Math.max(0, Math.round((Date.parse(App.latest.mn.d) - Date.parse(x.mnr[0])) / 864e5));   // 第 56 輪 F56-4（R127）：距本站最新發言日的日曆天（較晚的週末公告算 0）
+   for (const n of [1, 5]) {
+     const v = x['m' + n];
+@@ -1277,6 +1278,7 @@ const SCR_COLS = {
+   dvg: ['距填息價', x => x.dvg, spct, 1],
+   nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + v + ' 天後' + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
+   mn: ['重大訊息', x => x.mna, (v, x) => md(x.mnr[0]) + '<span class="sub2">近 7 天 ' + x.mnr[1] + ' 則</span>', 1],   // 第 56 輪 F56-4：排序 = 距本站最新發言日天數，近的在前
++  ld: ['上市櫃日期', x => x.lda, (v, x) => x.ld.replace(/-/g, '/') + '<span class="sub2">' + (x.ly >= 1 ? '滿 ' + x.ly + ' 年' : '未滿 1 年') + '</span>', 1],   // 第 60 輪 F60-1：排序 = 上市天數，少的在前
+   mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'], to: ['週轉率', x => x.to, v => fmt(v, 2) + '%'],   // 第 12 輪 B11
+   lb: ['借券餘額', x => x.lb, v => fmt(v)], l5: ['借券5日', x => x.l5, v => sgn(v, 0)], lp: ['借券占股本', x => x.lp, v => fmt(v, 2) + '%'],
+   dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],   // 第 55 輪
+@@ -1301,7 +1303,7 @@ function screenTable(list, cols, o = {}) {
+     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
+       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${fmt(x.tv, 1)}億</td>`}` +
+       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
+-        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
++        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+     '</tbody></table></div>';
+ }
+ 
+@@ -1380,6 +1382,7 @@ const SCREEN_CONDS = [
+   { id: 'dvr', g: '基本面', label: '近 {v} 天內除息', opts: [30, 60, 90], def: 60, f: (x, v) => isNum(x.dva) && x.dva <= v, cols: ['dv'] },
+   { id: 'nxd', g: '基本面', label: '{v} 天內將除息', opts: [7, 14, 30], def: 14, f: (x, v) => isNum(x.nxa) && x.nxa <= v, cols: ['nx'], title: '證交所、櫃買中心除權除息預告表中，資料日之後的下一次除息或除權息；天數為日曆天；只有除權（多為現金增資）的不算；以公司公告為準' },   // 第 49 輪 F47-12（R71）
+   { id: 'mnd', g: '基本面', label: '近 {v} 天有重大訊息', opts: [1, 3, 7], def: 3, f: (x, v) => isNum(x.mna) && x.mna < v, cols: ['mn'], title: '公開資訊觀測站的重大訊息（含更正、補充，不分類）；天數為日曆天，以本站最新一個交易日的發言日為終點（同今日頁重大訊息卡），1 天 = 只看那一天；官方當天的公告隔天才收到；本站沒收到的日子不會算入' },   // 第 56 輪 F56-4（R127～R130）
++  { id: 'lyr', g: '基本面', label: '上市（櫃）未滿 {v} 年', opts: [1, 2, 3, 5], def: 1, f: (x, v) => isNum(x.ly) && x.ly < v, cols: ['ld'], title: '官方上市、上櫃日期（目前所在市場）；轉換市場（例如櫃轉市）以轉換後的日期起算；滿幾年以選股資料日計算，算法同個股頁公司資料卡' },   // 第 60 輪 F60-1（R167～R169）
+   { id: 'pb', g: '基本面', label: '淨值比 ≤ {v}', opts: [1, 1.5, 2], def: 1, val: true, f: (x, v, st) => isNum(x.pb) && x.pb > 0 && x.pb <= v && valGuard(x, st), cols: ['pb'] },
+   { id: 'pbp', g: '基本面', label: '淨值比一年位置 ≤ {v}%', opts: [10, 20, 30], def: 20, val: true, title: '近 242 個交易日中，淨值比小於或等於今天的天數比例',
+     f: (x, v, st) => isNum(x.pbp) && x.pbp <= v && valGuard(x, st), cols: ['pb', 'pbp'] },
+@@ -1733,7 +1736,7 @@ function renderWatch() {
+       ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>${ev.map(([c, s]) => {
+         const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
+         return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] === App.latest.date ? '（最後一天）' : ''}</span>` : ''}` +
+-          `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(hlTag).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>`; }).join('')}${ev.some(([, s]) => s.mnr) ? `<div class="muted small" style="margin-top:6px">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}</div>` : ''}
++          `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(hlTag).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>`; }).join('')}${ev.some(([, s]) => s.mnr) ? `<div class="muted small" style="margin-top:6px">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}</div>` : ''}
+       ${list.length || etfs.length ? '<div class="muted small w-tip">按「✕」從自選移除；按住「≡」上下拖曳調整順序（也可按上下鍵）。完成後按「完成」</div>' : ''}</section>`;
+   if ($('#rspanSeg')) onSeg('rspanSeg', v => { localStore('rspan', null, v); renderWatch(); });
+   if ($('#wcolSeg')) onSeg('wcolSeg', v => { App.watchCols = v; renderWatch(); });
+diff --git a/site/index.html b/site/index.html
+index 842e9f5..7b9a3a0 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=d1508f41">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" defer></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+-<script src="app.js?v=a18b2718" defer></script>
++<script src="app.js?v=4869ad6b" defer></script>
+ <script src="stock.js?v=22e72f70" defer></script>
+ <script src="tools.js?v=0a050889" defer></script>
+ <script src="help.js?v=2828a8d1" defer></script>
+diff --git a/tests/test_iter56.py b/tests/test_iter56.py
+index 9632a92..67c91a3 100644
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -92,7 +92,7 @@ BEFORE = [   # 把本輪的自選卡改動還原成改前，用來比對「沒
+     ("s.hl || s.dsp || s.ntc || s.mnr);               // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意；第 56 輪 F56-2：近 7 天重大訊息",
+      "s.hl || s.dsp || s.ntc);                        // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意"),
+     ("<h2>近期新訊號、處置／注意、重大訊息</h2>", "<h2>近期新訊號、處置／注意</h2>"),
+-    ("${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}", ""),
++    ("${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}", ""),
+     ("${ev.some(([, s]) => s.mnr) ? `<div class=\"muted small\" style=\"margin-top:6px\">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）"
+      "公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}", ""),
+ ]
+@@ -139,9 +139,9 @@ console.log(JSON.stringify(out));""" % (json.dumps(W), json.dumps(_lat(True), en
+     r = _rows(a)
+     return (a.startswith('<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>')
+             and list(r) == ["2330", "1437", "2881"]                                                         # 自選順序；2454 沒有事件不出現
+-            and r["2330"].endswith('</b>　<span class="small">重大訊息 3 則（最近 11/26）</span>')             # 沒有 hl：不加第二個全形空白
+-            and r["1437"].endswith('</b>　　<span class="small">重大訊息 5 則（最近 11/30）</span>')          # 有 hl：前面一個全形空白
+-            and '<span class="small">重大訊息 1 則（最近 12/01）</span><div class="muted small al-why">注意：測試原因</div>' in r["2881"] and "處置" in r["2881"]
++            and r["2330"].endswith('</b>　<span class="small nw">重大訊息 3 則（最近 11/26）</span>')             # 沒有 hl：不加第二個全形空白
++            and r["1437"].endswith('</b>　　<span class="small nw">重大訊息 5 則（最近 11/30）</span>')          # 有 hl：前面一個全形空白
++            and '<span class="small nw">重大訊息 1 則（最近 12/01）</span><div class="muted small al-why">注意：測試原因</div>' in r["2881"] and "處置" in r["2881"]
+             and a.count("<div") == a.count("</div>")                                                          # QA56-01：說明在卡片內、標籤成對
+             and a.endswith(NOTE + "</div>\n      ") and a.count(NOTE) == 1 and "重大訊息 9 則" not in o["a"]
+             and NOTE not in b and o["b"] == p["b"].replace("<h2>近期新訊號、處置／注意</h2>", "<h2>近期新訊號、處置／注意、重大訊息</h2>")
+@@ -228,7 +228,7 @@ def T47_nxd(app):
+ def check_color(app=APP):
+     m = re.search(r"\.includes\(k\) \|\| k === 'dv' \? '' : cls\(v\)", app)
+     seg = app[app.rindex("[", 0, m.start()):m.start()]
+-    return ("['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to']" == seg
++    return ("['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to']" == seg
+             and "  mn: ['重大訊息', x => x.mna, (v, x) => md(x.mnr[0]) + '<span class=\"sub2\">近 7 天 ' + x.mnr[1] + ' 則</span>', 1],   // 第 56 輪 F56-4" in app
+             and app.index("  nx: ['即將除息'") < app.index("  mn: ['重大訊息'") < app.index("  mc: ['市值'"))
+ 
+@@ -291,7 +291,7 @@ def test_files_words_docs():
+ 
+ 
+ # ─── 反證 ───────────────────────────────────────────────────────
+-MNR = "${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}"   # QA56-01
++MNR = "${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}"   # QA56-01
+ WHY = "${r ? `<div class=\"muted small al-why\">注意：${esc(r)}</div>` : ''}"
+ 
+ 
+@@ -308,7 +308,7 @@ def test_contrast():
+         ("D278 寫成 <=（當天有行情也不輸出）", check_dt, EXP, "    if not ix or d_[-1] < d:", "    if not ix or d_[-1] <= d:"),
+         ("ev 篩選拿掉 s.mnr", check_watch, APP, "s.hl || s.dsp || s.ntc || s.mnr);", "s.hl || s.dsp || s.ntc);       "),
+         ("說明沒有 mnr 也顯示", check_watch, APP, "${ev.some(([, s]) => s.mnr) ? `<div", "${ev.length ? `<div"),
+-        ("有 hl 時沒加全形空白", check_watch, APP, "${s.hl ? '　' : ''}<span class=\"small\">重大訊息", "<span class=\"small\">重大訊息"),
++        ("有 hl 時沒加全形空白", check_watch, APP, "${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息", "<span class=\"small nw\">重大訊息"),
+         ("重大訊息段移到注意原因之後", check_watch, APP, MNR + WHY, WHY + MNR),
+         ("說明前多關一個 </div>", check_watch, APP, "}).join('')}${ev.some(", "}).join('')}</div>${ev.some("),
+         ("標題沒改", check_watch, APP, "<h2>近期新訊號、處置／注意、重大訊息</h2>", "<h2>近期新訊號、處置／注意</h2>"),
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index c124500..d772bb2 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "a18b2718"), ("app.css", "d1508f41"), ("stock.js", "22e72f70"), ("tools.js", "0a050889"), ("compare.js", "f7e0bca5"))
++OTHER_V = (("app.js", "4869ad6b"), ("app.css", "d1508f41"), ("stock.js", "22e72f70"), ("tools.js", "0a050889"), ("compare.js", "f7e0bca5"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter60.py b/tests/test_iter60.py
+new file mode 100644
+index 0000000..06890f3
+--- /dev/null
++++ b/tests/test_iter60.py
+@@ -0,0 +1,275 @@
++"""第 60 輪（不連網、不連資料庫）：選股「上市（櫃）未滿 N 年」與「上市櫃日期」欄（F60-1）、自選事件卡重大訊息不斷行（F60-2，D290）。
++匯出測 SCREEN_KEYS 與 screen 列的 ld 那一行；畫面取出 app.js 的函式在 node 執行（沿用 test_iter35／56 的 harness，node 14 可跑），
++滿幾年和 stock.js 的 coYears 交叉比對（含 2/29）。檢查函式都接受原始碼字串，最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++
++  python3 tests/test_iter60.py
++"""
++import ast
++import hashlib
++import json
++import re
++import sys
++from datetime import date
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tests"))
++from twstock import export  # noqa: E402
++import test_iter34 as T34  # noqa: E402
++import test_iter35 as T35  # noqa: E402
++import test_iter52 as T52  # noqa: E402
++import test_iter55 as T55  # noqa: E402
++import test_iter56 as T56  # noqa: E402
++
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++EXP, APP, STK, HTML, README, ITER = (SRC(p) for p in ("twstock/export.py", "site/app.js", "site/stock.js", "site/index.html", "README.md", "docs/iterations/README.md"))
++_grab, _grab_py, _node, _mut = T35._grab, T52._grab_py, T56._node, T52._mut
++H = lambda s: hashlib.sha1(s.encode()).hexdigest()[:12]
++WORDS = {"買進", "賣出", "反彈", "見底", "買點", "超賣", "超買", "推薦", "強勢股", "飆股", "勝率", "亮點", "建議", "低估", "高估", "便宜", "價值陷阱",
++         "穩定配息", "划算", "填息機率", "貼息", "存股", "配息穩定", "高息", "攤平", "加碼", "解套", "回本", "套牢", "停損", "停利", "目標價", "獲利了結",
++         "熱", "冷", "過熱"} | T55.ADVICE | {"新股行情", "蜜月", "題材", "潛力"}
++
++# ─── 程式逐字（02-pm.md 二之一）────────────────────────────────────
++KEY_LINE = '               "ld",                                                                                  # 第 60 輪 F60-1：上市（櫃）日期\n'
++ROW_LINE = '                        "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1\n'
++JS_ROW = ("  if (x.ld && S) { x.lda = Math.round((Date.parse(S.d) - Date.parse(x.ld)) / 864e5); x.ly = S.d.slice(0, 4) - x.ld.slice(0, 4) - (S.d.slice(5) < x.ld.slice(5) ? 1 : 0); }"
++          "   // 第 60 輪 F60-1（R167）：上市天數、滿幾年（相對選股資料日，算法同 stock.js 的 coYears）\n")
++JS_COL = ("  ld: ['上市櫃日期', x => x.lda, (v, x) => x.ld.replace(/-/g, '/') + '<span class=\"sub2\">' + (x.ly >= 1 ? '滿 ' + x.ly + ' 年' : '未滿 1 年') + '</span>', 1],"
++          "   // 第 60 輪 F60-1：排序 = 上市天數，少的在前\n")
++JS_COND = ("  { id: 'lyr', g: '基本面', label: '上市（櫃）未滿 {v} 年', opts: [1, 2, 3, 5], def: 1, f: (x, v) => isNum(x.ly) && x.ly < v, cols: ['ld'], "
++           "title: '官方上市、上櫃日期（目前所在市場）；轉換市場（例如櫃轉市）以轉換後的日期起算；滿幾年以選股資料日計算，算法同個股頁公司資料卡' },"
++           "   // 第 60 輪 F60-1（R167～R169）\n")
++NOCOLOR = "['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to']"
++HASH_PY = {"profile_export": "b41dcac53541", "co_note": "02f6ca87414b", "_load_profile": "3db1e1a51306", "div_screen": "7530b4bca216"}   # 改前（HEAD a0f245c）
++HASH_JS = {"SCREEN_PRESETS": "632ac7ceb1fd", "SCREEN_GROUPS": "d2ff76d837ab", "SCREEN_DEFAULT": "0e662981aefc", "scrParse": "8a2885e2e212", "scrQuery": "276258c1b2c3"}
++WATCH_OLD = "cf1791b19bdb"   # 改前自選事件卡重大訊息那一行的 sha1
++SELECTS = 59                 # 改前 export.py 的 "SELECT" 個數（本輪不加 SQL）
++
++
++# ─── 匯出（驗收 1、2）─────────────────────────────────────────────
++def _keys(src):
++    i = src.index("SCREEN_KEYS = (")
++    return ast.literal_eval(src[i + len("SCREEN_KEYS = "):src.index(")", i) + 1])
++
++
++def check_keys(src=EXP):
++    k = _keys(src)
++    return (KEY_LINE in src and k.count("ld") == 1 and k.index("ld") == k.index("dvk") + 1 and k.index("dtr") == k.index("ld") + 1
++            and k[-2:] == ("roe", "dr") and k == export.SCREEN_KEYS)
++
++
++def check_row_py(src=EXP):
++    i = src.index("                        **div_screen(")
++    nxt = src[src.index("\n", i) + 1:]
++    if not (nxt.startswith(ROW_LINE) and nxt[len(ROW_LINE):].startswith('                        "dtr": (dts or {}).get("r")')):
++        return False
++    m = re.search(r'^\s*"ld": (.*?),\s+# 第 60 輪', src, re.M)
++    f = lambda listed, code: eval(m.group(1), {}, {"listed": listed, "code": code})
++    L = {"2330": date(1994, 9, 5), "7889": date(2026, 12, 1)}
++    return (f(L, "2330") == "1994-09-05" and f(L, "7889") == "2026-12-01" and f(L, "0000") is None and all(type(f(L, c)) is str for c in L)
++            and all(H(_grab_py(src, n)) == h for n, h in HASH_PY.items()) and src.count("SELECT") == SELECTS)
++
++
++def test_export():
++    assert check_keys() and check_row_py()
++
++
++# ─── 前端 screenRow（驗收 7～10）──────────────────────────────────
++LDS = ["2024-12-03", "2025-12-02", "2025-12-03", "2026-12-01", "1994-09-05", "2024-02-29", "2000-02-29", "1962-02-09", "2026-03-01", "2026-12-03"]
++TS = ["2026-12-02", "2025-02-28", "2026-02-28", "2028-02-29", "2028-03-01", "2027-02-28"]
++
++
++def check_row(app=APP, stk=STK, text=True):
++    if text and not (JS_ROW in app and app.index("  if (n && (n[1] === '息'") < app.index(JS_ROW) < app.index("  if (x.mnr && App.latest?.mn) x.mna")):
++        return False
++    o = _node("\n".join(_grab(app, n) for n in T35.NAMES) + "\n" + T35.HEAD + T34._grab(stk, "coYears") + "\n" + """
++const LDS = %s, TS = %s, out = { y: [], c: [], d: [] };
++for (const t of TS) for (const d of LDS) { const x = screenRow('A', { c: 1, ld: d }, { d: t, rows: {} }); out.y.push(x.ly); out.c.push(coYears(d, t)); out.d.push(x.lda); }
++out.none = [screenRow('A', { c: 1 }, { d: '2026-12-02', rows: {} }), screenRow('A', { c: 1, ld: null }, { d: '2026-12-02', rows: {} }),
++  screenRow('A', { c: 1 }, { d: '2026-12-02', rows: { A: { ld: null } } }), screenRow('A', { c: 1, ld: '2024-12-03' }, null)].map(x => 'lda' in x || 'ly' in x);
++out.rows = screenRow('A', { c: 1 }, { d: '2026-12-02', rows: { A: { ld: '2026-12-01' } } }).lda;
++delete App.latest; out.noL = screenRow('A', { c: 1, ld: '2024-12-03' }, { d: '2026-12-02', rows: {} }).ly;
++console.log(JSON.stringify(out));""" % (json.dumps(LDS), json.dumps(TS)))
++    if o is None:
++        return True
++    if o == "ERR":
++        return False
++    n = len(LDS)
++    y0, d0 = o["y"][:n], o["d"][:n]                                         # 基準日 2026-12-02
++    feb = {t: o["y"][TS.index(t) * n + LDS.index("2024-02-29")] for t in TS}
++    return (o["y"] == o["c"]                                                  # 10 個日期 × 6 個基準日與 coYears 完全相同
++            and y0[:5] == [1, 1, 0, 0, 32] and d0[:5] == [729, 365, 364, 1, 11776] and y0[-1] == -1 and d0[-1] == -1   # 上市日晚於資料日（二之六）
++            and [feb[t] for t in ("2025-02-28", "2026-02-28", "2028-02-29", "2028-03-01")] == [0, 1, 4, 4]   # 2/29 上市：平年以 3/1 起算
++            and o["none"] == [False, False, False, False] and o["rows"] == 1 and o["noL"] == 1)
++
++
++# ─── 欄位、上色、條件（驗收 11～16）────────────────────────────────
++def check_col(app=APP, text=True):
++    if text and not (JS_COL in app and app.index("  mn: ['重大訊息'") < app.index(JS_COL) < app.index("  mc: ['市值'")):
++        return False
++    o = _node("\n".join(_grab(app, n) for n in T35.NAMES) + "\n" + T35.HEAD + """
++const [h, g, f, dir] = SCR_COLS.ld, S = { d: '2026-12-02', rows: {} };
++console.log(JSON.stringify([h, dir, SCR_COLS.ld.length, ...['2026-12-01', '2024-12-03', '1994-09-05', '2025-12-03'].map(d => { const x = screenRow('A', { c: 1, ld: d }, S); return [g(x), f(g(x), x)]; }),
++  g(screenRow('A', { c: 1 }, S)) === undefined]));""")
++    if o is None:
++        return True
++    return (o != "ERR" and o[:3] == ["上市櫃日期", 1, 4] and o[3] == [1, '2026/12/01<span class="sub2">未滿 1 年</span>']
++            and o[4] == [729, '2024/12/03<span class="sub2">滿 1 年</span>'] and o[5] == [11776, '1994/09/05<span class="sub2">滿 32 年</span>']
++            and o[6] == [364, '2025/12/03<span class="sub2">未滿 1 年</span>'] and o[7] is True)
++
++
++def check_color(app=APP):
++    m = re.search(r"\.includes\(k\) \|\| k === 'dv' \? '' : cls\(v\)", app)
++    return app[app.rindex("[", 0, m.start()):m.start()] == NOCOLOR and T56.check_color(app)
++
++
++def check_cond(app=APP, text=True):
++    if text and not check_cond_text(app):
++        return False
++    line = re.search(r"^  \{ id: 'lyr', .*\},(?=   // )", app, re.M).group(0)                # 執行（可能改壞的）原始碼中的條件
++    o = _node("\n".join(_grab(app, n) for n in ("isNum", "scrParse", "scrQuery")).replace("const scrQuery", "const SCREEN_CONDS = [\n" + line + "\n];\nconst scrQuery") + """
++const c = SCREEN_CONDS[0], X = [{ ly: 0 }, { ly: 1 }, { ly: 4 }, { ly: -1 }, { ly: null }, {}, { ly: '0' }];
++console.log(JSON.stringify([[1, 2, 3, 5].map(v => X.map(x => c.f(x, v))), scrParse('lyr=2'), scrQuery({ lyr: 1 }), c.def, c.g, c.opts, c.cols, c.label]));""")
++    if o is None:
++        return True
++    F, T = False, True
++    return (o != "ERR" and o[0] == [[T, F, F, T, F, F, F], [T, T, F, T, F, F, F], [T, T, F, T, F, F, F], [T, T, T, T, F, F, F]]
++            and o[1:] == [{"lyr": 2}, "lyr=1", 1, "基本面", [1, 2, 3, 5], ["ld"], "上市（櫃）未滿 {v} 年"])
++
++
++def check_cond_text(app=APP):
++    if not (JS_COND in app and T56.COND in app):
++        return False
++    ix = [app.index(f"  {{ id: '{c}', g: '基本面'") for c in ("dvr", "nxd", "mnd", "lyr", "pb")]
++    if ix != sorted(ix) or app[app.index(T56.COND) + len(T56.COND):].split("\n", 1)[0] + "\n" != JS_COND:
++        return False
++    return all(H(_grab(app, n)) == h for n, h in HASH_JS.items())
++
++
++def test_screen():
++    assert check_row() and check_col() and check_color() and check_cond()
++
++
++# ─── 自選事件卡（驗收 21、22；D290）────────────────────────────────
++def check_watch(app=APP):
++    line = [l for l in app.splitlines() if "重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>" in l]
++    return (len(line) == 1 and T56.MNR in line[0] and line[0].count(' nw">') == 1
++            and H(line[0].replace('<span class="small nw">重大訊息', '<span class="small">重大訊息')) == WATCH_OLD and T56.check_watch(app))
++
++
++def test_watch():
++    assert check_watch()
++
++
++# ─── 實際資料（驗收 3～5；PG export 之前沒有 ld → 略過）──────────────────
++def test_data():
++    p = ROOT / "site" / "data" / "screen.json"
++    if not p.exists():
++        return
++    S = json.loads(p.read_text(encoding="utf-8"))
++    if "ld" not in S:
++        print("  （screen.json 還沒有 ld，略過）")
++        return
++    ld = S["ld"]
++    assert len(ld) == len(S["codes"]) and all(x is None or re.fullmatch(r"\d{4}-\d{2}-\d{2}", x) for x in ld)
++    bad = []
++    for c, x in zip(S["codes"], ld):
++        f = ROOT / "site" / "data" / "stocks" / f"{c}.json"
++        if f.exists() and (json.loads(f.read_text(encoding="utf-8")).get("co") or {}).get("l") != x:
++            bad.append(c)
++    assert not bad, bad[:10]
++    print(f"  screen.json {S['d']}：ld {len(ld)} 格、null {ld.count(None)}；和個股 co.l 相同")
++
++
++# ─── 檔案、node 14、用詞、文件（驗收 24、26～28）─────────────────────────
++def check_files(app=APP, html=HTML):
++    v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
++    return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
++            and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
++                    for n, h in (("app.css", "d1508f41"), ("stock.js", "22e72f70"), ("tools.js", "0a050889"), ("help.js", "2828a8d1"), ("compare.js", "f7e0bca5"))))
++
++
++def _new_text(exp=EXP, app=APP, readme=README):
++    seg = [l for s in (exp, app) for l in s.splitlines() if "第 60 輪" in l]
++    seg += [l for l in readme.splitlines() if l.startswith("- 第 60 輪選股") or l.startswith("python3 tests/test_iter60.py")]
++    return "\n".join(seg)
++
++
++def check_words(exp=EXP, app=APP, readme=README):
++    seg = _new_text(exp, app, readme)
++    bad = [w for w in WORDS if w in seg]
++    if any(x in seg for x in (".at(", "replaceAll", "||=", "&&=", "??=")):
++        bad.append("node14")
++    if seg.count("第 60 輪") != 7:                  # export 2 行、app.js 3 行、README 2 行
++        bad.append("行數")
++    return bad
++
++
++README_CMD = "python3 tests/test_iter60.py                     # 第 60 輪測試（選股上市（櫃）未滿 N 年、上市櫃日期欄、自選卡重大訊息不斷行）"
++README_LINE = ("- 第 60 輪選股「上市（櫃）未滿 N 年」：匯出時 `screen.json` 多一欄 `ld`（官方上市、上櫃日期，取自第 59 輪的 `company_profile`；沒有資料時為 null；"
++               "不新增資料表、不發外部請求、不改收集）。網站：選股「基本面 › 上市（櫃）未滿 1／2／3／5 年」與「上市櫃日期」欄（日期與「滿 N 年」，以選股資料日計算，"
++               "算法同個股頁公司資料卡；按欄名排序時上市天數少的在前；不上漲跌色）。官方日期是目前所在市場的日期，轉換市場（例如櫃轉市）以轉換後的日期起算。"
++               "另外，自選頁事件卡的「重大訊息 N 則（最近 M/D）」不在中間斷行。")
++
++
++def test_files_words_docs():
++    assert check_files()
++    assert check_words() == []
++    lines = README.splitlines()
++    assert README_CMD in lines and lines[lines.index(README_CMD) - 1].startswith("python3 tests/test_iter59.py")
++    assert README_LINE in lines and lines[lines.index(README_LINE) - 1].startswith("- 第 59 輪")
++    assert "- 第 60 輪（2026-12-03 使用者照建議選 F59-延伸d 選股上市（櫃）未滿 N 年＋D290，五角色）" in ITER
++
++
++# ─── 反證（02-pm.md 二之十二）─────────────────────────────────────
++def test_contrast():
++    row = "x.ly = S.d.slice(0, 4) - x.ld.slice(0, 4) - (S.d.slice(5) < x.ld.slice(5) ? 1 : 0); }"
++    rows = [
++        ("ld 不在 SCREEN_KEYS", check_keys, EXP, KEY_LINE, ""),
++        ("ld 放到 roe、dr 之後", check_keys, EXP, KEY_LINE + '               "dtr", "dtr20", "dtl",                                                                 # 第 55 輪\n               "roe", "dr")',
++         '               "dtr", "dtr20", "dtl",                                                                 # 第 55 輪\n               "roe", "dr", "ld")'),
++        ("拿掉 str()", check_row_py, EXP, '"ld": str(listed[code]) if', '"ld": listed[code] if'),
++        ("沒有 ld 時輸出空字串", check_row_py, EXP, "if code in listed else None,", "if code in listed else '',"),
++        ("改了 profile_export", check_row_py, EXP, '        if l is not None:\n            listed[code] = l', '        if l:\n            listed[code] = l'),
++        ("ly 月日比較 < 改 <=（週年當天算錯）", lambda a: check_row(a, text=False), APP, "(S.d.slice(5) < x.ld.slice(5) ? 1 : 0)", "(S.d.slice(5) <= x.ld.slice(5) ? 1 : 0)"),
++        ("ly 只做年相減", lambda a: check_row(a, text=False), APP, row, "x.ly = S.d.slice(0, 4) - x.ld.slice(0, 4); }"),
++        ("lda 正負號相反", lambda a: check_row(a, text=False), APP, "Math.round((Date.parse(S.d) - Date.parse(x.ld)) / 864e5)", "Math.round((Date.parse(x.ld) - Date.parse(S.d)) / 864e5)"),
++        ("S 為 null 時拋錯", lambda a: check_row(a, text=False), APP, "if (x.ld && S) { x.lda", "if (x.ld) { x.lda"),
++        ("lda 沒四捨五入（日光節約、時區）", lambda a: check_row(a, text=False), APP, "x.lda = Math.round((Date.parse(S.d) - Date.parse(x.ld)) / 864e5);", "x.lda = Math.floor((Date.parse(S.d) - Date.parse(x.ld) - 1) / 864e5);"),
++        ("screenRow 那行註解改字（逐字）", check_row, APP, "算法同 stock.js 的 coYears）", "算法同 coYears）"),
++        ("screenRow 那行移到 mna 之後", check_row, APP, JS_ROW + "  if (x.mnr && App.latest?.mn) x.mna", "  if (x.mnr && App.latest?.mn) x.mna"),
++        ("第二行 >= 1 改 > 1", lambda a: check_col(a, text=False), APP, "(x.ly >= 1 ? '滿 '", "(x.ly > 1 ? '滿 '"),
++        ("排序方向改 -1", lambda a: check_col(a, text=False), APP, "'未滿 1 年') + '</span>', 1],", "'未滿 1 年') + '</span>', -1],"),
++        ("欄名改字", lambda a: check_col(a, text=False), APP, "ld: ['上市櫃日期'", "ld: ['上市日期'"),
++        ("ld 欄放到 mc 之後", check_col, APP, JS_COL + "  mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'],", "  mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'],\n" + JS_COL.rstrip("\n")),
++        ("'ld' 不在不上色清單", check_color, APP, "'sr', 'mu', 'ld', 'pe',", "'sr', 'mu', 'pe',"),
++        ("lyr 的 title 改字（逐字）", check_cond_text, APP, "算法同個股頁公司資料卡' },", "' },"),
++        ("f 的 < 改 <=", lambda a: check_cond(a, text=False), APP, "isNum(x.ly) && x.ly < v", "isNum(x.ly) && x.ly <= v"),
++        ("f 拿掉 isNum（null 被當 0）", lambda a: check_cond(a, text=False), APP, "f: (x, v) => isNum(x.ly) && x.ly < v", "f: (x, v) => x.ly < v"),
++        ("lyr 放到 pb 之後", check_cond_text, APP, JS_COND + "  { id: 'pb', g: '基本面', label: '淨值比 ≤ {v}', opts: [1, 1.5, 2], def: 1, val: true,",
++         "  { id: 'pb', g: '基本面', label: '淨值比 ≤ {v}', opts: [1, 1.5, 2], def: 1, val: true,"),
++        ("沒有 lyr 條件", check_cond_text, APP, JS_COND, ""),
++        ("預設改成 2 年", lambda a: check_cond(a, text=False), APP, "opts: [1, 2, 3, 5], def: 1,", "opts: [1, 2, 3, 5], def: 2,"),
++        ("改了 SCREEN_DEFAULT", check_cond_text, APP, "const SCREEN_DEFAULT = { xd: 1, xn: 1, xc: 1, o: 'tv' };", "const SCREEN_DEFAULT = { xd: 1, xn: 1, xc: 1, o: 'tv', lyr: 1 };"),
++        ("D290 的 nw 拿掉", check_watch, APP, '<span class="small nw">重大訊息', '<span class="small">重大訊息'),
++        ("?v= 沒更新", lambda h: check_files(APP, h), HTML, "app.js?v=", "app.js?v=0"),
++        ("用詞（清單中的任一詞）", lambda a: check_words(EXP, a) == [], APP, "以轉換後的日期起算；", f"以轉換後的日期起算，{sorted(WORDS)[0]}；"),
++        ("用詞（R172 題材）", lambda a: check_words(EXP, a) == [], APP, "'未滿 1 年') + '</span>', 1],   // 第 60 輪 F60-1：", "'未滿 1 年') + '</span>', 1],   // 第 60 輪 F60-1：題材；"),
++        ("node 14 不支援 replaceAll", lambda a: check_words(EXP, a) == [], APP, "x.ld.replace(/-/g, '/')", "x.ld.replaceAll('-', '/')"),
++    ]
++    for name, check, src, old, new in rows:
++        bad = _mut(src, old, new)
++        try:
++            ok = check(bad) in ([], True)
++        except Exception:
++            ok = False
++        assert not ok, f"反證沒有被擋下：{name}"
++        print(f"  ✔ 反證擋下：{name}")
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            f()
++            print(f"✅ {n}")
+diff --git a/twstock/export.py b/twstock/export.py
+index 9452c3a..964cd96 100644
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -57,6 +57,7 @@ SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "n
+                "rm", "ry", "rc", "rh", "r3", "cap", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
+                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
+                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
++               "ld",                                                                                  # 第 60 輪 F60-1：上市（櫃）日期
+                "dtr", "dtr20", "dtl",                                                                 # 第 55 輪
+                "roe", "dr")                                                                           # 第 52 輪 F52-4：ROE、負債比
+ VAL_DAYS = 242                  # F9-4：估值一年位置的窗口 = 最近 242 個有官方本益比資料的交易日
+@@ -2275,6 +2276,7 @@ def export_all() -> float:
+                         "mc": mc, "to": to,                                               # 第 12 輪 B11
+                         "rb": rev_base(rev_rows), "eb": fin_base(fin.get(code)),         # 第 14 輪 F14-1、F14-2：基期
+                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
++                        "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1
+                         "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
+                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
+ 

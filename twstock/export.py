@@ -57,6 +57,7 @@ SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "n
                "rm", "ry", "rc", "rh", "r3", "cap", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
+               "ld",                                                                                  # 第 60 輪 F60-1：上市（櫃）日期
                "dtr", "dtr20", "dtl",                                                                 # 第 55 輪
                "roe", "dr")                                                                           # 第 52 輪 F52-4：ROE、負債比
 VAL_DAYS = 242                  # F9-4：估值一年位置的窗口 = 最近 242 個有官方本益比資料的交易日
@@ -2275,6 +2276,7 @@ def export_all() -> float:
                         "mc": mc, "to": to,                                               # 第 12 輪 B11
                         "rb": rev_base(rev_rows), "eb": fin_base(fin.get(code)),         # 第 14 輪 F14-1、F14-2：基期
                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
+                        "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1
                         "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
 

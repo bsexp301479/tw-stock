@@ -92,7 +92,7 @@ BEFORE = [   # 把本輪的自選卡改動還原成改前，用來比對「沒�
     ("s.hl || s.dsp || s.ntc || s.mnr);               // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意；第 56 輪 F56-2：近 7 天重大訊息",
      "s.hl || s.dsp || s.ntc);                        // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意"),
     ("<h2>近期新訊號、處置／注意、重大訊息</h2>", "<h2>近期新訊號、處置／注意</h2>"),
-    ("${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}", ""),
+    ("${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}", ""),
     ("${ev.some(([, s]) => s.mnr) ? `<div class=\"muted small\" style=\"margin-top:6px\">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）"
      "公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}", ""),
 ]
@@ -139,9 +139,9 @@ console.log(JSON.stringify(out));""" % (json.dumps(W), json.dumps(_lat(True), en
     r = _rows(a)
     return (a.startswith('<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>')
             and list(r) == ["2330", "1437", "2881"]                                                         # 自選順序；2454 沒有事件不出現
-            and r["2330"].endswith('</b>　<span class="small">重大訊息 3 則（最近 11/26）</span>')             # 沒有 hl：不加第二個全形空白
-            and r["1437"].endswith('</b>　　<span class="small">重大訊息 5 則（最近 11/30）</span>')          # 有 hl：前面一個全形空白
-            and '<span class="small">重大訊息 1 則（最近 12/01）</span><div class="muted small al-why">注意：測試原因</div>' in r["2881"] and "處置" in r["2881"]
+            and r["2330"].endswith('</b>　<span class="small nw">重大訊息 3 則（最近 11/26）</span>')             # 沒有 hl：不加第二個全形空白
+            and r["1437"].endswith('</b>　　<span class="small nw">重大訊息 5 則（最近 11/30）</span>')          # 有 hl：前面一個全形空白
+            and '<span class="small nw">重大訊息 1 則（最近 12/01）</span><div class="muted small al-why">注意：測試原因</div>' in r["2881"] and "處置" in r["2881"]
             and a.count("<div") == a.count("</div>")                                                          # QA56-01：說明在卡片內、標籤成對
             and a.endswith(NOTE + "</div>\n      ") and a.count(NOTE) == 1 and "重大訊息 9 則" not in o["a"]
             and NOTE not in b and o["b"] == p["b"].replace("<h2>近期新訊號、處置／注意</h2>", "<h2>近期新訊號、處置／注意、重大訊息</h2>")
@@ -228,7 +228,7 @@ def T47_nxd(app):
 def check_color(app=APP):
     m = re.search(r"\.includes\(k\) \|\| k === 'dv' \? '' : cls\(v\)", app)
     seg = app[app.rindex("[", 0, m.start()):m.start()]
-    return ("['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to']" == seg
+    return ("['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to']" == seg
             and "  mn: ['重大訊息', x => x.mna, (v, x) => md(x.mnr[0]) + '<span class=\"sub2\">近 7 天 ' + x.mnr[1] + ' 則</span>', 1],   // 第 56 輪 F56-4" in app
             and app.index("  nx: ['即將除息'") < app.index("  mn: ['重大訊息'") < app.index("  mc: ['市值'"))
 
@@ -291,7 +291,7 @@ def test_files_words_docs():
 
 
 # ─── 反證 ───────────────────────────────────────────────────────
-MNR = "${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}"   # QA56-01
+MNR = "${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}"   # QA56-01
 WHY = "${r ? `<div class=\"muted small al-why\">注意：${esc(r)}</div>` : ''}"
 
 
@@ -308,7 +308,7 @@ def test_contrast():
         ("D278 寫成 <=（當天有行情也不輸出）", check_dt, EXP, "    if not ix or d_[-1] < d:", "    if not ix or d_[-1] <= d:"),
         ("ev 篩選拿掉 s.mnr", check_watch, APP, "s.hl || s.dsp || s.ntc || s.mnr);", "s.hl || s.dsp || s.ntc);       "),
         ("說明沒有 mnr 也顯示", check_watch, APP, "${ev.some(([, s]) => s.mnr) ? `<div", "${ev.length ? `<div"),
-        ("有 hl 時沒加全形空白", check_watch, APP, "${s.hl ? '　' : ''}<span class=\"small\">重大訊息", "<span class=\"small\">重大訊息"),
+        ("有 hl 時沒加全形空白", check_watch, APP, "${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息", "<span class=\"small nw\">重大訊息"),
         ("重大訊息段移到注意原因之後", check_watch, APP, MNR + WHY, WHY + MNR),
         ("說明前多關一個 </div>", check_watch, APP, "}).join('')}${ev.some(", "}).join('')}</div>${ev.some("),
         ("標題沒改", check_watch, APP, "<h2>近期新訊號、處置／注意、重大訊息</h2>", "<h2>近期新訊號、處置／注意</h2>"),
