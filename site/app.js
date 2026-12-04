@@ -1479,7 +1479,7 @@ async function renderScreen(q) {
     const chip = ([id, name], ref) => `<button class="chip${ref ? ' ref' : ''}${st.ps === id ? ' on' : ''}" data-ps="${id}"${ref ? ' title="風險檢查，不是買進訊號"' : ''}>${name}</button>`;
     $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('screen')}</div>
-      <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}</div>
+      <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}</div>
       <div style="margin-top:8px">${notes}</div>
       <div class="sec-h" style="margin:8px 0 0;gap:6px"><span class="muted small">預設：</span>${SCREEN_PRESETS.filter(p => p[0][0] !== 'r').map(p => chip(p)).join('')}
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
@@ -1750,12 +1750,13 @@ function renderWatch() {
   $('#view').addEventListener('click', onEtfRow);
 }
 // 第 32 輪 F32-1：自選頁的「表現」「基本面」欄位組（沿用選股結果表的欄位定義；screen.json 第一次用到時才載入）
-const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp'] };
+const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   // 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）
 function watchColTable(list, wc) {
   const S = App.screen;
   if (!S) { loadScreen().then(() => location.hash === '#/watch' && renderWatch()); return '<div class="empty">載入中…</div>'; }
+  const mn = App.latest?.mn ? `；重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日` : '';   // 第 64 輪 F64-2
   return `<div class="muted small tbl-cap">${wc === 'perf' ? `報酬、乖離為 ${md(S.d)} 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高`
-    : '營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 目前淨值比在近一年高低之間的位置（0% 最低）'}</div>` +
+    : `營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 目前淨值比在近一年高低之間的位置（0% 最低）；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}${mn}</div>` +
     screenTable(list.map(([c, s]) => screenRow(c, s, S)), WATCH_COLS[wc], { rm: true, cap: wc === 'fund' });
 }
 // 第 32 輪 F32-2：分享連結只帶代號；去重、最多 200 個，只加入認得且還不在自選的（接在後面）
