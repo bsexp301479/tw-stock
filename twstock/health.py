@@ -243,11 +243,13 @@ def load_state(cur) -> dict:
     第 54 輪：news_seen = {市場: {OpenAPI 收過的最新發言日}}；news_days = {依日期查過的發言日: (抓取日, 筆數)}，同一天查過兩次取最新那次。
     第 58 輪：balance_on = 最近一次單獨補抓資產負債表成功的日期；run_errors = [(完成時間, {RUN_FAILS 的鍵: 訊息})]（abnormal 的紀錄，新到舊）；
     ok_at = {RUN_FAILS 的鍵: 最近一次成功的完成時間}。
+    第 62 輪：export_errors = 匯出失敗（abnormal、有新資料、沒有匯出耗時）的完成時間，新到舊；export_ok = 最近一次有匯出耗時的完成時間；gap_errors = [(完成時間, (缺口起, 補抓迄))]（abnormal 而且 detail 有 gap，新到舊）。
     """
     state = {"alerts_at": None, "events_to": None, "revenue_on": None, "financials_on": None, "collected_at": None, "last_run": None,
              "events_at": None, "events_n": None, "warnings": [], "export_failed": None, "notices": {}, "tdcc_on": None}
     state["news"] = {}                                              # 第 53 輪 F53-3
     state["news_seen"], state["news_days"] = {}, {}                 # 第 54 輪 F54-2
+    state["export_errors"], state["export_ok"], state["gap_errors"] = [], None, []      # 第 62 輪 F62-2、F62-3
     state["balance_on"], state["run_errors"], state["ok_at"] = None, [], {}      # 第 58 輪
     for finished, new_data, detail, *extra in cur.execute(
             "SELECT TOP 200 finished_at, new_data, detail, command, outcome, export_seconds FROM collect_runs ORDER BY run_id DESC").fetchall():
@@ -287,6 +289,12 @@ def load_state(cur) -> dict:
         for k, (_, u) in RUN_FAILS.items():
             if u and und.get(u):
                 state["ok_at"].setdefault(k, finished)
+        if len(extra) > 2 and new_data and extra[1] == ABNORMAL and extra[2] is None:      # 第 62 輪 F62-2：網站匯出失敗
+            state["export_errors"].append(finished)
+        if len(extra) > 2 and extra[2] is not None and state["export_ok"] is None:
+            state["export_ok"] = finished
+        if len(extra) > 1 and extra[1] == ABNORMAL and d.get("gap"):                      # 第 62 輪 F62-3：資料缺口過大
+            state["gap_errors"].append((finished, tuple(d["gap"])))
     return state
 
 
@@ -392,6 +400,24 @@ def balance_gap(cur, y: int, q: int):
                        "quarterly_balance b WHERE b.stock_id = f.stock_id AND b.fin_year = f.fin_year AND b.fin_quarter = f.fin_quarter)", y, q).fetchone()[0]
 
 
+def balance_count(cur, y: int, q: int):
+    """第 62 輪 F62-1：(y, q) 的 (資產負債表家數, balance_gap)；quarterly_balance 不存在時 None。"""
+    g = balance_gap(cur, y, q)
+    return None if g is None else (cur.execute("SELECT COUNT(*) FROM quarterly_balance WHERE fin_year = ? AND fin_quarter = ?", y, q).fetchone()[0], g)
+
+
+def balance_note(balance, today: date) -> str:
+    """第 62 輪 F62-1：季報一行的行尾（季別同 fin_latest_quarter）；balance = balance_count 的結果，None 不加字。"""
+    if balance is None:
+        return ""
+    (nb, g), (y, q, inside) = balance, fin_latest_quarter(today)
+    if not g:
+        return f"；資產負債表 {nb:,} 家"
+    end = date(y, 3 * q, 31 if q in (1, 4) else 30)
+    how = "收集期間內，collect --catch-up 每天會自動補抓" if inside else f"可用 python -m twstock history --start {end} --end {end} --only balance --force 重抓"
+    return f"；資產負債表 {nb:,} 家，有損益表、沒有資產負債表 {g:,} 家（{how}）"
+
+
 def fin_quarter_for(d: date):
     """d 落在哪一季的收集窗口：(西元年, 季)；窗口外 None。Q4 窗口（1/15～4/07）的季別是前一年 Q4。"""
     for q, ((m1, d1), (m2, d2)) in FIN_WINDOW.items():
@@ -460,7 +486,7 @@ def financials_status(today: date, counts: dict, fin_on, closed) -> tuple:
     return ABNORMAL, f"{head}，最後一次收集季報 {fin_on or '尚無紀錄'}"
 
 
-def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None, dt=None) -> tuple:
+def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None, dt=None, balance=None, profile=None) -> tuple:
     """回傳 (輸出文字, 回傳碼)。純函式：不連資料庫、不發請求；schedule 由呼叫端傳入（schedule_status()）；revenue = 各月營收家數（None 不印營收一行）；
     financials = 各季季報家數 {(年, 季): (總家數, 金融業家數)}（None 不印季報一行）；share = share_state 的結果（None 不印集保股權分散一行）。"""
     items, med = evaluate(days, snap, now), medians(snap)
@@ -505,12 +531,14 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
         out.append(news_line(news, state.get("news"), now.date(), closed, days=state.get("news_days")))     # 第 53 輪 F53-3：只顯示，不算異常
     if dt is not None:
         out.append(dt_line(dt, days, now.date(), closed))                       # 第 55 輪 F55-3：只顯示，不算異常
+    if profile is not None:
+        out.append(profile_line(profile, days[-1], closed))                     # 第 62 輪 F62-4：只顯示，不算異常
     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
     if rev:
         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
     fin = financials_status(now.date(), financials, state.get("financials_on"), closed) if financials is not None else None
     if fin:
-        out.append(fin[1] if fin[0] != ABNORMAL else f"{fin[1]}，❌ 異常")
+        out.append(fin[1] + balance_note(balance, now.date()) + ("，❌ 異常" if fin[0] == ABNORMAL else ""))     # 第 62 輪 F62-1
     fails = run_fail_lines(state, days[-1]) if "run_errors" in state else []      # 第 58 輪 F58-3：只顯示，不算異常
     out += fails
     lines = problem_lines(items, state.get("last_run"))
@@ -544,6 +572,15 @@ def run_fail_lines(state, last_day: date) -> list:
         ok = ok_at.get(k)
         tail = "" if not u else f"；之後已成功（{ok:%m/%d %H:%M}）" if ok and ok > ts[-1] else "；之後還沒有成功紀錄"
         out.append(f"⚠️  最近收集失敗：{name}，{when}，訊息：{msg}{tail}")
+    since = datetime.combine(last_day, time.min)                                    # 第 62 輪 F62-2、F62-3：網站匯出、資料缺口過大
+    at = lambda ts: "、".join(f"{t:%m/%d %H:%M}" for t in ts[:3]) + (f" 等 {len(ts)} 次" if len(ts) > 3 else "")
+    ex, eok = [t for t in state.get("export_errors") or [] if t >= since][::-1], state.get("export_ok")
+    if ex:
+        out.append(f"⚠️  最近收集失敗：網站匯出，{at(ex)}；" + (f"之後已成功（{eok:%m/%d %H:%M}）" if eok and eok > ex[-1] else "之後還沒有成功紀錄（下次 collect --catch-up 會自動補匯出）"))
+    gp = [r for r in state.get("gap_errors") or [] if r[0] >= since][::-1]
+    if gp:
+        a, b = gp[-1][1]
+        out.append(f"⚠️  最近收集失敗：資料缺口過大，{at([t for t, _ in gp])}，缺口從 {a} 起；請補抓：python -m twstock history --start {a} --end {b}")
     return out
 
 
@@ -569,6 +606,32 @@ def share_line(share, today: date, closed) -> str:
         return "集保股權分散最新一週：尚無資料"
     lag = weeks_behind(latest, today, closed)
     return f"集保股權分散最新一週：{latest}（股票 {ns:,} 檔、ETF {ne:,} 檔）" + (f"，⚠️ 已落後 {lag} 週，漏收的週無法回補" if lag >= 2 else "")
+
+
+def profile_state(cur) -> tuple:
+    """第 62 輪 F62-4：(表是否存在, [(市場, 出表日期, 家數)])；check 用。"""
+    row = cur.execute("SELECT OBJECT_ID('company_profile')").fetchone()
+    if not (row and row[0] is not None):
+        return False, []
+    return True, cur.execute("SELECT market, out_date, COUNT(*) FROM company_profile GROUP BY market, out_date").fetchall()
+
+
+def profile_line(profile, last_day: date, closed) -> str:
+    """第 62 輪 F62-4：check 的公司基本資料一行（只顯示，不算異常）。各市場只數最新出表日期的列；出表後到 last_day 已 ≥ 3 個交易日加 ⚠️。"""
+    ok, rows = profile
+    if not ok:
+        return "公司基本資料：尚未建立資料表，請執行一次 python -m twstock setup-db"
+    if not rows:
+        return "公司基本資料：尚無資料"
+    top = {mk: max((d, n) for m, d, n in rows if m == mk) for mk in {r[0] for r in rows}}
+    def one(mk, label):
+        if mk not in top:
+            return f"{label} 尚無資料"
+        d, n = top[mk]
+        lag = len(trading_days(d + timedelta(days=1), last_day, closed))
+        return f"{label} {n:,} 家（出表 {d:%m/%d}" + (f"，⚠️ 已 {lag} 個交易日沒有更新）" if lag >= 3 else "）")
+    k = sum(r[2] for r in rows) - sum(n for _, n in top.values())
+    return f"公司基本資料：{one('TWSE', '上市')}、{one('TPEx', '上櫃')}" + (f"；另 {k:,} 家不在最新官方表（保留最後一份）" if k else "")
 
 
 def share_exists(cur) -> bool:
@@ -707,11 +770,13 @@ def run_check(n: int, now: datetime) -> int:
         share = share_state(cur)                                    # 第 43 輪 F43-1
         news = news_state(cur, now.date() - timedelta(days=45))     # 第 53 輪 F53-3
         dt = dt_state(cur, start)                                   # 第 55 輪 F55-3
+        balance = balance_count(cur, *fin_latest_quarter(now.date())[:2])     # 第 62 輪 F62-1
+        profile = profile_state(cur)                                # 第 62 輪 F62-4
         adhoc = [r[0] for r in cur.execute("SELECT holiday_date FROM market_holidays WHERE source = 'adhoc' AND holiday_date BETWEEN ? AND ? "
                                            "ORDER BY holiday_date", start, days[-1]).fetchall()]
     finally:
         conn.close()
-    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt)
+    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt, balance=balance, profile=profile)
     print(text)
     return rc
 

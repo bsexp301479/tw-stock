@@ -381,6 +381,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
               "items": [{"k": i.key, "d": str(i.date), "s": i.status, "n": i.n, "m": i.reason[1]} for i in items if i.status != health.OK]}
     if calendar_warning:
         detail["warnings"] = [calendar_warning]
+    detail.update({"gap": [str(gap_hint), str(plan["days"][0])]} if gap_hint else {})      # 第 62 輪 F62-3：check 列資料缺口過大
     conn = db.connect()
     try:
         cur = conn.cursor()
