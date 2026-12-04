@@ -1778,7 +1778,8 @@ def dt_stock(d_, v, rows: dict, top):
         return (round(sum(rows[d_[i]][0] for i in ok) / sum(v[i] for i in ok) * 100, 2) if ok else None), len(ok)
     (r5, n5), (r20, n20), j = span(ix[-5:]), span(ix), ix[-1] if d_[ix[-1]] == d else None
     out = {"d": str(d), "fin": fin, "dd": [str(d_[i]) for i in ix], "rr": [r(i) for i in ix], "r": None if j is None else r(j),
-           "t": lots(v[j]) if j is not None and v[j] else None, "r5": r5, "n5": n5, "r20": r20, "n20": n20}
+           "t": lots(v[j]) if j is not None and v[j] else None, "r5": r5, "n5": n5, "r20": r20, "n20": n20,
+           "ra": [r(i) for i in range(len(d_))]}             # 第 61 輪 F61-1：對齊 prices.d 的全期當沖比率（籌碼分頁圖跟圖表區間）
     if d in rows:
         x = rows[d]
         out.update({"v": lots(x[0]), "b": round(x[1] / YI, 2), "s": round(x[2] / YI, 2), **({"ns": 1} if x[3] else {})})
@@ -2061,7 +2062,7 @@ def export_all() -> float:
     eev = _load_etf_events(cur)                                # 第 36 輪 F36-1：ETF 官方除息
     sh_stock, sh_etf = share_export(_load_share(cur))          # 第 43 輪 F43-2：集保股權分散（表不存在時兩者皆空）
     news = news_state(cur, latest_date - timedelta(days=45))   # 第 53 輪 F53-4：重大訊息（表不存在時 (False, {})）
-    dtx = _load_dt(cur, latest_date - timedelta(days=60))      # 第 55 輪 F55-4：當沖（表不存在時 None）
+    dtx = _load_dt(cur, min(rows[0][0] for rows in prices.values()))   # 第 55 輪 F55-4：當沖（表不存在時 None）；第 61 輪 F61-1：讀全期（ra）
     prof = _load_profile(cur)                                  # 第 59 輪 F59-3：公司基本資料（表不存在時 None）
     co_all, listed, co_out = profile_export(prof)
     dtm, dtr = dtx or ({}, {})

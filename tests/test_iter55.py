@@ -444,18 +444,13 @@ def check_stock(stk=STK):
               "DT.t == null ? '這天沒有成交' : DT.r == null ? '這天不是當沖標的或官方未揭露' : `當沖 ${fmt(DT.v)} 張／成交 ${fmt(DT.t)} 張`",
               "['近 5 日', dpc(DT.r5), '', DT.n5 < 5 ? `${DT.n5} 日有數字` : '5 日合計相除']", "['近 20 日', dpc(DT.r20), '', DT.n20 < 20 ? `${DT.n20} 日有數字` : '20 日合計相除']",
               "['買方／賣方金額', `${fmt(DT.b, 2)}／${fmt(DT.s, 2)} 億`, '', '當天當沖成交的金額']", "這天暫停先賣後買（例如停止過戶前 5 個營業日）",
-              "當沖占成交量（%，近 ${dd.length} 個交易日，${md(dd[0])}～${md(dd[dd.length - 1])}）", "空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露",
+              "空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露",
               f'<div class="muted small val-note">{FOOT}</div>'):
         if s not in stk:
             bad.append(s[:30])
     i, j, k = (stk.find(s) for s in ("${chipSec('借券賣出'", "${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}", "${acHTML}` : tab === 'fund'"))
     if not 0 < i < j < k:
         bad.append("位置")
-    o = _node(_grab(stk, "dtBars") + "\nconsole.log(JSON.stringify([dtBars([50, null, 100, 10]), dtBars([10])]));")
-    if o is not None:
-        hs = [re.findall(r'height="([\d.]+)"', x) for x in o] if o != "ERR" else None
-        if hs != [["16.00", "32.00", "3.20"], ["3.20"]] or o[0].count("<rect") != 3 or 'fill="var(--text2)"' not in o[0] or "up" in o[0] or "dn" in o[0]:
-            bad.append(("dtBars", o))
     return bad
 
 
@@ -542,7 +537,6 @@ def test_contrast():
         ("排行欄位上色", check_app, APP, "'vr', 'dtr', 'dtr20', 'dtl', 'a20'", "'vr', 'a20'"),
         ("今日頁 fin 1 也寫參考值", check_app, APP, "(L.dt[m].fin === 0 ? '（參考值）' : '')", "'（參考值）'"),
         ("卡片上漲跌色", check_stock, STK, "['當沖占成交量', dpc(DT.r), '',", "['當沖占成交量', dpc(DT.r), cls(DT.r),"),
-        ("長條縱軸隨最大值縮放", check_stock, STK, 'height="${(Math.min(v, 100) * 0.32)', 'height="${(v / Math.max(...rr.filter(x => x != null)) * 32)'),
         ("plan_for_date 加了 dt_fix", check_pfd, CAT, '"revenue": [], "financials": None}\n    month', '"revenue": [], "financials": None, "dt_fix": []}\n    month'),
         ("ETF 的 dt 寫進 etf_export", lambda e: '"dt"' not in _grab_py(e, "etf_export"), EXP, '            **({"dv": dv} if (dv := etf_dividends(', '            "dt": None, **({"dv": dv} if (dv := etf_dividends('),
         ("用詞（清單中的任一詞）", lambda s: check_words(s) == [], DAI, "官方這次沒有資料，保留原本的數字", f"官方這次沒有資料，{sorted(ADVICE)[0]}保留原本的數字"),
