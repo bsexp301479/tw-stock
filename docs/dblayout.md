@@ -44,7 +44,7 @@
 | 基本面 | [`monthly_revenue`](#monthly_revenue) | 月營收 | 第 4 輪前 | 89,641 |
 | 基本面 | [`stock_fundamentals`](#stock_fundamentals) | 本益比、淨值比、殖利率（每日） | 第 4 輪前 | 502,097 |
 | 基本面 | [`quarterly_financials`](#quarterly_financials) | 季報（年初至今累計） | 10 | 21,498 |
-| 基本面 | [`quarterly_balance`](#quarterly_balance) | 資產負債表（季底時點） | 52 | 21,509 |
+| 基本面 | [`quarterly_balance`](#quarterly_balance) | 資產負債表（季底時點） | 52 | 23,483 |
 | 除權息與公司事件 | [`price_events`](#price_events) | 股票價格調整事件（除權息、減資、面額變更） | 第 4 輪前 | 1,707 |
 | 除權息與公司事件 | [`etf_events`](#etf_events) | ETF 除權息事件 | 24 | 1,224 |
 | 除權息與公司事件 | [`dividend_notices`](#dividend_notices) | 除權除息預告表快照 | 40 | 0 |
@@ -759,7 +759,7 @@ ETF 日成交。約 86,623 筆。
 
 ### quarterly_balance
 
-資產負債表彙總的季底時點數字（第 52 輪；mopsov `ajax_t163sb05`）。跟著季報收集一起抓。約 21,509 筆（2024 Q1～2026 Q3）。
+資產負債表彙總的季底時點數字（第 52 輪；mopsov `ajax_t163sb05`）。跟著季報收集一起抓。約 23,483 筆（2023 Q4～2026 Q3；2023 Q4 是第 63 輪回補，只用於 2024 Q4 ROE 的一年前同季權益）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|

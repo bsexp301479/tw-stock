@@ -1682,6 +1682,15 @@ def bs_screen(cum: dict, bal: dict, tbl: str) -> dict:
     return {"roe": b.get("roe"), "dr": b.get("dr")}
 
 
+def bs_trend(cum: dict, bal: dict, tbl: str, qs: list) -> dict:
+    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；非一般業只有 bv）。"""
+    rows = [bal.get(divmod(k, 100)) for k in qs]
+    bv = [_f(r and r[4]) for r in rows]
+    if tbl != "ci":
+        return {"bv": bv}
+    return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], "dr": [bs_dr(r) for r in rows], "bv": bv}
+
+
 def bs_note(exists: bool, bs: dict) -> str:
     """匯出 📌 一行：最多檔的季別、bs 檔數、一般業 ROE／負債比有值的檔數。"""
     if not exists:
@@ -2156,6 +2165,7 @@ def export_all() -> float:
             **({"fin": {**fb, "c": {**fb["c"], "eb": fin_cum_base(fin[code])}}}
                if (fb := fin_stock(fin.get(code), *fin_meta.get(code, (None, None)))) else {}),
             **({"bs": bs_all[code]} if code in bs_all else {}),             # 第 52 輪 F52-4：資產負債表（和 fin 同一季）
+            **({"bt": bs_trend(fin[code], bal[code], fb["t"], [r[0] for r in fb["q"]])} if code in bs_all else {}),   # 第 63 輪 F63-2：近 8 季走勢（和 fin.q 對齊）
             "fund": dict(zip(("pe", "pb", "dy"), map(_f, fund[code][:3])), date=str(fund[code][3]))
                     if code in fund else None,
             **({"capchg": cap} if cap else {}),

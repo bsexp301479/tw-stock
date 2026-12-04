@@ -425,6 +425,7 @@ window.renderStock = async function (code, sub) {
   });
   if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
+  if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
   if (tab === 'fund' && data.band) { renderBand(data, bandView(data));                // 第 37 輪 F37-3：本益比／淨值比切換
     onSeg('bandSeg', v => { localStore('bandV', null, v); document.querySelectorAll('#bandSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); renderBand(data, v); }); }
   if (tab === 'chip') onSeg('chipSeg', v => { chipN = v; document.querySelectorAll('#chipSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); buildChip(data, E); });
@@ -1012,6 +1013,29 @@ function renderBs(B, F) {
     '資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比。';
   $('#finBox > .metrics').insertAdjacentHTML('afterend', `<div class="metrics bs" style="margin-top:8px">${cells.map(([l, x, sub, t]) => `<div class="card stat" title="${t}"><div class="l">${l}</div><div class="v num " style="font-size:16px">${x}</div><div class="s">${sub}</div></div>`).join('')}</div>`);
   $('#finBox').insertAdjacentHTML('beforeend', `<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div>`);
+}
+
+// ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───
+function renderBt(T, F, B) {
+  const Q = F.q, n = Q.length, ok = a => Array.isArray(a) && a.length === n, box = $('#finBox > .metrics.bs');
+  if (B.q !== Q[n - 1][0] || !box || n < 2 || !ok(T.bv) || (T.roe && !ok(T.roe)) || (T.dr && !ok(T.dr)) || ![T.roe, T.dr, T.bv].some(a => a && a.some(isNum))) return;
+  const opts = T.roe && T.dr ? [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']] : [['bv', '每股淨值']];
+  const saved = localStore('btV', opts[0][0]), cur = opts.some(o => o[0] === saved) ? saved : opts[0][0];   // 不適用的值不覆寫
+  const title = k => k === 'roe' ? `近 ${n} 季 ROE（%，每一季都是往前 4 季的淨利）` : k === 'dr' ? `近 ${n} 季負債比（%，季底）`
+    : `近 ${n} 季每股淨值（元，季底）${opts.length > 1 ? '' : '；金融、保險等業別不計算 ROE 與負債比'}`;
+  const bars = k => { const A = T[k], v = A.filter(isNum), mx = Math.max(0, ...v), mn = Math.min(0, ...v), span = mx - mn || 1, H = 80;
+    const lb = { roe: 'ROE（近 4 季）', dr: '負債比 ', bv: '每股淨值 ' }[k], tv = e => e == null ? '--' : k === 'bv' ? fmt(e, 2) + ' 元' : fmt(e, 1) + '%';
+    return A.map((e, i) => { const top = (mx - Math.max(e ?? 0, 0)) / span * H, h = e == null ? 0 : Math.max(Math.abs(e) / span * H, 1);
+      return `<div class="fb" title="${qName(Q[i][0])} ${lb}${tv(e)}"><div class="fb-v num">${e == null ? '--' : fmt(e, k === 'bv' && Math.abs(e) >= 100 ? 0 : 1)}</div>` +
+        `<div class="fb-a" style="height:${H}px"><b style="top:${mx / span * H}px"></b><i style="top:${top}px;height:${h}px"></i></div><div class="fb-l">${qShort(Q[i][0])}</div></div>`; }).join(''); };
+  const short = '灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算';
+  const full = '柱的季別和下方單季 EPS 柱相同，每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。' +
+    '負債比 = 季底負債總計 ÷ 資產總計；每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」。第 2 季季底常有股東會已通過、尚未發放的現金股利列在負債，所以第 2 季的負債比常較高、每股淨值常較低。' +
+    '「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。2024 年第 4 季 ROE 的一年前同季權益用 2023 年第 4 季季底（資產負債表從 2023 年第 4 季起收錄）。ROE、負債比只計算一般業。';
+  box.insertAdjacentHTML('afterend', `<div class="bt-box" style="margin-top:8px"><div class="ch-label">${opts.length > 1 ? segHTML('btSeg', opts, cur) : ''}<span id="btT">${title(cur)}</span></div>` +
+    `<div class="fin-bars" id="btBars">${bars(cur)}</div><div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></div>`);
+  if (opts.length > 1) onSeg('btSeg', v => { localStore('btV', null, v); document.querySelectorAll('#btSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    $('#btT').innerHTML = title(v); $('#btBars').innerHTML = bars(v); });
 }
 
 function renderRevenue(rows) {
