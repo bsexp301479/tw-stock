@@ -237,7 +237,7 @@ def check_files(stk=STK, html=HTML):
     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
     return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=34eb009e", "app.css?v=d1508f41", "tools.js?v=0a050889",
-                                                                                                         "help.js?v=2828a8d1", "compare.js?v=f7e0bca5"))
+                                                                                                         "help.js?v=2828a8d1", "compare.js?v=4e7e7d19"))
 
 
 def _segs(exp=EXP, stk=STK, readme=README, it=ITER, dbl=DBL):

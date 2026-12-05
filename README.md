@@ -107,6 +107,7 @@ python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比�
 python3 tests/test_iter62.py                     # 第 62 輪測試（check 季報行資產負債表、網站匯出與資料缺口失敗行、公司基本資料一行）
 python3 tests/test_iter63.py                     # 第 63 輪測試（ROE、負債比、每股淨值近 8 季走勢 bt）
 python3 tests/test_iter64.py                     # 第 64 輪測試（自選表現、基本面加重大訊息與上市櫃日期，選股資料日行重大訊息日）
+python3 tests/test_iter65.py                     # 第 65 輪測試（比較頁當沖占成交量日線、ROE／負債比季線）
 ```
 
 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
@@ -189,6 +190,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 - 第 62 輪 check 小補充：（1）季報那一行行尾接本季資產負債表家數，有損益表、沒有資產負債表的公司至少 1 家時寫出家數與處理方式（收集期間內 collect --catch-up 每天自動補抓；期間結束後可用 history --only balance --force 重抓該季）。（2）最近收集失敗另列「網站匯出」（有新資料、收集異常而且沒有匯出耗時的那次；之後有成功匯出時標「之後已成功」）與「資料缺口過大」（collect --catch-up 偵測到缺口時把起訖寫進收集紀錄，check 附上補抓指令）；兩種都只顯示，不算異常，回傳碼不變，結果行的失敗項數一併計入。（3）當沖一行之後加「公司基本資料」一行：上市、上櫃各自最新官方出表日期的家數，出表日期之後已過 3 個交易日以上加 ⚠️，不在最新官方表的公司另計。不新增資料表、不發外部請求、不改匯出格式與網站。
 - 第 63 輪 ROE、負債比多季走勢：回補 2023 年第 4 季資產負債表（python3 -u -m twstock history --start 2023-10-01 --end 2023-12-31 --only balance，2 個請求），讓 2024 年第 4 季起的 ROE 都算得出來。匯出時個股檔多一個 `bt`（`roe`、`dr`、`bv` 三個陣列，和 `fin.q` 逐季對齊，算不出的季別為 null；金融、保險等業別只有 `bv`），`bs`、`screen.json`、`latest.json` 不變。網站：基本面分頁季報卡在 ROE、負債比、每股淨值 3 格之下加近 8 季柱狀，可切換 ROE（近 4 季）、負債比、每股淨值，柱一律灰色、只表示數值大小；金融、保險等業別只有每股淨值。不新增資料表、不改收集與 check。
 - 第 64 輪自選頁小項：自選頁「表現」欄組最後加「重大訊息」，「基本面」欄組最後加「上市櫃日期」「重大訊息」（欄位與格式同選股頁，資料取自既有的 latest.json mnr 與 screen.json ld）；選股頁資料日那一行尾端加「重大訊息 發言日到 M/D」。不改匯出、不需重新 export。
+- 第 65 輪比較頁小圖：多檔比較頁說明之下加「當沖占成交量」日線（依日期對應個股 JSON 的 dt.ra，跟上方期間切換，縱軸固定 0～100%）與「ROE／負債比」近 8 季季線（依季別對齊 bt 與 fin.q，可切換，金融、保險等業別與 ETF 沒有線並註明原因）。資料取自比較頁本來就讀的個股 JSON，不改匯出、不需重新 export。
 - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
 - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
 - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。

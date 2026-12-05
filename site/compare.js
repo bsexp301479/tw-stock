@@ -81,6 +81,17 @@ function cmpR(v) {
 }
 const pc = v => sgn(v == null ? v : cmpR(v));
 const cmpUrl = (list, k) => list.length ? `#/compare/${list.join(',')}/${k}` : '#/compare';
+// 第 65 輪 F65-2：季線依季別對齊（不用位置）：有 bt 的各檔 fin.q 季別聯集取最近 8 季；該季沒有、ETF、業別沒有這一項 → null
+function cmpQtr(xs, k) {
+  const Q = [...new Set([].concat(...xs.map(x => x.bt ? x.fin.q.map(r => r[0]) : [])))].sort((a, b) => a - b).slice(-8);
+  return { Q, v: xs.map(x => Q.map(q => { const i = x.bt && x.bt[k] ? x.fin.q.findIndex(r => r[0] === q) : -1; return i < 0 ? null : x.bt[k][i]; })) };
+}
+// 第 65 輪 F65-1：當沖占成交量依日期對應 dt.ra（不用位置）：起點日之後到終點的交易日；沒有 dt／ra、不在名單、沒有成交 → null
+function cmpDt(days, b, x) {
+  const at = {};
+  ((x.dt && x.dt.ra) || []).forEach((v, i) => { if (v != null) at[x.prices.d[i]] = v; });
+  return days.filter(d => d > b).map(d => d in at ? at[d] : null);
+}
 
 // ─── 畫面 ───────────────────────────────────────────────
 window.renderCompare = async (arg, sub) => {
@@ -91,7 +102,7 @@ window.renderCompare = async (arg, sub) => {
   const data = ix ? await Promise.all(list.map(c => loadStock(c, L.stocks[c] ? 'stocks' : 'etfp'))) : [];
   const no = list.filter((c, j) => ix && !L.stocks[c] && !data[j].epf);       // ETF 沒有 epf（第 46 輪 D138 防呆）不列入
   if (no.length) msg.push(`本站無法確認 ${no.join('、')} 的價格調整，暫不比較`);
-  const S = list.map((c, j) => ({ c, d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [] })).filter(s => !no.includes(s.c));
+  const S = list.map((c, j) => ({ c, x: data[j], d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [] })).filter(s => !no.includes(s.c));
   list = S.map(s => s.c);
   if (location.hash !== cmpUrl(list, k)) history.replaceState(history.state, '', cmpUrl(list, k));
   const go = (l, v) => { history.replaceState(null, '', cmpUrl(l, v)); window.renderCompare(l.join(','), v); };
@@ -107,6 +118,9 @@ window.renderCompare = async (arg, sub) => {
     `起點那天沒有成交時，用之前最後一個成交日的收盤；有一檔在起點還沒有成交時，全部改從最晚那檔的第一個成交日起算（不是發行價，本站日線從 ${ix.d[0]} 起）。無成交的日子線持平，今天無成交時用最後成交的收盤。` +
     '最大跌幅 = 區間內從之前的最高點往下的最大跌幅（含起點）；年化波動 = 相鄰兩個成交日漲跌幅的標準差 × √250，數字越大代表每天起伏越大，少於 20 個交易日不計算。' +
     '加權指數是價格指數，不含股息，區間越長影響越大；上櫃股票的個股頁對照櫃買指數，這裡一律對照加權指數。債券、海外、槓桿／反向、期貨 ETF 和股價指數走勢不同。以上都是過去區間的數字，不代表之後的走勢。';
+  const DT = X && S.map(s => cmpDt(ix.d, X.b, s.x)), DD_ = X && ix.d.filter(d => d > X.b), dtOn = DT && DT.some(a => a.some(v => v != null));
+  const QO = X ? [['roe', 'ROE'], ['dr', '負債比']].filter(([q]) => S.some(s => s.x.bt && s.x.bt[q] && s.x.bt[q].some(v => v != null))) : [], qk = (QO.find(o => o[0] === App.cmpQk) || QO[0] || [])[0];
+  const fq = X ? S.filter(s => s.x.bt && !s.x.bt.roe).map(s => s.c) : [], eq = X ? S.filter(s => !L.stocks[s.c]).map(s => s.c) : [], nq = X ? S.filter(s => L.stocks[s.c] && !s.x.bt).map(s => s.c) : [];
   const td = s => `<td class="num ${cls(s.ret)}">${pc(s.ret)}%</td>` + (s.dd[1] ? `<td class="num" title="${s.dd[1]} 高點 → ${s.dd[2]}">${pc(s.dd[0])}%</td>` : '<td class="num">0.00%</td>') +
     `<td class="num">${s.vol == null ? '--' : fmt(cmpR(s.vol), 2) + '%'}</td>`;
   view.innerHTML = `<section class="sec card cmp"><div class="sec-h"><h2>報酬率比較</h2><span class="muted small">至 ${md(ix ? ix.d[ix.d.length - 1] : L.date)}</span></div>
@@ -125,7 +139,11 @@ window.renderCompare = async (arg, sub) => {
     X.rows.map((r, j) => `<tr><td><i class="cmp-dot" style="background:${col(j)}"></i><b>${esc(nm(r.c))}</b> <span class="muted small">${r.c}</span>${r.last < X.end ? `<div class="muted small">最後成交 ${md(r.last)}</div>` : ''}</td>${td(r)}</tr>`).join('') +
     `<tr><td><i class="cmp-dot cmp-ix"></i><b>加權指數（不含息）</b></td>${td(X.ix)}</tr>${XR ? `<tr><td><i class="cmp-dot" style="${ring}"></i><b>加權報酬指數（含息）</b></td>${td(XR)}</tr>` : ''}</tbody></table></div>
     <div class="muted small">表格依加入順序排列。最大跌幅滑過可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。</div>${XR ? '<div class="muted small">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>' : miss ? `<div class="muted small">加權報酬指數（含息）在 ${miss} 沒有資料，這個區間不畫點線。</div>` : ''}
-    <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>`}</section>`;
+    <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>` +
+    (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
+    <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間缺幾天時線會直接連到下一個有資料的日子。</div>` : '') +
+    (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>
+    <div class="muted small">季線最多近 8 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : fq.length ? `<div class="muted small" style="margin-top:14px">${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>` : '')}</section>`;
   const sec = $('#view .cmp'), input = $('#cmpQ'), box = $('#cmpList');
   sec.addEventListener('click', e => { const a = e.target.closest('[data-add]'), x = e.target.closest('[data-x]');
     if (a) { e.preventDefault(); go(list.concat(a.dataset.add), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });
@@ -174,4 +192,23 @@ window.renderCompare = async (arg, sub) => {
   charts = [c];                                                          // stock.js：route() 換頁時 disposeStockCharts 釋放
   c.timeScale().fitContent();
   c.subscribeCrosshairMove(p => { const i = p.logical == null ? -1 : Math.round(p.logical); show(p.time !== undefined && i >= 0 && i < T ? i : T - 1); });
+  // 第 65 輪 F65-3：當沖與季線兩張小圖（不能拖曳縮放；十字線各自顯示當天／當季數字）
+  const mini = (el, fx, tick, A, times, leg, lab) => { const g = LC.createChart(el, { autoSize: true, handleScroll: false, handleScale: false,
+      layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
+      grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } }, rightPriceScale: { borderVisible: false, minimumWidth: 76, entireTextOnly: true },
+      timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: tick }, localization: { locale: 'zh-TW', timeFormatter: lab } });
+    A.forEach((a, j) => g.addLineSeries({ color: css(`--cmp${j + 1}`), lineWidth: 2, priceFormat: { type: 'custom', minMove: 0.01, formatter: fx }, priceLineVisible: false, lastValueVisible: false, pointMarkersVisible: fx !== dfx,
+      autoscaleInfoProvider: fx === dfx ? () => ({ priceRange: { minValue: 0, maxValue: 100 } }) : undefined }).setData(a.map((v, i) => v == null ? { time: times[i] } : { time: times[i], value: v })));
+    const L2 = i => { leg.innerHTML = `<span><b>${lab(times[i])}</b></span>` + A.map((a, j) => `<span><i class="cmp-dot" style="background:${col(j)}"></i>${S[j].c} <b>${a[i] == null ? '--' : fx(a[i])}</b></span>`).join(''); };
+    L2(times.length - 1); g.timeScale().fitContent();
+    g.subscribeCrosshairMove(p => { const i = p.logical == null ? -1 : Math.round(p.logical); L2(p.time !== undefined && i >= 0 && i < times.length ? i : times.length - 1); });
+    charts.push(g); return g; };
+  const dfx = v => fmt(v, 2) + '%';
+  if (dtOn) mini($('#cmpD'), dfx, t => { const [, m, d] = dt(t).split('-').map(Number); return `${m}/${d}`; }, DT, DD_, $('#cmpDL'), t => dt(t).split('-').join('/'));
+  const qd = q => `${Math.floor(q / 100)}-${['03-31', '06-30', '09-30', '12-31'][q % 100 - 1]}`;
+  const drawQ = k => { charts.filter(g => g.__q).forEach(g => { g.remove(); charts.splice(charts.indexOf(g), 1); });
+    const R_ = cmpQtr(S.map(s => s.x), k), times = R_.Q.map(qd), back = {}; times.forEach((t, i) => { back[t] = R_.Q[i]; });
+    $('#cmpQT').textContent = k === 'roe' ? `近 ${R_.Q.length} 季 ROE（%，每一季都是往前 4 季的淨利）` : `近 ${R_.Q.length} 季負債比（%，季底）`; $('#cmpQC').innerHTML = '';
+    mini($('#cmpQC'), v => fmt(v, 1) + '%', t => qShort(back[dt(t)]), R_.v, times, $('#cmpQL'), t => qName(back[dt(t)])).__q = 1; };
+  if (qk) { drawQ(qk); if (QO.length > 1) onSeg('cmpQSeg', v => { App.cmpQk = v; document.querySelectorAll('#cmpQSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); drawQ(v); }); }
 };

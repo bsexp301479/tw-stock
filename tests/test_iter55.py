@@ -482,7 +482,7 @@ def test_screen_and_docs():
     import hashlib
     for f in ("app.js", "stock.js", "help.js"):
         assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
-    assert all(s in HTML for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "compare.js?v=f7e0bca5")) and HTML.count("https://") == 2
+    assert all(s in HTML for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "compare.js?v=4e7e7d19")) and HTML.count("https://") == 2
     assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
             "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
     line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))
