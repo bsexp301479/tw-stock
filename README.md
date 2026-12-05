@@ -109,6 +109,7 @@ python3 tests/test_iter63.py                     # 第 63 輪測試（ROE、負�
 python3 tests/test_iter64.py                     # 第 64 輪測試（自選表現、基本面加重大訊息與上市櫃日期，選股資料日行重大訊息日）
 python3 tests/test_iter65.py                     # 第 65 輪測試（比較頁當沖占成交量日線、ROE／負債比季線）
 python3 tests/test_iter66.py                     # 第 66 輪測試（既有用詞改字、個股頁暫停先賣後買標籤）
+python3 tests/test_iter67.py                     # 第 67 輪測試（今日頁停板數連到選股、ETF 表現加報酬指數對照）
 ```
 
 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
@@ -193,6 +194,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 - 第 64 輪自選頁小項：自選頁「表現」欄組最後加「重大訊息」，「基本面」欄組最後加「上市櫃日期」「重大訊息」（欄位與格式同選股頁，資料取自既有的 latest.json mnr 與 screen.json ld）；選股頁資料日那一行尾端加「重大訊息 發言日到 M/D」。不改匯出、不需重新 export。
 - 第 65 輪比較頁小圖：多檔比較頁說明之下加「當沖占成交量」日線（依日期對應個股 JSON 的 dt.ra，跟上方期間切換，縱軸固定 0～100%）與「ROE／負債比」近 8 季季線（依季別對齊 bt 與 fin.q，可切換，金融、保險等業別與 ETF 沒有線並註明原因）。資料取自比較頁本來就讀的個股 JSON，不改匯出、不需重新 export。
 - 第 66 輪網站小項整理：主動 ETF 相關說明與表頭的用詞改成「增持／減持」「用來增加持股」（今日頁小卡、主動 ETF 彙總、持股頁、個股頁主動 ETF 持有卡、選股說明），選股頁風險檢查按鈕的提示改成「不是買賣訊號」；個股頁頁首標籤列在產業（ETF）標籤之後加「暫停先賣後買 M/D」標籤（最新一天官方當沖名單有註記時才出現，日期 = 當沖資料日，點了到籌碼分頁）。資料取自既有個股 JSON 的 dt.ns，不改匯出、不需重新 export。
+- 第 67 輪前端小項：今日頁上市、上櫃成交額卡的「停 N」（官方漲停、跌停家數）改成連結，點了到選股「今日收在漲停價（跌停價）＋只看上市（上櫃）」，選股是本站依參考價推算，和官方家數偶爾差 1 檔，0 檔不連結；ETF 列表與自選 ETF 的「表現」欄組，在「加權指數同期」之外加「加權報酬指數（含息）同期」（latest.json 的 ixr.pf，基準日和表格相同；當天沒有報酬指數時不顯示）。不改匯出、不需重新 export。
 - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
 - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
 - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。

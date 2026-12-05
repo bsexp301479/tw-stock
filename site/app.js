@@ -196,11 +196,13 @@ function renderToday(t) {
   const topSell = [...stocks].sort((a, b) => a[1].n1 - b[1].n1).slice(0, 10);
 
   // A3：有官方家數時頭條改用官方（含漲停、跌停）；沒有時沿用網站自算
+  // 第 67 輪 F67-1（F50-1 延伸d）：「停 N」連到選股（今日收在漲停價／跌停價＋只看該市場）；0 檔不連
+  const lmLink = (n, m, v) => n ? `<a href="#/rank/screen?lm=${v}&mk=${m === 'TWSE' ? 1 : 2}" style="color:var(--blue)" title="在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）">停 ${fmt(n)}</a>` : `停 ${fmt(n)}`;
   const mk = (m, label) => { const o = L.breadth?.[m]?.o, x = L.market[m];
     return `<div class="card stat">
       <div class="l">${label}成交額</div>
       <div class="v num">${fmt(x.turnover)}<span class="small muted"> 億</span></div>
-      ${o ? `<div class="s num"><span class="nw">漲 <span class="up">${fmt(o.up)}</span>（停 ${fmt(o.ul)}）</span>　<span class="nw">跌 <span class="dn">${fmt(o.dn)}</span>（停 ${fmt(o.dl)}）</span>　<span class="nw">平 <span class="flat">${fmt(o.fl)}</span></span>　<span class="nw">未成交 ${fmt(o.nt)}</span></div>`
+      ${o ? `<div class="s num"><span class="nw">漲 <span class="up">${fmt(o.up)}</span>（${lmLink(o.ul, m, 1)}）</span>　<span class="nw">跌 <span class="dn">${fmt(o.dn)}</span>（${lmLink(o.dl, m, -1)}）</span>　<span class="nw">平 <span class="flat">${fmt(o.fl)}</span></span>　<span class="nw">未成交 ${fmt(o.nt)}</span></div>`
       : `<div class="s num">漲 <span class="up">${x.up}</span>　跌 <span class="dn">${x.down}</span>　平 <span class="flat">${x.flat}</span> 家</div>
       <div class="s">一般股票，不含 ETF${L.breadth ? '；官方家數尚未取得，顯示自算' : ''}</div>`}
     </div>`; };
@@ -1555,7 +1557,10 @@ const ETF_PF_NOTE = '含息報酬（%），算法同 ETF 個股頁「近期表�
 function etfPerfHTML(list, ix) {
   const pct = v => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v) + '%'}</td>`;
   const line = EPF_COLS.filter(([, k]) => ix && ix[k] != null).map(([, k, l]) => `${l} ${sgn(ix[k])}%`).join('、');
+  // 第 67 輪 F67-2（F51-延伸c）：加權報酬指數（含息）同期 = latest.ixr.pf 的 20、60、y、w（基準日同 etfs.ix）；ixr 不是今天或沒有 → 不輸出
+  const X = App.latest.ixr, xr = X && X.d === App.latest.date ? EPF_COLS.map(([, k, l]) => [l, X.pf.find(r => String(r[0]) === k)?.[2]]).filter(([, v]) => v != null).map(([l, v]) => `${l} ${sgn(v)}%`).join('、') : '';
   return (line ? `<div class="muted small" style="margin-bottom:6px">加權指數同期：${line}（價格指數，不含股息）</div>` : '') +
+    (xr ? `<div class="muted small" style="margin-bottom:6px">加權報酬指數（含息）同期：${xr}</div>` : '') +
     `<div class="card"><div class="tbl-wrap"><table class="tbl etf-tbl"><thead><tr><th>ETF</th><th>收盤</th>${EPF_COLS.map(c => `<th>${c[2]}</th>`).join('')}</tr></thead><tbody>` +
     list.map(([c, r]) => `<tr data-etf="${c}"><td class="nm"><b>${esc(r.n)}</b><span>${c} ${r.m === 'TWSE' ? '上市' : '上櫃'}</span>${holdTag(c)}</td>
       ${r.c == null ? '<td class="num flat">無成交</td>' : `<td class="num ${cls(r.ch)}">${pfmt(r.c)}</td>`}${EPF_COLS.map(([k]) => pct(r[k])).join('')}</tr>`).join('') +
@@ -1867,7 +1872,9 @@ function etfWatchTable(list) {
 function etfWatchPerf(list, ix) {
   const line = EPF_COLS.filter(([, k]) => ix && ix[k] != null).map(([, k, l]) => `${l} ${sgn(ix[k])}%`).join('、');
   const nm = (c, r) => `${wCtl(c)}<b>${esc(r.n)}</b><span>${c} ${r.m === 'TWSE' ? '上市' : '上櫃'}</span>${holdTag(c)}`;   // 名稱欄同 etfWatchTable
-  return `<div class="muted small tbl-cap">含息報酬為 ${md(App.latest.date)} 收盤${line ? `；加權指數同期：${line}（價格指數，不含股息）` : ''}</div>` +
+  // 第 67 輪 F67-2（F51-延伸c）：加權報酬指數（含息）同期 = latest.ixr.pf 的 20、60、y、w（基準日同 etfs.ix）；ixr 不是今天或沒有 → 不輸出
+  const X = App.latest.ixr, xr = X && X.d === App.latest.date ? EPF_COLS.map(([, k, l]) => [l, X.pf.find(r => String(r[0]) === k)?.[2]]).filter(([, v]) => v != null).map(([l, v]) => `${l} ${sgn(v)}%`).join('、') : '';
+  return `<div class="muted small tbl-cap">含息報酬為 ${md(App.latest.date)} 收盤${line ? `；加權指數同期：${line}（價格指數，不含股息）` : ''}${xr ? `；加權報酬指數（含息）同期：${xr}` : ''}</div>` +
     `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ETF</th><th>收盤</th>${EPF_COLS.map(c => `<th>${c[2]}</th>`).join('')}</tr></thead><tbody>` +
     list.map(([c, r]) => `<tr data-etf="${c}"><td class="nm">${nm(c, r)}</td>` +
       (r.c == null ? `<td class="num flat">無成交</td>` : `<td class="num ${cls(r.ch)}">${pfmt(r.c)}</td>`) +
