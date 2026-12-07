@@ -1034,6 +1034,9 @@ const RANKS = [
 const RANK_GROUPS = [['法人', ['n+', 'n-', 'f+', 'f-', 't+', 't-', 'd+', 'd-', 'fs', 'ts', 's']], ['價量', ['p+', 'p-', 'tv', 'vr', 'nh', 'rs20', 'to']],
   ['基本面', ['ry', 'dy', 'dv', 'pe']], ['融資融券', ['m+', 'm-', 'mr', 's+', 's-', 'sr', 'mu']], ['借券', ['l+', 'lp']]];
 RANK_GROUPS[1][1].push('dtr');                                                       // 第 55 輪 F55-6：價量群組最後（上一行的字不變）
+// 第 68 輪 F68-1：排行對應的名詞（#/help/代號）；沒有對應的不顯示
+const RANK_HELP = { 'n+': 'inst', 'n-': 'inst', 'f+': 'inst', 'f-': 'inst', 't+': 'inst', 't-': 'inst', 'd+': 'inst', 'd-': 'inst', fs: 'inst', ts: 'inst', s: 'inst', 'p+': 'lm', 'p-': 'lm',
+  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', 's+': 'margin', 's-': 'margin', sr: 'sr', mu: 'mu', 'l+': 'sbl', lp: 'sbl' };
 // screen.json 排行的額外篩選與表格欄位
 const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE, dtr: x => isNum(x.dtl) && x.dtl >= 1000 };
 const RANK_COLS = { vr: ['vr'], nh: ['nh'], rs20: ['rs20'], ry: ['ry'], dy: ['dy', 'pe', 'pb', 'dv'], dv: ['dv', 'dy'], pe: ['pe', 'pb', 'dy'], to: ['to', 'mc'], dtr: ['dtr', 'dtr20', 'dtl'] };
@@ -1111,7 +1114,7 @@ async function renderRank(arg) {
         ${spanSeg(span)}
         ${by === 'm+' || by === 'm-' ? segHTML('munitSeg', [['amt', '估算金額'], ['lot', '張數']], unit) : ''}
         <select id="tvSel" class="sel" aria-label="成交額門檻">${[['0', '成交額不限'], ['0.5', '成交額 ≥ 0.5 億'], ['1', '成交額 ≥ 1 億'], ['5', '成交額 ≥ 5 億']]
-          .map(([v, t]) => `<option value="${v}"${v === minTv ? ' selected' : ''}>${t}</option>`).join('')}</select>
+          .map(([v, t]) => `<option value="${v}"${v === minTv ? ' selected' : ''}>${t}</option>`).join('')}</select>${RANK_HELP[by] ? helpA(RANK_HELP[by]) : ''}
 </div>
       <div class="rk-q"><select id="rankSel" class="sel">${RANK_GROUPS.map(([g, ids]) => { const rs = ids.map(id => avail.find(r => r[0] === id)).filter(Boolean);
           return rs.length ? `<optgroup label="${g}">${rs.map(r => `<option value="${r[0]}"${r[0] === by ? ' selected' : ''}>${r[1]}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>${['n+', 'f+', 't+', 'p+', 'p-', 'tv', 'm+'].filter(id => avail.some(r => r[0] === id)).map(id => `<button class="chip${id === by ? ' on' : ''}" data-rk="${id}">${RANKS.find(r => r[0] === id)[1]}</button>`).join('')}</div>
@@ -1395,6 +1398,11 @@ const SCREEN_CONDS = [
   { id: 'xc', g: '排除', label: '估值條件排除 90 天內股本變動', sw: true, f: null, n: x => x.cap === 1 },   // 不單獨篩選
   { id: 'xm', g: '排除', label: '排除停資停券（上市註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) },
 ];
+// 第 68 輪 F68-1：選股條件對應的名詞（#/help/代號）；結果上方列出已選條件的名詞
+const SCR_HELP = { to: 'to', lm: 'lm', r5: 'adj', r20: 'adj', r60: 'adj', ma: 'bias', bx: 'bias', nh: 'nh', nl: 'nh', hd: 'w52', vr: 'vr', dtr: 'dtr', rs20: 'rs', rs60: 'rs', kx: 'kd', rl: 'rsi', ru: 'rsi',
+  s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
+  ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd',
+  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert' };
 const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];
 // [id, 按鈕, 條件]；套用時取代全部條件並加上 xd、xn、xc；r1、r2 為參考組（風險檢查）
 const SCREEN_PRESETS = [
@@ -1490,6 +1498,7 @@ async function renderScreen(q) {
         ${SCREEN_GROUPS.map(g => `<div class="scr-grp"><b>${g}</b><div>${SCREEN_CONDS.filter(c => c.g === g).map(condHTML).join('')}</div></div>`).join('')}
       </details>
       ${oscShare(conds, X, cnt, st)}
+      ${(u => u.length ? `<div class="muted small" style="margin-top:8px">名詞說明：${u.map(i => `<a href="#/help/${i}" style="color:var(--blue)">${HELP.flatMap(g => g[2]).find(x => x[0] === i)[1]}</a>`).join('　')}</div>` : '')([...new Set(conds.map(c => SCR_HELP[c.id]).filter(Boolean))])}
       <div class="sec-h" id="scrRes" style="margin:8px 0"><h2>符合 ${fmt(hits.length)} 檔</h2>${hits.length > 100 ? `<span class="muted small">依「${oName}」排序顯示前 100 檔</span>` : ''}</div>
       <div class="card">${hits.length ? screenTable(hits.slice(0, 100), cols, { sort: o, cap: conds.some(c => c.val) })
         : '<div class="empty">沒有同時符合所有條件的股票。參考各條件的「單獨」檔數，放寬最少的那一個。</div>'}</div>
@@ -2101,6 +2110,25 @@ function setupTheme() {
   });
 }
 
+// 第 68 輪 F68-1（F57-延伸a）：卡片標題旁補「名詞說明 →」（#/help/代號）。依標題文字對照，畫面更新後補上，不改各卡片的程式
+// H2 = 卡片標題（div.sec-h > h2，全文相同）；L = 小卡標題（.card.stat > .l，開頭相同）
+const HELP_H2 = { 資金象限: 'quad', 象限說明: 'quad', 類股指數: 'sx', 即將除權息: 'nx', 近期表現: 'adj', '近期表現（含息）': 'tr', 股利與填息: 'fill', 配息與填息: 'fill',
+  '本益比河流圖（近一年）': 'band', '淨值比河流圖（近一年）': 'band', 法人買賣超: 'inst', 股權分散: 'big', 信用交易: 'margin', 借券賣出: 'sbl', 當沖: 'dtr',
+  '主動 ETF 持有': 'aetf', 月營收: 'rev', 季報: 'eps', 重大訊息: 'mn', 台指期近月: 'basis' };
+const HELP_L = [['信用交易 ', 'mt'], ['估值位置', 'pos'], ['市場寬度', 'bias'], ['三大法人　上市', 'inst'], ['每單位淨值', 'pm']];
+const helpA = id => `<a class="muted small nw" href="#/help/${id}">名詞說明 →</a>`;
+function helpLinks() {
+  if (location.hash.startsWith('#/help')) return;                       // 名詞說明頁本身不加
+  $('#view').querySelectorAll('div.sec-h > h2:not([data-hl]), .card.stat > .l:not([data-hl])').forEach(h => {
+    h.dataset.hl = 1;
+    const t = h.textContent.trim(), id = h.tagName === 'H2' ? HELP_H2[t] : HELP_L.find(([p]) => t.startsWith(p))?.[1];
+    if (!id) return;
+    if (h.tagName !== 'H2') return h.insertAdjacentHTML('beforeend', '　' + helpA(id));
+    const sp = h.parentElement.querySelector(':scope > .sp');
+    sp ? sp.insertAdjacentHTML('beforebegin', helpA(id)) : h.parentElement.insertAdjacentHTML('beforeend', helpA(id));
+  });
+}
+
 // ─── 啟動 ───────────────────────────────────────────────
 async function init() {
   setupTheme();
@@ -2118,6 +2146,7 @@ async function init() {
   history.scrollRestoration = 'manual';                                 // D28-03：捲動位置由 route() 還原（內容是重畫的，瀏覽器自己還原會被蓋掉）
   addEventListener('scroll', saveScroll, { passive: true }); document.addEventListener('click', saveScroll, true);
   new MutationObserver(stickHeads).observe($('#view'), { childList: true });
+  new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
   window.addEventListener('hashchange', route);
   route();
