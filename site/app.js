@@ -2137,6 +2137,7 @@ function helpLinks() {
 const HELP_S = { '處置／注意股': 'alert', 重大訊息: 'mn' };
 const HELP_I = [['主動 ETF 一起買了什麼', 'aetf'], ['主動 ETF 彙總（', 'aetf']];
 const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr']];
+HELP_P.push(['點線 = 證交所', 'ixr'], ['獲利大增時本益比會落到一年低點', 'pos'], ['ROE 用近 4 季淨利與平均權益', 'roe']);   // 第 71 輪：比較頁點線說明、基本面估值說明、季報卡 ROE 說明（上一行的字不變）
 function helpMore() {
   if (location.hash.startsWith('#/help')) return;
   $('#view').querySelectorAll('summary.sec-h > h2:not([data-hm]), div.sec-h > h2:not([data-hm]), div.muted.small:not([data-hm])').forEach(h => {
