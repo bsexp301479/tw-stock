@@ -422,7 +422,7 @@ class Cursor24(t3.FakeCursor):
         super().execute(sql, *params)
         if sql.startswith("INSERT INTO collect_runs"):
             meta[len(w.runs)] = (params[3], None)
-        elif sql.startswith("UPDATE collect_runs"):
+        elif sql.startswith("UPDATE collect_runs SET outcome"):
             meta[params[2]] = (params[0], params[1])
         return self
 

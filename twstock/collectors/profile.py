@@ -9,6 +9,7 @@ from datetime import date
 from decimal import Decimal
 
 from .. import db
+from ..health import err_line
 from ..fetch import clean_number
 
 # 欄位：(欄名, OPENJSON 型別, 上市欄名, 上櫃欄名, 種類 t 文字／d 西元 8 碼／n 整數)；順序 = 業務欄 3～18（par 由 par_text 算）
@@ -35,6 +36,7 @@ COLS = [("code", "NVARCHAR(10)"), ("market", "NVARCHAR(4)")] + [(f[0], f[1]) for
 BIZ = [c for c, _ in COLS if c not in ("code", "out_date")]          # 業務欄 2～18：任一不同才算「內容更新」
 WIDTH = {c: int(t[9:-1]) for c, t in COLS if t.startswith("NVARCHAR")}
 PAR = re.compile(r"新台幣 ?(\d+(?:\.\d+)?) ?元")
+RESULT = {}            # 第 69 輪 F69-2：最近一次寫入結果（catch-up 存進 detail.undated.profile）：{"n", "m"} 或 {"err"}
 
 
 def text(v):
@@ -138,6 +140,7 @@ def save_profiles(twse: list, tpex: list, today):
             finally:
                 conn.close()
             n, m = acts.count("INSERT"), acts.count("UPDATE")
+            RESULT.update(n=n, m=m)
         mk = {k: [x for x in rows if x["market"] == k] for k in ("TWSE", "TPEx")}
         od = lambda k: max(x["out_date"] for x in mk[k]).strftime("%m/%d") if mk[k] else "--"
         print(f"  🏢  公司基本資料：上市 {len(mk['TWSE']):,} 家（出表 {od('TWSE')}）、上櫃 {len(mk['TPEx']):,} 家（出表 {od('TPEx')}）；"
@@ -145,4 +148,5 @@ def save_profiles(twse: list, tpex: list, today):
         return n, m
     except Exception as e:      # 解析、資料庫錯誤都攔：產業別、股數照常更新
         print(f"  ⚠️  公司基本資料寫入失敗（產業別、股數照常更新）：{e}")
+        RESULT["err"] = err_line(e)
         return None

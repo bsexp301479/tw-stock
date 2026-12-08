@@ -6,6 +6,7 @@
 since 之前的日期不算缺（ETF 上市前、開始收集前）。
 """
 import json
+import re
 import statistics
 import subprocess
 import sys
@@ -13,7 +14,7 @@ from collections import namedtuple
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from .config import LOG_DIR
+from .config import DB_CONFIG, LOG_DIR
 from .tradingcal import load_closed, trading_days, weeks_behind
 
 COLLECT_FROM = time(15, 0)      # 當天資料最早的收集時間；之前「今天」不列入
@@ -244,11 +245,13 @@ def load_state(cur) -> dict:
     第 58 輪：balance_on = 最近一次單獨補抓資產負債表成功的日期；run_errors = [(完成時間, {RUN_FAILS 的鍵: 訊息})]（abnormal 的紀錄，新到舊）；
     ok_at = {RUN_FAILS 的鍵: 最近一次成功的完成時間}。
     第 62 輪：export_errors = 匯出失敗（abnormal、有新資料、沒有匯出耗時）的完成時間，新到舊；export_ok = 最近一次有匯出耗時的完成時間；gap_errors = [(完成時間, (缺口起, 補抓迄))]（abnormal 而且 detail 有 gap，新到舊）。
+    第 69 輪：export_msgs = {完成時間: detail.export_error}；profile_ok = 最近一次公司基本資料寫入成功的完成時間；profile_errors = [(完成時間, 訊息)]（新到舊）。
     """
     state = {"alerts_at": None, "events_to": None, "revenue_on": None, "financials_on": None, "collected_at": None, "last_run": None,
              "events_at": None, "events_n": None, "warnings": [], "export_failed": None, "notices": {}, "tdcc_on": None}
     state["news"] = {}                                              # 第 53 輪 F53-3
     state["news_seen"], state["news_days"] = {}, {}                 # 第 54 輪 F54-2
+    state["export_msgs"], state["profile_ok"], state["profile_errors"] = {}, None, []      # 第 69 輪 F69-1、F69-2
     state["export_errors"], state["export_ok"], state["gap_errors"] = [], None, []      # 第 62 輪 F62-2、F62-3
     state["balance_on"], state["run_errors"], state["ok_at"] = None, [], {}      # 第 58 輪
     for finished, new_data, detail, *extra in cur.execute(
@@ -295,6 +298,13 @@ def load_state(cur) -> dict:
             state["export_ok"] = finished
         if len(extra) > 1 and extra[1] == ABNORMAL and d.get("gap"):                      # 第 62 輪 F62-3：資料缺口過大
             state["gap_errors"].append((finished, tuple(d["gap"])))
+        if d.get("export_error"):                                                          # 第 69 輪 F69-1
+            state["export_msgs"][finished] = d["export_error"]
+        pf = und.get("profile") or {}                                                      # 第 69 輪 F69-2
+        if pf.get("err"):
+            state["profile_errors"].append((finished, pf["err"]))
+        elif pf and state["profile_ok"] is None:
+            state["profile_ok"] = finished
     return state
 
 
@@ -305,9 +315,23 @@ def write_run(cur, command, started, finished, result, new_data, requests, detai
                        result, 1 if new_data else 0, requests, json.dumps(detail, ensure_ascii=False, default=str)).fetchone()[0]
 
 
-def finish_run(cur, run_id, result, export_seconds) -> None:
-    """匯出後補上結果（匯出失敗時 result 會變成異常）。不動 finished_at：它是網站「更新於」的依據，之後重新匯出也不可改變。"""
+def finish_run(cur, run_id, result, export_seconds, detail=None) -> None:
+    """匯出後補上結果（匯出失敗時 result 會變成異常）。不動 finished_at：它是網站「更新於」的依據，之後重新匯出也不可改變。
+    第 69 輪 F69-1：detail 有值（匯出失敗，含 export_error）時先改寫 detail，最後一個 UPDATE 仍是結果與耗時。"""
+    if detail is not None:
+        cur.execute("UPDATE collect_runs SET detail = ? WHERE run_id = ?", json.dumps(detail, ensure_ascii=False, default=str), run_id)
     cur.execute("UPDATE collect_runs SET outcome = ?, export_seconds = ? WHERE run_id = ?", result, export_seconds, run_id)
+
+
+SECRET = re.compile(r"(?i)\b(pwd|password|uid|user id)\s*=\s*[^;'\"\s]*")
+
+
+def err_line(e, width=120) -> str:
+    """第 69 輪：例外訊息存進 collect_runs 前的處理。只留第一行、遮掉連線字串的帳密欄位與密碼原文，再截 width 字；空訊息用例外類別名稱。"""
+    s = (str(e).strip().splitlines() or [""])[0].strip() or type(e).__name__
+    pw = DB_CONFIG.get("password") or ""
+    s = s.replace(pw, "***") if len(pw) >= 4 else s    # D448：先遮密碼原文，密碼含空白或引號時欄位規則才不會留下後半段
+    return SECRET.sub(lambda m: m.group(1) + "=***", s)[:width]
 
 
 # ─── 通知（只有 Mac；同一天同一問題只通知一次）──────────────
@@ -533,6 +557,7 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
         out.append(dt_line(dt, days, now.date(), closed))                       # 第 55 輪 F55-3：只顯示，不算異常
     if profile is not None:
         out.append(profile_line(profile, days[-1], closed))                     # 第 62 輪 F62-4：只顯示，不算異常
+        out[-1] += f"；最後寫入成功 {state['profile_ok']:%m/%d %H:%M}" if state.get("profile_ok") else ""     # 第 69 輪 F69-2
     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
     if rev:
         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
@@ -574,9 +599,14 @@ def run_fail_lines(state, last_day: date) -> list:
         out.append(f"⚠️  最近收集失敗：{name}，{when}，訊息：{msg}{tail}")
     since = datetime.combine(last_day, time.min)                                    # 第 62 輪 F62-2、F62-3：網站匯出、資料缺口過大
     at = lambda ts: "、".join(f"{t:%m/%d %H:%M}" for t in ts[:3]) + (f" 等 {len(ts)} 次" if len(ts) > 3 else "")
+    pe, pok = [r for r in state.get("profile_errors") or [] if r[0] >= since][::-1], state.get("profile_ok")     # 第 69 輪 F69-2
+    if pe:
+        out.append(f"⚠️  最近收集失敗：公司基本資料寫入，{at([t for t, _ in pe])}，訊息：{pe[-1][1]}；" +
+                   (f"之後已成功（{pok:%m/%d %H:%M}）" if pok and pok > pe[-1][0] else "之後還沒有成功紀錄"))
     ex, eok = [t for t in state.get("export_errors") or [] if t >= since][::-1], state.get("export_ok")
+    em = (state.get("export_msgs") or {}).get(ex[-1]) if ex else None                 # 第 69 輪 F69-1：最近一次失敗的訊息
     if ex:
-        out.append(f"⚠️  最近收集失敗：網站匯出，{at(ex)}；" + (f"之後已成功（{eok:%m/%d %H:%M}）" if eok and eok > ex[-1] else "之後還沒有成功紀錄（下次 collect --catch-up 會自動補匯出）"))
+        out.append(f"⚠️  最近收集失敗：網站匯出，{at(ex)}" + (f"，訊息：{em}" if em else "") + "；" + (f"之後已成功（{eok:%m/%d %H:%M}）" if eok and eok > ex[-1] else "之後還沒有成功紀錄（下次 collect --catch-up 會自動補匯出）"))
     gp = [r for r in state.get("gap_errors") or [] if r[0] >= since][::-1]
     if gp:
         a, b = gp[-1][1]

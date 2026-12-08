@@ -28,6 +28,7 @@ from .futures import collect_futures, collect_futures_institutional
 from .industry import update_industry
 from .news import collect_news, collect_news_day
 from .notices import collect_notices
+from .profile import RESULT as PROFILE
 from .revenue import collect_monthly_revenue, revenue_month_for
 from .tdcc import collect_tdcc
 
@@ -204,7 +205,9 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
         if _guard("balance", errors, collect_balance, y, q, now.date()):
             undated["balance"] = str(now.date())
     if wrote_prices:        # 新股票要有產業別；產業鏈 30 天更新一次
+        PROFILE.clear()                                                     # 第 69 輪 F69-2：公司基本資料寫入結果
         _guard("industry", errors, update_industry)
+        undated.update({"profile": dict(PROFILE)} if PROFILE else {})
         age = chains_age_days()
         if age is None or age >= CHAINS_REFRESH_DAYS:
             _guard("chains", errors, update_chains)
@@ -405,9 +408,10 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
             export_failed = True
             result = health.ABNORMAL
             print(f"  ❌ 匯出失敗：{e}")
+            detail["export_error"] = health.err_line(e)       # 第 69 輪 F69-1：check 的網站匯出行顯示「訊息：」
         conn = db.connect()
         try:
-            health.finish_run(conn.cursor(), run_id, result, export_seconds)
+            health.finish_run(conn.cursor(), run_id, result, export_seconds, detail if export_failed else None)
             conn.commit()
         finally:
             conn.close()

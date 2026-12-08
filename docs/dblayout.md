@@ -992,7 +992,7 @@ ETF 確定沒有持股明細的日期。約 8 筆。
 | 6 | `new_data` | BIT |  |  | 這次有新資料寫入（「更新於」的依據） |
 | 7 | `requests` | INT | Y |  | 這次對外請求次數 |
 | 8 | `export_seconds` | DECIMAL(7,1) | Y |  | 這次完整匯出耗時；沒有匯出為 NULL |
-| 9 | `detail` | NVARCHAR(MAX) |  |  | JSON：written / items / errors / undated |
+| 9 | `detail` | NVARCHAR(MAX) |  |  | JSON：written / items / errors / undated（含 profile）/ warnings / gap / export_error |
 
 **索引／條件約束**
 
