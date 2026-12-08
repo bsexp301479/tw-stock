@@ -1037,6 +1037,7 @@ RANK_GROUPS[1][1].push('dtr');                                                  
 // 第 68 輪 F68-1：排行對應的名詞（#/help/代號）；沒有對應的不顯示
 const RANK_HELP = { 'n+': 'inst', 'n-': 'inst', 'f+': 'inst', 'f-': 'inst', 't+': 'inst', 't-': 'inst', 'd+': 'inst', 'd-': 'inst', fs: 'inst', ts: 'inst', s: 'inst', 'p+': 'lm', 'p-': 'lm',
   vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', 's+': 'margin', 's-': 'margin', sr: 'sr', mu: 'mu', 'l+': 'sbl', lp: 'sbl' };
+Object.assign(RANK_HELP, { tv: 'tv' });                                            // 第 70 輪 F70-1：成交額排行（上一行的字不變）
 // screen.json 排行的額外篩選與表格欄位
 const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE, dtr: x => isNum(x.dtl) && x.dtl >= 1000 };
 const RANK_COLS = { vr: ['vr'], nh: ['nh'], rs20: ['rs20'], ry: ['ry'], dy: ['dy', 'pe', 'pb', 'dv'], dv: ['dv', 'dy'], pe: ['pe', 'pb', 'dy'], to: ['to', 'mc'], dtr: ['dtr', 'dtr20', 'dtl'] };
@@ -1403,6 +1404,7 @@ const SCR_HELP = { to: 'to', lm: 'lm', r5: 'adj', r20: 'adj', r60: 'adj', ma: 'b
   s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
   ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd',
   nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert' };
+Object.assign(SCR_HELP, { tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld' });      // 第 70 輪 F70-1：新名詞與今日漲幅（上一行的字不變）
 const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];
 // [id, 按鈕, 條件]；套用時取代全部條件並加上 xd、xn、xc；r1、r2 為參考組（風險檢查）
 const SCREEN_PRESETS = [
@@ -2116,12 +2118,31 @@ const HELP_H2 = { 資金象限: 'quad', 象限說明: 'quad', 類股指數: 'sx'
   '本益比河流圖（近一年）': 'band', '淨值比河流圖（近一年）': 'band', 法人買賣超: 'inst', 股權分散: 'big', 信用交易: 'margin', 借券賣出: 'sbl', 當沖: 'dtr',
   '主動 ETF 持有': 'aetf', 月營收: 'rev', 季報: 'eps', 重大訊息: 'mn', 台指期近月: 'basis' };
 const HELP_L = [['信用交易 ', 'mt'], ['估值位置', 'pos'], ['市場寬度', 'bias'], ['三大法人　上市', 'inst'], ['每單位淨值', 'pm']];
+Object.assign(HELP_H2, { 期貨法人未平倉: 'oi', 公司資料: 'ld', 錢流去哪: 'grp' }); HELP_L.push(['外資持股比率', 'fh']);   // 第 70 輪 F70-1（上兩個對照表的字不變）
 const helpA = id => `<a class="muted small nw" href="#/help/${id}">名詞說明 →</a>`;
 function helpLinks() {
   if (location.hash.startsWith('#/help')) return;                       // 名詞說明頁本身不加
   $('#view').querySelectorAll('div.sec-h > h2:not([data-hl]), .card.stat > .l:not([data-hl])').forEach(h => {
     h.dataset.hl = 1;
     const t = h.textContent.trim(), id = h.tagName === 'H2' ? HELP_H2[t] : HELP_L.find(([p]) => t.startsWith(p))?.[1];
+    if (!id) return;
+    if (h.tagName !== 'H2') return h.insertAdjacentHTML('beforeend', '　' + helpA(id));
+    const sp = h.parentElement.querySelector(':scope > .sp');
+    sp ? sp.insertAdjacentHTML('beforebegin', helpA(id)) : h.parentElement.insertAdjacentHTML('beforeend', helpA(id));
+  });
+}
+
+// 第 70 輪 F70-2（Q68-1、Q68-2）：helpLinks 之外的三種位置，另一個函式處理（helpLinks 與對照表的字不變）
+// S = 可收合卡片標題（summary.sec-h > h2，全文相同）；I = 含動態字的卡片標題（div.sec-h > h2，包含）；P = 說明行（div.muted.small，開頭相同，接在行尾）
+const HELP_S = { '處置／注意股': 'alert', 重大訊息: 'mn' };
+const HELP_I = [['主動 ETF 一起買了什麼', 'aetf'], ['主動 ETF 彙總（', 'aetf']];
+const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr']];
+function helpMore() {
+  if (location.hash.startsWith('#/help')) return;
+  $('#view').querySelectorAll('summary.sec-h > h2:not([data-hm]), div.sec-h > h2:not([data-hm]), div.muted.small:not([data-hm])').forEach(h => {
+    h.dataset.hm = 1;
+    const t = h.textContent.trim(), id = h.tagName !== 'H2' ? HELP_P.find(([p]) => t.startsWith(p))?.[1]
+      : h.parentElement.tagName === 'SUMMARY' ? HELP_S[t] : HELP_I.find(([p]) => t.includes(p))?.[1];
     if (!id) return;
     if (h.tagName !== 'H2') return h.insertAdjacentHTML('beforeend', '　' + helpA(id));
     const sp = h.parentElement.querySelector(':scope > .sp');
@@ -2147,6 +2168,7 @@ async function init() {
   addEventListener('scroll', saveScroll, { passive: true }); document.addEventListener('click', saveScroll, true);
   new MutationObserver(stickHeads).observe($('#view'), { childList: true });
   new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1
+  new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
   window.addEventListener('hashchange', route);
   route();
