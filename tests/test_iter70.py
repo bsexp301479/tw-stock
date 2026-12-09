@@ -79,7 +79,7 @@ def check_help(hlp=HLP, strict=None):
     p, f = G["px"], G["fund"]
     strict = SHA(hlp) == NEW_H if strict is None else strict
     d = [l for l in difflib.unified_diff(old_help(hlp).splitlines(), hlp.splitlines(), n=0, lineterm="") if not l.startswith(("---", "+++", "@@"))]
-    return (len(H) == 8 and len(X) == 53 and len(links) == 32 and len(ids) == len(set(ids)) and "#/rank/tv" in links and "#/today/fut" in links
+    return (len(H) == 8 and len(X) == 55 and len(links) == 32 and len(ids) == len(set(ids)) and "#/rank/tv" in links and "#/today/fut" in links
             and sorted(w) == sorted(NEW_T + ("ixr",)) and all(X.get(k) == w[k] for k in w)
             and p[p.index("to"):p.index("to") + 3] == ["to", "tv", "mc"] and p[-1] == "lm" and f[f.index("eps") + 1] == "ld" and f[-3:] == ["rev", "roe", "mn"]
             and G["fut"] == ["basis", "near", "oi"] and G["etf"] == ["units", "pm", "issuer", "tr", "ixr"] and len(X["ixr"]) == 3
@@ -138,7 +138,7 @@ def check_map(app=APP, stk=STK, hlp=HLP):
     conds = set(re.findall(r"\{ id: '(\w+)'", _grab(app, "SCREEN_CONDS")))
     vals = list(h2.values()) + [v for _, v in hl] + list(rk.values()) + list(sc.values()) + list(hs.values()) + [v for _, v in hi + hp]
     return ([h2, hl, rk, sc, hs, hi, hp[:4]] == [H2, HL, RK, SC, HS, HI, HP] and set(rk) == ranks and len(ranks) == 32
-            and conds - set(sc) == {"mk", "xn", "xc", "xm"} and set(sc) <= conds and len(sc) == 61 and len(h2) == 23
+            and conds - set(sc) == {"mk", "xn"} and set(sc) <= conds and len(sc) == 63 and len(h2) == 23
             and all(v in terms and v not in groups for v in vals)
             and all(f"<h2>{k}</h2>" in body or f'<h2 id="bandT">{k}</h2>' in body or f"'{k}'" in body or k.endswith("河流圖（近一年）")
                     for k in h2 if k != "台指期近月")
@@ -211,7 +211,7 @@ def check_rank(app=APP):
 
 BL = T68.BL
 SC_CASES = [["tv", "a20", "mc", "p", "lyr"], ["tv"], ["mk", "xn", "xc", "xm"]]
-SC_EXPECT = [T68.DIV(BL("tv", "成交額、20 日均成交額"), BL("mc", "市值"), BL("lm", "漲停、跌停"), BL("ld", "上市（櫃）日期、年數")), T68.DIV(BL("tv", "成交額、20 日均成交額")), ""]
+SC_EXPECT = [T68.DIV(BL("tv", "成交額、20 日均成交額"), BL("mc", "市值"), BL("lm", "漲停、跌停"), BL("ld", "上市（櫃）日期、年數")), T68.DIV(BL("tv", "成交額、20 日均成交額")), T68.DIV(BL("cchg", "股本變動"), BL("mstop", "停資、停券"))]
 
 
 def check_scr(app=APP, hlp=HLP):
@@ -296,7 +296,7 @@ def test_contrast():
         ("刪 tv 的連結", check_help, "hlp", [("成交額排行不含 ETF。', '看成交額排行', '#/rank/tv']", "成交額排行不含 ETF。']")]),
         ("其他名詞改一字", lambda hlp: check_help(hlp, True), "hlp", [("'週轉率', '今日成交股數", "'週轉率', '當日成交股數")]),
         ("RANK_HELP 漏 tv", check_map, "app", [(", tv: 'tv' };", " };")]),
-        ("SCR_HELP 漏 lyr", check_map, "app", [(", lyr: 'ld' };", " };")]),
+        ("SCR_HELP 漏 lyr", check_map, "app", [(", lyr: 'ld', xc", ", xc")]),
         ("SCR_HELP 的 p 用組代號", check_map, "app", [("p: 'lm', lyr", "p: 'px', lyr")]),
         ("HELP_L 漏市值", check_src, "app", [("['市值', 'mc'], ", "")]),
         ("HELP_H2 新鍵打錯", check_map, "app", [("公司資料: 'ld'", "公司基本資料: 'ld'")]),

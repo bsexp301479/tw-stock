@@ -26,7 +26,7 @@ APP, STK, HLP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/s
 SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
 _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
 OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
-KEEP_V = {"app.css": "d1508f41", "stock.js": "049b4b33", "tools.js": "0a050889", "compare.js": "4e7e7d19", "help.js": NEW_H}
+KEEP_V = {"app.css": "d1508f41", "stock.js": "049b4b33", "tools.js": "0a050889", "compare.js": "4e7e7d19", "help.js": "f47f5f6c"}
 
 # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
 RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
@@ -35,7 +35,7 @@ SC_L = "  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert'"
 H2_L = "  '主動 ETF 持有': 'aetf', 月營收: 'rev', 季報: 'eps', 重大訊息: 'mn', 台指期近月: 'basis'"
 HL_L = "const HELP_L = [['信用交易 ', 'mt'], ['估值位置', 'pos'], ['市場寬度', 'bias'], ['三大法人　上市', 'inst'], ['每單位淨值', 'pm']"
 HP_L = T71.P_CONST.split("\n")
-NEW = [[RK_L + ", tv: 'tv' };"], [SC_L + ", tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld' };"],
+NEW = [[RK_L + ", tv: 'tv' };"], [SC_L + ", tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld', xc: 'cchg', xm: 'mstop' };"],
        [H2_L + ", 期貨法人未平倉: 'oi', 公司資料: 'ld', 錢流去哪: 'grp' };", HL_L + ", ['外資持股比率', 'fh'],",
         "  ['52週', 'w52'], ['區間高', 'w52'], ['區間低', 'w52'], ['本益比', 'pe'], ['股價淨值比', 'pb'], ['殖利率', 'dy'], ['市值', 'mc'], ['週轉率', 'to']];"
         "   // 第 72 輪 F72-1：個股頁頭與基本面小卡"], HP_L]
@@ -205,7 +205,7 @@ def test_contrast():
         ("開頭互為前綴", check_map, "app", [("['週轉率', 'to']];", "['週轉率', 'to'], ['本益', 'pe']];")]),
         ("52週 改 52 週", check_dom, "app", [("['52週', 'w52']", "['52 週', 'w52']")]),
         ("RANK_HELP 漏 tv", check_map, "app", [("lp: 'sbl', tv: 'tv' };", "lp: 'sbl' };")]),
-        ("SCR_HELP 的 lyr 改 lm", check_map, "app", [("lyr: 'ld' };", "lyr: 'lm' };")]),
+        ("SCR_HELP 的 lyr 改 lm", check_map, "app", [("lyr: 'ld', xc", "lyr: 'lm', xc")]),
         ("HELP_H2 漏錢流去哪", check_map, "app", [(", 錢流去哪: 'grp' };", " };")]),
         ("HELP_P 順序對調", check_map, "app", [("['點線 = 證交所', 'ixr'], ['獲利大增時本益比會落到一年低點', 'pos']",
                                               "['獲利大增時本益比會落到一年低點', 'pos'], ['點線 = 證交所', 'ixr']")]),
@@ -227,7 +227,7 @@ def test_contrast():
         ("w52 和 PM 不一致", check_help, "hlp", [("（和 K 線相同）", "（和 K 線一樣）")]),
         ("help.js 另一行改字", lambda hlp: check_help(hlp, strict=True), "hlp", [("'週轉率', '今日", "'週轉率', ' 今日")]),
         ("?v= 沒更新", check_files, "html", [(f"app.js?v={SHA(APP)}", f"app.js?v={OLD_A}")]),
-        ("help.js ?v= 沒更新", check_files, "html", [(f"help.js?v={NEW_H}", f"help.js?v={OLD_H}")]),
+        ("help.js ?v= 沒更新", check_files, "html", [(f"help.js?v={KEEP_V['help.js']}", f"help.js?v={OLD_H}")]),
         *[(f"{n} 被改", check_files, "src", [(n, "\n", "\n\n")]) for n in ("stock.js", "compare.js", "tools.js", "app.css")],
         ("新註解有詞表詞", check_words, "app", [("// 第 72 輪 F72-1：個股頁頭", f"// 第 72 輪 F72-1：{w0}個股頁頭")]),
         ("README 測試指令缺", check_docs, "readme", [(README_T + "\n", "")]),
