@@ -380,7 +380,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
 
     # 先寫紀錄再匯出：這次有新資料時，匯出的「更新於」才是這次的時間；沒有新資料（new_data=0）不會推進
     finished = tw_now()
-    detail = {"written": written, "undated": undated, "errors": {str(k): str(v) for k, v in errors.items()},
+    detail = {"written": written, "undated": undated, "errors": {str(k): health.err_line(v) for k, v in errors.items()},     # 第 74 輪 Q69-1：同 export_error
               "items": [{"k": i.key, "d": str(i.date), "s": i.status, "n": i.n, "m": i.reason[1]} for i in items if i.status != health.OK]}
     if calendar_warning:
         detail["warnings"] = [calendar_warning]

@@ -1,0 +1,296 @@
+diff --git a/README.md b/README.md
+index 2f85d3a..e1227c6 100644
+--- a/README.md
++++ b/README.md
+@@ -116,6 +116,7 @@ python3 tests/test_iter70.py                     # 第 70 輪測試（名詞小
+ python3 tests/test_iter71.py                     # 第 71 輪測試（比較頁點線說明、估值說明、季報卡 ROE 說明的名詞說明連結）
+ python3 tests/test_iter72.py                     # 第 72 輪測試（個股頁頭與基本面小卡的名詞說明連結、名詞連結對照表合併）
+ python3 tests/test_iter73.py                     # 第 73 輪測試（名詞小辭典補停資停券與股本變動、選股排除條件連到名詞說明）
++python3 tests/test_iter74.py                     # 第 74 輪測試（收集紀錄失敗訊息改用和匯出失敗相同的處理）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -207,6 +208,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker
+ - 第 71 輪前端小項：「名詞說明 →」再加到三個說明行：報酬率比較頁的點線說明（連到報酬指數）、個股基本面頁首的估值說明（連到一年位置）、季報卡的 ROE 說明（連到 ROE、負債比、每股淨值）；後兩個在「說明 ▾」的下一行。做法是 app.js 另起一行補 HELP_P 三個開頭，第 70 輪的 helpMore 與對照表的字不變，stock.js、compare.js、help.js 不改。不改匯出、不需重新 export。
+ - 第 72 輪前端小項：個股頁頭的 52 週高低（未滿一年為區間高低）、本益比、殖利率、市值、週轉率，和基本面分頁的本益比、股價淨值比、殖利率小卡，標題後加「名詞說明 →」（法人 5 日不加）；ETF 頁頭的 52 週高低也加。名詞說明「52 週高低」補一句：股票用還原價，ETF 個股頁的 52 週高低用原始價。第 70、71 輪另起一行補的名詞連結對照併回 app.js 各自的對照表，其他頁畫面不變。手機頁首關鍵數字約高 36 px。不改匯出、不需重新 export。
+ - 第 73 輪前端小項：名詞小辭典補「停資、停券」（信用交易組最後一條）與「股本變動」（基本面組本益比河流圖之後），共 55 條；選股勾「估值條件排除 90 天內股本變動」「排除停資停券」時，結果上方「名詞說明：」一行列出這兩個名詞（預設就會看到「股本變動」）。不改匯出、不需重新 export。
++- 第 74 輪收集錯誤訊息整理：收集紀錄 detail.errors 改用和匯出失敗訊息相同的處理（只留第一行、遮掉連線字串的帳號、密碼欄位與密碼原文、最多 120 字）；終端機照舊印完整訊息，check 的顯示方式不變，第 74 輪之前的紀錄不改寫。不新增或修改資料表、不發外部請求、不改匯出格式與網站。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+diff --git a/docs/iterations/README.md b/docs/iterations/README.md
+index c62d3bd..09ddfde 100644
+--- a/docs/iterations/README.md
++++ b/docs/iterations/README.md
+@@ -63,4 +63,5 @@
+ - 第 71 輪（2026-12-09 主流程選名詞連結收尾 Q70-4、Q68-2 剩下的，使用者授權自動執行，五角色）。分析師 `71/01-analyst.md`：F71-1、R290～R294、Q71-1，D461～D465 全 A（比較頁點線說明連 `ixr`、基本面估值說明連 `pos`、季報卡 ROE 說明連 `roe`；`app.js` 只補 1 行 `HELP_P.push`，不改 `stock.js`、`compare.js`、`help.js`；連結照 `helpMore` 現行做法接在說明行尾；Q70-1 合併對照表列 F71-延伸a）。PM `71/02-pm.md`：驗收 39 條、二之一逐字定稿，ROE 錨點改成 `renderBs` 內 `short` 與說明行兩段檢查，舊測試 4 行（D465），沒有新 D。設計 `71/03-design.md`（＋`03-design.diff`）：SA 0 個外部請求、不連資料庫、不改匯出；`app.js` ＋1（`app.js?v=4b48b91e`），舊測試 4 行（只換 `app.js` 雜湊），新測試 `test_iter71`（215 行，DOM 替身執行 `helpMore`、反證 23 項）。 PG `71/04-dev.md`（12/09）：`git apply` 無偏離、`app.js?v=4b48b91e`、舊測試 4 行；71 檔 0 FAIL；8001 實測比較頁多 `ixr`、2330 基本面 7 個連結（含 `pos`、`roe`）、2881 有 `roe`，1024／375／320 × 淺深色無橫向捲動、主控台 0 錯誤；不需 export。 QA `71/05-qa.md`（12/09）：38✅1⏳0❌通過；HEAD 重建套 diff 8 檔逐位元組相同、71 檔 0 FAIL、`?v=` 正確、舊測試正好 4 行、禁用詞 0 命中、QA 自加 12 項反證都擋下；8002 實測 6 組無橫向捲動、主控台 0 錯誤；無新 D。
+ - 第 72 輪（2026-12-09 使用者選頁頭小卡連結 Q70-3＋合併對照表 F71-延伸a，五角色）。分析師 `72/01-analyst.md`：F72-1～F72-3、R295～R301、Q72-1～Q72-3，D466～D472 全 A（個股頁頭 52 週高低／區間高低、本益比、殖利率、市值、週轉率與基本面三格本益比、股價淨值比、殖利率加名詞連結，法人 5 日不加；`w52` 補「ETF 個股頁的 52 週高低用原始價」；D468 反轉第 70 輪 D454，市值小卡改放；第 70、71 輪補行併回各自的 `const`；只改前端不需 export）。PM `72/02-pm.md`：驗收 58 條、二之一逐字定稿，補寬螢幕籌碼分頁也有頁首小卡的分寬度集合，舊測試 71 行（D472，`-` 71／`+` 54、20 檔），沒有新 D。設計 `72/03-design.md`（＋`03-design.diff`）：SA 0 個外部請求、不連資料庫、不改匯出；`app.js` ＋7／−9（`HELP_L` 14 組、5 個對照表都只剩 `const`）、`help.js` 改 1 行，`app.js?v=c657f579`、`help.js?v=7f0b4499`；舊測試正好照 PM 二之六 71 行，新測試 `test_iter72`（DOM 替身執行 `helpLinks`、改前重建雜湊、反證 38 項）。 PG `72/04-dev.md`（12/09）：`git apply` 無偏離、`app.js?v=c657f579`、`help.js?v=7f0b4499`、舊測試 −71／+54（20 檔）；72 檔 0 FAIL；8001 對 8002 實測驗收 33～45 全符合：手機頁首 2330 320 寬 259→295、375 寬 235→271，1024 不變，其他頁改前改後相同，6 組淺深色無溢出、主控台 0 錯誤；不需 export。 QA `72/05-qa.md`（12/09）：54✅4⏳0❌通過；HEAD 重建套 diff 逐位元組相同、72 檔 0 FAIL、`?v=` 正確、舊測試 −71／+54 與 PM 二之六一致、禁用詞 0 命中、QA 自加 23 項反證都擋下；8002 改前對 8001 改後實測連結集合、手機頁首高度差 0 px、6 組淺深色無溢出；無新 D。
+ - 第 73 輪（2026-12-09 使用者授權自動執行，選股排除條件補詞條 Q70-2，五角色）。分析師 `73/01-analyst.md`：F73-1、F73-2、R302～R306、Q73-1、Q73-2，D473～D478 全 A（名詞小辭典補 `mstop` 停資、停券（信用交易組尾）與 `cchg` 股本變動（基本面 `band` 之後，`cap` 已是現金增資），短版文字、不加詞條連結；選股 `SCR_HELP` 補 `xc`、`xm`，預設畫面「名詞說明：」多「股本變動」；只改前端不需 export）。PM `73/02-pm.md`：驗收 52 條、二之一逐字定稿與名詞 ↔ 程式對照表（R303），舊測試 36 行（D478，`-` 36／`+` 36、22 檔）；D479 = A（`CAP_TAG` 的 title 不改，列 Q73-3）。設計 `73/03-design.md`（＋`03-design.diff`）：SA 0 個外部請求、不連資料庫、不改匯出；`help.js` ＋2（8 組 55 個名詞、32 個連結）、`app.js` 改 1 行（`SCR_HELP` 63 個鍵），`app.js?v=acb1e66a`、`help.js?v=f47f5f6c`；舊測試正好照 PM 二之六 36 行，新測試 `test_iter73`（名詞與位置、名詞 ↔ 程式綁定、選股「名詞說明：」輸出、反證）。 PG `73/04-dev.md`（12/09）：`git apply` 無偏離、`app.js?v=acb1e66a`、`help.js?v=f47f5f6c`、舊測試 36 行（22 檔）；73 檔 0 FAIL；8001 實測選股預設行「處置股、注意股　股本變動」、名詞說明頁 55 條、其他 11 頁連結改前改後相同，1024／375／320 × 淺深色無溢出、主控台 0 錯誤；不需 export。 QA `73/05-qa.md`（12/09）：46✅4⏳0❌通過；HEAD 重建套 diff 逐檔相同、73 檔 0 FAIL、`?v=` 正確、舊測試 36／36 與 PM 一致、禁用詞 0 命中、詞條與程式行為一致、QA 自加 17 項反證都擋下；8002 改前對 8001 改後實測其他 12 頁連結相同、6 組淺深色無溢出；D480 = A（QA73-01 只記錄）。
++- 第 74 輪（2026-12-10 使用者授權自動執行，收集錯誤訊息遮罩補齊 Q69-1、Q69-2，五角色）。分析師 `74/01-analyst.md`：F74-1、F74-2、R307～R313、Q74-1、Q74-2，D481～D485 全 A（只改寫入端 `catchup.py` 那一行，`detail.errors` 的值改用 `health.err_line`，讀取端 `run_fail_lines` 不改；`items[].m`、`warnings` 不動，列 Q74-1；登入帳號不遮，Q69-2 關閉；`docs/dblayout.md` 不改；各角色完成後、下一次手動收集前套用，不需 export）。PM `74/02-pm.md`：驗收 38 條、二之一逐字定稿與 E1～E6 寫入對照，補非 `RUN_FAILS` 鍵（`futures`）與 `(鍵, 日期)` 鍵（`etf.TPEx`）兩種注入，舊測試 0 行，沒有新 D。設計 `74/03-design.md`（＋`03-design.diff`）：SA 0 個外部請求、不連資料庫、不改匯出；`catchup.py` ＋1／−1（與原型逐字相同），舊測試 0 行，新測試 `test_iter74`（同一個假世界跑改前、改後比對，E1～E7 寫入值、期貨與 `etf.TPEx` 兩種鍵、終端機完整訊息、舊紀錄讀出不變、反證 26 項）；D486（`health.py`、`export.py` 不寫死雜湊，改以行為與 git diff 核對）。
+ - 規範：回應與文件用繁體中文；程式風格比照既有程式碼；只改必要的地方；外部網站請求要經過 `twstock/fetch.py` 的 `request`（有節流）；不要 commit 或 push；不要動 `.env`（建立專案副本時也不要複製 `.env`）；不要安裝排程或改系統設定（launchd、crontab、pmset、docker 設定），這些由使用者自行執行；埠 8000 是使用者自己的伺服器，測試用 8001 並在結束時關掉。改了 `site/` 的 js 或 css 要同步更新 `index.html` 的 `?v=`（sha1 前 8 碼，`test_iter23` 失敗時會印出正確的 3 行）。
+diff --git a/tests/test_iter74.py b/tests/test_iter74.py
+new file mode 100644
+index 0000000..fa03dbd
+--- /dev/null
++++ b/tests/test_iter74.py
+@@ -0,0 +1,247 @@
++"""第 74 輪（不連網、不連資料庫）：收集紀錄 collect_runs.detail.errors 改用 health.err_line（F74-1，Q69-1）。
++假世界用 test_iter58 的 BalWorld，例外以 mock 注入（資產負債表、期貨、單一 (鍵, 日期)）；改前程式由現行原始碼把本輪那一行換回去重建，
++雜湊須等於改前檔案；同一個世界跑改前、改後兩份，除 errors 的值外其餘相同；check 的失敗行用 health.load_state／run_fail_lines。
++假密碼一律以 mock.patch.dict(health.DB_CONFIG, {"password": "hunter22"}) 設定。檢查函式都接受原始碼字串，
++最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++
++  python3 tests/test_iter74.py
++"""
++import contextlib
++import hashlib
++import io
++import json
++import re
++import sys
++from datetime import datetime
++from pathlib import Path
++from unittest import mock
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tests"))
++from twstock import health  # noqa: E402
++from twstock.collectors import catchup, daily  # noqa: E402
++from twstock.fetch import FetchError  # noqa: E402
++import test_iter03 as t3  # noqa: E402
++import test_iter52 as T52  # noqa: E402
++import test_iter58 as T58  # noqa: E402
++import test_iter62 as T62  # noqa: E402
++
++D, TM, _fns, _mut, WORDS = T58.D, T58.TM, T52._fns, T52._mut, T62.WORDS
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++CAT, HEA, EXP, README, ITER = (SRC(p) for p in ("twstock/collectors/catchup.py", "twstock/health.py", "twstock/export.py", "README.md",
++                                                 "docs/iterations/README.md"))
++SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
++OLD_C = "07e59819"                                       # 改前 catchup.py 的 sha1 前 8 碼
++
++# ─── 逐字（02-pm.md 二之一 A、B、C）──────────────────────────────────────
++NEW_L = ('    detail = {"written": written, "undated": undated, "errors": {str(k): health.err_line(v) for k, v in errors.items()},'
++         '     # 第 74 輪 Q69-1：同 export_error\n')
++OLD_L = '    detail = {"written": written, "undated": undated, "errors": {str(k): str(v) for k, v in errors.items()},\n'
++KEEP = ['"m": i.reason[1]} for i in items if i.status != health.OK]}', '        detail["warnings"] = [calendar_warning]\n',
++        'print(f"  ⚠️  {key} 失敗：{e}")', 'print(f"  ❌ {k}：{errors[k]}")', 'detail["export_error"] = health.err_line(e)']
++README_T = "python3 tests/test_iter74.py                     # 第 74 輪測試（收集紀錄失敗訊息改用和匯出失敗相同的處理）"
++README_R = ("- 第 74 輪收集錯誤訊息整理：收集紀錄 detail.errors 改用和匯出失敗訊息相同的處理（只留第一行、遮掉連線字串的帳號、密碼欄位與密碼原文、最多 120 字）；"
++            "終端機照舊印完整訊息，check 的顯示方式不變，第 74 輪之前的紀錄不改寫。不新增或修改資料表、不發外部請求、不改匯出格式與網站。")
++ITER_H = "- 第 74 輪（2026-12-10 使用者授權自動執行，收集錯誤訊息遮罩補齊 Q69-1、Q69-2，五角色）。"
++
++# ─── 例外（02-pm.md 二之一 D；E7 為 SA 補：密碼原文跨過第 120 字）───────────────
++PW = "hunter22"
++E1 = FetchError("mopsov 連續失敗：連線 UID=sa;PWD=" + PW + ";" + "x" * 150 + "\n第二行")
++HEAD1 = "mopsov 連續失敗：連線 UID=***;PWD=***;"
++LOGIN = "[28000] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]Login failed for user 'sa'. (18456) (SQLDriverConnect)"
++CASES = [("E1", E1, HEAD1 + "x" * (120 - len(HEAD1))), ("E3", KeyError("Code"), "'Code'"), ("E4", ValueError(""), "ValueError"),
++         ("E5", RuntimeError("\n第二行才有字"), "第二行才有字"), ("E6", RuntimeError(LOGIN), LOGIN),
++         ("E7", FetchError("y" * 116 + PW + "；結尾"), "y" * 116 + "***；")]
++ETF_K = "('etf.TPEx', datetime.date(2026, 11, 30))"
++
++
++def _run(cat, w, now, bal=None, fut=None, etf=None):
++    """以 cat 原始碼的 _guard、make_plan、plan_is_empty、execute_plan、_run_locked 跑一次 catchup.run；
++    bal／fut／etf：資產負債表、期貨、etf.TPEx 丟出的例外。回傳 (回傳碼, 終端機輸出, detail)。"""
++    orig = daily._collect_key
++
++    def ck(key, d, cache):
++        if key == "etf.TPEx":
++            raise etf
++        return orig(key, d, cache)
++
++    buf = io.StringIO()
++    with contextlib.ExitStack() as st:
++        st.enter_context(mock.patch.dict(health.DB_CONFIG, {"password": PW}))
++        if bal:
++            st.enter_context(mock.patch.object(catchup, "collect_balance", mock.Mock(side_effect=bal)))
++        if fut:
++            st.enter_context(mock.patch.object(catchup, "collect_futures", mock.Mock(side_effect=fut)))
++        if etf:
++            st.enter_context(mock.patch.object(daily, "_collect_key", ck))
++        st.enter_context(mock.patch.object(t3.FakeConn, "cursor", lambda self: T58.BalCursor(self.w)))
++        st.enter_context(t3.env(w))
++        fns = _fns(catchup, cat, ("_guard", "make_plan", "plan_is_empty", "execute_plan", "_run_locked"))
++        st.enter_context(mock.patch.object(catchup, "_run_locked", fns[4]))
++        st.enter_context(mock.patch.object(catchup, "execute_plan", fns[3]))
++        st.enter_context(contextlib.redirect_stdout(buf))
++        rc = catchup.run(days=10, date_=None, now=now, notify=True)
++    return rc, buf.getvalue(), json.loads(w.runs[-1][2])
++
++
++def _both(cat, seed, down=False, **kw):
++    """同一個世界各跑改後（cat）與改前（由現行原始碼重建）一次，回傳 [(回傳碼, 輸出, detail, 世界), …]；down：上市資產負債表 HTTP 500。"""
++    out = []
++    for src in (cat, CAT.replace(NEW_L, OLD_L)):
++        w = T58.BalWorld(seed)
++        w.bal_down = down
++        out.append((*_run(src, w, TM(11, 30, 23, 56), **kw), w))
++    return out
++
++
++def _lines(errors):
++    row = (datetime(2026, 11, 30, 23, 56), 1, json.dumps({"errors": errors}, ensure_ascii=False), "catch-up", "abnormal", 1.0)
++    return health.run_fail_lines(health.load_state(T58.RunCur([row])), D(11, 30))
++
++
++def _clean(d):
++    return [v for v in d["errors"].values() if PW in v or "\n" in v or len(v) > 120]
++
++
++def check_detail(cat=CAT):
++    """驗收 5～14：寫入的值、鍵、終端機、其他行為與改前相同、check 讀出來的訊息。"""
++    bad = []
++    for name, e, want in CASES:                                                  # 驗收 5、8：資產負債表丟出 E1、E3～E7
++        (rc, out, d, w), (rc0, out0, d0, w0) = _both(cat, D(11, 30), bal=e)
++        if d["errors"].get("balance") != want or _clean(d):
++            bad.append((name, d["errors"]))
++        if (rc, w.notices, w.exports, d["undated"], d["written"], d["items"], set(d["errors"])) != \
++                (rc0, w0.notices, w0.exports, d0["undated"], d0["written"], d0["items"], set(d0["errors"])):      # 驗收 11、13
++            bad.append((name, "其他行為", rc, rc0))
++        if name == "E1":
++            if len(d["errors"]["balance"]) != 120:
++                bad.append(("E1 長度", len(d["errors"]["balance"])))
++            if "  ⚠️  balance 失敗：" + str(E1) not in out or "  ❌ balance：" + str(E1) not in out:           # 驗收 12：終端機完整訊息
++                bad.append("終端機")
++            if _lines(d["errors"])[0] != "⚠️  最近收集失敗：資產負債表，11/30 23:56，訊息：" + want + "；之後還沒有成功紀錄":      # 驗收 14
++                bad.append(("check", _lines(d["errors"])))
++    (rc, out, d, w), (rc0, out0, d0, w0) = _both(cat, D(11, 30), down=True)       # 驗收 7：BalWorld 原本的 HTTP 500
++    if d != d0 or rc != rc0 or not d["errors"].get("balance", "").startswith("mopsov.twse.com.tw 連續失敗"):
++        bad.append(("HTTP 500", d["errors"], d0["errors"]))
++    (rc, out, d, w), (rc0, out0, d0, w0) = _both(cat, D(11, 27), fut=E1, etf=E1)             # 驗收 9、10、11：非 RUN_FAILS 的鍵、(鍵, 日期) 的鍵
++    want = CASES[0][2]
++    if d["errors"].get("futures") != want or d["errors"].get(ETF_K) != want or _clean(d):
++        bad.append(("期貨、etf.TPEx", d["errors"]))
++    if set(d["errors"]) != set(d0["errors"]) or not {"futures", ETF_K} <= set(d0["errors"]) or (rc, w.exports) != (rc0, w0.exports):
++        bad.append(("鍵", sorted(d["errors"]), sorted(d0["errors"])))
++    return bad
++
++
++def check_read(hea=HEA):
++    """驗收 15、16：冪等；第 74 輪之前的紀錄（完整訊息）讀出來和改前相同（讀取端 run_fail_lines 不改，D481 = A）。"""
++    bad = []
++    with mock.patch.object(health, "run_fail_lines", _fns(health, hea, ("run_fail_lines",))[0]), mock.patch.dict(health.DB_CONFIG, {"password": PW}):
++        for name, e, want in CASES:
++            if health.err_line(e) != want or health.err_line(health.err_line(e)) != want:
++                bad.append(("冪等", name))
++            m = re.match(r"⚠️  最近收集失敗：資產負債表，11/30 23:56，訊息：(.*)；之後還沒有成功紀錄$", _lines({"balance": want})[0])
++            if not m or m.group(1) != want:
++                bad.append(("訊息段", name))
++        old = (T58.MSG.splitlines()[0] + " " + "z" * 300)[:267]                 # 仿 run 34：267 字單行
++        if _lines({"financials": old}) != ["⚠️  最近收集失敗：季報，11/30 23:56，訊息：" + old[:120] + "；之後還沒有成功紀錄"]:
++            bad.append("舊紀錄 267 字")
++        if _lines({"revenue": "\n第二行"}) != ["⚠️  最近收集失敗：月營收，11/30 23:56，訊息：；之後還沒有成功紀錄"]:
++            bad.append("舊紀錄第一行空白")
++    return bad
++
++
++def check_source(cat=CAT):
++    """驗收 1～3：只改這 1 行；items、warnings、終端機、export_error 不變。"""
++    bad = []
++    if cat.count(NEW_L) != 1 or "str(k): str(v)" in cat or cat.count("health.err_line(") != 2 or cat.count("第 74 輪") != 1:
++        bad.append("新行")
++    if SHA(cat.replace(NEW_L, OLD_L)) != OLD_C:
++        bad.append(("改前重建", SHA(cat.replace(NEW_L, OLD_L))))
++    bad += [k for k in KEEP if cat.count(k) != 1]
++    return bad
++
++
++def check_docs(readme=README, it=ITER, hea=HEA, exp=EXP):
++    """驗收 4、20～22、25：README 兩行、docs/iterations/README.md 一行的逐字與位置；health.py、export.py、README 的 check 行不含本輪；用詞。"""
++    bad = []
++    rl, il = readme.splitlines(), it.splitlines()
++    for line, prev in ((README_T, "python3 tests/test_iter73.py "), (README_R, "- 第 73 輪前端小項：")):
++        i = [n for n, l in enumerate(rl) if l.startswith(prev)]
++        if rl.count(line) != 1 or len(i) != 1 or rl[i[0] + 1] != line:
++            bad.append(line[:20])
++    i = [n for n, l in enumerate(il) if l.startswith("- 第 73 輪（")]
++    new = [l for l in il if l.startswith(ITER_H)]
++    if len(new) != 1 or len(i) != 1 or il[i[0] + 1] != new[0]:
++        bad.append("docs/iterations/README.md")
++    if any("第 74 輪" in s for s in (hea, exp, *[l for l in rl if l.startswith(("python -m twstock check ", "- 第 69 輪 check 小補充："))])):
++        bad.append("不該改的檔案或行")
++    segs = [NEW_L, README_T, README_R, *new, SRC("tests/test_iter74.py")]
++    return bad + sorted({w for s in segs for w in WORDS if w in s})
++
++
++def test_detail():
++    assert check_detail() == []
++
++
++def test_read():
++    assert check_read() == []
++    assert T58.check_report() == [] and T58.check_state() == []          # 舊紀錄（完整訊息）的 check 輸出不變
++
++
++def test_source():
++    assert check_source() == []
++
++
++def test_docs_words():
++    assert check_docs() == []
++
++
++def test_contrast():
++    w0, rows = sorted(WORDS)[0], []
++    for name, a, b in (("改回 str(v)", "health.err_line(v) for k", "str(v) for k"), ("只截 120 字", "health.err_line(v) for k", "str(v)[:120] for k"),
++                       ("只取第一行不遮", "health.err_line(v) for k", "str(v).splitlines()[0][:120] for k"),
++                       ("寬度 200", "health.err_line(v) for k", "health.err_line(v, 200) for k"),
++                       ("先截再遮", "health.err_line(v) for k", "health.err_line(str(v)[:120]) for k"),
++                       ("只處理 RUN_FAILS 的鍵", "health.err_line(v) for k", "(health.err_line(v) if k in health.RUN_FAILS else str(v)) for k"),
++                       ("只處理字串鍵", "health.err_line(v) for k", "(health.err_line(v) if isinstance(k, str) else str(v)) for k"),
++                       ("鍵只留資料集", "{str(k): health.err_line(v)", "{(k if isinstance(k, str) else k[0]): health.err_line(v)"),
++                       ("終端機也遮", 'print(f"  ⚠️  {key} 失敗：{e}")', 'print(f"  ⚠️  {key} 失敗：{health.err_line(e)}")'),
++                       ("❌ 行也遮", 'print(f"  ❌ {k}：{errors[k]}")', 'print(f"  ❌ {k}：{health.err_line(errors[k])}")')):
++        rows.append((name, check_detail, a, b))
++    rows += [("items 的 m 也遮", check_source, '"m": i.reason[1]}', '"m": health.err_line(i.reason[1])}'),
++             ("warnings 也遮", check_source, "[calendar_warning]\n", "[health.err_line(calendar_warning)]\n"),
++             ("註解改字", check_source, "第 74 輪 Q69-1", "第 74 輪 Q69-2"),
++             ("順手改別行", check_source, "    # 先寫紀錄再匯出", "    #  先寫紀錄再匯出"),
++             ("讀取端改用 err_line", check_read, "msg = (str(next(e[k] for t, e in reversed(recent) if k in e)).splitlines() or [\"\"])[0][:120]",
++              "msg = err_line(next(e[k] for t, e in reversed(recent) if k in e))"),
++             ("讀取端截 100 字", check_read, '.splitlines() or [""])[0][:120]', '.splitlines() or [""])[0][:100]')]
++    for name, fn, a, b in rows:
++        src = {check_detail: CAT, check_source: CAT, check_read: HEA}[fn]
++        assert src.count(a) == 1, name
++        try:
++            got = fn(_mut(src, a, b))
++        except Exception as e:                                                   # 例如空訊息時 splitlines()[0] 出錯，也算擋下
++            got = [repr(e)]
++        assert got != [], f"反證沒有被擋下：{name}"
++        print(f"  ✔ 反證擋下：{name}")
++    t, r = README_T, README_R
++    for name, kw in (("README 測試行缺漏", {"readme": README.replace(t + "\n", "")}),
++                     ("README 測試行位置", {"readme": README.replace(t + "\n", "").replace("python3 tests/test_iter72.py", t + "\npython3 tests/test_iter72.py")}),
++                     ("README 說明行改字", {"readme": README.replace(r, r.replace("最多 120 字", "最多 100 字"))}),
++                     ("README 說明行位置", {"readme": README.replace(r + "\n", "").replace("- 第 72 輪前端小項：", r + "\n- 第 72 輪前端小項：")}),
++                     ("README check 行改", {"readme": README.replace("python -m twstock check ", "python -m twstock check 第 74 輪 ")}),
++                     ("輪次行缺漏", {"it": "\n".join(l for l in ITER.splitlines() if not l.startswith(ITER_H))}),
++                     ("輪次行開頭改字", {"it": ITER.replace(ITER_H, ITER_H.replace("五角色", "四角色"))}),
++                     ("health.py 註明本輪", {"hea": HEA.replace("def err_line(", "# 第 74 輪\ndef err_line(")}),
++                     ("export.py 註明本輪", {"exp": EXP + "# 第 74 輪\n"}),
++                     ("用詞（清單中的任一詞）", {"readme": README.replace(r, r.replace("終端機照舊", "終端機" + w0 + "照舊"))})):
++        assert check_docs(**kw) != [], f"反證沒有被擋下：{name}"
++        print(f"  ✔ 反證擋下：{name}")
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            f()
++            print(f"✅ {n}")
+diff --git a/twstock/collectors/catchup.py b/twstock/collectors/catchup.py
+index 06f3a5a..243ae4e 100644
+--- a/twstock/collectors/catchup.py
++++ b/twstock/collectors/catchup.py
+@@ -380,7 +380,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) ->
+ 
+     # 先寫紀錄再匯出：這次有新資料時，匯出的「更新於」才是這次的時間；沒有新資料（new_data=0）不會推進
+     finished = tw_now()
+-    detail = {"written": written, "undated": undated, "errors": {str(k): str(v) for k, v in errors.items()},
++    detail = {"written": written, "undated": undated, "errors": {str(k): health.err_line(v) for k, v in errors.items()},     # 第 74 輪 Q69-1：同 export_error
+               "items": [{"k": i.key, "d": str(i.date), "s": i.status, "n": i.n, "m": i.reason[1]} for i in items if i.status != health.OK]}
+     if calendar_warning:
+         detail["warnings"] = [calendar_warning]
