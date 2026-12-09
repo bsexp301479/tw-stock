@@ -5,7 +5,6 @@ app.js 只在 const HELP_P 之後補 1 行 HELP_P.push；完整對照（const �
 
   python3 tests/test_iter71.py
 """
-import difflib
 import json
 import re
 import shutil
@@ -21,14 +20,13 @@ import test_iter70 as T70  # noqa: E402
 SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 APP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md", "docs/iterations/71/02-pm.md"))
 SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
-_grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
-OLD_A, NEW_A = "dc0333a9", "4b48b91e"                          # 改前、本輪套用後的 app.js sha1 前 8 碼
-KEEP_V = {"app.css": "d1508f41", "stock.js": "049b4b33", "tools.js": "0a050889", "help.js": "6e078421", "compare.js": "4e7e7d19"}
+_grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+KEEP_V = {"app.css": "d1508f41", "stock.js": "049b4b33", "tools.js": "0a050889", "help.js": "7f0b4499", "compare.js": "4e7e7d19"}
 
 # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
-ADD = ("HELP_P.push(['點線 = 證交所', 'ixr'], ['獲利大增時本益比會落到一年低點', 'pos'], ['ROE 用近 4 季淨利與平均權益', 'roe']);   "
-       "// 第 71 輪：比較頁點線說明、基本面估值說明、季報卡 ROE 說明（上一行的字不變）\n")
-P_CONST = "const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr']];"
+P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+           "  ['點線 = 證交所', 'ixr'], ['獲利大增時本益比會落到一年低點', 'pos'], ['ROE 用近 4 季淨利與平均權益', 'roe']];")   # 第 72 輪 F71-延伸a：補行併回 const
 NEW = [["點線 = 證交所", "ixr"], ["獲利大增時本益比會落到一年低點", "pos"], ["ROE 用近 4 季淨利與平均權益", "roe"]]
 HP = T70.HP + NEW
 ANCHOR = [("compare.js", '<div class="muted small">點線 = 證交所'), ("stock.js", "<div class=\"muted small val-note\">${noteHTML('獲利大增時本益比會落到一年低點"),
@@ -40,18 +38,8 @@ KEEP_R = {"- 第 68 輪前端小項：": "8d107a9b", "- 第 70 輪前端小項�
 
 
 # ─── 程式（驗收 1～3、9）────────────────────────────────────────────────
-def check_src(app=APP, strict=None):
-    L = app.splitlines(True)
-    if app.count(ADD) != 1 or ADD not in L:
-        return False
-    i = L.index(ADD)
-    o = app.replace(ADD, "")
-    strict = SHA(app) == NEW_A if strict is None else strict
-    d = [l for l in difflib.unified_diff(o.splitlines(), app.splitlines(), n=0, lineterm="") if not l.startswith(("---", "+++", "@@"))]
-    return (L[i - 1].rstrip("\n") == P_CONST and L[i + 1] == "function helpMore() {\n" and _grab(app, "HELP_P") == P_CONST
-            and app.count("第 70 輪") == 5 and app.count("第 71 輪") == 1 and not [w for w in NODE14 if w in ADD]
-            and app.count("HELP_P.push(") == 1 and len(re.findall(r"^function helpMore\(", app, re.M)) == 1
-            and (not strict or (SHA(o) == OLD_A and [l[0] for l in d] == ["+"])))
+def check_src(app=APP):
+    return _grab(app, "HELP_P") == P_CONST and app.count("HELP_P.push(") == 0 and len(re.findall(r"^function helpMore\(", app, re.M)) == 1
 
 
 # ─── 對照（驗收 4、5、8）────────────────────────────────────────────────
@@ -71,7 +59,7 @@ def check_map(app=APP, hlp=SITE["help.js"]):
 # ─── 原文開頭與外層元素（驗收 6、7；R290、R291）──────────────────────────────
 def check_anchor(site=None):
     site = site or SITE
-    every = "".join(re.sub(r"^HELP_P\.push\(.*\n", "", v, flags=re.M) for v in site.values())      # 對照補行本身不算
+    every = "".join(v.replace(_grab(v, "HELP_P"), "") if k == "app.js" else v for k, v in site.items())      # 對照表本身不算
     bs = _grab(site["stock.js"], "renderBs")
     return (all(every.count(p) == 1 for p, _ in NEW) and all(site[f].count(a) == 1 for f, a in ANCHOR)
             and ANCHOR[2][1] in bs and bs.count(BS_DIV) == 1 and bs.index(ANCHOR[2][1]) < bs.index(BS_DIV))
@@ -159,17 +147,14 @@ def test_contrast():
     w0 = sorted(WORDS)[0]
     FIN = "$('#finBox').insertAdjacentHTML('beforeend', `"     # renderBs 那一處（同樣的說明行 stock.js 共 5 處）
     MS_SEL = "div.muted.small:not([data-hm])').forEach"
-    MORE = _grab(APP, "helpMore") + "\n"
     rows = [
         ("補行開頭打錯一字", check_dom, "app", [("['點線 = 證交所', 'ixr']", "['點線＝證交所', 'ixr']")]),
         ("值改成組代號", check_map, "app", [("['ROE 用近 4 季淨利與平均權益', 'roe']", "['ROE 用近 4 季淨利與平均權益', 'fund']")]),
         ("pos 改成不存在的代號", check_map, "app", [("落到一年低點', 'pos']", "落到一年低點', 'posx']")]),
         ("補行拿掉一組", check_map, "app", [("['點線 = 證交所', 'ixr'], ", "")]),
         ("改到 const HELP_P 的字", check_src, "app", [("['含息報酬為 ', 'tr']", "['含息報酬為', 'tr']")]),
-        ("補行移到 helpMore 之後", check_src, "app", [(ADD, ""), (MORE, MORE + ADD)]),
         ("startsWith 改 includes", check_dom, "app", [("HELP_P.find(([p]) => t.startsWith(p))", "HELP_P.find(([p]) => t.includes(p))")]),
         ("選擇器拿掉 .muted", check_dom, "app", [(MS_SEL, MS_SEL.replace("div.muted.small", "div.small"))]),
-        ("新 JS 用 ??=", check_src, "app", [("HELP_P.push(", "HELP_P ??= []; HELP_P.push(")]),
         ("compare.js 點線說明改字", check_anchor, "compare.js", [("點線 = 證交所「", "點線為證交所「")]),
         ("stock.js 估值說明改字", check_anchor, "stock.js", [("noteHTML('獲利大增時本益比會落到", "noteHTML('獲利大幅增加時本益比會落到")]),
         ("stock.js ROE 說明改字", check_anchor, "stock.js", [("const short = 'ROE 用近 4 季", "const short = 'ROE 以近 4 季")]),
@@ -179,7 +164,7 @@ def test_contrast():
         ("stock.js 被改", check_files, "src", [("stock.js", "function", "function ")]),
         ("compare.js 被改", check_files, "src", [("compare.js", "function", "function ")]),
         ("help.js 被改", check_files, "src", [("help.js", "'", "' ", )]),
-        ("註解有詞表詞", check_words, "app", [("ROE 說明（上一行的字不變）", f"ROE 說明（上一行的字不變）{w0}")]),
+        ("README 說明有詞表詞", check_words, "readme", [(README_R, README_R + w0)]),
         ("README 測試指令缺", check_docs, "readme", [(README_T + "\n", "")]),
         ("README 說明行位置錯", check_docs, "readme", [(README_R + "\n", ""), ("- 第 70 輪前端小項：", README_R + "\n- 第 70 輪前端小項：")]),
         ("README 第 70 輪行被改", check_docs, "readme", [("- 第 70 輪前端小項：名詞", "- 第 70 輪前端小項：補名詞")]),

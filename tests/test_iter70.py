@@ -27,13 +27,11 @@ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 
 KEEP_V = {"app.css": "d1508f41", "stock.js": "049b4b33", "tools.js": "0a050889", "compare.js": "4e7e7d19"}
 
 # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
-B = ["Object.assign(RANK_HELP, { tv: 'tv' });                                            // 第 70 輪 F70-1：成交額排行（上一行的字不變）\n",
-     "Object.assign(SCR_HELP, { tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld' });      // 第 70 輪 F70-1：新名詞與今日漲幅（上一行的字不變）\n",
-     "Object.assign(HELP_H2, { 期貨法人未平倉: 'oi', 公司資料: 'ld', 錢流去哪: 'grp' }); HELP_L.push(['外資持股比率', 'fh']);   // 第 70 輪 F70-1（上兩個對照表的字不變）\n"]
+B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
 OBS = "  new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2\n"
 MORE = ("// 第 70 輪 F70-2（Q68-1、Q68-2）", "\n}\n\n")
 H2 = {**T68.H2, "期貨法人未平倉": "oi", "公司資料": "ld", "錢流去哪": "grp"}
-HL = T68.HL + [["外資持股比率", "fh"]]
+HL = T68.HL
 RK = {**T68.RK, "tv": "tv"}
 SC = {**T68.SC, "tv": "tv", "a20": "tv", "mc": "mc", "p": "lm", "lyr": "ld"}
 HS = {"處置／注意股": "alert", "重大訊息": "mn"}
@@ -115,9 +113,9 @@ def check_src(app=APP, strict=None):
     strict = SHA(app) == NEW_A if strict is None else strict
     d = [l for l in difflib.unified_diff(o.splitlines(), app.splitlines(), n=0, lineterm="") if not l.startswith(("---", "+++", "@@"))]
     new = "\n".join(l[1:] for l in d if l[0] == "+")
-    return (OBS in _grab(app, "init") and app.count("第 70 輪") == 5 and len(re.findall(r"^function helpMore\(", app, re.M)) == 1
+    return (OBS in _grab(app, "init") and app.count("第 70 輪") == 2 and len(re.findall(r"^function helpMore\(", app, re.M)) == 1
             and all(len(re.findall(rf"^const {n} = ", app, re.M)) == 1 for n in ("HELP_S", "HELP_I", "HELP_P"))
-            and not [w for w in NODE14 if w in new] and "['市值', 'mc']" not in app
+            and not [w for w in NODE14 if w in new] and app.count("['市值', 'mc']") == 1
             and (not strict or (SHA(o) == OLD_A and sum(l[0] == "+" for l in d) == 22 and sum(l[0] == "-" for l in d) == 0)))
 
 
@@ -139,7 +137,7 @@ def check_map(app=APP, stk=STK, hlp=HLP):
     ranks = set(re.findall(r"\['([^']+)', '[^']*', '", _grab(app, "RANKS")))
     conds = set(re.findall(r"\{ id: '(\w+)'", _grab(app, "SCREEN_CONDS")))
     vals = list(h2.values()) + [v for _, v in hl] + list(rk.values()) + list(sc.values()) + list(hs.values()) + [v for _, v in hi + hp]
-    return ([h2, hl, rk, sc, hs, hi, hp] == [H2, HL, RK, SC, HS, HI, HP] and set(rk) == ranks and len(ranks) == 32
+    return ([h2, hl, rk, sc, hs, hi, hp[:4]] == [H2, HL, RK, SC, HS, HI, HP] and set(rk) == ranks and len(ranks) == 32
             and conds - set(sc) == {"mk", "xn", "xc", "xm"} and set(sc) <= conds and len(sc) == 61 and len(h2) == 23
             and all(v in terms and v not in groups for v in vals)
             and all(f"<h2>{k}</h2>" in body or f'<h2 id="bandT">{k}</h2>' in body or f"'{k}'" in body or k.endswith("河流圖（近一年）")
@@ -208,7 +206,7 @@ def check_rank(app=APP):
     tv, add = T68._tv(app), next((l for l in app.splitlines() if l.startswith("Object.assign(RANK_HELP")), "")
     js = _grab(app, "RANK_HELP") + "\n" + _grab(app, "helpA") + "\nconst minTv = '0.5', by = 'tv';\nconst a = " + tv + ";\n" + add + "\nconst b = " + tv + ";"
     o = _node(js + "\nconsole.log(JSON.stringify([a, b]));")
-    return o is None or (o != "ERR" and o[0].endswith("</select>") and o[1] == o[0] + LINK("tv"))
+    return o is None or (o != "ERR" and o[0].endswith("</select>" + LINK("tv")) and o[1] == o[0])
 
 
 BL = T68.BL
@@ -297,10 +295,10 @@ def test_contrast():
         ("ixr 句子改回改前", check_help, "hlp", [(IXR_ADD, "")]),
         ("刪 tv 的連結", check_help, "hlp", [("成交額排行不含 ETF。', '看成交額排行', '#/rank/tv']", "成交額排行不含 ETF。']")]),
         ("其他名詞改一字", lambda hlp: check_help(hlp, True), "hlp", [("'週轉率', '今日成交股數", "'週轉率', '當日成交股數")]),
-        ("RANK_HELP 漏 tv", check_map, "app", [(B[0], "")]),
-        ("SCR_HELP 漏 lyr", check_map, "app", [(", lyr: 'ld' });", " });")]),
+        ("RANK_HELP 漏 tv", check_map, "app", [(", tv: 'tv' };", " };")]),
+        ("SCR_HELP 漏 lyr", check_map, "app", [(", lyr: 'ld' };", " };")]),
         ("SCR_HELP 的 p 用組代號", check_map, "app", [("p: 'lm', lyr", "p: 'px', lyr")]),
-        ("HELP_L 加回市值（D454 = B）", check_src, "app", [("HELP_L.push(['外資持股比率', 'fh'])", "HELP_L.push(['市值', 'mc'], ['外資持股比率', 'fh'])")]),
+        ("HELP_L 漏市值", check_src, "app", [("['市值', 'mc'], ", "")]),
         ("HELP_H2 新鍵打錯", check_map, "app", [("公司資料: 'ld'", "公司基本資料: 'ld'")]),
         ("改到第 68 輪 const 的字", lambda app: check_src(app, True), "app", [("vr: 'vr', nh: 'nh', rs20", "vr: 'vr', nh: 'nh',  rs20")]),
         ("HELP_P 開頭打錯", check_dom, "app", [("['加權指數同期：', 'tr']", "['加權指數同期:', 'tr']")]),
@@ -313,13 +311,13 @@ def test_contrast():
         ("說明行插在開頭", check_dom, "app", [(MT, MT.replace("('beforeend', '　' + helpA(id))", "('afterbegin', helpA(id) + '　')"))]),
         ("HELP_I 加和 HELP_H2 重複的字", check_overlap, "app", [("['主動 ETF 彙總（', 'aetf']]", "['主動 ETF 彙總（', 'aetf'], ['資金象限', 'quad']]")]),
         ("觀察者拿掉 subtree", check_src, "app", [("observe($('#view'), { childList: true, subtree: true });    // 第 70 輪", "observe($('#view'), { childList: true });    // 第 70 輪")]),
-        ("排行 tv 沒有連結", check_rank, "app", [(B[0], "")]),
+        ("排行 tv 沒有連結", check_rank, "app", [(", tv: 'tv' };", " };")]),
         ("選股不去重", check_scr, "app", [("[...new Set(conds.map(c => SCR_HELP[c.id]).filter(Boolean))]", "conds.map(c => SCR_HELP[c.id]).filter(Boolean)")]),
         ("新 JS 用 ??=", check_src, "app", [("    h.dataset.hm = 1;\n", "    h.dataset.hm ??= 1;\n")]),
         ("?v= 沒更新", check_files, "html", [(f"help.js?v={SHA(HLP)}", f"help.js?v={OLD_H}")]),
         ("stock.js 被改", check_files, "src", [("stock.js", "function", "function ")]),
         ("app.css 被改", check_files, "src", [("app.css", "}", "} ")]),
-        ("註解有詞表詞", check_words, "app", [("成交額排行（上一行的字不變）", "成交額排行（上一行的字不變）" + w0)]),
+        ("註解有詞表詞", check_words, "app", [("// 第 70 輪 F70-2（Q68-1、Q68-2）", "// 第 70 輪 F70-2（Q68-1、Q68-2）" + w0)]),
         ("新詞條有詞表詞", check_words, "hlp", [("沒有股數資料的股票不計算。", "沒有股數資料的股票不計算" + w1 + "。")]),
         ("README 測試指令缺", check_docs, "readme", [(README_T + "\n", "")]),
         ("README 說明行位置錯", check_docs, "readme", [(README_R + "\n", ""), ("- 第 69 輪 check 小補充：", README_R + "\n- 第 69 輪 check 小補充：")]),
