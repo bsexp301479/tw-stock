@@ -997,20 +997,20 @@ function renderFin(F) {
 function renderBs(B, F) {
   if (B.q !== F.q[F.q.length - 1][0]) return;
   const pc = v => v == null ? '--' : fmt(v, 1) + '%';
-  const NA = ['不適用', '金融、保險等業別不計算', 'ROE、負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較'];
+  const NA = ['不適用', '金融、保險等業別不計算', '負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較'];
   const RN = { a: ['沒有一年前同季的權益資料', 'ROE 要用一年前同季底與本季底的權益平均；新上市或資料缺季時不計算'],
     c: ['本季沒有權益資料', '資產負債表彙總本季的權益欄是空的，不計算 ROE'],
     i: ['近 4 季淨利資料不足', '近 4 季淨利 = 本季累計 + 去年全年 − 去年同季累計，缺一季就不計算'],
     e: ['平均權益為負或零，不計算', '一年前同季底與本季底權益的平均 ≤ 0 時，ROE 沒有意義，不計算'] };
   const rn = RN[B.rn] || ['資料不足', RN.a[1]], ci = F.t === 'ci';
-  const cells = [['ROE（近 4 季）', ...(!ci ? NA : B.roe != null ? [pc(B.roe), `一年前 ${pc(B.roep)}`, '近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均'] : ['--', ...rn])],
+  const cells = [['ROE（近 4 季）', ...(B.roe != null ? [pc(B.roe), `一年前 ${pc(B.roep)}`, '近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均'] : ['--', ...rn])],
     ['負債比', ...(!ci ? NA : [pc(B.dr), `去年同季 ${pc(B.drp)}`, B.dr != null ? '季底的負債總計 ÷ 資產總計' : '資產負債表彙總本季的資產或負債欄是空的'])],
     ['每股淨值', fmt(B.bv, 2), `去年同季 ${fmt(B.bvp, 2)}`, B.bv != null ? '公開資訊觀測站資產負債表彙總的「每股參考淨值」（元）' : '資產負債表彙總沒有列出這一季的每股參考淨值']];
   const short = 'ROE 用近 4 季淨利與平均權益；資產、負債、淨值是季底數字';
   const full = 'ROE（近 4 季）= 近 4 季歸屬母公司業主的淨利 ÷ 平均權益 × 100%；平均權益 =（一年前同季底 + 本季底）歸屬母公司業主權益 ÷ 2，沒有子公司的公司用權益總計。' +
     '近 4 季淨利的算法和近 4 季 EPS 相同（本季累計 + 去年全年 − 去年同季累計），用總金額計算，不受期中增資、減資影響。負債比 = 負債總計 ÷ 資產總計 × 100%。' +
     '每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」，和頂端股價淨值比用的每股淨值是同一份申報資料；官方換用新一季數字的日子和本站收錄日可能差幾個交易日。' +
-    '資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比。';
+    '資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法各業別相同，但資本結構不同，金融、保險等業別和一般業並列時要留意。保險業 2026 年起改用 IFRS 17 編製，保險公司與含保險子公司的公司，2026 年各季 ROE 的一年前同季權益是改用前申報的數字。';
   $('#finBox > .metrics').insertAdjacentHTML('afterend', `<div class="metrics bs" style="margin-top:8px">${cells.map(([l, x, sub, t]) => `<div class="card stat" title="${t}"><div class="l">${l}</div><div class="v num " style="font-size:16px">${x}</div><div class="s">${sub}</div></div>`).join('')}</div>`);
   $('#finBox').insertAdjacentHTML('beforeend', `<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div>`);
 }
@@ -1021,10 +1021,10 @@ function renderBt(T, F, B) {
   if (T.q && T.q.length > 8 && bw < 404) T = Object.fromEntries(Object.keys(T).map(k => [k, T[k].slice(-8)]));
   const Q = T.q ? T.q.map(k => [k]) : F.q, n = Q.length, ok = a => Array.isArray(a) && a.length === n, box = $('#finBox > .metrics.bs');
   if (B.q !== Q[n - 1][0] || !box || n < 2 || !ok(T.bv) || (T.roe && !ok(T.roe)) || (T.dr && !ok(T.dr)) || ![T.roe, T.dr, T.bv].some(a => a && a.some(isNum))) return;
-  const opts = T.roe && T.dr ? [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']] : [['bv', '每股淨值']];
+  const opts = [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']].filter(([k]) => T[k]);   // 第 77 輪：金融、保險等業別沒有 dr
   const saved = localStore('btV', opts[0][0]), cur = opts.some(o => o[0] === saved) ? saved : opts[0][0];   // 不適用的值不覆寫
   const title = k => k === 'roe' ? `近 ${n} 季 ROE（%，每一季都是往前 4 季的淨利）` : k === 'dr' ? `近 ${n} 季負債比（%，季底）`
-    : `近 ${n} 季每股淨值（元，季底）${opts.length > 1 ? '' : '；金融、保險等業別不計算 ROE 與負債比'}`;
+    : `近 ${n} 季每股淨值（元，季底）`;
   const bars = k => { const A = T[k], v = A.filter(isNum), mx = Math.max(0, ...v), mn = Math.min(0, ...v), span = mx - mn || 1, H = 80;
     const lb = { roe: 'ROE（近 4 季）', dr: '負債比 ', bv: '每股淨值 ' }[k], tv = e => e == null ? '--' : k === 'bv' ? fmt(e, 2) + ' 元' : fmt(e, 1) + '%';
     return A.map((e, i) => { const top = (mx - Math.max(e ?? 0, 0)) / span * H, h = e == null ? 0 : Math.max(Math.abs(e) / span * H, 1);
@@ -1033,7 +1033,7 @@ function renderBt(T, F, B) {
   const short = '灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算';
   const full = '柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時只畫最近 8 季；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。' +
     '負債比 = 季底負債總計 ÷ 資產總計；每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」。第 2 季季底常有股東會已通過、尚未發放的現金股利列在負債，所以第 2 季的負債比常較高、每股淨值常較低。' +
-    '「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。ROE、負債比只計算一般業。';
+    '「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。負債比只計算一般業。';
   box.insertAdjacentHTML('afterend', `<div class="bt-box" style="margin-top:8px"><div class="ch-label">${opts.length > 1 ? segHTML('btSeg', opts, cur) : ''}<span id="btT">${title(cur)}</span></div>` +
     `<div class="fin-bars" id="btBars">${bars(cur)}</div><div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></div>`);
   if (opts.length > 1) onSeg('btSeg', v => { localStore('btV', null, v); document.querySelectorAll('#btSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));

@@ -1664,32 +1664,30 @@ def bs_dr(row):
 
 
 def bs_stock(cum: dict, bal: dict, tbl: str):
-    """stocks/{代號}.json 的 bs：q、（一般業）roe、roep、rn、dr、drp、bv、bvp；沒有季報、沒有資料表、該季沒有資產負債表 → None。"""
+    """stocks/{代號}.json 的 bs：q、roe、roep、rn、（一般業）dr、drp、bv、bvp（第 77 輪：ROE 全部業別都算）；沒有季報、沒有資料表、該季沒有資產負債表 → None。"""
     if not cum or not bal or max(cum) not in bal:
         return None
     y, q = max(cum)
     row, p = bal[(y, q)], bal.get((y - 1, q))
-    out = {"q": y * 100 + q}
+    roe, rn = bs_roe(cum, bal, y, q)
+    out = {"q": y * 100 + q, "roe": roe, "roep": bs_roe(cum, bal, y - 1, q)[0], **({"rn": rn} if rn else {})}
     if tbl == "ci":
-        roe, rn = bs_roe(cum, bal, y, q)
-        out.update(roe=roe, roep=bs_roe(cum, bal, y - 1, q)[0], **({"rn": rn} if rn else {}), dr=bs_dr(row), drp=bs_dr(p))
+        out.update(dr=bs_dr(row), drp=bs_dr(p))
     out.update(bv=_f(row[4]), bvp=_f(p and p[4]))
     return out
 
 
 def bs_screen(cum: dict, bal: dict, tbl: str) -> dict:
-    """screen.json 的 roe、dr（同 bs_stock 的最新一季）；非一般業、沒有資料 → None。"""
-    b = (bs_stock(cum, bal, tbl) if tbl == "ci" else None) or {}
+    """screen.json 的 roe、dr（同 bs_stock 的最新一季）；沒有資料、非一般業的 dr → None。"""
+    b = bs_stock(cum, bal, tbl) or {}
     return {"roe": b.get("roe"), "dr": b.get("dr")}
 
 
 def bs_trend(cum: dict, bal: dict, tbl: str, qs: list) -> dict:
-    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；非一般業只有 bv）。"""
+    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；第 77 輪起非一般業有 roe、bv）。"""
     rows = [bal.get(divmod(k, 100)) for k in qs]
-    bv = [_f(r and r[4]) for r in rows]
-    if tbl != "ci":
-        return {"bv": bv}
-    return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], "dr": [bs_dr(r) for r in rows], "bv": bv}
+    return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], **({"dr": [bs_dr(r) for r in rows]} if tbl == "ci" else {}),
+            "bv": [_f(r and r[4]) for r in rows]}
 
 
 def bt_stock(cum: dict, bal: dict, tbl: str) -> dict:
@@ -1703,12 +1701,12 @@ def bt_stock(cum: dict, bal: dict, tbl: str) -> dict:
 
 
 def bs_note(exists: bool, bs: dict) -> str:
-    """匯出 📌 一行：最多檔的季別、bs 檔數、一般業 ROE／負債比有值的檔數。"""
+    """匯出 📌 一行：最多檔的季別、bs 檔數、ROE（全部業別）與負債比（一般業）有值的檔數。"""
     if not exists:
         return "  📌 資產負債表：尚未建立 quarterly_balance（請執行 setup-db），bs、roe、dr 不輸出"
-    top, ci = Counter(b["q"] for b in bs.values()).most_common(1), [b for b in bs.values() if "roe" in b]
+    top, ci = Counter(b["q"] for b in bs.values()).most_common(1), [b for b in bs.values() if "dr" in b]
     return (f"  📌 資產負債表 {f'{top[0][0] // 100}Q{top[0][0] % 100}' if top else '--'}：個股 {len(bs):,} 檔；"
-            f"一般業 ROE {sum(b['roe'] is not None for b in ci):,}／{len(ci):,} 檔、負債比 {sum(b['dr'] is not None for b in ci):,}／{len(ci):,} 檔")
+            f"ROE {sum(b['roe'] is not None for b in bs.values()):,}／{len(bs):,} 檔、一般業負債比 {sum(b['dr'] is not None for b in ci):,}／{len(ci):,} 檔")
 
 
 def _load_news(cur, since):

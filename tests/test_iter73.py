@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "d1508f41", "stock.js": "749bde13", "tools.js": "0a050889", "compare.js": "c98ea0a0", "help.js": "f47f5f6c"}
+KEEP_V = {"app.css": "d1508f41", "stock.js": "b288acdd", "tools.js": "0a050889", "compare.js": "2c5349d0", "help.js": "304ff0a8"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
 WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
@@ -65,7 +65,7 @@ def check_help(hlp=HLP, strict=None):
         return False
     G, X, OX = {g[0]: [x[0] for x in g[2]] for g in H}, {x[0]: x for g in H for x in g[2]}, {x[0]: x for g in O for x in g[2]}
     ids, links, c, f = [g[0] for g in H] + [x[0] for g in H for x in g[2]], [x for x in X.values() if len(x) == 5], G["credit"], G["fund"]
-    strict = SHA(hlp) == KEEP_V["help.js"] if strict is None else strict
+    strict = SHA(hlp) == "f47f5f6c" if strict is None else strict
     return (len(WANT) == 2 and sum(l.startswith(("| mstop |", "| cchg |")) for l in PM.splitlines()) == 2
             and len(H) == 8 and len(X) == 55 and len(links) == 32 and len(ids) == len(set(ids)) and all(X.get(k) == w for k, w in WANT.items())
             and c[-2:] == ["sbl", "mstop"] and f[f.index("band") + 1:f.index("band") + 3] == ["cchg", "eps"] and f[-3:] == ["rev", "roe", "mn"]

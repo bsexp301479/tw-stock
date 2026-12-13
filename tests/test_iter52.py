@@ -351,10 +351,10 @@ def check_export(src=EXP):
             and dr(B(1)) == 35.2 and dr(B(1, l=1125)) == 112.5 and dr(B(1, a=0)) is None and dr(B(1, a=None)) is None and dr(None) is None
             and ci == {"q": 202603, "roe": 20.0, "roep": 25.3, "dr": 35.2, "drp": 33.0, "bv": 18.5, "bvp": 17.2} and list(ci) == ["q", "roe", "roep", "dr", "drp", "bv", "bvp"]
             and list(no_prev) == ["q", "roe", "roep", "rn", "dr", "drp", "bv", "bvp"] and no_prev["rn"] == "a" and no_prev["bv"] is None and no_prev["bvp"] is None
-            and all(stk(CUM, BAL1, t) == {"q": 202603, "bv": 18.5, "bvp": 17.2} for t in ("fh", "basi", "bd", "ins", "mim"))
+            and all(stk(CUM, BAL1, t) == {"q": 202603, "roe": 20.0, "roep": 25.3, "bv": 18.5, "bvp": 17.2} for t in ("fh", "basi", "bd", "ins", "mim"))
             and stk(CUM, {(2026, 3): B(-10, bv=-3.21)}, "ci")["bv"] == -3.21
             and stk({}, BAL1, "ci") is None and stk(CUM, None, "ci") is None and stk(CUM, {(2025, 3): B(1)}, "ci") is None
-            and scr(CUM, BAL1, "ci") == {"roe": 20.0, "dr": 35.2} and scr(CUM, BAL1, "fh") == {"roe": None, "dr": None} and scr(None, None, None) == {"roe": None, "dr": None})
+            and scr(CUM, BAL1, "ci") == {"roe": 20.0, "dr": 35.2} and scr(CUM, BAL1, "fh") == {"roe": 20.0, "dr": None} and scr(None, None, None) == {"roe": None, "dr": None})
 
 
 def test_export():
@@ -367,9 +367,9 @@ def test_export():
 
 def check_note(src=EXP):
     note = _fn(export, src, "bs_note")
-    bs = {"1": {"q": 202603, "roe": 20.0, "dr": 35.2}, "2": {"q": 202603, "roe": None, "rn": "a", "dr": 41.0}, "3": {"q": 202602, "bv": 1.0}, "4": {"q": 202603, "bv": 2.0}}
-    return (note(True, bs) == "  📌 資產負債表 2026Q3：個股 4 檔；一般業 ROE 1／2 檔、負債比 2／2 檔"
-            and note(True, {}) == "  📌 資產負債表 --：個股 0 檔；一般業 ROE 0／0 檔、負債比 0／0 檔"
+    bs = {"1": {"q": 202603, "roe": 20.0, "dr": 35.2}, "2": {"q": 202603, "roe": None, "rn": "a", "dr": 41.0}, "3": {"q": 202602, "roe": 9.5, "bv": 1.0}, "4": {"q": 202603, "roe": None, "rn": "a", "bv": 2.0}}
+    return (note(True, bs) == "  📌 資產負債表 2026Q3：個股 4 檔；ROE 2／4 檔、一般業負債比 2／2 檔"
+            and note(True, {}) == "  📌 資產負債表 --：個股 0 檔；ROE 0／0 檔、一般業負債比 0／0 檔"
             and note(False, {}) == "  📌 資產負債表：尚未建立 quarterly_balance（請執行 setup-db），bs、roe、dr 不輸出")
 
 
@@ -402,19 +402,19 @@ const $ = s => s === '#finBox > .metrics' ? { insertAdjacentHTML: (w, h) => { co
 const q = [[202503, 2.55, 10, 31.3, 15.6, 6000000, 2.0], [202602, 2.9, 12, 32, 17, 5500000, 2.6], [202603, 3.15, 23.5, 32.7, 18.4, 6142510, 2.55]];
 const F = t => ({ t, q, c: { e: 7.93, ey: 40.4 }, e4: 10.22, e4p: 7.25 });
 const G = { q: 202603, roe: 25.3, roep: 20.1, dr: 35.2, drp: 33.0, bv: 269.8, bvp: 220.15 };
-const CASES = [[G, 'ci'], [{ q: 202603, bv: 81.4, bvp: 74.12 }, 'fh'], ...['a', 'c', 'i', 'e', 'z'].map(rn => [{ q: 202603, roe: null, roep: null, rn, dr: null, drp: null, bv: null, bvp: null }, 'ci']),
+const CASES = [[G, 'ci'], [{ q: 202603, roe: 13.8, roep: 12.8, bv: 81.4, bvp: 74.12 }, 'fh'], ...['a', 'c', 'i', 'e', 'z'].map(rn => [{ q: 202603, roe: null, roep: null, rn, dr: null, drp: null, bv: null, bvp: null }, 'ci']),
   [{ q: 202603, roe: -4.2, roep: null, dr: 112.5, drp: null, bv: -3.21, bvp: 1234.5 }, 'ci'], [{ ...G, q: 202602 }, 'ci'], [null, 'ci']];
 const out = CASES.map(([b, t]) => { box = {}; renderFin(F(t)); const before = box['#finBox'].innerHTML; if (b) renderBs(b, F(t)); return [before, box['#finBox'].innerHTML]; });
 console.log(JSON.stringify(out));"""
 CELL = r'<div class="card stat" title="([^"]*)"><div class="l">([^<]*)</div><div class="v num " style="font-size:16px">([^<]*)</div><div class="s">([^<]*)</div></div>'
 T_ROE, T_DR, T_BV = "近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均", "季底的負債總計 ÷ 資產總計", "公開資訊觀測站資產負債表彙總的「每股參考淨值」（元）"
-T_NA = "ROE、負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較"
+T_NA = "負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較"
 T_A = "ROE 要用一年前同季底與本季底的權益平均；新上市或資料缺季時不計算"
 SHORT = "ROE 用近 4 季淨利與平均權益；資產、負債、淨值是季底數字"
 FULL = ("ROE（近 4 季）= 近 4 季歸屬母公司業主的淨利 ÷ 平均權益 × 100%；平均權益 =（一年前同季底 + 本季底）歸屬母公司業主權益 ÷ 2，沒有子公司的公司用權益總計。"
         "近 4 季淨利的算法和近 4 季 EPS 相同（本季累計 + 去年全年 − 去年同季累計），用總金額計算，不受期中增資、減資影響。負債比 = 負債總計 ÷ 資產總計 × 100%。"
         "每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」，和頂端股價淨值比用的每股淨值是同一份申報資料；官方換用新一季數字的日子和本站收錄日可能差幾個交易日。"
-        "資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比。")
+        "資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法各業別相同，但資本結構不同，金融、保險等業別和一般業並列時要留意。保險業 2026 年起改用 IFRS 17 編製，保險公司與含保險子公司的公司，2026 年各季 ROE 的一年前同季權益是改用前申報的數字。")
 
 
 def check_card(stk=STK):
@@ -431,7 +431,7 @@ def check_card(stk=STK):
     return (row(ci[1]) == [(T_ROE, "ROE（近 4 季）", "25.3%", "一年前 20.1%"), (T_DR, "負債比", "35.2%", "去年同季 33.0%"), (T_BV, "每股淨值", "269.80", "去年同季 220.15")]
             and ci[1] == ci[0].replace('\n    <div class="ch-label">', ci[1][ci[1].index('<div class="metrics bs"'):ci[1].index('\n    <div class="ch-label">')] + '\n    <div class="ch-label">') + note
             and ci[0].index('<div class="metrics">') == ci[1].index('<div class="metrics">') and ci[1].count('<div class="metrics') == 2
-            and row(fh[1]) == [(T_NA, "ROE（近 4 季）", "不適用", "金融、保險等業別不計算"), (T_NA, "負債比", "不適用", "金融、保險等業別不計算"), (T_BV, "每股淨值", "81.40", "去年同季 74.12")]
+            and row(fh[1]) == [(T_ROE, "ROE（近 4 季）", "13.8%", "一年前 12.8%"), (T_NA, "負債比", "不適用", "金融、保險等業別不計算"), (T_BV, "每股淨值", "81.40", "去年同季 74.12")]
             and [sub(r)[0] for r in (a, c, i, e, z)] == ["沒有一年前同季的權益資料", "本季沒有權益資料", "近 4 季淨利資料不足", "平均權益為負或零，不計算", "資料不足"]
             and [t1(r) for r in (a, c, i, e, z)] == [T_A, "資產負債表彙總本季的權益欄是空的，不計算 ROE", "近 4 季淨利 = 本季累計 + 去年全年 − 去年同季累計，缺一季就不計算",
                                                    "一年前同季底與本季底權益的平均 ≤ 0 時，ROE 沒有意義，不計算", T_A]
@@ -449,10 +449,10 @@ def test_card():
 
 
 # ─── 畫面：選股（驗收 28、29）──────────────────────────────────
-COND = {"roe": "  { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；只計一般業，金融、保險等業別不列入' },\n",
+COND = {"roe": "  { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；含金融、保險等業別，這些業別的資本結構和一般業不同' },\n",
         "dr": "  { id: 'dr', g: '基本面', label: '負債比 ≤ {v}%', opts: [30, 50, 70], def: 50, f: (x, v) => isNum(x.dr) && x.dr <= v, cols: ['dr'], title: '最新一季季底的負債總計 ÷ 資產總計；只計一般業，金融、保險等業別不列入' },\n"}
 COLS = "  roe: ['ROE', x => x.roe, (v, x) => fmt(v, 1) + '%' + finTag(x)], dr: ['負債比', x => x.dr, (v, x) => fmt(v, 1) + '%' + finTag(x)],   // 第 52 輪 F52-5\n"
-B3 = "ROE、負債比只計一般業，用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計；新上市沒有一年前同季權益的股票不計算 ROE。"
+B3 = "ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。"
 
 
 def check_screen(app=APP):
@@ -476,7 +476,7 @@ def test_screen():
     assert check_screen()
     et, pe = APP.index("  { id: 'et', g: '基本面'"), APP.index("  { id: 'pe', g: '基本面'")
     assert et < APP.index(COND["roe"]) < APP.index(COND["dr"]) < pe
-    assert "  // 第 52 輪 F52-5：資產負債表（最新一季；null = 金融等業別、資料不足 → 不符合）\n" + COND["roe"] in APP
+    assert "  // 第 52 輪 F52-5：資產負債表（最新一季；null = 資料不足、金融等業別的負債比 → 不符合）\n" + COND["roe"] in APP
     assert "eh: ['EPS新高(季)', x => x.eh, int0],\n" + COLS in APP
     assert "'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)" in APP
     assert "（欄位會標出和欄名不同的季別）。" + B3 + "融資融券為張；" in APP
@@ -506,7 +506,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=f47f5f6c", "compare.js?v=c98ea0a0"):
+    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=304ff0a8", "compare.js?v=2c5349d0"):
         assert s in HTML, s
     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
@@ -557,7 +557,7 @@ def test_contrast():
         ("ROE 只用期末權益", check_export, EXP, "    return _r1(ni * 2, e0 + e1), None", "    return _r1(ni, e1), None"),
         ("rn 順序反過來", check_export, EXP, '    e1 = bs_equity(bal.get((y, q)))\n    if e1 is None:\n        return None, "c"\n    e0 = bs_equity(bal.get((y - 1, q)))\n    if e0 is None:\n        return None, "a"\n',
          '    e1 = bs_equity(bal.get((y, q)))\n    e0 = bs_equity(bal.get((y - 1, q)))\n    if e0 is None:\n        return None, "a"\n    if e1 is None:\n        return None, "c"\n'),
-        ("非一般業也輸出 roe", check_export, EXP, '    if tbl == "ci":\n        roe, rn', '    if True:\n        roe, rn'),
+        ("非一般業也輸出 dr", check_export, EXP, '    if tbl == "ci":\n        out.update(dr', '    if True:\n        out.update(dr'),
         ("母公司權益 -- 不改用權益總計", check_export, EXP, "row[2] if row[2] is not None else row[3]", "row[2]"),
         ("📌 缺季別寫 0", check_note, EXP, "if top else '--'}", "if top else '0'}"),
         ("fmt(null, 1) + '%'", check_card, STK, "const pc = v => v == null ? '--' : fmt(v, 1) + '%';", "const pc = v => fmt(v, 1) + '%';"),

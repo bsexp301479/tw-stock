@@ -96,7 +96,7 @@ def check_export(src=EXP):
                               and r["bv"][j] == export._f(b[divmod(k, 100)][4]) for j, k in enumerate(r["q"]))
     return (a["q"] == Q12 and list(a) == ["q", "roe", "dr", "bv"] and all(len(a[k]) == 12 for k in a) and each(a, cum, bal)
             and a == {"q": Q12, **export.bs_trend(cum, bal, "ci", Q12)} and None not in a["roe"] and a["roe"][0] == export.bs_roe(cum, bal, 2023, 4)[0]
-            and f == {"q": Q12, "bv": a["bv"]} and all(bt(cum, bal, t) == f for t in ("basi", "bd", "ins", "mim"))
+            and f == {"q": Q12, "roe": a["roe"], "bv": a["bv"]} and all(bt(cum, bal, t) == f for t in ("basi", "bd", "ins", "mim"))
             and sk["q"] == [q for q in Q12 if q not in (202401, 202501)] and all(len(sk[k]) == 10 for k in sk) and each(sk, *_world(skip={(2024, 1), (2025, 1)}))
             and bt(c5, b5, "ci")["q"] == [202503, 202504, 202601, 202602, 202603]
             and bt(co, bo, "ci")["q"] == [202304, 202401, 202402, 202403, 202404, 202501, 202502, 202503, 202504, 202601, 202602]
@@ -270,7 +270,7 @@ def test_data():
         nt, bt, bs = nt + 1, x["bt"], x["bs"]
         qs, last = bt["q"], divmod(bs["q"], 100)
         win = [(last[0] * 4 + last[1] - 1 - i) for i in range(12)]
-        assert list(bt) == (["q", "roe", "dr", "bv"] if x["fin"]["t"] == "ci" else ["q", "bv"]) and qs[-1] == bs["q"], x["code"]
+        assert list(bt) == ["q", *(["roe"] if "roe" in bt else []), *(["dr"] if x["fin"]["t"] == "ci" else []), "bv"] and qs[-1] == bs["q"], x["code"]
         assert all(a < b for a, b in zip(qs, qs[1:])) and all(q // 100 * 4 + q % 100 - 1 in win for q in qs), x["code"]
         for k in list(bt)[1:]:
             assert len(bt[k]) == len(qs) and bt[k][-1] == bs[k], (x["code"], k)
@@ -298,7 +298,7 @@ def test_contrast():
         ("BT_QUARTERS 改 8", check_export, EXP, "BT_QUARTERS = 12 ", "BT_QUARTERS = 8 "),
         ("q 新到舊", check_export, EXP, ins, "            qs.append(k[0] * 100 + k[1])\n"),
         ("起點不是最新一季", check_export, EXP, "k, qs = max(cum), []", "k, qs = prev_quarter(*max(cum)), []"),
-        ("非一般業也輸出 roe／dr", check_export, EXP, 'if tbl != "ci":', 'if tbl == "--":'),
+        ("非一般業也輸出 dr", check_export, EXP, 'for r in rows]} if tbl == "ci" else {}),', 'for r in rows]}),'),
         ("組裝行退回 fin.q 季別", check_wiring, EXP, 'bt_stock(fin[code], bal[code], fb["t"])}', 'bs_trend(fin[code], bal[code], fb["t"], [r[0] for r in fb["q"]])}'),
         ("組裝行業別寫死 ci", check_wiring, EXP, 'bal[code], fb["t"])} if', 'bal[code], "ci")} if'),
         ("bt 不限有 bs 的檔", check_wiring, EXP, 'fb["t"])} if code in bs_all else {})', 'fb["t"])} if fb else {})'),

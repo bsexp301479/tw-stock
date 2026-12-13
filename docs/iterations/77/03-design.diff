@@ -1,0 +1,1216 @@
+diff --git a/README.md b/README.md
+index ca2febf..d69f571 100644
+--- a/README.md
++++ b/README.md
+@@ -119,6 +119,7 @@ python3 tests/test_iter73.py                     # 第 73 輪測試（名詞小
+ python3 tests/test_iter74.py                     # 第 74 輪測試（收集紀錄失敗訊息改用和匯出失敗相同的處理）
+ python3 tests/test_iter75.py                     # 第 75 輪測試（ROE、負債比、每股淨值走勢延長到近 12 季，bt 自帶季別 q）
+ python3 tests/test_iter76.py                     # 第 76 輪測試（收集紀錄的抓取失敗訊息與休市表警告也改用和匯出失敗相同的處理）
++python3 tests/test_iter77.py                     # 第 77 輪測試（金融、保險等業別的 ROE：個股頁、走勢、比較頁、選股）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -213,6 +214,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker
+ - 第 74 輪收集錯誤訊息整理：收集紀錄 detail.errors 改用和匯出失敗訊息相同的處理（只留第一行、遮掉連線字串的帳號、密碼欄位與密碼原文、最多 120 字）；終端機照舊印完整訊息，check 的顯示方式不變，第 74 輪之前的紀錄不改寫。不新增或修改資料表、不發外部請求、不改匯出格式與網站。
+ - 第 75 輪 ROE、負債比走勢延長到 12 季：回補 2023 全年季報（python3 -u -m twstock history --start 2023-01-01 --end 2023-12-31 --only financials，16 個請求，含同季資產負債表）與 2022 年第 4 季資產負債表（python3 -u -m twstock history --start 2022-10-01 --end 2023-12-31 --only balance，2 個請求）。匯出時個股檔的 `bt` 多一個季別陣列 `q`（最新一季往前 12 個季別中有資產負債表的各季），`roe`、`dr`、`bv` 改和 `bt.q` 逐季對齊、最多 12 季；`bs` 不變。多了 2023 年資料後，季報卡第一季的 EPS 年增算得出來，`screen.json` 的 EPS 創 N 季新高可往前比到 2023 年（選股 4、8 季門檻的結果不變）。網站：基本面分頁走勢柱電腦寬畫近 12 季、手機寬畫近 8 季；比較頁季線最多近 12 季。不新增資料表、不改收集與 check。
+ - 第 76 輪收集紀錄訊息整理（續）：收集紀錄 detail 裡抓取失敗那幾天的訊息（items 的 m）與官方休市表更新失敗的警告（warnings）也改用和 detail.errors 相同的處理（只留第一行、遮掉連線字串的帳號、密碼欄位與密碼原文、最多 120 字）；「無資料」等固定說明不變。check 的「最後一次收集的警告」之後是單行、最多 120 字；終端機與 Mac 通知照舊印完整訊息，第 76 輪之前的紀錄不改寫。不新增或修改資料表、不發外部請求、不改匯出格式與網站。
++- 第 77 輪金融、保險等業別的 ROE：匯出時所有業別都計算近 4 季 ROE（公式和一般業相同），非一般業 42 檔的 `bs` 多 `roe`、`roep`（算不出時 `rn`）、`bt` 多 `roe`，`screen.json` 的 `roe` 從這一輪起也含這些公司，所以選股 ROE 條件的檔數會增加；負債比（`dr`、`drp`）仍只計一般業。網站：個股頁 ROE 格與走勢顯示數字，負債比格照舊寫「不適用」；比較頁可以並列 ROE 季線。保險業 2026 年起改用 IFRS 17 編製，2026 年各季 ROE 的一年前同季權益是改用前申報的數字，本站不調整。不新增或修改資料表、不發外部請求、不改收集與 check。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+diff --git a/docs/iterations/README.md b/docs/iterations/README.md
+index c6fad59..e3ffbb5 100644
+--- a/docs/iterations/README.md
++++ b/docs/iterations/README.md
+@@ -66,4 +66,5 @@
+ - 第 74 輪（2026-12-10 使用者授權自動執行，收集錯誤訊息遮罩補齊 Q69-1、Q69-2，五角色）。分析師 `74/01-analyst.md`：F74-1、F74-2、R307～R313、Q74-1、Q74-2，D481～D485 全 A（只改寫入端 `catchup.py` 那一行，`detail.errors` 的值改用 `health.err_line`，讀取端 `run_fail_lines` 不改；`items[].m`、`warnings` 不動，列 Q74-1；登入帳號不遮，Q69-2 關閉；`docs/dblayout.md` 不改；各角色完成後、下一次手動收集前套用，不需 export）。PM `74/02-pm.md`：驗收 38 條、二之一逐字定稿與 E1～E6 寫入對照，補非 `RUN_FAILS` 鍵（`futures`）與 `(鍵, 日期)` 鍵（`etf.TPEx`）兩種注入，舊測試 0 行，沒有新 D。設計 `74/03-design.md`（＋`03-design.diff`）：SA 0 個外部請求、不連資料庫、不改匯出；`catchup.py` ＋1／−1（與原型逐字相同），舊測試 0 行，新測試 `test_iter74`（同一個假世界跑改前、改後比對，E1～E7 寫入值、期貨與 `etf.TPEx` 兩種鍵、終端機完整訊息、舊紀錄讀出不變、反證 26 項）；D486（`health.py`、`export.py` 不寫死雜湊，改以行為與 git diff 核對）。 PG `74/04-dev.md`（12/10）：`git apply` 無偏離、`catchup.py` 1 行、舊測試 0 行；74 檔 0 FAIL；套用前後 `MAX(run_id)` 都是 45、`check` 輸出逐字相同；不需 export。 QA `74/05-qa.md`（12/10）：33✅5⏳0❌通過；HEAD 重建套 diff 逐位元組相同、其他程式與舊測試 0 變更、74 檔 0 FAIL、`check` 前後相同、10/30～12/10 唯讀重算 42 天 0 天不同、遮罩注入 22 項與 QA 自加 14 項反證都符合；無新 D。
+ - 第 75 輪（2026-12-10 使用者選 F63-延伸a ROE、負債比走勢延長到 12 季，五角色）。分析師 `75/01-analyst.md`：F75-1～F75-4、R316～R327、Q75-1～Q75-5，D487～D495 全 A（回補 2023 全年季報 16 次＋2022Q4 資產負債表 2 次；`bt` 加季別 `q`、最多 12 季；比較頁最多 12 季；柱區 < 404px 只畫 8 季；`eh` 不隔離；12/11 核對後一次上線）。PM `75/02-pm.md`：驗收 68 條、上線 13 步、二之一逐字定稿，補 R328～R330；D496 = A（`test_iter63:277` 略過條件，舊測試共 42 行）、D497 = A（111Q4 不相容時只回補 2023 年）。設計 `75/03-design.md`（＋`03-design.diff`）：SA 實測 111Q4 上市、上櫃資產負債表 2 次請求，現行 `parse_balance` 可解析（上市 1,062 家、上櫃 875 家），照 D487 = A；`export.py` ＋11／改 1、`stock.js` ＋2／改 3、`compare.js` ＋1／改 3、`index.html` 改 2，舊測試 42 行，新測試 `test_iter75`；SA 副本在舊格式與新格式 `site/data` 下各跑全部測試 0 FAIL。 PG `75/04-dev.md`（12/13）：先備份（VERIFYONLY 通過）再回補 18 次，`quarterly_financials` 21,509→28,998、`quarterly_balance` 23,483→30,939，原有各季不變；`export` 31.8 秒（基準 31.6）、`stocks/` 53,412→53,788 KB；`git apply` 無偏離、`stock.js?v=749bde13`、`compare.js?v=c98ea0a0`、舊測試 42 行；75 檔 0 FAIL；`screen.json` 只有 `eh` 變、4／8 季門檻代號集合相同；`check` 前後相同；8001 實測電腦寬 12 季、手機寬 8 季。 QA `75/05-qa.md`（12/13）：63✅5⏳0❌通過；HEAD 重建套 diff 逐位元組相同（僅 dblayout 筆數與本檔 PG 摘要不同）、75 檔 0 FAIL、自寫 SQL 重算 ROE／負債比各 22,978 格與每股淨值 23,482 格和 JSON 0 格不同、12 格 ROE 全有值 1,746 檔屬預估偏差、自做反證 23 項都擋下；D509 = A（只記錄）。
+ - 第 76 輪（2026-12-10 使用者選 Q74-1 收集紀錄 items、warnings 訊息遮罩，五角色）。分析師 `76/01-analyst.md`：F76-1、F76-2、R331～R337、Q76-1，D498～D504 全 A（`catchup.py` 2 行：`items[].m` 只限抓取失敗、`warnings` 改用 `health.err_line`；讀取端、終端機與 Mac 通知不改，Q74-2 保留；`docs/dblayout.md` 不改；第 75 輪套用後再套本輪）。PM `76/02-pm.md`：驗收 40 條、二之一逐字定稿與 W1～W8 寫入對照，補 R338、R339；D505～D507 全 A（舊測試維持 6 行、改前重建雜湊寫死、`docs/iterations/README.md` hunk 套不上時手動插入）。設計 `76/03-design.md`（＋`03-design.diff`，以 HEAD＋第 75 輪 diff 為基準）：SA 0 個外部請求、不連資料庫；`catchup.py` ＋2／−2（與原型逐字相同），舊測試 6 行（`test_iter62` 1、`test_iter74` 5），新測試 `test_iter76`（同一個假世界跑改前、改後比對 W1～W8、終端機與通知完整訊息、`check` 警告行、反證 27 項）；D508（`test_iter76` 照 PM 寫死 `health.py`、`tradingcal.py` 雜湊，與第 74 輪 D486 = B 的做法不同，傾向 A 照 PM）。 PG `76/04-dev.md`（12/13）：照 D507 = A 以 `--exclude` 套用、本行手動插入，其餘無偏離；`catchup.py` 2 行、舊測試 6 行；76 檔 0 FAIL；套用前後 `MAX(run_id)` 都是 47、`check` 輸出逐字相同；不需 export。 QA `76/05-qa.md`（12/13）：35✅5⏳0❌通過；HEAD 重建套 diff 逐檔相同（僅本檔手動插入）、76 檔 0 FAIL、現有 46 筆紀錄唯讀重算 0 種不同、注入 49 項與自做反證 21 項都符合；無新 D。
++- 第 77 輪（2026-12-13 使用者選 F75-延伸a 金融業 ROE，五角色）。分析師 `77/01-analyst.md`：F77-1～F77-5、R340～R347、Q77-1～Q77-4，D510～D516 全 A（非一般業 42 檔全部計算 ROE、公式和一般業相同；負債比維持不適用；選股 ROE 條件含這 42 檔；說明加資本結構與 IFRS 17 兩句；不等第 75、76 輪確認）。PM `77/02-pm.md`：驗收 60 條、二之一逐字定稿，自寫 SQL 重算 504 格 0 格不同，補 R348～R350；D517 = A（IFRS 17 那句寫「保險公司與含保險子公司的公司」）。設計 `77/03-design.md`（＋`03-design.diff`）：SA 0 個外部請求、不連資料庫；`export.py` ＋12／−14、`stock.js` ＋6／−6、`app.js` ＋3／−3、`compare.js` ＋2／−2、`help.js` ＋1／−1，舊測試 63 行（＋62／−63、24 檔），新測試 `test_iter77`（改前、改後對照與反證）；副本在舊格式與新格式 `site/data` 下各跑全部測試 0 FAIL。
+ - 規範：回應與文件用繁體中文；程式風格比照既有程式碼；只改必要的地方；外部網站請求要經過 `twstock/fetch.py` 的 `request`（有節流）；不要 commit 或 push；不要動 `.env`（建立專案副本時也不要複製 `.env`）；不要安裝排程或改系統設定（launchd、crontab、pmset、docker 設定），這些由使用者自行執行；埠 8000 是使用者自己的伺服器，測試用 8001 並在結束時關掉。改了 `site/` 的 js 或 css 要同步更新 `index.html` 的 `?v=`（sha1 前 8 碼，`test_iter23` 失敗時會印出正確的 3 行）。
+diff --git a/site/app.js b/site/app.js
+index 61b491b..7d3aa9f 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -1375,8 +1375,8 @@ const SCREEN_CONDS = [
+   { id: 'eh', g: '基本面', label: '單季 EPS 創 {v} 季新高', opts: [4, 8], def: 4, f: scrGe('eh'), cols: ['eq', 'eh'], title: '最新一季單季 EPS 高於之前連續 N 季' },
+   { id: 'ed', g: '基本面', label: '單季 EPS 比去年同季下滑', sw: true, f: x => isNum(x.ey) && x.ey < 0, cols: ['eq', 'ey'] },
+   { id: 'et', g: '基本面', label: '單季 EPS 轉盈', sw: true, f: epsTurn, cols: ['eq', 'eb'], title: '最新一季單季 EPS > 0，去年同季 ≤ 0（年增無法計算）' },
+-  // 第 52 輪 F52-5：資產負債表（最新一季；null = 金融等業別、資料不足 → 不符合）
+-  { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；只計一般業，金融、保險等業別不列入' },
++  // 第 52 輪 F52-5：資產負債表（最新一季；null = 資料不足、金融等業別的負債比 → 不符合）
++  { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；含金融、保險等業別，這些業別的資本結構和一般業不同' },
+   { id: 'dr', g: '基本面', label: '負債比 ≤ {v}%', opts: [30, 50, 70], def: 50, f: (x, v) => isNum(x.dr) && x.dr <= v, cols: ['dr'], title: '最新一季季底的負債總計 ÷ 資產總計；只計一般業，金融、保險等業別不列入' },
+   { id: 'pe', g: '基本面', label: '0 < 本益比 ≤ {v}', opts: [10, 15, 20], def: 15, val: true, f: (x, v, st) => isNum(x.pe) && x.pe > 0 && x.pe <= v && valGuard(x, st), cols: ['pe'] },
+   { id: 'dy', g: '基本面', label: '殖利率 ≥ {v}%', opts: [3, 4, 5, 6], def: 5, val: true, f: (x, v, st) => isNum(x.dy) && x.dy >= v && valGuard(x, st), cols: ['dy', 'dv', 'dvg'] },
+@@ -1502,7 +1502,7 @@ async function renderScreen(q) {
+       <div class="sec-h" id="scrRes" style="margin:8px 0"><h2>符合 ${fmt(hits.length)} 檔</h2>${hits.length > 100 ? `<span class="muted small">依「${oName}」排序顯示前 100 檔</span>` : ''}</div>
+       <div class="card">${hits.length ? screenTable(hits.slice(0, 100), cols, { sort: o, cap: conds.some(c => c.val) })
+         : '<div class="empty">沒有同時符合所有條件的股票。參考各條件的「單獨」檔數，放寬最少的那一個。</div>'}</div>
+-      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比只計一般業，用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}</div></section>`;
++      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}</div></section>`;
+     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
+     const changed = () => { delete st.ps; save(); draw(); };
+     onModeSeg();
+diff --git a/site/compare.js b/site/compare.js
+index c9d2c84..2272b9e 100644
+--- a/site/compare.js
++++ b/site/compare.js
+@@ -121,7 +121,7 @@ window.renderCompare = async (arg, sub) => {
+     '加權指數是價格指數，不含股息，區間越長影響越大；上櫃股票的個股頁對照櫃買指數，這裡一律對照加權指數。債券、海外、槓桿／反向、期貨 ETF 和股價指數走勢不同。以上都是過去區間的數字，不代表之後的走勢。';
+   const DT = X && S.map(s => cmpDt(ix.d, X.b, s.x)), DD_ = X && ix.d.filter(d => d > X.b), dtOn = DT && DT.some(a => a.some(v => v != null));
+   const QO = X ? [['roe', 'ROE'], ['dr', '負債比']].filter(([q]) => S.some(s => s.x.bt && s.x.bt[q] && s.x.bt[q].some(v => v != null))) : [], qk = (QO.find(o => o[0] === App.cmpQk) || QO[0] || [])[0];
+-  const fq = X ? S.filter(s => s.x.bt && !s.x.bt.roe).map(s => s.c) : [], eq = X ? S.filter(s => !L.stocks[s.c]).map(s => s.c) : [], nq = X ? S.filter(s => L.stocks[s.c] && !s.x.bt).map(s => s.c) : [];
++  const fq = X ? S.filter(s => s.x.bt && !s.x.bt.dr).map(s => s.c) : [], eq = X ? S.filter(s => !L.stocks[s.c]).map(s => s.c) : [], nq = X ? S.filter(s => L.stocks[s.c] && !s.x.bt).map(s => s.c) : [];
+   const td = s => `<td class="num ${cls(s.ret)}">${pc(s.ret)}%</td>` + (s.dd[1] ? `<td class="num" title="${s.dd[1]} 高點 → ${s.dd[2]}">${pc(s.dd[0])}%</td>` : '<td class="num">0.00%</td>') +
+     `<td class="num">${s.vol == null ? '--' : fmt(cmpR(s.vol), 2) + '%'}</td>`;
+   view.innerHTML = `<section class="sec card cmp"><div class="sec-h"><h2>報酬率比較</h2><span class="muted small">至 ${md(ix ? ix.d[ix.d.length - 1] : L.date)}</span></div>
+@@ -144,7 +144,7 @@ window.renderCompare = async (arg, sub) => {
+     (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
+     <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間缺幾天時線會直接連到下一個有資料的日子。</div>` : '') +
+     (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>
+-    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : fq.length ? `<div class="muted small" style="margin-top:14px">${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>` : '')}</section>`;
++    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : '')}</section>`;
+   const sec = $('#view .cmp'), input = $('#cmpQ'), box = $('#cmpList');
+   sec.addEventListener('click', e => { const a = e.target.closest('[data-add]'), x = e.target.closest('[data-x]');
+     if (a) { e.preventDefault(); go(list.concat(a.dataset.add), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });
+diff --git a/site/help.js b/site/help.js
+index 2831d11..3dffa45 100644
+--- a/site/help.js
++++ b/site/help.js
+@@ -50,7 +50,7 @@ const HELP = [   // [組代號, 組名, [[代號, 名詞, 定義, 連結文字,
+     ['eps', 'EPS（單季、近 4 季）', '單季 = 本季累計 − 上一季累計；近 4 季 = 本季累計 + 去年全年 − 去年同季累計。期中有增資或減資時，會和公司公告的數字略有差異。'],
+     ['ld', '上市（櫃）日期、年數', '證交所、櫃買中心公司基本資料中的上市或上櫃日期，以目前所在的市場為準；由上櫃轉上市的公司從轉上市的日期起算。滿幾年 = 到本站最新資料日為止滿幾個整年。'],
+     ['rev', '營收年增、毛利率、淨利率', '營收年增 = 今年該月 ÷ 去年同月 − 1。毛利率、稅後淨利率是單季數字；金融業沒有毛利率。', '看營收年增排行', '#/rank/ry'],
+-    ['roe', 'ROE、負債比、每股淨值', 'ROE（近 4 季）= 近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均，近 4 季淨利的算法和近 4 季 EPS 相同。負債比 = 季底的負債總計 ÷ 資產總計。每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」，和淨值比用的是同一份申報資料。金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比。', '看條件選股', '#/rank/screen'],
++    ['roe', 'ROE、負債比、每股淨值', 'ROE（近 4 季）= 近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均，近 4 季淨利的算法和近 4 季 EPS 相同。負債比 = 季底的負債總計 ÷ 資產總計。每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」，和淨值比用的是同一份申報資料。金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法相同，但資本結構不同，和一般業並列時要留意。', '看條件選股', '#/rank/screen'],
+     ['mn', '重大訊息', '上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類；同一件事的更正或補充，官方會另發一則，兩則都會列出。個股頁列近 30 天；今日頁列本站最新一個交易日的發言日那天；自選的近 7 天與選股的天數都以這一天為終點、算日曆天。官方當天的公告隔天才收到，本站沒收到的日子不會算入。', '看今日總覽', '#/today/ov'],
+   ]],
+   ['div', '股利', [
+diff --git a/site/index.html b/site/index.html
+index 2d1a36a..e8f9626 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,11 +10,11 @@
+ <link rel="stylesheet" href="app.css?v=d1508f41">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" defer></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+-<script src="app.js?v=acb1e66a" defer></script>
+-<script src="stock.js?v=749bde13" defer></script>
++<script src="app.js?v=33e4658c" defer></script>
++<script src="stock.js?v=b288acdd" defer></script>
+ <script src="tools.js?v=0a050889" defer></script>
+-<script src="help.js?v=f47f5f6c" defer></script>
+-<script src="compare.js?v=c98ea0a0" defer></script>
++<script src="help.js?v=304ff0a8" defer></script>
++<script src="compare.js?v=2c5349d0" defer></script>
+ </head>
+ <body>
+ <header class="top">
+diff --git a/site/stock.js b/site/stock.js
+index 5a77f73..ea807df 100644
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -997,20 +997,20 @@ function renderFin(F) {
+ function renderBs(B, F) {
+   if (B.q !== F.q[F.q.length - 1][0]) return;
+   const pc = v => v == null ? '--' : fmt(v, 1) + '%';
+-  const NA = ['不適用', '金融、保險等業別不計算', 'ROE、負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較'];
++  const NA = ['不適用', '金融、保險等業別不計算', '負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較'];
+   const RN = { a: ['沒有一年前同季的權益資料', 'ROE 要用一年前同季底與本季底的權益平均；新上市或資料缺季時不計算'],
+     c: ['本季沒有權益資料', '資產負債表彙總本季的權益欄是空的，不計算 ROE'],
+     i: ['近 4 季淨利資料不足', '近 4 季淨利 = 本季累計 + 去年全年 − 去年同季累計，缺一季就不計算'],
+     e: ['平均權益為負或零，不計算', '一年前同季底與本季底權益的平均 ≤ 0 時，ROE 沒有意義，不計算'] };
+   const rn = RN[B.rn] || ['資料不足', RN.a[1]], ci = F.t === 'ci';
+-  const cells = [['ROE（近 4 季）', ...(!ci ? NA : B.roe != null ? [pc(B.roe), `一年前 ${pc(B.roep)}`, '近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均'] : ['--', ...rn])],
++  const cells = [['ROE（近 4 季）', ...(B.roe != null ? [pc(B.roe), `一年前 ${pc(B.roep)}`, '近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均'] : ['--', ...rn])],
+     ['負債比', ...(!ci ? NA : [pc(B.dr), `去年同季 ${pc(B.drp)}`, B.dr != null ? '季底的負債總計 ÷ 資產總計' : '資產負債表彙總本季的資產或負債欄是空的'])],
+     ['每股淨值', fmt(B.bv, 2), `去年同季 ${fmt(B.bvp, 2)}`, B.bv != null ? '公開資訊觀測站資產負債表彙總的「每股參考淨值」（元）' : '資產負債表彙總沒有列出這一季的每股參考淨值']];
+   const short = 'ROE 用近 4 季淨利與平均權益；資產、負債、淨值是季底數字';
+   const full = 'ROE（近 4 季）= 近 4 季歸屬母公司業主的淨利 ÷ 平均權益 × 100%；平均權益 =（一年前同季底 + 本季底）歸屬母公司業主權益 ÷ 2，沒有子公司的公司用權益總計。' +
+     '近 4 季淨利的算法和近 4 季 EPS 相同（本季累計 + 去年全年 − 去年同季累計），用總金額計算，不受期中增資、減資影響。負債比 = 負債總計 ÷ 資產總計 × 100%。' +
+     '每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」，和頂端股價淨值比用的每股淨值是同一份申報資料；官方換用新一季數字的日子和本站收錄日可能差幾個交易日。' +
+-    '資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比。';
++    '資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法各業別相同，但資本結構不同，金融、保險等業別和一般業並列時要留意。保險業 2026 年起改用 IFRS 17 編製，保險公司與含保險子公司的公司，2026 年各季 ROE 的一年前同季權益是改用前申報的數字。';
+   $('#finBox > .metrics').insertAdjacentHTML('afterend', `<div class="metrics bs" style="margin-top:8px">${cells.map(([l, x, sub, t]) => `<div class="card stat" title="${t}"><div class="l">${l}</div><div class="v num " style="font-size:16px">${x}</div><div class="s">${sub}</div></div>`).join('')}</div>`);
+   $('#finBox').insertAdjacentHTML('beforeend', `<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div>`);
+ }
+@@ -1021,10 +1021,10 @@ function renderBt(T, F, B) {
+   if (T.q && T.q.length > 8 && bw < 404) T = Object.fromEntries(Object.keys(T).map(k => [k, T[k].slice(-8)]));
+   const Q = T.q ? T.q.map(k => [k]) : F.q, n = Q.length, ok = a => Array.isArray(a) && a.length === n, box = $('#finBox > .metrics.bs');
+   if (B.q !== Q[n - 1][0] || !box || n < 2 || !ok(T.bv) || (T.roe && !ok(T.roe)) || (T.dr && !ok(T.dr)) || ![T.roe, T.dr, T.bv].some(a => a && a.some(isNum))) return;
+-  const opts = T.roe && T.dr ? [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']] : [['bv', '每股淨值']];
++  const opts = [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']].filter(([k]) => T[k]);   // 第 77 輪：金融、保險等業別沒有 dr
+   const saved = localStore('btV', opts[0][0]), cur = opts.some(o => o[0] === saved) ? saved : opts[0][0];   // 不適用的值不覆寫
+   const title = k => k === 'roe' ? `近 ${n} 季 ROE（%，每一季都是往前 4 季的淨利）` : k === 'dr' ? `近 ${n} 季負債比（%，季底）`
+-    : `近 ${n} 季每股淨值（元，季底）${opts.length > 1 ? '' : '；金融、保險等業別不計算 ROE 與負債比'}`;
++    : `近 ${n} 季每股淨值（元，季底）`;
+   const bars = k => { const A = T[k], v = A.filter(isNum), mx = Math.max(0, ...v), mn = Math.min(0, ...v), span = mx - mn || 1, H = 80;
+     const lb = { roe: 'ROE（近 4 季）', dr: '負債比 ', bv: '每股淨值 ' }[k], tv = e => e == null ? '--' : k === 'bv' ? fmt(e, 2) + ' 元' : fmt(e, 1) + '%';
+     return A.map((e, i) => { const top = (mx - Math.max(e ?? 0, 0)) / span * H, h = e == null ? 0 : Math.max(Math.abs(e) / span * H, 1);
+@@ -1033,7 +1033,7 @@ function renderBt(T, F, B) {
+   const short = '灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算';
+   const full = '柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時只畫最近 8 季；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。' +
+     '負債比 = 季底負債總計 ÷ 資產總計；每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」。第 2 季季底常有股東會已通過、尚未發放的現金股利列在負債，所以第 2 季的負債比常較高、每股淨值常較低。' +
+-    '「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。ROE、負債比只計算一般業。';
++    '「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。負債比只計算一般業。';
+   box.insertAdjacentHTML('afterend', `<div class="bt-box" style="margin-top:8px"><div class="ch-label">${opts.length > 1 ? segHTML('btSeg', opts, cur) : ''}<span id="btT">${title(cur)}</span></div>` +
+     `<div class="fin-bars" id="btBars">${bars(cur)}</div><div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></div>`);
+   if (opts.length > 1) onSeg('btSeg', v => { localStore('btV', null, v); document.querySelectorAll('#btSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+diff --git a/tests/test_iter45.py b/tests/test_iter45.py
+index bbebe57..f85dad3 100644
+--- a/tests/test_iter45.py
++++ b/tests/test_iter45.py
+@@ -27,7 +27,7 @@ def _data(src=HELP):
+ 
+ def _want():
+     """02-pm.md 二之一的 8 張表 → [[組代號, 組名, [[代號, 名詞, 定義(, 連結文字, 網址)]]]]"""
+-    sec = re.sub(r"^\| (adj|w52|issuer|dt|grp|rsi|rev|units|to|eps|near|sbl|band) \|.*\|$", lambda m, n={k: r for i, w in ((47, "adj|tr"), (55, "dtr"), (57, "sx|lm|roe|mn|pm|ixr"), (70, "tv|mc|ld|oi|ixr"), (72, "w52"), (73, "mstop|cchg")) for r, k in re.findall(rf"^(\| ({w}) \|.*\|)$", (ROOT / "docs" / "iterations" / str(i) / "02-pm.md").read_text(encoding="utf-8"), re.M)}: n[m.group(1)] if m.group(1) in ("adj", "w52") else "\n".join([m.group(0)] + [n[k] for k in {"issuer": ["tr", "ixr"], "dt": ["dtr"], "grp": ["sx"], "rsi": ["lm"], "rev": ["roe", "mn"], "units": ["pm"], "to": ["tv", "mc"], "eps": ["ld"], "near": ["oi"], "sbl": ["mstop"], "band": ["cchg"]}[m.group(1)]]), PM[PM.index("## 二之一"):PM.index("## 二之二")], flags=re.M)   # 第 47 輪 D153：adj 改用 47/02-pm.md、etf 組加 tr；第 55 輪 D270：chip 組 dt 之後加 dtr；第 57 輪 D297：6 個名詞（57/02-pm.md 二之一）；第 70 輪 D457：4 個名詞與 ixr 補句（70/02-pm.md 二之一）
++    sec = re.sub(r"^\| (adj|w52|issuer|dt|grp|rsi|rev|units|to|eps|near|sbl|band) \|.*\|$", lambda m, n={k: r for i, w in ((47, "adj|tr"), (55, "dtr"), (57, "sx|lm|mn|pm|ixr"), (70, "tv|mc|ld|oi|ixr"), (72, "w52"), (73, "mstop|cchg"), (77, "roe")) for r, k in re.findall(rf"^(\| ({w}) \|.*\|)$", (ROOT / "docs" / "iterations" / str(i) / "02-pm.md").read_text(encoding="utf-8"), re.M)}: n[m.group(1)] if m.group(1) in ("adj", "w52") else "\n".join([m.group(0)] + [n[k] for k in {"issuer": ["tr", "ixr"], "dt": ["dtr"], "grp": ["sx"], "rsi": ["lm"], "rev": ["roe", "mn"], "units": ["pm"], "to": ["tv", "mc"], "eps": ["ld"], "near": ["oi"], "sbl": ["mstop"], "band": ["cchg"]}[m.group(1)]]), PM[PM.index("## 二之一"):PM.index("## 二之二")], flags=re.M)   # 第 47 輪 D153：adj 改用 47/02-pm.md、etf 組加 tr；第 55 輪 D270：chip 組 dt 之後加 dtr；第 57 輪 D297：6 個名詞（57/02-pm.md 二之一）；第 70 輪 D457：4 個名詞與 ixr 補句（70/02-pm.md 二之一）
+     parts, out = re.split(r"\n### (.+?)（`(\w+)`）\n", sec)[1:], []
+     for i in range(0, len(parts), 3):
+         rows = []
+diff --git a/tests/test_iter48.py b/tests/test_iter48.py
+index 742d67a..be19ade 100644
+--- a/tests/test_iter48.py
++++ b/tests/test_iter48.py
+@@ -298,7 +298,7 @@ def test_route_and_version():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    assert "help.js?v=f47f5f6c" in HTML and HTML.count("https://") == 2
++    assert "help.js?v=304ff0a8" in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter48.py" in README and "第 48 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+     r = next(l for l in README.splitlines() if l.startswith("- 多檔報酬率比較（第 48 輪"))
+     for s in ("ix.json", "#/compare/", "R62", "R64", "R67", "R68", "√250", "二代健保"):
+@@ -356,7 +356,7 @@ MUTANTS = [
+     ("用詞", "cmp", "不代表之後的走勢。", "不代表之後的走勢，不是建議。"),
+     ("入口加在卡片外", "stk", "pfh.parentElement.insertAdjacentHTML('beforeend'", "pfh.parentElement.insertAdjacentHTML('afterend'"),
+     ("路由沒有標題", "app", ", compare: '報酬率比較' }[page]", " }[page]"),
+-    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=f47f5f6c" defer></script>\n<script src="compare.js', '<script src="compare.js'),
++    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=304ff0a8" defer></script>\n<script src="compare.js', '<script src="compare.js'),
+ ]
+ CHECKS = {"fn": lambda f: check_ix(f), "src": check_wiring, "stk": check_entry, "app": lambda a: check_route(app=a), "html": lambda h: check_route(html=h),
+           "cmp": lambda c: check_unit(c) and check_full(c) and check_examples(c) and check_norm(c) and check_dom(c) and check_words(cmp=c)}
+diff --git a/tests/test_iter49.py b/tests/test_iter49.py
+index eabc3d0..b06ca04 100644
+--- a/tests/test_iter49.py
++++ b/tests/test_iter49.py
+@@ -258,7 +258,7 @@ def test_version_and_docs():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("help.js?v=f47f5f6c",):
++    for s in ("help.js?v=304ff0a8",):
+         assert s in HTML, s
+     assert HTML.count("https://") == 2
+     assert "python3 tests/test_iter49.py" in README
+diff --git a/tests/test_iter50.py b/tests/test_iter50.py
+index 7ce7e97..4e7d745 100644
+--- a/tests/test_iter50.py
++++ b/tests/test_iter50.py
+@@ -373,7 +373,7 @@ def test_version_and_docs():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=0a050889", "help.js?v=f47f5f6c"):
++    for s in ("tools.js?v=0a050889", "help.js?v=304ff0a8"):
+         assert s in HTML, s
+     assert "app.js?v=54952a23" not in HTML and "stock.js?v=28633954" not in HTML
+     assert HTML.count("https://") == 2
+diff --git a/tests/test_iter51.py b/tests/test_iter51.py
+index 8efb6f4..2617bd3 100644
+--- a/tests/test_iter51.py
++++ b/tests/test_iter51.py
+@@ -498,7 +498,7 @@ def test_version_and_docs():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=0a050889", "help.js?v=f47f5f6c"):
++    for s in ("tools.js?v=0a050889", "help.js?v=304ff0a8"):
+         assert s in HTML, s
+     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+diff --git a/tests/test_iter52.py b/tests/test_iter52.py
+index 9b6c081..6e80b23 100644
+--- a/tests/test_iter52.py
++++ b/tests/test_iter52.py
+@@ -351,10 +351,10 @@ def check_export(src=EXP):
+             and dr(B(1)) == 35.2 and dr(B(1, l=1125)) == 112.5 and dr(B(1, a=0)) is None and dr(B(1, a=None)) is None and dr(None) is None
+             and ci == {"q": 202603, "roe": 20.0, "roep": 25.3, "dr": 35.2, "drp": 33.0, "bv": 18.5, "bvp": 17.2} and list(ci) == ["q", "roe", "roep", "dr", "drp", "bv", "bvp"]
+             and list(no_prev) == ["q", "roe", "roep", "rn", "dr", "drp", "bv", "bvp"] and no_prev["rn"] == "a" and no_prev["bv"] is None and no_prev["bvp"] is None
+-            and all(stk(CUM, BAL1, t) == {"q": 202603, "bv": 18.5, "bvp": 17.2} for t in ("fh", "basi", "bd", "ins", "mim"))
++            and all(stk(CUM, BAL1, t) == {"q": 202603, "roe": 20.0, "roep": 25.3, "bv": 18.5, "bvp": 17.2} for t in ("fh", "basi", "bd", "ins", "mim"))
+             and stk(CUM, {(2026, 3): B(-10, bv=-3.21)}, "ci")["bv"] == -3.21
+             and stk({}, BAL1, "ci") is None and stk(CUM, None, "ci") is None and stk(CUM, {(2025, 3): B(1)}, "ci") is None
+-            and scr(CUM, BAL1, "ci") == {"roe": 20.0, "dr": 35.2} and scr(CUM, BAL1, "fh") == {"roe": None, "dr": None} and scr(None, None, None) == {"roe": None, "dr": None})
++            and scr(CUM, BAL1, "ci") == {"roe": 20.0, "dr": 35.2} and scr(CUM, BAL1, "fh") == {"roe": 20.0, "dr": None} and scr(None, None, None) == {"roe": None, "dr": None})
+ 
+ 
+ def test_export():
+@@ -367,9 +367,9 @@ def test_export():
+ 
+ def check_note(src=EXP):
+     note = _fn(export, src, "bs_note")
+-    bs = {"1": {"q": 202603, "roe": 20.0, "dr": 35.2}, "2": {"q": 202603, "roe": None, "rn": "a", "dr": 41.0}, "3": {"q": 202602, "bv": 1.0}, "4": {"q": 202603, "bv": 2.0}}
+-    return (note(True, bs) == "  📌 資產負債表 2026Q3：個股 4 檔；一般業 ROE 1／2 檔、負債比 2／2 檔"
+-            and note(True, {}) == "  📌 資產負債表 --：個股 0 檔；一般業 ROE 0／0 檔、負債比 0／0 檔"
++    bs = {"1": {"q": 202603, "roe": 20.0, "dr": 35.2}, "2": {"q": 202603, "roe": None, "rn": "a", "dr": 41.0}, "3": {"q": 202602, "roe": 9.5, "bv": 1.0}, "4": {"q": 202603, "roe": None, "rn": "a", "bv": 2.0}}
++    return (note(True, bs) == "  📌 資產負債表 2026Q3：個股 4 檔；ROE 2／4 檔、一般業負債比 2／2 檔"
++            and note(True, {}) == "  📌 資產負債表 --：個股 0 檔；ROE 0／0 檔、一般業負債比 0／0 檔"
+             and note(False, {}) == "  📌 資產負債表：尚未建立 quarterly_balance（請執行 setup-db），bs、roe、dr 不輸出")
+ 
+ 
+@@ -402,19 +402,19 @@ const $ = s => s === '#finBox > .metrics' ? { insertAdjacentHTML: (w, h) => { co
+ const q = [[202503, 2.55, 10, 31.3, 15.6, 6000000, 2.0], [202602, 2.9, 12, 32, 17, 5500000, 2.6], [202603, 3.15, 23.5, 32.7, 18.4, 6142510, 2.55]];
+ const F = t => ({ t, q, c: { e: 7.93, ey: 40.4 }, e4: 10.22, e4p: 7.25 });
+ const G = { q: 202603, roe: 25.3, roep: 20.1, dr: 35.2, drp: 33.0, bv: 269.8, bvp: 220.15 };
+-const CASES = [[G, 'ci'], [{ q: 202603, bv: 81.4, bvp: 74.12 }, 'fh'], ...['a', 'c', 'i', 'e', 'z'].map(rn => [{ q: 202603, roe: null, roep: null, rn, dr: null, drp: null, bv: null, bvp: null }, 'ci']),
++const CASES = [[G, 'ci'], [{ q: 202603, roe: 13.8, roep: 12.8, bv: 81.4, bvp: 74.12 }, 'fh'], ...['a', 'c', 'i', 'e', 'z'].map(rn => [{ q: 202603, roe: null, roep: null, rn, dr: null, drp: null, bv: null, bvp: null }, 'ci']),
+   [{ q: 202603, roe: -4.2, roep: null, dr: 112.5, drp: null, bv: -3.21, bvp: 1234.5 }, 'ci'], [{ ...G, q: 202602 }, 'ci'], [null, 'ci']];
+ const out = CASES.map(([b, t]) => { box = {}; renderFin(F(t)); const before = box['#finBox'].innerHTML; if (b) renderBs(b, F(t)); return [before, box['#finBox'].innerHTML]; });
+ console.log(JSON.stringify(out));"""
+ CELL = r'<div class="card stat" title="([^"]*)"><div class="l">([^<]*)</div><div class="v num " style="font-size:16px">([^<]*)</div><div class="s">([^<]*)</div></div>'
+ T_ROE, T_DR, T_BV = "近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均", "季底的負債總計 ÷ 資產總計", "公開資訊觀測站資產負債表彙總的「每股參考淨值」（元）"
+-T_NA = "ROE、負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較"
++T_NA = "負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較"
+ T_A = "ROE 要用一年前同季底與本季底的權益平均；新上市或資料缺季時不計算"
+ SHORT = "ROE 用近 4 季淨利與平均權益；資產、負債、淨值是季底數字"
+ FULL = ("ROE（近 4 季）= 近 4 季歸屬母公司業主的淨利 ÷ 平均權益 × 100%；平均權益 =（一年前同季底 + 本季底）歸屬母公司業主權益 ÷ 2，沒有子公司的公司用權益總計。"
+         "近 4 季淨利的算法和近 4 季 EPS 相同（本季累計 + 去年全年 − 去年同季累計），用總金額計算，不受期中增資、減資影響。負債比 = 負債總計 ÷ 資產總計 × 100%。"
+         "每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」，和頂端股價淨值比用的每股淨值是同一份申報資料；官方換用新一季數字的日子和本站收錄日可能差幾個交易日。"
+-        "資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比。")
++        "資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法各業別相同，但資本結構不同，金融、保險等業別和一般業並列時要留意。保險業 2026 年起改用 IFRS 17 編製，保險公司與含保險子公司的公司，2026 年各季 ROE 的一年前同季權益是改用前申報的數字。")
+ 
+ 
+ def check_card(stk=STK):
+@@ -431,7 +431,7 @@ def check_card(stk=STK):
+     return (row(ci[1]) == [(T_ROE, "ROE（近 4 季）", "25.3%", "一年前 20.1%"), (T_DR, "負債比", "35.2%", "去年同季 33.0%"), (T_BV, "每股淨值", "269.80", "去年同季 220.15")]
+             and ci[1] == ci[0].replace('\n    <div class="ch-label">', ci[1][ci[1].index('<div class="metrics bs"'):ci[1].index('\n    <div class="ch-label">')] + '\n    <div class="ch-label">') + note
+             and ci[0].index('<div class="metrics">') == ci[1].index('<div class="metrics">') and ci[1].count('<div class="metrics') == 2
+-            and row(fh[1]) == [(T_NA, "ROE（近 4 季）", "不適用", "金融、保險等業別不計算"), (T_NA, "負債比", "不適用", "金融、保險等業別不計算"), (T_BV, "每股淨值", "81.40", "去年同季 74.12")]
++            and row(fh[1]) == [(T_ROE, "ROE（近 4 季）", "13.8%", "一年前 12.8%"), (T_NA, "負債比", "不適用", "金融、保險等業別不計算"), (T_BV, "每股淨值", "81.40", "去年同季 74.12")]
+             and [sub(r)[0] for r in (a, c, i, e, z)] == ["沒有一年前同季的權益資料", "本季沒有權益資料", "近 4 季淨利資料不足", "平均權益為負或零，不計算", "資料不足"]
+             and [t1(r) for r in (a, c, i, e, z)] == [T_A, "資產負債表彙總本季的權益欄是空的，不計算 ROE", "近 4 季淨利 = 本季累計 + 去年全年 − 去年同季累計，缺一季就不計算",
+                                                    "一年前同季底與本季底權益的平均 ≤ 0 時，ROE 沒有意義，不計算", T_A]
+@@ -449,10 +449,10 @@ def test_card():
+ 
+ 
+ # ─── 畫面：選股（驗收 28、29）──────────────────────────────────
+-COND = {"roe": "  { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；只計一般業，金融、保險等業別不列入' },\n",
++COND = {"roe": "  { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；含金融、保險等業別，這些業別的資本結構和一般業不同' },\n",
+         "dr": "  { id: 'dr', g: '基本面', label: '負債比 ≤ {v}%', opts: [30, 50, 70], def: 50, f: (x, v) => isNum(x.dr) && x.dr <= v, cols: ['dr'], title: '最新一季季底的負債總計 ÷ 資產總計；只計一般業，金融、保險等業別不列入' },\n"}
+ COLS = "  roe: ['ROE', x => x.roe, (v, x) => fmt(v, 1) + '%' + finTag(x)], dr: ['負債比', x => x.dr, (v, x) => fmt(v, 1) + '%' + finTag(x)],   // 第 52 輪 F52-5\n"
+-B3 = "ROE、負債比只計一般業，用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計；新上市沒有一年前同季權益的股票不計算 ROE。"
++B3 = "ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。"
+ 
+ 
+ def check_screen(app=APP):
+@@ -476,7 +476,7 @@ def test_screen():
+     assert check_screen()
+     et, pe = APP.index("  { id: 'et', g: '基本面'"), APP.index("  { id: 'pe', g: '基本面'")
+     assert et < APP.index(COND["roe"]) < APP.index(COND["dr"]) < pe
+-    assert "  // 第 52 輪 F52-5：資產負債表（最新一季；null = 金融等業別、資料不足 → 不符合）\n" + COND["roe"] in APP
++    assert "  // 第 52 輪 F52-5：資產負債表（最新一季；null = 資料不足、金融等業別的負債比 → 不符合）\n" + COND["roe"] in APP
+     assert "eh: ['EPS新高(季)', x => x.eh, int0],\n" + COLS in APP
+     assert "'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)" in APP
+     assert "（欄位會標出和欄名不同的季別）。" + B3 + "融資融券為張；" in APP
+@@ -506,7 +506,7 @@ def test_version_and_docs():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=f47f5f6c", "compare.js?v=c98ea0a0"):
++    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=304ff0a8", "compare.js?v=2c5349d0"):
+         assert s in HTML, s
+     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+@@ -557,7 +557,7 @@ def test_contrast():
+         ("ROE 只用期末權益", check_export, EXP, "    return _r1(ni * 2, e0 + e1), None", "    return _r1(ni, e1), None"),
+         ("rn 順序反過來", check_export, EXP, '    e1 = bs_equity(bal.get((y, q)))\n    if e1 is None:\n        return None, "c"\n    e0 = bs_equity(bal.get((y - 1, q)))\n    if e0 is None:\n        return None, "a"\n',
+          '    e1 = bs_equity(bal.get((y, q)))\n    e0 = bs_equity(bal.get((y - 1, q)))\n    if e0 is None:\n        return None, "a"\n    if e1 is None:\n        return None, "c"\n'),
+-        ("非一般業也輸出 roe", check_export, EXP, '    if tbl == "ci":\n        roe, rn', '    if True:\n        roe, rn'),
++        ("非一般業也輸出 dr", check_export, EXP, '    if tbl == "ci":\n        out.update(dr', '    if True:\n        out.update(dr'),
+         ("母公司權益 -- 不改用權益總計", check_export, EXP, "row[2] if row[2] is not None else row[3]", "row[2]"),
+         ("📌 缺季別寫 0", check_note, EXP, "if top else '--'}", "if top else '0'}"),
+         ("fmt(null, 1) + '%'", check_card, STK, "const pc = v => v == null ? '--' : fmt(v, 1) + '%';", "const pc = v => fmt(v, 1) + '%';"),
+diff --git a/tests/test_iter53.py b/tests/test_iter53.py
+index 827a071..4e6017c 100644
+--- a/tests/test_iter53.py
++++ b/tests/test_iter53.py
+@@ -528,7 +528,7 @@ def test_version_and_docs():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=f47f5f6c", "compare.js?v=c98ea0a0"):
++    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=304ff0a8", "compare.js?v=2c5349d0"):
+         assert s in HTML, s
+     assert "app.js?v=6cde9106" not in HTML and "stock.js?v=7c592b0f" not in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter53.py" in README and "第 53 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+diff --git a/tests/test_iter54.py b/tests/test_iter54.py
+index 09715ce..423956a 100644
+--- a/tests/test_iter54.py
++++ b/tests/test_iter54.py
+@@ -405,7 +405,7 @@ def test_screen_and_docs():
+     for f in ("app.js", "stock.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=f47f5f6c", "compare.js?v=c98ea0a0"):
++    for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "help.js?v=304ff0a8", "compare.js?v=2c5349d0"):
+         assert s in HTML, s
+     assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
+     r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))
+diff --git a/tests/test_iter55.py b/tests/test_iter55.py
+index fd5cc0f..14048e8 100644
+--- a/tests/test_iter55.py
++++ b/tests/test_iter55.py
+@@ -482,7 +482,7 @@ def test_screen_and_docs():
+     import hashlib
+     for f in ("app.js", "stock.js", "help.js"):
+         assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
+-    assert all(s in HTML for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "compare.js?v=c98ea0a0")) and HTML.count("https://") == 2
++    assert all(s in HTML for s in ("app.css?v=d1508f41", "tools.js?v=0a050889", "compare.js?v=2c5349d0")) and HTML.count("https://") == 2
+     assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
+             "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
+     line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))
+diff --git a/tests/test_iter56.py b/tests/test_iter56.py
+index 1edac37..9e4bfe8 100644
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,8 +258,8 @@ def test_data():
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "d1508f41"), ("stock.js", "749bde13"), ("tools.js", "0a050889"),
+-                                                      ("help.js", "f47f5f6c"), ("compare.js", "c98ea0a0"))))
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "d1508f41"), ("stock.js", "b288acdd"), ("tools.js", "0a050889"),
++                                                      ("help.js", "304ff0a8"), ("compare.js", "2c5349d0"))))
+ 
+ 
+ def _new_lines(exp=EXP, app=APP):
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index 4da3c55..a3960f4 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -50,7 +50,7 @@ def check_data(src=HELP):
+             for k, n, d, l in re.findall(r"^\| ([a-z0-9]+) \| (.+?) \| (.+?) \|(.*?)\|$", PM[PM.index("## 二之一"):PM.index("## 二之二")], re.M)}
+     G = {g[0]: [x[0] for x in g[2]] for g in H}
+     X = {x[0]: x for g in H for x in g[2]}
+-    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k != "ixr"):
++    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe")):
+         bad.append("6 列和 57/02-pm.md 二之一不同")
+     f, p, d, e = G.get("flow", []), G.get("px", []), G.get("fund", []), G.get("etf", [])
+     if not ("grp" in f and f[f.index("grp") + 1:f.index("grp") + 2] == ["sx"] and p[-1:] == ["lm"] and d[-3:] == ["rev", "roe", "mn"]
+@@ -90,7 +90,7 @@ SYNC = [("lm", "參考價 = 收盤 − 漲跌", "LIM", "ref = c - Decimal(str(ch
+         ("roe", "近 4 季淨利的算法和近 4 季 EPS 相同", "BS", "近 4 季淨利的算法和近 4 季 EPS 相同"),
+         ("roe", "季底的負債總計 ÷ 資產總計", "BS", "季底的負債總計 ÷ 資產總計"), ("roe", "「每股參考淨值」", "BS", "「每股參考淨值」"),
+         ("roe", "和淨值比用的是同一份申報資料", "BS", "和頂端股價淨值比用的每股淨值是同一份申報資料"),
+-        ("roe", "金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比", "BS", "金融、保險等業別的負債以存款、保單準備為主"),
++        ("roe", "金融、保險等業別的負債以存款、保單準備為主，不計算負債比", "BS", "金融、保險等業別的負債以存款、保單準備為主"),
+         ("sx", "依成分股市值加權，只含上市股票，不含股息", "SX", "依成分股市值加權，只含上市股票，不含股息"),
+         ("sx", "本站依成分股自算，含上櫃股票，和這裡的數字不會相同", "SX", "本站依成分股自算，含上櫃股票，和這裡的數字不會相同"),
+         ("pm", "收盤 ÷ 每單位淨值 − 1", "HD", "收盤 ÷ 每單位淨值 − 1"), ("pm", "約 0.1 個百分點的誤差", "HD", "約 0.1 個百分點的誤差"),
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "acb1e66a"), ("app.css", "d1508f41"), ("stock.js", "749bde13"), ("tools.js", "0a050889"), ("compare.js", "c98ea0a0"))
++OTHER_V = (("app.js", "33e4658c"), ("app.css", "d1508f41"), ("stock.js", "b288acdd"), ("tools.js", "0a050889"), ("compare.js", "2c5349d0"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter60.py b/tests/test_iter60.py
+index e5171f0..e1ddb4a 100644
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "d1508f41"), ("stock.js", "749bde13"), ("tools.js", "0a050889"), ("help.js", "f47f5f6c"), ("compare.js", "c98ea0a0"))))
++                    for n, h in (("app.css", "d1508f41"), ("stock.js", "b288acdd"), ("tools.js", "0a050889"), ("help.js", "304ff0a8"), ("compare.js", "2c5349d0"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+index 258bf8f..bbeaa24 100644
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "acb1e66a"), ("app.css", "d1508f41"), ("tools.js", "0a050889"), ("help.js", "f47f5f6c"), ("compare.js", "c98ea0a0"))))
++                    for n, h in (("app.js", "33e4658c"), ("app.css", "d1508f41"), ("tools.js", "0a050889"), ("help.js", "304ff0a8"), ("compare.js", "2c5349d0"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+index 9b98164..de44d55 100644
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -32,20 +32,20 @@ B = T52.B                                   # (資產, 負債, 母公司權益,
+ PY_BS = '            **({"bs": bs_all[code]} if code in bs_all else {}),             # 第 52 輪 F52-4：資產負債表（和 fin 同一季）\n'
+ PY_BT = ('            **({"bt": bt_stock(fin[code], bal[code], fb["t"])} if code in bs_all else {}),   '
+          '# 第 63 輪 F63-2；第 75 輪 F75-2 改近 12 季、自帶季別 q\n')
+-PY_DOC = '    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；非一般業只有 bv）。"""\n'
+-HASH_PY = {"bs_stock": "355f3054ac04", "bs_screen": "dd20868c95a9", "bs_note": "6e79e42f405f", "bs_roe": "3f223c8542e4", "bs_dr": "d26ca0d4b321",
++PY_DOC = '    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；第 77 輪起非一般業有 roe、bv）。"""\n'
++HASH_PY = {"bs_stock": "c73d5d616e33", "bs_screen": "357d8f5791e6", "bs_note": "ebe94f3379f2", "bs_roe": "3f223c8542e4", "bs_dr": "d26ca0d4b321",
+            "bs_equity": "dfdf50a7af85", "fin_ni4": "5c860593e9de", "fin_stock": "4505ebf971ae", "_load_balance": "489e5b2fd838"}   # 改前
+ JS_BS = "  if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）\n"
+ JS_BT = "  if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）\n"
+ JS_HDR = "// ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───\nfunction renderBt("
+-HASH_JS = {"renderFin": "bbcdf90c627c", "renderBs": "bae5e54d48a7", "renderRevenue": "18b6641b992f"}
++HASH_JS = {"renderFin": "bbcdf90c627c", "renderBs": "c38a393f07b2", "renderRevenue": "18b6641b992f"}
+ TITLE = {"roe": "近 {n} 季 ROE（%，每一季都是往前 4 季的淨利）", "dr": "近 {n} 季負債比（%，季底）", "bv": "近 {n} 季每股淨值（元，季底）",
+-         "fh": "近 {n} 季每股淨值（元，季底）；金融、保險等業別不計算 ROE 與負債比"}
++         "fh": "近 {n} 季每股淨值（元，季底）"}
+ SHORT = "灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算"
+ FULL = ("柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時只畫最近 8 季；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；"
+         "相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。負債比 = 季底負債總計 ÷ 資產總計；每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」。"
+         "第 2 季季底常有股東會已通過、尚未發放的現金股利列在負債，所以第 2 季的負債比常較高、每股淨值常較低。「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。"
+-        "季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。ROE、負債比只計算一般業。")
++        "季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。負債比只計算一般業。")
+ NOTE = f'<div class="muted small" style="margin-top:6px"><details class="note"><summary>{SHORT}<i>說明</i></summary><div>{FULL}</div></details></div>'
+ SEG = '<div class="seg" id="btSeg"><button data-v="roe" class="{}">ROE</button><button data-v="dr" class="{}">負債比</button><button data-v="bv" class="{}">每股淨值</button></div>'
+ README_T = "python3 tests/test_iter63.py                     # 第 63 輪測試（ROE、負債比、每股淨值近 8 季走勢 bt）"
+@@ -87,7 +87,7 @@ def check_export(src=EXP):
+     same = lambda: all(ci["roe"][j] == export.bs_roe(CUM, BAL, *divmod(k, 100))[0] and ci["dr"][j] == export.bs_dr(BAL.get(divmod(k, 100)))
+                and ci["bv"][j] == export._f((BAL.get(divmod(k, 100)) or (None,) * 5)[4]) for j, k in enumerate(QS))
+     return (ci == EXP_CI and list(ci) == ["roe", "dr", "bv"] and same()
+-            and all(trend(CUM, BAL, t, QS) == {"bv": EXP_CI["bv"]} for t in ("fh", "basi", "bd", "ins", "mim")) and list(fh) == ["bv"]
++            and all(trend(CUM, BAL, t, QS) == {k: EXP_CI[k] for k in ("roe", "bv")} for t in ("fh", "basi", "bd", "ins", "mim")) and list(fh) == ["roe", "bv"]
+             and trend(*i_, "ci", [202602]) == {"roe": [None], "dr": [35.2], "bv": [18.5]} and export.bs_roe(*i_, 2026, 2)[1] == "i"
+             and trend(*e_, "ci", [202602]) == {"roe": [None], "dr": [35.2], "bv": [18.5]} and export.bs_roe(*e_, 2026, 2)[1] == "e"
+             and [export.bs_roe(CUM, BAL, *divmod(k, 100))[1] for k in (202503, 202602)] == ["a", "c"]
+@@ -105,7 +105,7 @@ def check_wiring(src=EXP):
+     q8 = [[202404], [202502], [202503], [202602], [202603]]
+     ns = {"bt_stock": _fn(export, src, "bt_stock"), "fin": {"1": CUM}, "bal": {"1": BAL}, "fb": {"t": "ci", "q": q8}, "code": "1", "bs_all": {"1": {}}}
+     return (eval(expr, ns) == {"bt": ns["bt_stock"](CUM, BAL, "ci")} and list(eval(expr, ns)["bt"]) == ["q", "roe", "dr", "bv"] and eval(expr, {**ns, "bs_all": {}}) == {}
+-            and eval(expr, {**ns, "fb": {"t": "fh", "q": q8}}) == {"bt": {"q": [202304, 202402, 202404, 202502, 202503, 202504, 202602], "bv": [18.5] * 6 + [18.46]}}
++            and eval(expr, {**ns, "fb": {"t": "fh", "q": q8}}) == {"bt": {"q": [202304, 202402, 202404, 202502, 202503, 202504, 202602], "roe": ns["bt_stock"](CUM, BAL, "ci")["roe"], "bv": [18.5] * 6 + [18.46]}}
+             and src.index("def bs_trend(") < src.index("def bt_stock(") < src.index('**({"bt": bt_stock(') and len(re.findall("SELECT", src)) == T61.SELECTS
+             and {n: H(_grab_py(src, n)) for n in HASH_PY} == HASH_PY)
+ 
+@@ -236,8 +236,8 @@ def test_page():
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=acb1e66a", "app.css?v=d1508f41", "tools.js?v=0a050889",
+-                                                                                                         "help.js?v=f47f5f6c", "compare.js?v=c98ea0a0"))
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=33e4658c", "app.css?v=d1508f41", "tools.js?v=0a050889",
++                                                                                                         "help.js?v=304ff0a8", "compare.js?v=2c5349d0"))
+ 
+ 
+ def _segs(exp=EXP, stk=STK, readme=README, it=ITER, dbl=DBL):
+@@ -283,7 +283,7 @@ def test_data():
+             assert "bs" not in x, x["code"]
+             continue
+         nt, bt, bs, qs = nt + 1, x["bt"], x["bs"], x["bt"]["q"]
+-        assert list(x).index("bt") == list(x).index("bs") + 1 and list(bt) == (["q", "roe", "dr", "bv"] if x["fin"]["t"] == "ci" else ["q", "bv"]), x["code"]
++        assert list(x).index("bt") == list(x).index("bs") + 1 and list(bt) == ["q", *(["roe"] if "roe" in bt else []), *(["dr"] if x["fin"]["t"] == "ci" else []), "bv"], x["code"]
+         for k, a in list(bt.items())[1:]:
+             nd = 2 if k == "bv" else 1
+             assert len(a) == len(qs) and a[-1] == bs[k] and all(v is None or round(v, nd) == v for v in a), (x["code"], k)
+@@ -293,7 +293,7 @@ def test_data():
+         if x["code"] in ("2330", "2881") and qs[0] == 202404 and qs[-1] == 202603:
+             assert bt == ({"roe": [30.3, 31.9, 34.9, 35.3, 35.4, 36.9, 40.6, 42.5], "dr": [35.4, 35.5, 34.1, 31.5, 31.2, 31.5, 30.9, 29.9],
+                            "bv": [165.37, 176.0, 176.65, 192.74, 208.99, 227.17, 248.05, 269.85]} if x["code"] == "2330"
+-                          else {"bv": [62.3, 59.88, 53.47, 61.8, 62.96, 65.3, 81.22, 85.91]}), x["code"]
++                          else {**({"roe": [17.2, 17.8, 13.8, 12.8, 12.5, 11.7, 16.0, 13.8]} if "roe" in bt else {}), "bv": [62.3, 59.88, 53.47, 61.8, 62.96, 65.3, 81.22, 85.91]}), x["code"]
+     assert nt == sum("bs" in x for x in xs)
+     print(f"  有 bt：{nt:,} 檔（= 有 bs）；一般業 8 季 ROE 都有值 {full:,} 檔；舊檔（不在這次匯出）{len(fs) - len(xs)} 檔")
+ 
+@@ -306,7 +306,7 @@ def test_contrast():
+         ("bt 放進 bs 內", check_wiring, EXP, '**({"bs": bs_all[code]} if', '**({"bs": {**bs_all[code], "bt": None}} if'),
+         ("bt 放在 bs 之前", check_wiring, EXP, PY_BS + PY_BT, PY_BT + PY_BS),
+         ("bt 不限有 bs 的檔", check_wiring, EXP, 'fb["t"])} if code in bs_all else {})', 'fb["t"])} if fb else {})'),
+-        ("非一般業也輸出 roe／dr", check_export, EXP, 'if tbl != "ci":', 'if tbl == "--":'),
++        ("非一般業也輸出 dr", check_export, EXP, 'for r in rows]} if tbl == "ci" else {}),', 'for r in rows]}),'),
+         ("業別寫死 ci", check_wiring, EXP, 'bal[code], fb["t"])} if', 'bal[code], "ci")} if'),
+         ("ROE 改用單季年化", check_export, EXP, roe, "[(lambda s, e: None if s is None or s[3] is None or not e else _r1(s[3] * 4, e))(fin_single(cum, *divmod(k, 100)), "
+                                                      "bs_equity(bal.get(divmod(k, 100)))) for k in qs]"),
+@@ -316,7 +316,7 @@ def test_contrast():
+         ("null 補 0", check_export, EXP, "[bs_dr(r) for r in rows]", "[bs_dr(r) or 0 for r in rows]"),
+         ("陣列少最後一格", check_export, EXP, roe, roe.replace("for k in qs]", "for k in qs[:-1]]")),
+         ("對齊錯一格", check_export, EXP, "rows = [bal.get(divmod(k, 100)) for k in qs]", "rows = [bal.get(divmod(qs[i - 1], 100)) for i in range(len(qs))]"),
+-        ("改了 bs_stock", check_wiring, EXP, 'out = {"q": y * 100 + q}', 'out = {"q": y * 100 + q, "x": 1}'),
++        ("改了 bs_stock", check_wiring, EXP, 'out = {"q": y * 100 + q, ', 'out = {"q": y * 100 + q, "x": 1, '),
+         ("柱加 up class", check_card, STK, "<i style=\"top:${top}px", "<i class=\"up\" style=\"top:${top}px"),
+         ("拿掉 localStore 記憶", check_card, STK, "const saved = localStore('btV', opts[0][0])", "const saved = opts[0][0]"),
+         ("切換不存", check_card, STK, "v => { localStore('btV', null, v); ", "v => { "),
+diff --git a/tests/test_iter64.py b/tests/test_iter64.py
+index a5dc19e..3b00163 100644
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -25,7 +25,7 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
+ 
+ # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
+ OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
+-HASH = {"SCR_COLS": "6dd2b55d2b74", "screenTable": "cbc0cc3f33e0", "screenRow": "cecfe3fb09c3", "SCREEN_CONDS": "03b5c7167e94",
++HASH = {"SCR_COLS": "6dd2b55d2b74", "screenTable": "cbc0cc3f33e0", "screenRow": "cecfe3fb09c3", "SCREEN_CONDS": "0378fd977356",
+         "renderWatch": "300b666d88b8", "etfWatchTable": "04c9dfafb80c", "etfWatchPerf": "9d5babaa6000", "holdTable": "07408b980c49"}   # 改前
+ WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
+       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
+@@ -170,7 +170,7 @@ def test_cols_dataline_same():
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=d1508f41", "stock.js?v=749bde13", "tools.js?v=0a050889", "help.js?v=f47f5f6c", "compare.js?v=c98ea0a0")))
++            and all(s in html for s in ("app.css?v=d1508f41", "stock.js?v=b288acdd", "tools.js?v=0a050889", "help.js?v=304ff0a8", "compare.js?v=2c5349d0")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index 4b6cd79..48c7475 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -33,7 +33,6 @@ Q_H = ('<div class="ch-label" style="margin-top:14px">{}<span id="cmpQT"></span>
+        '<div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，'
+        '「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。{}</div>')
+ SEG = '<div class="seg" id="cmpQSeg"><button data-v="roe" class="{}">ROE</button><button data-v="dr" class="{}">負債比</button></div>'
+-FIN = '<div class="muted small" style="margin-top:14px">{} 是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>'
+ TITLE = {"roe": "近 {} 季 ROE（%，每一季都是往前 4 季的淨利）", "dr": "近 {} 季負債比（%，季底）"}
+ README_T = "python3 tests/test_iter65.py                     # 第 65 輪測試（比較頁當沖占成交量日線、ROE／負債比季線）"
+ README_R = ("- 第 65 輪比較頁小圖：多檔比較頁說明之下加「當沖占成交量」日線（依日期對應個股 JSON 的 dt.ra，跟上方期間切換，縱軸固定 0～100%）與「ROE／負債比」近 8 季季線"
+@@ -94,7 +93,7 @@ FIX = {"A1": _px(DD, ev=[], fin={"q": [[q] for q in Q10]}, bt={"roe": [10.5 + i
+                  dt={"ra": [None if i % 5 == 0 else 3.5 * (i % 7) + 0.25 for i in range(30)]}),
+        "B1": _px(DD, ev=[], fin={"q": [[q] for q in Q10 if q not in (202401, 202402, 202501)]},
+                  bt={"roe": [-12.3, 4.0, None, 14.0, 9.5, 7.7, 6.0], "dr": [58.7, 61.2, 63.0, 65.6, 66.8, 67.6, 63.5], "bv": [9] * 7}, dt={"ra": [None] * 30}),
+-       "F1": _px(DD, ev=[], fin={"q": [[q] for q in Q10[2:]]}, bt={"bv": [30] * 8}, dt={"ra": [45.06] * 30}),
++       "F1": _px(DD, ev=[], fin={"q": [[q] for q in Q10[2:]]}, bt={"roe": [11.2 + i for i in range(8)], "bv": [30] * 8}, dt={"ra": [45.06] * 30}),
+        "E1": _px(DD, dv=[], epf=[], dt={"ra": [20.25 + (i % 3) for i in range(30)]}),
+        "N1": _px(DD, ev=[]), "Z1": _px(DD, ev=[], dt={"ra": [None] * 30}),
+        "Q1": _px(DD, ev=[], fin={"q": [[202602]]}, bt={"roe": [None], "dr": [46.6], "bv": [10]}, dt={"ra": [32.42] * 30}),
+@@ -192,7 +191,7 @@ def check_page(cmp=CMP):
+     if o is None or o == "ERR":
+         return o is None
+     D0, D9 = DD[0], DD[9]
+-    mix_tail = "F1 是金融、保險等業別，不計算 ROE 與負債比。E1 是 ETF，沒有季報。本站沒有 N1 的季報資料。"
++    mix_tail = "F1 是金融、保險等業別，不計算負債比。E1 是 ETF，沒有季報。本站沒有 N1 的季報資料。"
+     m, c, a = o["mix"], o["click"], o["again"]
+     Qd = [g for g in c["ch"] if g["id"] == "Q"]
+     _, Vd = q_want(["A1", "F1", "E1", "N1"], "dr")
+@@ -204,7 +203,7 @@ def check_page(cmp=CMP):
+                 [{"time": s["time"], **({} if v is None else {"value": v})} for s, v in zip(Qd[0]["s"][0][3], w)] for w in Vd]
+             and _chk_q(a, ["A1", "F1", "E1", "N1"], "dr", mix_tail, on="dr") and a["prev"] == [["C", 1], ["D", 1], ["Q", 1], ["Q", 1]]
+             # 全部金融業（夾 ETF）、全部 ETF、全部沒有 bt／當沖全 null（驗收 11、23、24）
+-            and _chk_d(o["fin"], ["F1", "E1"], D0) and "cmpQC" not in o["fin"]["h"] and o["fin"]["h"].endswith(FIN.format("F1") + "</section>")
++            and _chk_d(o["fin"], ["F1", "E1"], D0) and _chk_q(o["fin"], ["F1", "E1"], "roe", "F1 是金融、保險等業別，不計算負債比。E1 是 ETF，沒有季報。", n=1)
+             and _chk_d(o["etf"], ["E1"], D0) and o["etf"]["h"].endswith(DT_H.format(DD[1], DD[-1]) + "</section>")
+             and all(s not in o["none"]["h"] for s in ('id="cmpD"', "cmpQT", "是金融、保險")) and [g["id"] for g in o["none"]["ch"]] == ["C"]
+             # 依日期對應（prices.d 中間缺日）、只有負債比（驗收 20）
+@@ -245,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=acb1e66a", "app.css?v=d1508f41", "stock.js?v=749bde13", "tools.js?v=0a050889", "help.js?v=f47f5f6c")))
++            and all(s in html for s in ("app.js?v=33e4658c", "app.css?v=d1508f41", "stock.js?v=b288acdd", "tools.js?v=0a050889", "help.js?v=304ff0a8")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+@@ -311,9 +310,9 @@ def test_contrast():
+         ("季線拿掉 pointMarkersVisible", check_page, "pointMarkersVisible: fx !== dfx,", "pointMarkersVisible: false,"),
+         ("新圖沒 push 進 charts", check_page, "    charts.push(g); return g; };", "    return g; };"),
+         ("切換時重建全部小圖", check_page, "charts.filter(g => g.__q)", "charts.filter(g => g !== charts[0])"),
+-        ("說明拿掉金融業句", check_page, "${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比。` : ''}", ""),
++        ("說明拿掉金融業句", check_page, "${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算負債比。` : ''}", ""),
+         ("說明拿掉本站沒有季報句", check_page, "${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}", ""),
+-        ("全部金融業仍畫空季線", check_page, "    (qk ? `<div class=\"ch-label\"", "    (qk || fq.length ? `<div class=\"ch-label\""),
++        ("沒有可畫的數字仍畫空季線", check_page, "    (qk ? `<div class=\"ch-label\"", "    (qk || eq.length ? `<div class=\"ch-label\""),
+         ("當沖全 null 仍畫", check_page, "dtOn = DT && DT.some(a => a.some(v => v != null))", "dtOn = DT"),
+         ("切換鈕文字改回原型", check_page, "[['roe', 'ROE'], ['dr', '負債比']]", "[['roe', 'ROE（近 4 季）'], ['dr', '負債比']]"),
+         ("改到既有純函式", check_src, "  const f = Math.floor(v * 100);", "  const f = Math.floor(v * 100) ;"),
+diff --git a/tests/test_iter66.py b/tests/test_iter66.py
+index dc60f1c..402e8dc 100644
+--- a/tests/test_iter66.py
++++ b/tests/test_iter66.py
+@@ -18,7 +18,7 @@ APP, STK, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js",
+ _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
+ OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
+ NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
+-KEEP_V = {"app.css": "d1508f41", "tools.js": "0a050889", "help.js": "f47f5f6c", "compare.js": "c98ea0a0"}
++KEEP_V = {"app.css": "d1508f41", "tools.js": "0a050889", "help.js": "304ff0a8", "compare.js": "2c5349d0"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ A_PAIRS = [   # (改前, 改後)，site/app.js
+diff --git a/tests/test_iter67.py b/tests/test_iter67.py
+index 321a022..5b83f6c 100644
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d1508f41", "stock.js": "749bde13", "tools.js": "0a050889", "help.js": "f47f5f6c", "compare.js": "c98ea0a0"}
++KEEP_V = {"app.css": "d1508f41", "stock.js": "b288acdd", "tools.js": "0a050889", "help.js": "304ff0a8", "compare.js": "2c5349d0"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+diff --git a/tests/test_iter68.py b/tests/test_iter68.py
+index 8386bc9..5198e3a 100644
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d1508f41", "stock.js": "749bde13", "tools.js": "0a050889", "help.js": "f47f5f6c", "compare.js": "c98ea0a0"}
++KEEP_V = {"app.css": "d1508f41", "stock.js": "b288acdd", "tools.js": "0a050889", "help.js": "304ff0a8", "compare.js": "2c5349d0"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+diff --git a/tests/test_iter70.py b/tests/test_iter70.py
+index 5298746..8654dc9 100644
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@ APP, STK, HLP, HTML, README, ITER, EXP, FC, PM = (SRC(p) for p in (
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d1508f41", "stock.js": "749bde13", "tools.js": "0a050889", "compare.js": "c98ea0a0"}
++KEEP_V = {"app.css": "d1508f41", "stock.js": "b288acdd", "tools.js": "0a050889", "compare.js": "2c5349d0"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+diff --git a/tests/test_iter71.py b/tests/test_iter71.py
+index 373b088..e1bd2a4 100644
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@ APP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/index.html"
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d1508f41", "stock.js": "749bde13", "tools.js": "0a050889", "help.js": "f47f5f6c", "compare.js": "c98ea0a0"}
++KEEP_V = {"app.css": "d1508f41", "stock.js": "b288acdd", "tools.js": "0a050889", "help.js": "304ff0a8", "compare.js": "2c5349d0"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+diff --git a/tests/test_iter72.py b/tests/test_iter72.py
+index 891d51b..19a7164 100644
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@ APP, STK, HLP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/s
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d1508f41", "stock.js": "749bde13", "tools.js": "0a050889", "compare.js": "c98ea0a0", "help.js": "f47f5f6c"}
++KEEP_V = {"app.css": "d1508f41", "stock.js": "b288acdd", "tools.js": "0a050889", "compare.js": "2c5349d0", "help.js": "304ff0a8"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+diff --git a/tests/test_iter73.py b/tests/test_iter73.py
+index a013fa3..5092d16 100644
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "d1508f41", "stock.js": "749bde13", "tools.js": "0a050889", "compare.js": "c98ea0a0", "help.js": "f47f5f6c"}
++KEEP_V = {"app.css": "d1508f41", "stock.js": "b288acdd", "tools.js": "0a050889", "compare.js": "2c5349d0", "help.js": "304ff0a8"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+@@ -65,7 +65,7 @@ def check_help(hlp=HLP, strict=None):
+         return False
+     G, X, OX = {g[0]: [x[0] for x in g[2]] for g in H}, {x[0]: x for g in H for x in g[2]}, {x[0]: x for g in O for x in g[2]}
+     ids, links, c, f = [g[0] for g in H] + [x[0] for g in H for x in g[2]], [x for x in X.values() if len(x) == 5], G["credit"], G["fund"]
+-    strict = SHA(hlp) == KEEP_V["help.js"] if strict is None else strict
++    strict = SHA(hlp) == "f47f5f6c" if strict is None else strict
+     return (len(WANT) == 2 and sum(l.startswith(("| mstop |", "| cchg |")) for l in PM.splitlines()) == 2
+             and len(H) == 8 and len(X) == 55 and len(links) == 32 and len(ids) == len(set(ids)) and all(X.get(k) == w for k, w in WANT.items())
+             and c[-2:] == ["sbl", "mstop"] and f[f.index("band") + 1:f.index("band") + 3] == ["cchg", "eps"] and f[-3:] == ["rev", "roe", "mn"]
+diff --git a/tests/test_iter75.py b/tests/test_iter75.py
+index 5bd5cff..6b029f9 100644
+--- a/tests/test_iter75.py
++++ b/tests/test_iter75.py
+@@ -96,7 +96,7 @@ def check_export(src=EXP):
+                               and r["bv"][j] == export._f(b[divmod(k, 100)][4]) for j, k in enumerate(r["q"]))
+     return (a["q"] == Q12 and list(a) == ["q", "roe", "dr", "bv"] and all(len(a[k]) == 12 for k in a) and each(a, cum, bal)
+             and a == {"q": Q12, **export.bs_trend(cum, bal, "ci", Q12)} and None not in a["roe"] and a["roe"][0] == export.bs_roe(cum, bal, 2023, 4)[0]
+-            and f == {"q": Q12, "bv": a["bv"]} and all(bt(cum, bal, t) == f for t in ("basi", "bd", "ins", "mim"))
++            and f == {"q": Q12, "roe": a["roe"], "bv": a["bv"]} and all(bt(cum, bal, t) == f for t in ("basi", "bd", "ins", "mim"))
+             and sk["q"] == [q for q in Q12 if q not in (202401, 202501)] and all(len(sk[k]) == 10 for k in sk) and each(sk, *_world(skip={(2024, 1), (2025, 1)}))
+             and bt(c5, b5, "ci")["q"] == [202503, 202504, 202601, 202602, 202603]
+             and bt(co, bo, "ci")["q"] == [202304, 202401, 202402, 202403, 202404, 202501, 202502, 202503, 202504, 202601, 202602]
+@@ -270,7 +270,7 @@ def test_data():
+         nt, bt, bs = nt + 1, x["bt"], x["bs"]
+         qs, last = bt["q"], divmod(bs["q"], 100)
+         win = [(last[0] * 4 + last[1] - 1 - i) for i in range(12)]
+-        assert list(bt) == (["q", "roe", "dr", "bv"] if x["fin"]["t"] == "ci" else ["q", "bv"]) and qs[-1] == bs["q"], x["code"]
++        assert list(bt) == ["q", *(["roe"] if "roe" in bt else []), *(["dr"] if x["fin"]["t"] == "ci" else []), "bv"] and qs[-1] == bs["q"], x["code"]
+         assert all(a < b for a, b in zip(qs, qs[1:])) and all(q // 100 * 4 + q % 100 - 1 in win for q in qs), x["code"]
+         for k in list(bt)[1:]:
+             assert len(bt[k]) == len(qs) and bt[k][-1] == bs[k], (x["code"], k)
+@@ -298,7 +298,7 @@ def test_contrast():
+         ("BT_QUARTERS 改 8", check_export, EXP, "BT_QUARTERS = 12 ", "BT_QUARTERS = 8 "),
+         ("q 新到舊", check_export, EXP, ins, "            qs.append(k[0] * 100 + k[1])\n"),
+         ("起點不是最新一季", check_export, EXP, "k, qs = max(cum), []", "k, qs = prev_quarter(*max(cum)), []"),
+-        ("非一般業也輸出 roe／dr", check_export, EXP, 'if tbl != "ci":', 'if tbl == "--":'),
++        ("非一般業也輸出 dr", check_export, EXP, 'for r in rows]} if tbl == "ci" else {}),', 'for r in rows]}),'),
+         ("組裝行退回 fin.q 季別", check_wiring, EXP, 'bt_stock(fin[code], bal[code], fb["t"])}', 'bs_trend(fin[code], bal[code], fb["t"], [r[0] for r in fb["q"]])}'),
+         ("組裝行業別寫死 ci", check_wiring, EXP, 'bal[code], fb["t"])} if', 'bal[code], "ci")} if'),
+         ("bt 不限有 bs 的檔", check_wiring, EXP, 'fb["t"])} if code in bs_all else {})', 'fb["t"])} if fb else {})'),
+diff --git a/tests/test_iter77.py b/tests/test_iter77.py
+new file mode 100644
+index 0000000..77d39b1
+--- /dev/null
++++ b/tests/test_iter77.py
+@@ -0,0 +1,394 @@
++"""第 77 輪（不連網、不連資料庫）：金融、保險等業別的 ROE（F75-延伸a）。
++F77-1、F77-2 匯出 bs、bt、screen.json 全部業別都有 roe，非一般業仍沒有 dr、drp；F77-3 個股頁、F77-4 比較頁、F77-5 選股與名詞說明。
++改前程式由現行原始碼把本輪的字串換回去重建（雜湊須等於改前），一般業改前、改後的輸出逐值相同。
++site/data 還是第 76 輪以前的匯出（非一般業沒有 roe）時，實際資料檢查印「略過」。最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++
++  python3 tests/test_iter77.py
++"""
++import hashlib
++import json
++import re
++import sys
++from pathlib import Path
++from unittest import mock
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tests"))
++from twstock import export  # noqa: E402
++import test_iter45 as T45  # noqa: E402
++import test_iter52 as T52  # noqa: E402
++import test_iter61 as T61  # noqa: E402
++import test_iter63 as T63  # noqa: E402
++import test_iter65 as T65  # noqa: E402
++import test_iter75 as T75  # noqa: E402
++
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++EXP, STK, APP, CMP, HLP, HTML, README, ITER, PM = (SRC(p) for p in (
++    "twstock/export.py", "site/stock.js", "site/app.js", "site/compare.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md",
++    "docs/iterations/77/02-pm.md"))
++_grab, _grab_py, _node, _mut, WORDS = T63._grab, T52._grab_py, T63._node, T52._mut, T75.WORDS
++H12, SHA = (lambda s: hashlib.sha1(s.encode()).hexdigest()[:12]), (lambda s: hashlib.sha1(s.encode()).hexdigest()[:8])
++NON = ("fh", "basi", "bd", "ins", "mim")                                  # 金控、銀行、證券、保險、其他
++Q12, C, B = T75.Q12, T63.C, T63.B
++
++# ─── 逐字（02-pm.md 二之一）：(改後, 改前)，每個改後字串在檔案內正好 1 次 ─────────────────
++R_EXP = [
++    ('的 bs：q、roe、roep、rn、（一般業）dr、drp、bv、bvp（第 77 輪：ROE 全部業別都算）；', '的 bs：q、（一般業）roe、roep、rn、dr、drp、bv、bvp；'),
++    ('    roe, rn = bs_roe(cum, bal, y, q)\n    out = {"q": y * 100 + q, "roe": roe, "roep": bs_roe(cum, bal, y - 1, q)[0], **({"rn": rn} if rn else {})}\n'
++     '    if tbl == "ci":\n        out.update(dr=bs_dr(row), drp=bs_dr(p))\n',
++     '    out = {"q": y * 100 + q}\n    if tbl == "ci":\n        roe, rn = bs_roe(cum, bal, y, q)\n'
++     '        out.update(roe=roe, roep=bs_roe(cum, bal, y - 1, q)[0], **({"rn": rn} if rn else {}), dr=bs_dr(row), drp=bs_dr(p))\n'),
++    ('（同 bs_stock 的最新一季）；沒有資料、非一般業的 dr → None。', '（同 bs_stock 的最新一季）；非一般業、沒有資料 → None。'),
++    ('    b = bs_stock(cum, bal, tbl) or {}\n', '    b = (bs_stock(cum, bal, tbl) if tbl == "ci" else None) or {}\n'),
++    ('每股淨值；第 77 輪起非一般業有 roe、bv）。', '每股淨值；非一般業只有 bv）。'),
++    ('    return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], **({"dr": [bs_dr(r) for r in rows]} if tbl == "ci" else {}),\n'
++     '            "bv": [_f(r and r[4]) for r in rows]}\n',
++     '    bv = [_f(r and r[4]) for r in rows]\n    if tbl != "ci":\n        return {"bv": bv}\n'
++     '    return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], "dr": [bs_dr(r) for r in rows], "bv": bv}\n'),
++    ('bs 檔數、ROE（全部業別）與負債比（一般業）有值的檔數。', 'bs 檔數、一般業 ROE／負債比有值的檔數。'),
++    ('for b in bs.values() if "dr" in b]\n', 'for b in bs.values() if "roe" in b]\n'),
++    ('''f"ROE {sum(b['roe'] is not None for b in bs.values()):,}／{len(bs):,} 檔、一般業負債比 {''',
++     '''f"一般業 ROE {sum(b['roe'] is not None for b in ci):,}／{len(ci):,} 檔、負債比 {'''),
++]
++OLD_PY = {"bs_stock": "355f3054ac04", "bs_screen": "dd20868c95a9", "bs_note": "6e79e42f405f", "bs_trend": "c864100580ea"}   # 改前（同 test_iter63 原值）
++NA_T = "負債比只計算一般業；金融、保險等業別的負債以存款、保單準備為主，和一般業不能直接比較"
++F_NEW = ("金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法各業別相同，但資本結構不同，金融、保險等業別和一般業並列時要留意。"
++         "保險業 2026 年起改用 IFRS 17 編製，保險公司與含保險子公司的公司，2026 年各季 ROE 的一年前同季權益是改用前申報的數字。")
++F_OLD = "金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比。"
++JS_OPTS = "  const opts = [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']].filter(([k]) => T[k]);   // 第 77 輪：金融、保險等業別沒有 dr\n"
++R_STK = [
++    (f"'{NA_T}'", f"'ROE、{NA_T}'"),
++    ("['ROE（近 4 季）', ...(B.roe != null ?", "['ROE（近 4 季）', ...(!ci ? NA : B.roe != null ?"),
++    (f"不是累計。{F_NEW}';", f"不是累計。{F_OLD}';"),
++    (JS_OPTS, "  const opts = T.roe && T.dr ? [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']] : [['bv', '每股淨值']];\n"),
++    ("季每股淨值（元，季底）`;", "季每股淨值（元，季底）${opts.length > 1 ? '' : '；金融、保險等業別不計算 ROE 與負債比'}`;"),
++    ("的一年前同季權益）。負債比只計算一般業。';", "的一年前同季權益）。ROE、負債比只計算一般業。';"),
++]
++R_CMP = [
++    ("s.x.bt && !s.x.bt.dr)", "s.x.bt && !s.x.bt.roe)"),
++    ("是金融、保險等業別，不計算負債比。` : ''}", "是金融、保險等業別，不計算 ROE 與負債比。` : ''}"),
++    ("的季報資料。` : ''}</div>` : '')}</section>`;", "的季報資料。` : ''}</div>` : fq.length ? `<div class=\"muted small\" style=\"margin-top:14px\">${fq.join('、')} "
++     "是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>` : '')}</section>`;"),
++]
++C_NOTE = "  // 第 52 輪 F52-5：資產負債表（最新一季；null = 資料不足、金融等業別的負債比 → 不符合）\n"
++C_T = "最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；含金融、保險等業別，這些業別的資本結構和一般業不同"
++C_B = ("ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計"
++       "（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。")
++R_APP = [
++    (C_NOTE, "  // 第 52 輪 F52-5：資產負債表（最新一季；null = 金融等業別、資料不足 → 不符合）\n"),
++    (f"title: '{C_T}' }},", f"title: '{C_T.split('；')[0]}；只計一般業，金融、保險等業別不列入' }},"),
++    (C_B, C_B.replace("ROE、負債比用和", "ROE、負債比只計一般業，用和").replace("（只計一般業，金融、保險等業別不列入）", "")),
++]
++R_HLP = [("不計算負債比；ROE 的算法相同，但資本結構不同，和一般業並列時要留意。', '看條件選股'", "不計算 ROE 與負債比。', '看條件選股'")]
++FILES = {"stock.js": (STK, R_STK, "749bde13", "b288acdd"), "compare.js": (CMP, R_CMP, "c98ea0a0", "2c5349d0"),
++         "app.js": (APP, R_APP, "acb1e66a", "33e4658c"), "help.js": (HLP, R_HLP, "f47f5f6c", "304ff0a8")}   # (檔, 取代, 改前, 本輪套用後)
++README_T = "python3 tests/test_iter77.py                     # 第 77 輪測試（金融、保險等業別的 ROE：個股頁、走勢、比較頁、選股）"
++README_R = ("- 第 77 輪金融、保險等業別的 ROE：匯出時所有業別都計算近 4 季 ROE（公式和一般業相同），非一般業 42 檔的 `bs` 多 `roe`、`roep`（算不出時 `rn`）、`bt` 多 `roe`，"
++            "`screen.json` 的 `roe` 從這一輪起也含這些公司，所以選股 ROE 條件的檔數會增加；負債比（`dr`、`drp`）仍只計一般業。網站：個股頁 ROE 格與走勢顯示數字，"
++            "負債比格照舊寫「不適用」；比較頁可以並列 ROE 季線。保險業 2026 年起改用 IFRS 17 編製，2026 年各季 ROE 的一年前同季權益是改用前申報的數字，本站不調整。"
++            "不新增或修改資料表、不發外部請求、不改收集與 check。")
++ITER_H = "- 第 77 輪（2026-12-13 使用者選 F75-延伸a 金融業 ROE，五角色）。"
++KNOWN = {  # 二之一 B：202304～202603 的 bt.roe（資料日 2026-12-11）
++    "2881": [9.7, 10.2, 12.4, 14.2, 17.2, 17.8, 13.8, 12.8, 12.5, 11.7, 16.0, 13.8], "2882": [7.3, 10.6, 11.4, 11.8, 13.2, 12.1, 10.3, 9.0, 11.8, 12.7, 14.6, 13.6],
++    "2801": [7.3, 7.2, 7.3, 7.4, 7.7, 7.6, 8.4, 8.7, 8.4, 8.7, 9.2, 9.5], "2820": [5.5, 5.0, 5.1, 5.3, 5.5, 5.2, 6.6, 6.5, 6.8, 7.6, 8.4, 8.8],
++    "6005": [10.9, 11.1, 11.7, 11.6, 11.8, 10.4, 10.6, 11.8, 13.1, 17.0, 25.1, 23.4], "2850": [17.9, 19.5, 20.3, 18.4, 18.0, 16.5, 18.3, 18.2, 19.4, 21.4, 24.0, 30.9],
++    "2207": [42.3, 42.3, 36.3, 30.3, 28.3, 27.9, 24.1, 24.2, 23.0, 25.5, 28.8, 26.5], "2905": [-21.2, -5.1, 6.1, -6.3, 9.0, 1.7, -7.7, 2.3, 4.7, 3.0, 10.0, -184.9]}
++
++
++def _old(src, rep):
++    for new, old in rep:
++        assert src.count(new) == 1, new
++        src = src.replace(new, old)
++    return src
++
++
++# ─── 匯出（驗收 1～7）────────────────────────────────────────────────
++def _ns(src):
++    ns = dict(vars(export))
++    for n in ("bs_stock", "bs_screen", "bs_trend", "bt_stock", "bs_note"):
++        exec(_grab_py(src, n), ns)
++    return ns
++
++
++def check_export(src=EXP):
++    n, o = _ns(src), _ns(_old(EXP, R_EXP))
++    cum, bal = T75._world()
++    i_, e_, neg, _ = T63._cases()
++    worlds = [(cum, bal), T75._world(skip={(2025, 3)}), T75._world(first=(2025, 3)), (T63.CUM, T63.BAL), i_, e_, neg,
++              (T52.CUM, {(2026, 3): B(None), (2025, 3): B(5)}), (T52.CUM, T52.BAL1), (None, None), ({}, bal), (cum, None)]
++    J = lambda x: json.dumps(x)                                            # 鍵順序也要相同
++    ci_same = all(J(n["bs_stock"](c, b, "ci")) == J(o["bs_stock"](c, b, "ci")) and J(n["bs_screen"](c, b, "ci")) == J(o["bs_screen"](c, b, "ci"))
++                  and (not c or not b or J(n["bt_stock"](c, b, "ci")) == J(o["bt_stock"](c, b, "ci"))) for c, b in worlds)
++    rns = set()
++    for c, b in worlds:
++        s = n["bs_stock"](c, b, "ci")
++        for t in NON:
++            f, g = n["bs_stock"](c, b, t), n["bs_screen"](c, b, t)
++            if s is None:
++                if f is not None or g != {"roe": None, "dr": None}:
++                    return False
++                continue
++            rns.add(f.get("rn"))
++            T, Tc = n["bt_stock"](c, b, t), n["bt_stock"](c, b, "ci")
++            if not (list(f) == [k for k in s if k not in ("dr", "drp")] and all(f[k] == s[k] for k in f) and g == {"roe": s["roe"], "dr": None}
++                    and (f["roe"] is None) == ("rn" in f) and list(T) == ["q", "roe", "bv"] and all(T[k] == Tc[k] and len(T[k]) == len(T["q"]) for k in T)
++                    and T["roe"][-1] == f["roe"] and (len(T["q"]) < 5 or T["q"][-5] != T["q"][-1] - 100 or T["roe"][-5] == f["roep"])):
++                return False
++    eq = n["bs_stock"](cum, {(2026, 3): B(3000), (2025, 3): B(1000, pe=2000)}, "ins")     # 本季沒有母公司權益 → 權益總計；去年用母公司權益
++    note = {"1": {"q": 202603, "roe": 20.0, "dr": 35.2}, "2": {"q": 202603, "roe": None, "rn": "a", "dr": 41.0}, "3": {"q": 202603, "roe": 9.5, "bv": 1.0},
++            "4": {"q": 202603, "roe": None, "rn": "a", "bv": 2.0}}
++    return (ci_same and rns >= {None, "a", "c", "i", "e"} and eq["roe"] == export._r1(export.fin_ni4(cum, 2026, 3) * 2, 5000)
++            and n["bs_note"](True, note) == "  📌 資產負債表 2026Q3：個股 4 檔；ROE 2／4 檔、一般業負債比 2／2 檔"
++            and n["bs_note"](True, {}) == "  📌 資產負債表 --：個股 0 檔；ROE 0／0 檔、一般業負債比 0／0 檔" and n["bs_note"](False, {}) == o["bs_note"](False, {}))
++
++
++def check_py(src=EXP):
++    """四個函式逐字（換回改前後雜湊 = 改前）、其他函式與 SQL 數不變。"""
++    old = _old(src, R_EXP)
++    return ({k: H12(_grab_py(old, k)) for k in OLD_PY} == OLD_PY and {k: H12(_grab_py(src, k)) for k in T63.HASH_PY} == T63.HASH_PY
++            and T75.PY_FN in src and len(re.findall("SELECT", src)) == T61.SELECTS and sum("第 77 輪" in l for l in src.splitlines()) == 2)
++
++
++def test_export():
++    assert check_export()
++    assert check_py()
++
++
++# ─── 個股頁（驗收 8～16）──────────────────────────────────────────────
++def _page(stk):
++    k = KNOWN
++    bv = [54.91, 61.34, 64.15, 61.64, 62.3, 59.88, 53.47, 61.8, 62.96, 65.3, 81.22, 85.91]
++    run = T75.RUN.split("const out = [at(undefined)")[0] + f"const R1 = {json.dumps(k['2881'])}, R5 = {json.dumps(k['2905'])}, BV = {json.dumps(bv)};" + r"""
++const FB = { q: 202603, roe: 13.8, roep: 12.8, bv: 85.91, bvp: 61.8 }, FT = { q: Q12, roe: R1, bv: BV }, OB = { q: 202603, bv: 85.91, bvp: 61.8 }, OT = { q: Q12, bv: BV };
++const out = { w: at(1024)(FB, FT, F('fh')), n: at(403)(FB, FT, F('bd')), dr: at(1024)(FB, FT, F('ins'), 'dr'), bv: at(1024)(FB, FT, F('basi'), 'bv'),
++  neg: at(1024)({ ...FB, roe: -184.9, roep: 2.3 }, { q: Q12, roe: R5, bv: BV }, F('mim')), old: at(1024)(OB, OT, F('fh'), 'roe'),
++  ci: at(1024)(G, T12, F('ci')), cin: at(375)(G, T12, F('ci'), 'dr'), cibv: at(1024)(G, T12, F('ci'), 'bv'), cinull: at(1024)({ ...G, roe: null, rn: 'a' }, T12, F('ci')) };
++for (const rn of ['a', 'c', 'i', 'e']) out[rn] = at(1024)({ ...FB, roe: null, roep: null, rn }, { q: Q12, roe: R1.slice(0, 11).concat(null), bv: BV }, F('fh'));
++at(1024)(FB, FT, F('fh')); if (CLICK) CLICK({ target: { closest: () => ({ dataset: { v: 'bv' } }) } }); out.sw = { ls: LS['tw.btV'], set: SET };
++console.log(JSON.stringify(out));"""
++    return _node(T75._js(stk)[:-len(T75.RUN)] + run), bv
++
++
++SEG2 = '<div class="seg" id="btSeg"><button data-v="roe" class="{}">ROE</button><button data-v="bv" class="{}">每股淨值</button></div>'
++
++
++def check_card(stk=STK):
++    (o, bv), (p, _) = _page(stk), _page(_old(STK, R_STK))
++    if o in (None, "ERR") or p in (None, "ERR"):
++        return o is None
++    if any(r.get("err") for r in o.values()):
++        return False
++    cells = lambda r: re.findall(T52.CELL, r["after"][r["after"].index('<div class="metrics bs"'):])
++    box, R1 = (lambda r: T63._box(r) or ""), KNOWN["2881"]
++    na, reason = (NA_T, "負債比", "不適用", "金融、保險等業別不計算"), {"a": "沒有一年前同季的權益資料", "c": "本季沒有權益資料", "i": "近 4 季淨利資料不足", "e": "平均權益為負或零，不計算"}
++    t = lambda k, n=12: T63.TITLE[k].format(n=n)
++    chg = lambda r: r["after"].replace(F_NEW, F_OLD).replace("同季權益）。負債比只計算一般業。", "同季權益）。ROE、負債比只計算一般業。")
++    return (cells(o["w"])[:2] == [(T52.T_ROE, "ROE（近 4 季）", "13.8%", "一年前 12.8%"), na] and cells(o["neg"])[0][2:] == ("-184.9%", "一年前 2.3%")
++            and [cells(o[k])[0][2:] for k in reason] == [("--", v) for v in reason.values()] and all(cells(o[k])[1] == na for k in (*reason, "old", "n", "neg"))
++            and cells(o["old"])[0][2:] == ("--", "資料不足") and "btSeg" not in box(o["old"]) and t("bv") in box(o["old"]) and T63._bars_ok(box(o["old"]), "bv", bv, Q12)
++            and SEG2.format("on", "") in box(o["w"]) and t("roe") in box(o["w"]) and T63._bars_ok(box(o["w"]), "roe", R1, Q12)
++            and t("roe", 8) in box(o["n"]) and T63._bars_ok(box(o["n"]), "roe", R1[-8:], Q12[-8:]) and box(o["dr"]) == box(o["w"]) and o["dr"]["ls"] == "dr"
++            and SEG2.format("", "on") in box(o["bv"]) and f'<span id="btT">{t("bv")}</span>' in box(o["bv"]) and T63._bars_ok(box(o["bv"]), "bv", bv, Q12)
++            and T63._bars_ok(box(o["neg"]), "roe", KNOWN["2905"], Q12) and T63._bars_ok(box(o["a"]), "roe", R1[:11] + [None], Q12)
++            and o["sw"]["ls"] == "bv" and o["sw"]["set"]["#btT"] == t("bv") and T63._bars_ok(o["sw"]["set"]["#btBars"], "bv", bv, Q12)
++            and o["w"]["after"].count(F_NEW) == 1 and T63.FULL.endswith("的一年前同季權益）。負債比只計算一般業。") and box(o["w"]).endswith("</div>" + T63.NOTE + "</div>")
++            and all(chg(o[k]) == p[k]["after"] for k in ("ci", "cin", "cibv", "cinull")) and T63.SEG.format("on", "", "") in box(o["ci"])   # 一般業只差說明兩段
++            and all(w not in json.dumps(o, ensure_ascii=False) for w in ("undefined", "NaN", "null%")))
++
++
++# ─── 比較頁（驗收 17～19；A1 = 2330、F1 = 2881、F2 = 2882、N1 = 6005、E1 = ETF、O1 O2 = 第 76 輪以前的匯出）────────
++R2330 = [26.2, 25.5, 26.4, 28.3, 30.3, 31.9, 34.9, 35.3, 35.4, 36.9, 40.6, 42.5]
++_fx = lambda bt: T65._px(T65.DD, ev=[], fin={"q": [[q] for q in Q12]}, bt={"q": Q12, **bt, "bv": [50] * 12})
++FIX = {**T65.FIX, "A1": _fx({"roe": R2330, "dr": [37.0, 36.7, 36.1, 34.8, 35.4, 35.5, 34.1, 31.5, 31.2, 31.5, 30.9, 29.9]}),
++       "F1": _fx({"roe": KNOWN["2881"]}), "F2": _fx({"roe": KNOWN["2882"]}), "N1": _fx({"roe": KNOWN["6005"]}), "O1": _fx({}), "O2": _fx({})}
++LL = {**T65.LL, "stocks": {c: {"n": "股" + c, "tv": 1} for c in FIX if c != "E1"}}
++CASES = [("two", "F1,F2", "w"), ("four", "A1,F1,E1,N1", "w"), ("etf", "E1", "w"), ("old", "O1,O2", "w"), ("z", "Z1", "w")]
++
++
++def check_cmp(cmp=CMP):
++    with mock.patch.multiple(T65, FIX=FIX, LL=LL, CASES=CASES):
++        o = T65._page(cmp, FIX)
++        if o in (None, "ERR"):
++            return o is None
++        tail = "F1、N1 是金融、保險等業別，不計算負債比。E1 是 ETF，沒有季報。"
++        four = ["A1", "F1", "E1", "N1"]
++        last = lambda r: re.findall(r"<b>([^<]*)</b>", r["ql"][0])[1:]
++        return (T65._chk_q(o["two"], ["F1", "F2"], "roe", "F1、F2 是金融、保險等業別，不計算負債比。", n=1) and "cmpQSeg" not in o["two"]["h"]
++                and T65._chk_q(o["four"], four, "roe", tail) and last(o["four"]) == ["42.5%", "13.8%", "--", "23.4%"]
++                and T65._chk_q(o["again"], four, "dr", tail, on="dr") and last(o["again"]) == ["29.9%", "--", "--", "--"]
++                and all("cmpQT" not in o[k]["h"] and "是金融、保險" not in o[k]["h"] and [g["id"] for g in o[k]["ch"] if g["id"] == "Q"] == [] for k in ("etf", "old", "z"))
++                and "所以沒有季線" not in cmp)
++
++
++def test_page():
++    assert check_card()
++    assert check_cmp()
++
++
++# ─── 選股、名詞說明（驗收 20～22）────────────────────────────────────────
++COND_DR = T52.COND["dr"]
++
++
++def check_screen(app=APP):
++    if not (app.count(C_NOTE + T52.COND["roe"] + COND_DR) == 1 and C_T in T52.COND["roe"] and app.count("（欄位會標出和欄名不同的季別）。" + C_B + "融資融券為張；") == 1):
++        return False
++    o = _node("\n".join(_grab(app, n) for n in ("isNum", "scrGe")) + f"\nconst [R, D] = [\n{T52.COND['roe']}{COND_DR}];\n"
++              "const X = [{ roe: 30.9, dr: null }, { roe: 42.5, dr: 29.9 }, { roe: null, dr: null }, { roe: 14.9, dr: 60 }];\n"
++              "console.log(JSON.stringify([X.map(x => R.f(x, 15)), X.map(x => D.f(x, 70)), X.map(x => R.f(x, 15) && D.f(x, 70))]));")
++    return o is None or o == [[True, True, False, False], [False, True, False, True], [False, True, False, False]]
++
++
++def check_help(hlp=HLP):
++    H = T45._data(hlp)
++    if H is None:
++        return True
++    k, n, d, t, u = re.search(r"^\| (roe) \| (.+?) \| (.+?) \| (.+?) → `(#/[^`]+)` \|$", PM[PM.index("## 二之一"):PM.index("## 二之二")], re.M).groups()
++    X = {x[0]: x for g in H for x in g[2]}
++    return X["roe"] == [k, n, d, t, u] and len(H) == 8 and len(X) == 55 and sum(len(x) == 5 for x in X.values()) == 32
++
++
++def check_src(**src):
++    """本輪的檔只有上面列出的改動：換回改前後整檔雜湊 = 改前（之後輪次再改檔案時略過整檔比對）；新行 node 14 可跑。"""
++    for f, (cur, rep, old_v, new_v) in FILES.items():
++        s = src.get(f.split(".")[0], cur)
++        old = _old(s, rep)
++        if SHA(cur) == new_v and SHA(old) != old_v or any(w in "".join(n for n, _ in rep) for w in T61.NODE14):
++            return False
++    return True
++
++
++def test_screen_help():
++    assert check_screen()
++    assert check_help()
++    assert check_src()
++
++
++# ─── ?v=、文件、用詞（驗收 23～25、33）─────────────────────────────────────
++def check_files(html=HTML):
++    v = {f: SHA(SRC(f"site/{f}")) for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js")}
++    return (all(f"{f}?v={h}" in html for f, h in v.items()) and html.count("?v=") == 6 and html.count("https://") == 2
++            and not any(f"{f}?v={old}" in html for f, (_, _, old, _) in FILES.items()))
++
++
++def check_docs(readme=README, it=ITER):
++    rl, il = readme.splitlines(), it.splitlines()
++    at = lambda ls, p: next(i for i, l in enumerate(ls) if l.startswith(p))
++    return (rl[at(rl, "python3 tests/test_iter76.py") + 1] == README_T and rl[at(rl, "- 第 76 輪收集紀錄訊息整理（續）：") + 1] == README_R
++            and rl.count(README_T) == rl.count(README_R) == 1 and il[at(il, "- 第 76 輪（") + 1].startswith(ITER_H) and sum(l.startswith("- 第 77 輪") for l in il) == 1)
++
++
++def check_words(exp=EXP, readme=README, it=ITER):
++    """只掃本輪新增的字串；app.js 選股頁底那一行只掃本輪改的那一句（R350）。"""
++    s = [n for r in (R_EXP, R_STK, R_CMP, R_APP, R_HLP) for n, _ in r] + [_grab_py(exp, n) for n in OLD_PY]
++    s += [l for l in readme.splitlines() + it.splitlines() if l.startswith(("- 第 77 輪", "python3 tests/test_iter77.py"))]
++    return sorted(w for w in WORDS if w in "\n".join(s).replace("借券賣出", ""))
++
++
++def test_files_docs_words():
++    assert check_files()
++    assert check_docs()
++    assert check_words() == []
++    assert sorted(w for w in WORDS if w in SRC("tests/test_iter77.py").split("# ─── 反證")[0].replace("借券賣出", "")) == []
++
++
++# ─── 實際資料（驗收 32、38、42、43；不寫死檔數，R349）──────────────────────────
++def check_data(xs, scr):
++    for x in xs:
++        bs, bt, ci = x["bs"], x["bt"], x["fin"]["t"] == "ci"
++        want = ["q", "roe", "roep", *(["rn"] if bs.get("roe") is None else []), *(["dr", "drp"] if ci else []), "bv", "bvp"]
++        if not (list(bs) == want and list(bt) == ["q", "roe", *(["dr"] if ci else []), "bv"] and all(len(a) == len(bt["q"]) for a in bt.values())
++                and bt["q"][-1] == bs["q"] and bt["roe"][-1] == bs["roe"] and (len(bt["q"]) < 5 or bt["q"][-5] != bs["q"] - 100 or bt["roe"][-5] == bs["roep"])):
++            return x["code"]
++        if x["code"] in KNOWN and bt["q"] == Q12 and bt["roe"] != KNOWN[x["code"]]:
++            return x["code"]
++        if x["code"] in scr and scr[x["code"]] != (bs["roe"], bs.get("dr")):
++            return x["code"]
++    return None
++
++
++def test_data():
++    D = ROOT / "site" / "data"
++    if not all((D / f).exists() for f in ("latest.json", "screen.json", "stocks")):
++        print("  （沒有 site/data，略過實際資料）")
++        return
++    t0 = (D / "latest.json").stat().st_mtime - 3600                        # 同 test_iter63：不在這次匯出的舊檔略過
++    xs = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((D / "stocks").glob("*.json")) if f.stat().st_mtime >= t0]
++    xs = [x for x in xs if "bs" in x]
++    non = [x for x in xs if x["fin"]["t"] != "ci"]
++    if not any("roe" in x["bs"] for x in non):
++        print("  （site/data 的非一般業還沒有 roe，尚未用第 77 輪匯出，略過實際資料）")
++        return
++    S = json.loads((D / "screen.json").read_text(encoding="utf-8"))
++    scr = {c: (r, d) for c, r, d in zip(S["codes"], S["roe"], S["dr"])}
++    assert check_data(xs, scr) is None, check_data(xs, scr)
++    bad = json.loads(json.dumps(non[0]))                                   # 反證：非一般業多 dr
++    bad["bt"]["dr"] = bad["bt"]["roe"]
++    assert check_data([bad], {}) == bad["code"]
++    print(f"  有 bs：{len(xs):,} 檔；非一般業 {len(non)} 檔，ROE 有值 {sum(x['bs']['roe'] is not None for x in non)} 檔、"
++          f"走勢每季都有值 {sum(None not in x['bt']['roe'] for x in non)} 檔")
++
++
++# ─── 反證：原始碼改壞，對應的檢查要失敗（二之八）───────────────────────────────
++def test_contrast():
++    upd, sc = '        out.update(dr=bs_dr(row), drp=bs_dr(p))\n', '    return {"roe": b.get("roe"), "dr": b.get("dr")}'
++    w1 = min(w for w in WORDS if len(w) == 1)
++    rows = [
++        ("非一般業 bs 多 dr", check_export, EXP, '    if tbl == "ci":\n' + upd, '    if True:\n' + upd),
++        ("非一般業 bt 多 dr", check_export, EXP, 'for r in rows]} if tbl == "ci" else {}),', 'for r in rows]}),'),
++        ("bs 只做金控", check_export, EXP, '"roe": roe, "roep"', '**({"roe": roe} if tbl in ("ci", "fh") else {}), "roep"'),
++        ("bt 只做金控", check_export, EXP, '    return {"roe": [bs_roe(', '    if tbl not in ("ci", "fh"):\n        return {"bv": [_f(r and r[4]) for r in rows]}\n    return {"roe": [bs_roe('),
++        ("bs_screen 仍擋非一般業", check_export, EXP, *R_EXP[3]),
++        ("bs_screen 給非一般業 dr", check_export, EXP, sc, '    return {"roe": b.get("roe"), "dr": bs_dr(bal[max(cum)]) if b else None}'),
++        ("📌 ROE 分母用一般業", check_export, EXP, "／{len(bs):,} 檔、一般業", "／{len(ci):,} 檔、一般業"),
++        ("📌 一般業改用 roe 判斷", check_export, EXP, *R_EXP[7]),
++        ("rn 沒輸出", check_export, EXP, ', **({"rn": rn} if rn else {})}', "}"),
++        ("鍵順序改變", check_export, EXP, 'out = {"q": y * 100 + q, "roe": roe, "roep": bs_roe(cum, bal, y - 1, q)[0],', 'out = {"q": y * 100 + q, "roep": bs_roe(cum, bal, y - 1, q)[0], "roe": roe,'),
++        ("一般業 dr 不見", check_export, EXP, '    if tbl == "ci":\n' + upd, ""),
++        ("改了 bs_roe", check_py, EXP, "    return _r1(ni * 2, e0 + e1), None\n", "    return _r1(ni, e1), None\n"),
++        ("docstring 沒改", check_py, EXP, *R_EXP[4]),
++        ("ROE 格仍判斷業別", check_card, STK, *R_STK[1]),
++        ("負債比格改成數字", check_card, STK, "['負債比', ...(!ci ? NA : [", "['負債比', ...(false ? NA : ["),
++        ("負債比格 title 舊字", check_card, STK, *R_STK[0]),
++        ("切換鈕也列負債比", check_card, STK, ".filter(([k]) => T[k]);", ";"),
++        ("切換鈕寫法退回", check_card, STK, *R_STK[3]),
++        ("btV 覆寫", check_card, STK, "? saved : opts[0][0];", "? saved : (localStore('btV', null, opts[0][0]), opts[0][0]);"),
++        ("標題留舊後半句", check_card, STK, "季每股淨值（元，季底）`;", "季每股淨值（元，季底）；金融、保險等業別不計算 ROE 與負債比`;"),
++        ("說明少 IFRS 17 那句", check_card, STK, F_NEW[F_NEW.index("保險業 2026"):], ""),
++        ("說明寫成只含保險子公司", check_card, STK, "保險公司與含保險子公司的公司", "含保險子公司的公司"),
++        ("走勢說明舊句", check_card, STK, *R_STK[5]),
++        ("fq 仍用 roe 判斷", check_cmp, CMP, *R_CMP[0]),
++        ("比較頁說明舊句", check_cmp, CMP, *R_CMP[1]),
++        ("保留「所以沒有季線」", check_cmp, CMP, *R_CMP[2]),
++        ("非一般業負債比畫線", check_cmp, CMP, "x.bt && x.bt[k] ? qs(x).indexOf(q) : -1; return i < 0 ? null : x.bt[k][i];",
++         "x.bt && (x.bt[k] || x.bt.roe) ? qs(x).indexOf(q) : -1; return i < 0 ? null : (x.bt[k] || x.bt.roe)[i];"),
++        ("選股 title 舊句", check_screen, APP, *R_APP[1]),
++        ("選股註解舊句", check_screen, APP, *R_APP[0]),
++        ("頁底說明漏負債比限制", check_screen, APP, "（只計一般業，金融、保險等業別不列入）；新上市", "；新上市"),
++        ("負債比條件那一行被改", check_screen, APP, COND_DR, COND_DR.replace("；只計一般業，金融、保險等業別不列入", "")),
++        ("名詞說明舊句", check_help, HLP, *R_HLP[0]),
++        *((f"{f} 有清單以外的改動", lambda s, k=f.split(".")[0]: check_src(**{k: s}), cur, "function ", "function  ") for f, (cur, _, _, v) in FILES.items() if SHA(cur) == v),   # 之後輪次改了檔案就不比
++        *((f"{f} ?v= 沒更新", check_files, HTML, f"{f}?v=", f"{f}?v=0") for f in FILES),
++        ("README 測試行不見", check_docs, README, README_T + "\n", ""),
++        ("README 說明行位置", check_docs, README, README_R + "\n", "\n" + README_R + "\n"),
++        ("README 說明行改字", check_docs, README, "本站不調整", "不調整"),
++        ("第 77 輪行不在第 76 輪之後", lambda s: check_docs(README, s), ITER, "\n" + ITER_H, "\n- x\n" + ITER_H),
++        ("用詞（清單中的任一詞）", lambda s: check_words(EXP, s) == [], README, "所以選股 ROE 條件的檔數會增加", f"所以選股 ROE 條件的檔數會增加{sorted(WORDS)[0]}"),
++        ("用詞（單字詞）", lambda s: check_words(s) == [], EXP, "（第 77 輪：ROE 全部業別", f"（第 77 輪：{w1}ROE 全部業別"),
++    ]
++    for name, check, src, new, old in rows:
++        bad = _mut(src, new, old)
++        try:
++            ok = check(bad) in ([], True)
++        except Exception:
++            ok = False
++        assert not ok, f"反證沒有被擋下：{name}"
++        print(f"  ✔ 反證擋下：{name}")
++    print(f"  反證 {len(rows)} 項")
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            f()
++            print(f"✅ {n}")
+diff --git a/twstock/export.py b/twstock/export.py
+index d33086d..0c8cda0 100644
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -1664,32 +1664,30 @@ def bs_dr(row):
+ 
+ 
+ def bs_stock(cum: dict, bal: dict, tbl: str):
+-    """stocks/{代號}.json 的 bs：q、（一般業）roe、roep、rn、dr、drp、bv、bvp；沒有季報、沒有資料表、該季沒有資產負債表 → None。"""
++    """stocks/{代號}.json 的 bs：q、roe、roep、rn、（一般業）dr、drp、bv、bvp（第 77 輪：ROE 全部業別都算）；沒有季報、沒有資料表、該季沒有資產負債表 → None。"""
+     if not cum or not bal or max(cum) not in bal:
+         return None
+     y, q = max(cum)
+     row, p = bal[(y, q)], bal.get((y - 1, q))
+-    out = {"q": y * 100 + q}
++    roe, rn = bs_roe(cum, bal, y, q)
++    out = {"q": y * 100 + q, "roe": roe, "roep": bs_roe(cum, bal, y - 1, q)[0], **({"rn": rn} if rn else {})}
+     if tbl == "ci":
+-        roe, rn = bs_roe(cum, bal, y, q)
+-        out.update(roe=roe, roep=bs_roe(cum, bal, y - 1, q)[0], **({"rn": rn} if rn else {}), dr=bs_dr(row), drp=bs_dr(p))
++        out.update(dr=bs_dr(row), drp=bs_dr(p))
+     out.update(bv=_f(row[4]), bvp=_f(p and p[4]))
+     return out
+ 
+ 
+ def bs_screen(cum: dict, bal: dict, tbl: str) -> dict:
+-    """screen.json 的 roe、dr（同 bs_stock 的最新一季）；非一般業、沒有資料 → None。"""
+-    b = (bs_stock(cum, bal, tbl) if tbl == "ci" else None) or {}
++    """screen.json 的 roe、dr（同 bs_stock 的最新一季）；沒有資料、非一般業的 dr → None。"""
++    b = bs_stock(cum, bal, tbl) or {}
+     return {"roe": b.get("roe"), "dr": b.get("dr")}
+ 
+ 
+ def bs_trend(cum: dict, bal: dict, tbl: str, qs: list) -> dict:
+-    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；非一般業只有 bv）。"""
++    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；第 77 輪起非一般業有 roe、bv）。"""
+     rows = [bal.get(divmod(k, 100)) for k in qs]
+-    bv = [_f(r and r[4]) for r in rows]
+-    if tbl != "ci":
+-        return {"bv": bv}
+-    return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], "dr": [bs_dr(r) for r in rows], "bv": bv}
++    return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], **({"dr": [bs_dr(r) for r in rows]} if tbl == "ci" else {}),
++            "bv": [_f(r and r[4]) for r in rows]}
+ 
+ 
+ def bt_stock(cum: dict, bal: dict, tbl: str) -> dict:
+@@ -1703,12 +1701,12 @@ def bt_stock(cum: dict, bal: dict, tbl: str) -> dict:
+ 
+ 
+ def bs_note(exists: bool, bs: dict) -> str:
+-    """匯出 📌 一行：最多檔的季別、bs 檔數、一般業 ROE／負債比有值的檔數。"""
++    """匯出 📌 一行：最多檔的季別、bs 檔數、ROE（全部業別）與負債比（一般業）有值的檔數。"""
+     if not exists:
+         return "  📌 資產負債表：尚未建立 quarterly_balance（請執行 setup-db），bs、roe、dr 不輸出"
+-    top, ci = Counter(b["q"] for b in bs.values()).most_common(1), [b for b in bs.values() if "roe" in b]
++    top, ci = Counter(b["q"] for b in bs.values()).most_common(1), [b for b in bs.values() if "dr" in b]
+     return (f"  📌 資產負債表 {f'{top[0][0] // 100}Q{top[0][0] % 100}' if top else '--'}：個股 {len(bs):,} 檔；"
+-            f"一般業 ROE {sum(b['roe'] is not None for b in ci):,}／{len(ci):,} 檔、負債比 {sum(b['dr'] is not None for b in ci):,}／{len(ci):,} 檔")
++            f"ROE {sum(b['roe'] is not None for b in bs.values()):,}／{len(bs):,} 檔、一般業負債比 {sum(b['dr'] is not None for b in ci):,}／{len(ci):,} 檔")
+ 
+ 
+ def _load_news(cur, since):

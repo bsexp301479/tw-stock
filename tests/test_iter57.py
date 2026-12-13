@@ -50,7 +50,7 @@ def check_data(src=HELP):
             for k, n, d, l in re.findall(r"^\| ([a-z0-9]+) \| (.+?) \| (.+?) \|(.*?)\|$", PM[PM.index("## 二之一"):PM.index("## 二之二")], re.M)}
     G = {g[0]: [x[0] for x in g[2]] for g in H}
     X = {x[0]: x for g in H for x in g[2]}
-    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k != "ixr"):
+    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe")):
         bad.append("6 列和 57/02-pm.md 二之一不同")
     f, p, d, e = G.get("flow", []), G.get("px", []), G.get("fund", []), G.get("etf", [])
     if not ("grp" in f and f[f.index("grp") + 1:f.index("grp") + 2] == ["sx"] and p[-1:] == ["lm"] and d[-3:] == ["rev", "roe", "mn"]
@@ -90,7 +90,7 @@ SYNC = [("lm", "參考價 = 收盤 − 漲跌", "LIM", "ref = c - Decimal(str(ch
         ("roe", "近 4 季淨利的算法和近 4 季 EPS 相同", "BS", "近 4 季淨利的算法和近 4 季 EPS 相同"),
         ("roe", "季底的負債總計 ÷ 資產總計", "BS", "季底的負債總計 ÷ 資產總計"), ("roe", "「每股參考淨值」", "BS", "「每股參考淨值」"),
         ("roe", "和淨值比用的是同一份申報資料", "BS", "和頂端股價淨值比用的每股淨值是同一份申報資料"),
-        ("roe", "金融、保險等業別的負債以存款、保單準備為主，不計算 ROE 與負債比", "BS", "金融、保險等業別的負債以存款、保單準備為主"),
+        ("roe", "金融、保險等業別的負債以存款、保單準備為主，不計算負債比", "BS", "金融、保險等業別的負債以存款、保單準備為主"),
         ("sx", "依成分股市值加權，只含上市股票，不含股息", "SX", "依成分股市值加權，只含上市股票，不含股息"),
         ("sx", "本站依成分股自算，含上櫃股票，和這裡的數字不會相同", "SX", "本站依成分股自算，含上櫃股票，和這裡的數字不會相同"),
         ("pm", "收盤 ÷ 每單位淨值 − 1", "HD", "收盤 ÷ 每單位淨值 − 1"), ("pm", "約 0.1 個百分點的誤差", "HD", "約 0.1 個百分點的誤差"),
@@ -136,7 +136,7 @@ def test_page():
 
 
 # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
-OTHER_V = (("app.js", "acb1e66a"), ("app.css", "d1508f41"), ("stock.js", "749bde13"), ("tools.js", "0a050889"), ("compare.js", "c98ea0a0"))
+OTHER_V = (("app.js", "33e4658c"), ("app.css", "d1508f41"), ("stock.js", "b288acdd"), ("tools.js", "0a050889"), ("compare.js", "2c5349d0"))
 KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
 
 
