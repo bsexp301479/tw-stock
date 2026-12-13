@@ -236,7 +236,7 @@ def test_world():
     assert CAT.count(GAP_LINE) == 1 and CAT.count("第 62 輪") == 1
     for s in ('    undated_errors = [k for k in errors if k in ("alerts", "events", "revenue", "financials", "industry", "chains")]\n',
               '    undated_errors += [k for k in ("balance",) if k in errors]      # 第 58 輪 D302：單獨補抓失敗算異常\n',
-              "    if calendar_warning:\n        detail[\"warnings\"] = [calendar_warning]\n" + GAP_LINE):
+              "    if calendar_warning:\n        detail[\"warnings\"] = [health.err_line(calendar_warning)]     # 第 76 輪 Q74-1：同 errors\n" + GAP_LINE):
         assert CAT.count(s) == 1, s
 
 

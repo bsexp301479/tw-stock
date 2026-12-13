@@ -381,9 +381,9 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
     # 先寫紀錄再匯出：這次有新資料時，匯出的「更新於」才是這次的時間；沒有新資料（new_data=0）不會推進
     finished = tw_now()
     detail = {"written": written, "undated": undated, "errors": {str(k): health.err_line(v) for k, v in errors.items()},     # 第 74 輪 Q69-1：同 export_error
-              "items": [{"k": i.key, "d": str(i.date), "s": i.status, "n": i.n, "m": i.reason[1]} for i in items if i.status != health.OK]}
+              "items": [{"k": i.key, "d": str(i.date), "s": i.status, "n": i.n, "m": health.err_line(i.reason[1]) if i.reason[0] == "error" else i.reason[1]} for i in items if i.status != health.OK]}     # 第 76 輪 Q74-1
     if calendar_warning:
-        detail["warnings"] = [calendar_warning]
+        detail["warnings"] = [health.err_line(calendar_warning)]     # 第 76 輪 Q74-1：同 errors
     detail.update({"gap": [str(gap_hint), str(plan["days"][0])]} if gap_hint else {})      # 第 62 輪 F62-3：check 列資料缺口過大
     conn = db.connect()
     try:

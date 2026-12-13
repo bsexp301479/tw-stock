@@ -32,13 +32,13 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 CAT, HEA, EXP, README, ITER = (SRC(p) for p in ("twstock/collectors/catchup.py", "twstock/health.py", "twstock/export.py", "README.md",
                                                  "docs/iterations/README.md"))
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
-OLD_C = "07e59819"                                       # 改前 catchup.py 的 sha1 前 8 碼
+OLD_C = "bc69f3b8"                                       # 改前 catchup.py 的 sha1 前 8 碼（第 76 輪起含 items、warnings 兩行）
 
 # ─── 逐字（02-pm.md 二之一 A、B、C）──────────────────────────────────────
 NEW_L = ('    detail = {"written": written, "undated": undated, "errors": {str(k): health.err_line(v) for k, v in errors.items()},'
          '     # 第 74 輪 Q69-1：同 export_error\n')
 OLD_L = '    detail = {"written": written, "undated": undated, "errors": {str(k): str(v) for k, v in errors.items()},\n'
-KEEP = ['"m": i.reason[1]} for i in items if i.status != health.OK]}', '        detail["warnings"] = [calendar_warning]\n',
+KEEP = [
         'print(f"  ⚠️  {key} 失敗：{e}")', 'print(f"  ❌ {k}：{errors[k]}")', 'detail["export_error"] = health.err_line(e)']
 README_T = "python3 tests/test_iter74.py                     # 第 74 輪測試（收集紀錄失敗訊息改用和匯出失敗相同的處理）"
 README_R = ("- 第 74 輪收集錯誤訊息整理：收集紀錄 detail.errors 改用和匯出失敗訊息相同的處理（只留第一行、遮掉連線字串的帳號、密碼欄位與密碼原文、最多 120 字）；"
@@ -154,7 +154,7 @@ def check_read(hea=HEA):
 def check_source(cat=CAT):
     """驗收 1～3：只改這 1 行；items、warnings、終端機、export_error 不變。"""
     bad = []
-    if cat.count(NEW_L) != 1 or "str(k): str(v)" in cat or cat.count("health.err_line(") != 2 or cat.count("第 74 輪") != 1:
+    if cat.count(NEW_L) != 1 or "str(k): str(v)" in cat or cat.count("health.err_line(") != 4 or cat.count("第 74 輪") != 1:
         bad.append("新行")
     if SHA(cat.replace(NEW_L, OLD_L)) != OLD_C:
         bad.append(("改前重建", SHA(cat.replace(NEW_L, OLD_L))))
@@ -209,8 +209,8 @@ def test_contrast():
                        ("終端機也遮", 'print(f"  ⚠️  {key} 失敗：{e}")', 'print(f"  ⚠️  {key} 失敗：{health.err_line(e)}")'),
                        ("❌ 行也遮", 'print(f"  ❌ {k}：{errors[k]}")', 'print(f"  ❌ {k}：{health.err_line(errors[k])}")')):
         rows.append((name, check_detail, a, b))
-    rows += [("items 的 m 也遮", check_source, '"m": i.reason[1]}', '"m": health.err_line(i.reason[1])}'),
-             ("warnings 也遮", check_source, "[calendar_warning]\n", "[health.err_line(calendar_warning)]\n"),
+    rows += [("items 的 m 改回原文", check_source, '"m": health.err_line(i.reason[1]) if i.reason[0] == "error" else i.reason[1]}', '"m": i.reason[1]}'),
+             ("warnings 改回原文", check_source, "[health.err_line(calendar_warning)]", "[calendar_warning]"),
              ("註解改字", check_source, "第 74 輪 Q69-1", "第 74 輪 Q69-2"),
              ("順手改別行", check_source, "    # 先寫紀錄再匯出", "    #  先寫紀錄再匯出"),
              ("讀取端改用 err_line", check_read, "msg = (str(next(e[k] for t, e in reversed(recent) if k in e)).splitlines() or [\"\"])[0][:120]",
