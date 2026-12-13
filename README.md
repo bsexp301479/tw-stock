@@ -120,6 +120,7 @@ python3 tests/test_iter74.py                     # 第 74 輪測試（收集紀�
 python3 tests/test_iter75.py                     # 第 75 輪測試（ROE、負債比、每股淨值走勢延長到近 12 季，bt 自帶季別 q）
 python3 tests/test_iter76.py                     # 第 76 輪測試（收集紀錄的抓取失敗訊息與休市表警告也改用和匯出失敗相同的處理）
 python3 tests/test_iter77.py                     # 第 77 輪測試（金融、保險等業別的 ROE：個股頁、走勢、比較頁、選股）
+python3 tests/test_iter78.py                     # 第 78 輪測試（ROE、負債比、每股淨值走勢柱：放不下時左右滑動看 12 季、三位數取整數）
 ```
 
 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
@@ -215,6 +216,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 - 第 75 輪 ROE、負債比走勢延長到 12 季：回補 2023 全年季報（python3 -u -m twstock history --start 2023-01-01 --end 2023-12-31 --only financials，16 個請求，含同季資產負債表）與 2022 年第 4 季資產負債表（python3 -u -m twstock history --start 2022-10-01 --end 2023-12-31 --only balance，2 個請求）。匯出時個股檔的 `bt` 多一個季別陣列 `q`（最新一季往前 12 個季別中有資產負債表的各季），`roe`、`dr`、`bv` 改和 `bt.q` 逐季對齊、最多 12 季；`bs` 不變。多了 2023 年資料後，季報卡第一季的 EPS 年增算得出來，`screen.json` 的 EPS 創 N 季新高可往前比到 2023 年（選股 4、8 季門檻的結果不變）。網站：基本面分頁走勢柱電腦寬畫近 12 季、手機寬畫近 8 季；比較頁季線最多近 12 季。不新增資料表、不改收集與 check。
 - 第 76 輪收集紀錄訊息整理（續）：收集紀錄 detail 裡抓取失敗那幾天的訊息（items 的 m）與官方休市表更新失敗的警告（warnings）也改用和 detail.errors 相同的處理（只留第一行、遮掉連線字串的帳號、密碼欄位與密碼原文、最多 120 字）；「無資料」等固定說明不變。check 的「最後一次收集的警告」之後是單行、最多 120 字；終端機與 Mac 通知照舊印完整訊息，第 76 輪之前的紀錄不改寫。不新增或修改資料表、不發外部請求、不改匯出格式與網站。
 - 第 77 輪金融、保險等業別的 ROE：匯出時所有業別都計算近 4 季 ROE（公式和一般業相同），非一般業 42 檔的 `bs` 多 `roe`、`roep`（算不出時 `rn`）、`bt` 多 `roe`，`screen.json` 的 `roe` 從這一輪起也含這些公司，所以選股 ROE 條件的檔數會增加；負債比（`dr`、`drp`）仍只計一般業。網站：個股頁 ROE 格與走勢顯示數字，負債比格照舊寫「不適用」；比較頁可以並列 ROE 季線。保險業 2026 年起改用 IFRS 17 編製，2026 年各季 ROE 的一年前同季權益是改用前申報的數字，本站不調整。不新增或修改資料表、不發外部請求、不改收集與 check。
+- 第 78 輪走勢柱左右滑動：基本面分頁的 ROE、負債比、每股淨值走勢柱不再依寬度少畫季數，最多都畫近 12 季；超過 8 季而且柱區不到 420 px 時，在柱區內左右滑動，打開時停在最新一季，頁面本身不會橫向捲動。柱上數字在 100 以上或 −100 以下時只寫整數（滑過文字與上方格子仍有小數）。只改網站的 js 與 css，不改匯出、資料表、收集與 check。
 - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
 - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
 - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。

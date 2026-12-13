@@ -34,9 +34,7 @@ PY_FN = ('def bt_stock(cum: dict, bal: dict, tbl: str) -> dict:\n'
          '    """第 75 輪 F75-2：個股 bt = {q, roe, dr, bv}；q = 最新一季（同 bs.q）往前 BT_QUARTERS 個日曆季中有資產負債表的季別（舊到新），各陣列和 q 逐季對齊。"""\n'
          '    k, qs = max(cum), []\n    for _ in range(BT_QUARTERS):\n        if k in bal:\n            qs.insert(0, k[0] * 100 + k[1])\n'
          '        k = prev_quarter(*k)\n    return {"q": qs, **bs_trend(cum, bal, tbl, qs)}\n')
-JS_BT3 = ("  const bw = ($('#finBox > .metrics.bs') || {}).clientWidth;   // 第 75 輪 F75-3：柱區不到 404px（12 根柱每根不到 30px）時只畫最近 8 季\n"
-          "  if (T.q && T.q.length > 8 && bw < 404) T = Object.fromEntries(Object.keys(T).map(k => [k, T[k].slice(-8)]));\n"
-          "  const Q = T.q ? T.q.map(k => [k]) : F.q, n = Q.length, ok = a => Array.isArray(a) && a.length === n, box = $('#finBox > .metrics.bs');\n")
+JS_BT3 = ("  const Q = T.q ? T.q.map(k => [k]) : F.q, n = Q.length, ok = a => Array.isArray(a) && a.length === n, box = $('#finBox > .metrics.bs');\n")
 JS_OLD = "  const Q = F.q, n = Q.length, ok = a => Array.isArray(a) && a.length === n, box = $('#finBox > .metrics.bs');\n"
 FULL = T63.FULL                              # test_iter63 已改成二之一 C-2 定稿
 CMP_C = ("// 第 65 輪 F65-2：季線依季別對齊（不用位置）：有 bt 的各檔季別聯集取最近 12 季（第 75 輪：季別用 bt.q，沒有 q 時用 fin.q）；"
@@ -160,10 +158,10 @@ def check_card(stk=STK):
     ok = lambda r, k, t, n: (T63.TITLE[k].format(n=n) in box(r) and T63._bars_ok(box(r), k, t[k][-n:], t["q"][-n:])
                              and box(r).endswith("</div>" + T63.NOTE + "</div>"))
     T12, T10, T7, TO = D["T12"], D["T10"], D["T7"], D["TO"]
-    return (ok(full, "roe", T12, 12) and ok(w404, "roe", T12, 12) and ok(w403, "roe", T12, 8) and ok(w403d, "dr", T12, 8) and ok(w403b, "bv", T12, 8)
-            and ok(t10w, "roe", T10, 10) and ok(t10n, "roe", T10, 8) and ok(t7, "roe", T7, 7)
-            and T63.TITLE["fh"].format(n=12) in box(fh) and T63._bars_ok(box(fh), "bv", T12["bv"], Q12) and T63.TITLE["fh"].format(n=8) in box(fhn)
-            and T63._bars_ok(box(fhn), "bv", T12["bv"][-8:], Q12[-8:]) and "btSeg" not in box(fh)
+    return (ok(full, "roe", T12, 12) and ok(w404, "roe", T12, 12) and ok(w403, "roe", T12, 12) and ok(w403d, "dr", T12, 12) and ok(w403b, "bv", T12, 12)
+            and ok(t10w, "roe", T10, 10) and ok(t10n, "roe", T10, 10) and ok(t7, "roe", T7, 7)
+            and T63.TITLE["fh"].format(n=12) in box(fh) and T63._bars_ok(box(fh), "bv", T12["bv"], Q12) and T63.TITLE["fh"].format(n=12) in box(fhn)
+            and T63._bars_ok(box(fhn), "bv", T12["bv"], Q12) and "btSeg" not in box(fh)
             and ow["after"] == old[10]["after"] and ou["after"] == old[11]["after"] and T63._bars_ok(box(ow), "roe", TO["roe"], Q12[-8:])
             and all(r["after"] == r["before"] for r in (badq, baddr, badbv, nulls))
             and all(w not in json.dumps(o, ensure_ascii=False) for w in ("undefined", "NaN", "null%")))
@@ -171,7 +169,7 @@ def check_card(stk=STK):
 
 def check_src(stk=STK):
     fn = _grab(stk, "renderBt")
-    return (stk.count(JS_BT3) == 1 and JS_BT3 in fn and T63.check_src(stk) and sum("第 75 輪" in l for l in stk.splitlines()) == 1
+    return (stk.count(JS_BT3) == 1 and JS_BT3 in fn and T63.check_src(stk) and "clientWidth" not in fn
             and not any(s in JS_BT3 for s in T61.NODE14) and f"const full = '{FULL[:FULL.index('負債比 = ')]}' +" in fn
             and f"'{FULL[FULL.index('「--」：'):]}';" in fn and "const short = '" + T63.SHORT + "';" in fn)
 
@@ -303,15 +301,9 @@ def test_contrast():
         ("組裝行業別寫死 ci", check_wiring, EXP, 'bal[code], fb["t"])} if', 'bal[code], "ci")} if'),
         ("bt 不限有 bs 的檔", check_wiring, EXP, 'fb["t"])} if code in bs_all else {})', 'fb["t"])} if fb else {})'),
         ("BT_QUARTERS 換位置", check_wiring, EXP, PY_FQ + PY_BQ, PY_BQ + PY_FQ),
-        ("門檻改 <= 404", check_card, STK, "bw < 404", "bw <= 404"),
-        ("門檻改 < 403", check_card, STK, "bw < 404", "bw < 403"),
-        ("條件拿掉 T.q.length > 8", check_src, STK, "T.q && T.q.length > 8 && bw", "T.q && bw"),
-        ("取最早 8 季", check_card, STK, "T[k].slice(-8)", "T[k].slice(0, 8)"),
-        ("只切 q", check_card, STK, "T = Object.fromEntries(Object.keys(T).map(k => [k, T[k].slice(-8)]));", "T = { ...T, q: T.q.slice(-8) };"),
         ("const Q 退回 F.q", check_card, STK, "const Q = T.q ? T.q.map(k => [k]) : F.q,", "const Q = F.q,"),
-        ("舊格式也走 q（沒有 q 時出錯）", check_card, STK, "if (T.q && T.q.length > 8", "if (T.q.length > 8"),
-        ("寬度量錯元素", check_card, STK, "const bw = ($('#finBox > .metrics.bs') || {}).clientWidth;", "const bw = ($('#finBox') || {}).clientWidth;"),
-        ("說明全文改字", check_src, STK, "畫面寬度不足時只畫最近 8 季", "畫面寬度不足時只畫 8 季"),
+        ("舊格式也走 q（沒有 q 時出錯）", check_card, STK, "const Q = T.q ? T.q.map(k => [k]) : F.q,", "const Q = T.q.map(k => [k]),"),
+        ("說明全文改字", check_src, STK, "畫面寬度不足時一次只看得到較近的幾季", "畫面寬度不足時一次只看得到幾季"),
         ("說明收錄起點改字", check_card, STK, "資產負債表從 2022 年第 4 季起收錄", "資產負債表從 2023 年第 4 季起收錄"),
         ("noteHTML 改字面", check_src, STK, "${noteHTML(short, full)}</div></div>`", "${noteHTML('x', full)}</div></div>`"),
         ("cmpQtr 只用 fin.q", check_cmp, CMP, "const qs = x => x.bt.q || x.fin.q.map(r => r[0]);", "const qs = x => x.fin.q.map(r => r[0]);"),

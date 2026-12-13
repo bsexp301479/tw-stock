@@ -42,7 +42,7 @@ HASH_JS = {"renderFin": "bbcdf90c627c", "renderBs": "c38a393f07b2", "renderReven
 TITLE = {"roe": "近 {n} 季 ROE（%，每一季都是往前 4 季的淨利）", "dr": "近 {n} 季負債比（%，季底）", "bv": "近 {n} 季每股淨值（元，季底）",
          "fh": "近 {n} 季每股淨值（元，季底）"}
 SHORT = "灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算"
-FULL = ("柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時只畫最近 8 季；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；"
+FULL = ("柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時一次只看得到較近的幾季，左右滑動可看更早的季別；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字（100 以上或 −100 以下時柱上只寫整數），高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；"
         "相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。負債比 = 季底負債總計 ÷ 資產總計；每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」。"
         "第 2 季季底常有股東會已通過、尚未發放的現金股利列在負債，所以第 2 季的負債比常較高、每股淨值常較低。「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。"
         "季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。負債比只計算一般業。")
@@ -164,7 +164,7 @@ def _expect_bars(k, vals, qs=Q8):
     out = []
     for x, q in zip(vals, qs):
         tv = "--" if x is None else (_num(x, 2) + " 元" if k == "bv" else _num(x, 1) + "%")
-        lv = "--" if x is None else _num(x, 0 if k == "bv" and abs(x) >= 100 else 1)
+        lv = "--" if x is None else _num(x, 0 if abs(x) >= 100 else 1)
         out.append((f"{q // 100} Q{q % 100} {LB[k]}{tv}", lv, h, mx / span * h, (mx - max(x or 0, 0)) / span * h,
                     0 if x is None else max(abs(x) / span * h, 1), f"{str(q)[2:4]}Q{q % 100}"))
     return out
@@ -236,7 +236,7 @@ def test_page():
 def check_files(stk=STK, html=HTML):
     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=33e4658c", "app.css?v=d1508f41", "tools.js?v=0a050889",
+    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=33e4658c", "app.css?v=edca4e43", "tools.js?v=0a050889",
                                                                                                          "help.js?v=304ff0a8", "compare.js?v=2c5349d0"))
 
 

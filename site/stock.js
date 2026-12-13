@@ -1017,8 +1017,6 @@ function renderBs(B, F) {
 
 // ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───
 function renderBt(T, F, B) {
-  const bw = ($('#finBox > .metrics.bs') || {}).clientWidth;   // 第 75 輪 F75-3：柱區不到 404px（12 根柱每根不到 30px）時只畫最近 8 季
-  if (T.q && T.q.length > 8 && bw < 404) T = Object.fromEntries(Object.keys(T).map(k => [k, T[k].slice(-8)]));
   const Q = T.q ? T.q.map(k => [k]) : F.q, n = Q.length, ok = a => Array.isArray(a) && a.length === n, box = $('#finBox > .metrics.bs');
   if (B.q !== Q[n - 1][0] || !box || n < 2 || !ok(T.bv) || (T.roe && !ok(T.roe)) || (T.dr && !ok(T.dr)) || ![T.roe, T.dr, T.bv].some(a => a && a.some(isNum))) return;
   const opts = [['roe', 'ROE'], ['dr', '負債比'], ['bv', '每股淨值']].filter(([k]) => T[k]);   // 第 77 輪：金融、保險等業別沒有 dr
@@ -1028,14 +1026,15 @@ function renderBt(T, F, B) {
   const bars = k => { const A = T[k], v = A.filter(isNum), mx = Math.max(0, ...v), mn = Math.min(0, ...v), span = mx - mn || 1, H = 80;
     const lb = { roe: 'ROE（近 4 季）', dr: '負債比 ', bv: '每股淨值 ' }[k], tv = e => e == null ? '--' : k === 'bv' ? fmt(e, 2) + ' 元' : fmt(e, 1) + '%';
     return A.map((e, i) => { const top = (mx - Math.max(e ?? 0, 0)) / span * H, h = e == null ? 0 : Math.max(Math.abs(e) / span * H, 1);
-      return `<div class="fb" title="${qName(Q[i][0])} ${lb}${tv(e)}"><div class="fb-v num">${e == null ? '--' : fmt(e, k === 'bv' && Math.abs(e) >= 100 ? 0 : 1)}</div>` +
+      return `<div class="fb" title="${qName(Q[i][0])} ${lb}${tv(e)}"><div class="fb-v num">${e == null ? '--' : fmt(e, Math.abs(e) >= 100 ? 0 : 1)}</div>` +
         `<div class="fb-a" style="height:${H}px"><b style="top:${mx / span * H}px"></b><i style="top:${top}px;height:${h}px"></i></div><div class="fb-l">${qShort(Q[i][0])}</div></div>`; }).join(''); };
+  const S = n > 8;   // 第 78 輪 F78-1：超過 8 季時柱區最窄 420px（12 根每根約 31px），放不下就左右滑動；靠 app.css 的 .bt-s 預設停在最新一季
   const short = '灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算';
-  const full = '柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時只畫最近 8 季；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。' +
+  const full = '柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時一次只看得到較近的幾季，左右滑動可看更早的季別；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字（100 以上或 −100 以下時柱上只寫整數），高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。' +
     '負債比 = 季底負債總計 ÷ 資產總計；每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」。第 2 季季底常有股東會已通過、尚未發放的現金股利列在負債，所以第 2 季的負債比常較高、每股淨值常較低。' +
     '「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。負債比只計算一般業。';
-  box.insertAdjacentHTML('afterend', `<div class="bt-box" style="margin-top:8px"><div class="ch-label">${opts.length > 1 ? segHTML('btSeg', opts, cur) : ''}<span id="btT">${title(cur)}</span></div>` +
-    `<div class="fin-bars" id="btBars">${bars(cur)}</div><div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></div>`);
+  box.insertAdjacentHTML('afterend', `<div class="bt-box" style="margin-top:8px"><div class="ch-label">${opts.length > 1 ? segHTML('btSeg', opts, cur) : ''}<span id="btT">${title(cur)}</span>${S ? '<span class="bt-h">← 左右滑動看更早的季別</span>' : ''}</div>` +
+    `${S ? '<div class="bt-s">' : ''}<div class="fin-bars" id="btBars">${bars(cur)}</div>${S ? '</div>' : ''}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></div>`);
   if (opts.length > 1) onSeg('btSeg', v => { localStore('btV', null, v); document.querySelectorAll('#btSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     $('#btT').innerHTML = title(v); $('#btBars').innerHTML = bars(v); });
 }

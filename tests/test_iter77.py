@@ -188,7 +188,7 @@ def check_card(stk=STK):
             and [cells(o[k])[0][2:] for k in reason] == [("--", v) for v in reason.values()] and all(cells(o[k])[1] == na for k in (*reason, "old", "n", "neg"))
             and cells(o["old"])[0][2:] == ("--", "資料不足") and "btSeg" not in box(o["old"]) and t("bv") in box(o["old"]) and T63._bars_ok(box(o["old"]), "bv", bv, Q12)
             and SEG2.format("on", "") in box(o["w"]) and t("roe") in box(o["w"]) and T63._bars_ok(box(o["w"]), "roe", R1, Q12)
-            and t("roe", 8) in box(o["n"]) and T63._bars_ok(box(o["n"]), "roe", R1[-8:], Q12[-8:]) and box(o["dr"]) == box(o["w"]) and o["dr"]["ls"] == "dr"
+            and t("roe") in box(o["n"]) and T63._bars_ok(box(o["n"]), "roe", R1, Q12) and box(o["dr"]) == box(o["w"]) and o["dr"]["ls"] == "dr"
             and SEG2.format("", "on") in box(o["bv"]) and f'<span id="btT">{t("bv")}</span>' in box(o["bv"]) and T63._bars_ok(box(o["bv"]), "bv", bv, Q12)
             and T63._bars_ok(box(o["neg"]), "roe", KNOWN["2905"], Q12) and T63._bars_ok(box(o["a"]), "roe", R1[:11] + [None], Q12)
             and o["sw"]["ls"] == "bv" and o["sw"]["set"]["#btT"] == t("bv") and T63._bars_ok(o["sw"]["set"]["#btBars"], "bv", bv, Q12)
