@@ -191,7 +191,7 @@ def check_page(cmp=CMP):
     if o is None or o == "ERR":
         return o is None
     D0, D9 = DD[0], DD[9]
-    mix_tail = "F1 是金融、保險等業別，不計算負債比。E1 是 ETF，沒有季報。本站沒有 N1 的季報資料。"
+    mix_tail = "F1 不是一般業，不計算負債比。E1 是 ETF，沒有季報。本站沒有 N1 的季報資料。"
     m, c, a = o["mix"], o["click"], o["again"]
     Qd = [g for g in c["ch"] if g["id"] == "Q"]
     _, Vd = q_want(["A1", "F1", "E1", "N1"], "dr")
@@ -203,7 +203,7 @@ def check_page(cmp=CMP):
                 [{"time": s["time"], **({} if v is None else {"value": v})} for s, v in zip(Qd[0]["s"][0][3], w)] for w in Vd]
             and _chk_q(a, ["A1", "F1", "E1", "N1"], "dr", mix_tail, on="dr") and a["prev"] == [["C", 1], ["D", 1], ["Q", 1], ["Q", 1]]
             # 全部金融業（夾 ETF）、全部 ETF、全部沒有 bt／當沖全 null（驗收 11、23、24）
-            and _chk_d(o["fin"], ["F1", "E1"], D0) and _chk_q(o["fin"], ["F1", "E1"], "roe", "F1 是金融、保險等業別，不計算負債比。E1 是 ETF，沒有季報。", n=1)
+            and _chk_d(o["fin"], ["F1", "E1"], D0) and _chk_q(o["fin"], ["F1", "E1"], "roe", "F1 不是一般業，不計算負債比。E1 是 ETF，沒有季報。", n=1)
             and _chk_d(o["etf"], ["E1"], D0) and o["etf"]["h"].endswith(DT_H.format(DD[1], DD[-1]) + "</section>")
             and all(s not in o["none"]["h"] for s in ('id="cmpD"', "cmpQT", "是金融、保險")) and [g["id"] for g in o["none"]["ch"]] == ["C"]
             # 依日期對應（prices.d 中間缺日）、只有負債比（驗收 20）
@@ -244,7 +244,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=33e4658c", "app.css?v=edca4e43", "stock.js?v=4c516b0f", "tools.js?v=0a050889", "help.js?v=304ff0a8")))
+            and all(s in html for s in ("app.js?v=882bd4e9", "app.css?v=c6af4eda", "stock.js?v=3ca867be", "tools.js?v=0a050889", "help.js?v=304ff0a8")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):
@@ -310,7 +310,7 @@ def test_contrast():
         ("季線拿掉 pointMarkersVisible", check_page, "pointMarkersVisible: fx !== dfx,", "pointMarkersVisible: false,"),
         ("新圖沒 push 進 charts", check_page, "    charts.push(g); return g; };", "    return g; };"),
         ("切換時重建全部小圖", check_page, "charts.filter(g => g.__q)", "charts.filter(g => g !== charts[0])"),
-        ("說明拿掉金融業句", check_page, "${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算負債比。` : ''}", ""),
+        ("說明拿掉金融業句", check_page, "${fq.length ? `${fq.join('、')} 不是一般業，不計算負債比。` : ''}", ""),
         ("說明拿掉本站沒有季報句", check_page, "${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}", ""),
         ("沒有可畫的數字仍畫空季線", check_page, "    (qk ? `<div class=\"ch-label\"", "    (qk || eq.length ? `<div class=\"ch-label\""),
         ("當沖全 null 仍畫", check_page, "dtOn = DT && DT.some(a => a.some(v => v != null))", "dtOn = DT"),

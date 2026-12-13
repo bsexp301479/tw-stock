@@ -431,7 +431,7 @@ def check_card(stk=STK):
     return (row(ci[1]) == [(T_ROE, "ROE（近 4 季）", "25.3%", "一年前 20.1%"), (T_DR, "負債比", "35.2%", "去年同季 33.0%"), (T_BV, "每股淨值", "269.80", "去年同季 220.15")]
             and ci[1] == ci[0].replace('\n    <div class="ch-label">', ci[1][ci[1].index('<div class="metrics bs"'):ci[1].index('\n    <div class="ch-label">')] + '\n    <div class="ch-label">') + note
             and ci[0].index('<div class="metrics">') == ci[1].index('<div class="metrics">') and ci[1].count('<div class="metrics') == 2
-            and row(fh[1]) == [(T_ROE, "ROE（近 4 季）", "13.8%", "一年前 12.8%"), (T_NA, "負債比", "不適用", "金融、保險等業別不計算"), (T_BV, "每股淨值", "81.40", "去年同季 74.12")]
+            and row(fh[1]) == [(T_ROE, "ROE（近 4 季）", "13.8%", "一年前 12.8%"), (T_NA, "負債比", "不適用", "只計算一般業"), (T_BV, "每股淨值", "81.40", "去年同季 74.12")]
             and [sub(r)[0] for r in (a, c, i, e, z)] == ["沒有一年前同季的權益資料", "本季沒有權益資料", "近 4 季淨利資料不足", "平均權益為負或零，不計算", "資料不足"]
             and [t1(r) for r in (a, c, i, e, z)] == [T_A, "資產負債表彙總本季的權益欄是空的，不計算 ROE", "近 4 季淨利 = 本季累計 + 去年全年 − 去年同季累計，缺一季就不計算",
                                                    "一年前同季底與本季底權益的平均 ≤ 0 時，ROE 沒有意義，不計算", T_A]
@@ -442,7 +442,7 @@ def check_card(stk=STK):
 
 def test_card():
     assert check_card()
-    assert sha(_grab(STK, "renderFin")) == "bbcdf90c627c"
+    assert sha(_grab(STK, "renderFin")) == "bf5ce2d35f52"
     assert "  if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }\n  if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);" in STK
     assert STK.index("function renderFin(") < STK.index("function renderBs(") < STK.index("function renderRevenue(")
     assert len(re.findall(r"noteHTML\((['`])(.+?)\1,", APP + STK)) == 8 and "<div id=\"finBox\"></div></div>` : ''}" in STK
@@ -506,7 +506,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("app.css?v=edca4e43", "tools.js?v=0a050889", "help.js?v=304ff0a8", "compare.js?v=2c5349d0"):
+    for s in ("app.css?v=c6af4eda", "tools.js?v=0a050889", "help.js?v=304ff0a8", "compare.js?v=2c6932ed"):
         assert s in HTML, s
     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

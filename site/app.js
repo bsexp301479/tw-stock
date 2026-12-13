@@ -466,7 +466,7 @@ function newsBoard(L) {
   const cnt = m => M.n[m] ? fmt(M.n[m]) + ' 則' : '尚未收到', lb = { TWSE: '上市', TPEx: '上櫃' }, mks = ['TWSE', 'TPEx'].filter(m => M.f[m]);
   const row = ([c, mk, t, s, nm0]) => {
     const inner = `<div class="al-l"><b>${esc(L.stocks[c]?.n || nm0 || c)}</b><span class="muted small">${esc(c)}・${mk === 'TWSE' ? '上市' : '上櫃'}</span><span class="sp"></span><span class="small num">${t}</span></div><div class="muted small al-why mn-s" title="${esc(s)}">${esc(s)}</div>`;
-    return L.stocks[c] ? `<a class="al-row mn-r" href="#/stock/${esc(c)}" data-c="${esc(c)}">${inner}</a>` : `<div class="al-row mn-r" data-c="${esc(c)}">${inner}</div>`;
+    return L.stocks[c] ? `<a class="al-row mn-r" href="#/stock/${esc(c)}/mn" data-c="${esc(c)}">${inner}</a>` : `<div class="al-row mn-r" data-c="${esc(c)}">${inner}</div>`;
   };
   const from = new Set(mks.map(m => M.f[m])).size > 1 ? mks.map(m => `${lb[m]} ${M.f[m].replace(/-/g, '/')}`).join('、') : M.f[mks[0]].replace(/-/g, '/');
   const gaps = mks.map(m => [m, mnGap(M.x[m])]).filter(x => x[1]).map(([m, g]) => `；${lb[m]} ${g}`).join('');
@@ -788,6 +788,8 @@ function onRowClick(e) {
   if (u || r) { e.stopImmediatePropagation();   // QA25-01：#view 上累積的其他點擊監聽不再重複執行
     if (u) { App.watchUndo = [...App.watch]; App.watch.delete(u.dataset.unwatch); } else if (App.watchUndo) { App.watch = new Set(App.watchUndo); App.watchUndo = null; }
     saveWatch(); return renderWatch(); }
+  const m = e.target.closest('.w-ev .nw');
+  if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
   const tr = e.target.closest('tr[data-code]');
   if (tr) { location.hash = '#/stock/' + tr.dataset.code; return; }
   const g = e.target.closest('[data-group]');
@@ -1107,7 +1109,7 @@ async function renderRank(arg) {
     (by === 'dv' ? '近期除息 = 近 90 天內除息或除權息，依除息日由近到遠。' + DV_NOTE : '') +
     (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +
     (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
-    (S ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內股本變動的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
+    (S ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內<a href="#/help/cchg" style="color:var(--blue)">股本變動</a>的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
   $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('rank')}<span class="sp"></span>
         ${segHTML('mktSeg', [['all', '全部'], ['TWSE', '上市'], ['TPEx', '上櫃']], mkt)}

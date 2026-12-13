@@ -67,7 +67,7 @@ R_STK = [
 ]
 R_CMP = [
     ("s.x.bt && !s.x.bt.dr)", "s.x.bt && !s.x.bt.roe)"),
-    ("是金融、保險等業別，不計算負債比。` : ''}", "是金融、保險等業別，不計算 ROE 與負債比。` : ''}"),
+    ("不是一般業，不計算負債比。` : ''}", "是金融、保險等業別，不計算 ROE 與負債比。` : ''}"),
     ("的季報資料。` : ''}</div>` : '')}</section>`;", "的季報資料。` : ''}</div>` : fq.length ? `<div class=\"muted small\" style=\"margin-top:14px\">${fq.join('、')} "
      "是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>` : '')}</section>`;"),
 ]
@@ -181,7 +181,7 @@ def check_card(stk=STK):
         return False
     cells = lambda r: re.findall(T52.CELL, r["after"][r["after"].index('<div class="metrics bs"'):])
     box, R1 = (lambda r: T63._box(r) or ""), KNOWN["2881"]
-    na, reason = (NA_T, "負債比", "不適用", "金融、保險等業別不計算"), {"a": "沒有一年前同季的權益資料", "c": "本季沒有權益資料", "i": "近 4 季淨利資料不足", "e": "平均權益為負或零，不計算"}
+    na, reason = (NA_T, "負債比", "不適用", "只計算一般業"), {"a": "沒有一年前同季的權益資料", "c": "本季沒有權益資料", "i": "近 4 季淨利資料不足", "e": "平均權益為負或零，不計算"}
     t = lambda k, n=12: T63.TITLE[k].format(n=n)
     chg = lambda r: r["after"].replace(F_NEW, F_OLD).replace("同季權益）。負債比只計算一般業。", "同季權益）。ROE、負債比只計算一般業。")
     return (cells(o["w"])[:2] == [(T52.T_ROE, "ROE（近 4 季）", "13.8%", "一年前 12.8%"), na] and cells(o["neg"])[0][2:] == ("-184.9%", "一年前 2.3%")
@@ -211,10 +211,10 @@ def check_cmp(cmp=CMP):
         o = T65._page(cmp, FIX)
         if o in (None, "ERR"):
             return o is None
-        tail = "F1、N1 是金融、保險等業別，不計算負債比。E1 是 ETF，沒有季報。"
+        tail = "F1、N1 不是一般業，不計算負債比。E1 是 ETF，沒有季報。"
         four = ["A1", "F1", "E1", "N1"]
         last = lambda r: re.findall(r"<b>([^<]*)</b>", r["ql"][0])[1:]
-        return (T65._chk_q(o["two"], ["F1", "F2"], "roe", "F1、F2 是金融、保險等業別，不計算負債比。", n=1) and "cmpQSeg" not in o["two"]["h"]
+        return (T65._chk_q(o["two"], ["F1", "F2"], "roe", "F1、F2 不是一般業，不計算負債比。", n=1) and "cmpQSeg" not in o["two"]["h"]
                 and T65._chk_q(o["four"], four, "roe", tail) and last(o["four"]) == ["42.5%", "13.8%", "--", "23.4%"]
                 and T65._chk_q(o["again"], four, "dr", tail, on="dr") and last(o["again"]) == ["29.9%", "--", "--", "--"]
                 and all("cmpQT" not in o[k]["h"] and "是金融、保險" not in o[k]["h"] and [g["id"] for g in o[k]["ch"] if g["id"] == "Q"] == [] for k in ("etf", "old", "z"))
