@@ -81,10 +81,11 @@ function cmpR(v) {
 }
 const pc = v => sgn(v == null ? v : cmpR(v));
 const cmpUrl = (list, k) => list.length ? `#/compare/${list.join(',')}/${k}` : '#/compare';
-// 第 65 輪 F65-2：季線依季別對齊（不用位置）：有 bt 的各檔 fin.q 季別聯集取最近 8 季；該季沒有、ETF、業別沒有這一項 → null
+// 第 65 輪 F65-2：季線依季別對齊（不用位置）：有 bt 的各檔季別聯集取最近 12 季（第 75 輪：季別用 bt.q，沒有 q 時用 fin.q）；該季沒有、ETF、業別沒有這一項 → null
 function cmpQtr(xs, k) {
-  const Q = [...new Set([].concat(...xs.map(x => x.bt ? x.fin.q.map(r => r[0]) : [])))].sort((a, b) => a - b).slice(-8);
-  return { Q, v: xs.map(x => Q.map(q => { const i = x.bt && x.bt[k] ? x.fin.q.findIndex(r => r[0] === q) : -1; return i < 0 ? null : x.bt[k][i]; })) };
+  const qs = x => x.bt.q || x.fin.q.map(r => r[0]);
+  const Q = [...new Set([].concat(...xs.map(x => x.bt ? qs(x) : [])))].sort((a, b) => a - b).slice(-12);
+  return { Q, v: xs.map(x => Q.map(q => { const i = x.bt && x.bt[k] ? qs(x).indexOf(q) : -1; return i < 0 ? null : x.bt[k][i]; })) };
 }
 // 第 65 輪 F65-1：當沖占成交量依日期對應 dt.ra（不用位置）：起點日之後到終點的交易日；沒有 dt／ra、不在名單、沒有成交 → null
 function cmpDt(days, b, x) {
@@ -143,7 +144,7 @@ window.renderCompare = async (arg, sub) => {
     (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
     <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間缺幾天時線會直接連到下一個有資料的日子。</div>` : '') +
     (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>
-    <div class="muted small">季線最多近 8 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : fq.length ? `<div class="muted small" style="margin-top:14px">${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>` : '')}</section>`;
+    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。${fq.length ? `${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : fq.length ? `<div class="muted small" style="margin-top:14px">${fq.join('、')} 是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>` : '')}</section>`;
   const sec = $('#view .cmp'), input = $('#cmpQ'), box = $('#cmpList');
   sec.addEventListener('click', e => { const a = e.target.closest('[data-add]'), x = e.target.closest('[data-x]');
     if (a) { e.preventDefault(); go(list.concat(a.dataset.add), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });

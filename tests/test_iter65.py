@@ -30,7 +30,7 @@ DT_H = ('<div class="ch-label" style="margin-top:14px">當沖占成交量（%，
         '<div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">期間 {}～{}，跟上方期間切換（從上方起點那天的下一個交易日開始）。'
         '當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間缺幾天時線會直接連到下一個有資料的日子。</div>')
 Q_H = ('<div class="ch-label" style="margin-top:14px">{}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div>'
-       '<div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">季線最多近 8 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，'
+       '<div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，'
        '「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。{}</div>')
 SEG = '<div class="seg" id="cmpQSeg"><button data-v="roe" class="{}">ROE</button><button data-v="dr" class="{}">負債比</button></div>'
 FIN = '<div class="muted small" style="margin-top:14px">{} 是金融、保險等業別，不計算 ROE 與負債比，所以沒有季線。</div>'
@@ -70,7 +70,7 @@ console.log(JSON.stringify([
   cmpQtr([{}, F([202501])], 'roe')]));"""
 PURE_WANT = [[10.5, None, None], [2, 3], [None, 4, 5], [None, None], [None, None],
              {"Q": [202501, 202502, 202503], "v": [[1, 2, None], [None, 3, 4]]},
-             {"Q": [202403, 202404, 202501, 202502, 202503, 202504, 202601, 202602], "v": [[403, 404, 501, 502, 503, 504, 601, 602]]},
+             {"Q": [202401, 202402, 202403, 202404, 202501, 202502, 202503, 202504, 202601, 202602], "v": [[401, 402, 403, 404, 501, 502, 503, 504, 601, 602]]},
              {"Q": [202401, 202402], "v": [[None, None], [None, None], [None, None], [None, 1]]}, {"Q": [], "v": [[], []]}]
 
 
@@ -112,7 +112,7 @@ def dt_want(b, codes):
 
 def q_want(codes, k):
     xs = [FIX[c] for c in codes]
-    Q = sorted({r[0] for x in xs if x.get("bt") for r in x["fin"]["q"]})[-8:]
+    Q = sorted({r[0] for x in xs if x.get("bt") for r in x["fin"]["q"]})[-12:]
     at = lambda x, q: x["bt"][k][[r[0] for r in x["fin"]["q"]].index(q)] if x.get("bt") and k in x["bt"] and q in [r[0] for r in x["fin"]["q"]] else None
     return Q, [[at(x, q) for q in Q] for x in xs]
 
@@ -199,7 +199,7 @@ def check_page(cmp=CMP):
     return (_chk_d(m, ["A1", "F1", "E1", "N1"], D0) and _chk_q(m, ["A1", "F1", "E1", "N1"], "roe", mix_tail) and [g["id"] for g in m["ch"]] == ["C", "D", "Q"]
             and m["n"] == 3 and m["h"].index('<details class="note">') < m["h"].index("當沖占成交量（%") < m["h"].index('id="cmpQC"') and m.get("qk") is None
             # 點「負債比」：只重建季線（驗收 18）；同次瀏覽重畫預設負債比、換頁釋放三張圖（驗收 19、25）
-            and c["qt"] == TITLE["dr"].format(8) and c["qk"] == "dr" and c["btn"] == [False, True] and c["n"] == 3
+            and c["qt"] == TITLE["dr"].format(10) and c["qk"] == "dr" and c["btn"] == [False, True] and c["n"] == 3
             and [(g["id"], g["rm"]) for g in c["ch"]] == [("C", 0), ("D", 0), ("Q", 1), ("Q", 0)] and [s[3] for s in Qd[1]["s"]] == [
                 [{"time": s["time"], **({} if v is None else {"value": v})} for s, v in zip(Qd[0]["s"][0][3], w)] for w in Vd]
             and _chk_q(a, ["A1", "F1", "E1", "N1"], "dr", mix_tail, on="dr") and a["prev"] == [["C", 1], ["D", 1], ["Q", 1], ["Q", 1]]
@@ -245,7 +245,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=acb1e66a", "app.css?v=d1508f41", "stock.js?v=049b4b33", "tools.js?v=0a050889", "help.js?v=f47f5f6c")))
+            and all(s in html for s in ("app.js?v=acb1e66a", "app.css?v=d1508f41", "stock.js?v=749bde13", "tools.js?v=0a050889", "help.js?v=f47f5f6c")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):
@@ -297,8 +297,8 @@ def test_contrast():
         ("cmpDt 依位置取末 N 格", check_pure, "return days.filter(d => d > b).map(d => d in at ? at[d] : null);",
          "const n = days.filter(d => d > b).length; return (x.dt && x.dt.ra || []).slice(-n).map(v => v == null ? null : v);"),
         ("cmpDt 含起點日", check_page, "return days.filter(d => d > b).map(", "return days.filter(d => d >= b).map("),
-        ("cmpQtr 依位置對齊", check_pure, "x.fin.q.findIndex(r => r[0] === q)", "Q.indexOf(q) - Q.length + x.fin.q.length"),
-        ("cmpQtr 取最早 8 季", check_pure, ".sort((a, b) => a - b).slice(-8);", ".sort((a, b) => a - b).slice(0, 8);"),
+        ("cmpQtr 依位置對齊", check_pure, "qs(x).indexOf(q)", "Q.indexOf(q) - Q.length + qs(x).length"),
+        ("cmpQtr 仍取 8 季", check_pure, ".sort((a, b) => a - b).slice(-12);", ".sort((a, b) => a - b).slice(-8);"),
         ("cmpQtr 把 bv 當成 roe", check_page, "const i = x.bt && x.bt[k] ?", "const i = x.bt && (x.bt[k] = x.bt[k] || x.bt.bv) ?"),
         ("ETF 用 !s.x.bt 判斷", check_page, "eq = X ? S.filter(s => !L.stocks[s.c])", "eq = X ? S.filter(s => !s.x.bt)"),
         ("QO 不檢查非 null", check_page, " && s.x.bt[q].some(v => v != null)", ""),

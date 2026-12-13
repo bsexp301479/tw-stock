@@ -67,6 +67,7 @@ BAND_PCT = (10, 25, 50, 75, 90)  # 第 37 輪 F37-1：河流圖倍數 = 窗口�
 BAND_TOL = (0.005, 0.012)       # 反推值和這一段的值相差超過 max(0.5%, 0.012 ÷ 當天官方值) 才開新段（官方值只有 2 位小數）
 BAND_SEG_MAX = 24               # 段數超過此值（反推雜訊）→ 不輸出該指標
 FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
+BT_QUARTERS = 12                # 第 75 輪 F75-2：個股 bt（ROE、負債比、每股淨值走勢）的季數
 SH_WEEKS = 52                   # 第 43 輪 F43-2：集保股權分散匯出最近幾個資料日（D114-4）
 _TICKS = ((Decimal(10), Decimal("0.01")), (Decimal(50), Decimal("0.05")), (Decimal(100), Decimal("0.1")),
           (Decimal(500), Decimal("0.5")), (Decimal(1000), Decimal(1)), (Decimal("Infinity"), Decimal(5)))
@@ -1691,6 +1692,16 @@ def bs_trend(cum: dict, bal: dict, tbl: str, qs: list) -> dict:
     return {"roe": [bs_roe(cum, bal, *divmod(k, 100))[0] for k in qs], "dr": [bs_dr(r) for r in rows], "bv": bv}
 
 
+def bt_stock(cum: dict, bal: dict, tbl: str) -> dict:
+    """第 75 輪 F75-2：個股 bt = {q, roe, dr, bv}；q = 最新一季（同 bs.q）往前 BT_QUARTERS 個日曆季中有資產負債表的季別（舊到新），各陣列和 q 逐季對齊。"""
+    k, qs = max(cum), []
+    for _ in range(BT_QUARTERS):
+        if k in bal:
+            qs.insert(0, k[0] * 100 + k[1])
+        k = prev_quarter(*k)
+    return {"q": qs, **bs_trend(cum, bal, tbl, qs)}
+
+
 def bs_note(exists: bool, bs: dict) -> str:
     """匯出 📌 一行：最多檔的季別、bs 檔數、一般業 ROE／負債比有值的檔數。"""
     if not exists:
@@ -2165,7 +2176,7 @@ def export_all() -> float:
             **({"fin": {**fb, "c": {**fb["c"], "eb": fin_cum_base(fin[code])}}}
                if (fb := fin_stock(fin.get(code), *fin_meta.get(code, (None, None)))) else {}),
             **({"bs": bs_all[code]} if code in bs_all else {}),             # 第 52 輪 F52-4：資產負債表（和 fin 同一季）
-            **({"bt": bs_trend(fin[code], bal[code], fb["t"], [r[0] for r in fb["q"]])} if code in bs_all else {}),   # 第 63 輪 F63-2：近 8 季走勢（和 fin.q 對齊）
+            **({"bt": bt_stock(fin[code], bal[code], fb["t"])} if code in bs_all else {}),   # 第 63 輪 F63-2；第 75 輪 F75-2 改近 12 季、自帶季別 q
             "fund": dict(zip(("pe", "pb", "dy"), map(_f, fund[code][:3])), date=str(fund[code][3]))
                     if code in fund else None,
             **({"capchg": cap} if cap else {}),

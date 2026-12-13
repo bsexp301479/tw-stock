@@ -30,8 +30,8 @@ B = T52.B                                   # (資產, 負債, 母公司權益, 
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 PY_BS = '            **({"bs": bs_all[code]} if code in bs_all else {}),             # 第 52 輪 F52-4：資產負債表（和 fin 同一季）\n'
-PY_BT = ('            **({"bt": bs_trend(fin[code], bal[code], fb["t"], [r[0] for r in fb["q"]])} if code in bs_all else {}),   '
-         '# 第 63 輪 F63-2：近 8 季走勢（和 fin.q 對齊）\n')
+PY_BT = ('            **({"bt": bt_stock(fin[code], bal[code], fb["t"])} if code in bs_all else {}),   '
+         '# 第 63 輪 F63-2；第 75 輪 F75-2 改近 12 季、自帶季別 q\n')
 PY_DOC = '    """第 63 輪 F63-2：個股 bt（和 fin.q 逐季對齊的 ROE、負債比、每股淨值；非一般業只有 bv）。"""\n'
 HASH_PY = {"bs_stock": "355f3054ac04", "bs_screen": "dd20868c95a9", "bs_note": "6e79e42f405f", "bs_roe": "3f223c8542e4", "bs_dr": "d26ca0d4b321",
            "bs_equity": "dfdf50a7af85", "fin_ni4": "5c860593e9de", "fin_stock": "4505ebf971ae", "_load_balance": "489e5b2fd838"}   # 改前
@@ -42,10 +42,10 @@ HASH_JS = {"renderFin": "bbcdf90c627c", "renderBs": "bae5e54d48a7", "renderReven
 TITLE = {"roe": "近 {n} 季 ROE（%，每一季都是往前 4 季的淨利）", "dr": "近 {n} 季負債比（%，季底）", "bv": "近 {n} 季每股淨值（元，季底）",
          "fh": "近 {n} 季每股淨值（元，季底）；金融、保險等業別不計算 ROE 與負債比"}
 SHORT = "灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算"
-FULL = ("柱的季別和下方單季 EPS 柱相同，每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；"
+FULL = ("柱是最近 12 個季別中有資產負債表的各季（畫面寬度不足時只畫最近 8 季；下方單季 EPS 柱固定是近 8 季），每一根是該季的數字，高度從 0 起算，負值往下畫。ROE（近 4 季）的算法和上方 ROE 格相同：近 4 季歸屬母公司業主的淨利 ÷ 一年前同季底與本季底權益的平均；"
         "相鄰兩季共用 3 季的淨利，柱的變化會比單季數字平緩，不是單季年化。負債比 = 季底負債總計 ÷ 資產總計；每股淨值是公開資訊觀測站資產負債表彙總的「每股參考淨值」。"
         "第 2 季季底常有股東會已通過、尚未發放的現金股利列在負債，所以第 2 季的負債比常較高、每股淨值常較低。「--」：該季沒有資產負債表資料，或 ROE 缺一年前同季的權益、近 4 季淨利缺季、平均權益 ≤ 0。"
-        "2024 年第 4 季 ROE 的一年前同季權益用 2023 年第 4 季季底（資產負債表從 2023 年第 4 季起收錄）。ROE、負債比只計算一般業。")
+        "季報從 2023 年第 1 季起收錄、資產負債表從 2022 年第 4 季起收錄（2022 年第 4 季只用於 2023 年第 4 季 ROE 的一年前同季權益）。ROE、負債比只計算一般業。")
 NOTE = f'<div class="muted small" style="margin-top:6px"><details class="note"><summary>{SHORT}<i>說明</i></summary><div>{FULL}</div></details></div>'
 SEG = '<div class="seg" id="btSeg"><button data-v="roe" class="{}">ROE</button><button data-v="dr" class="{}">負債比</button><button data-v="bv" class="{}">每股淨值</button></div>'
 README_T = "python3 tests/test_iter63.py                     # 第 63 輪測試（ROE、負債比、每股淨值近 8 季走勢 bt）"
@@ -53,7 +53,7 @@ README_R = ("- 第 63 輪 ROE、負債比多季走勢：回補 2023 年第 4 季
             "讓 2024 年第 4 季起的 ROE 都算得出來。匯出時個股檔多一個 `bt`（`roe`、`dr`、`bv` 三個陣列，和 `fin.q` 逐季對齊，算不出的季別為 null；金融、保險等業別只有 `bv`），"
             "`bs`、`screen.json`、`latest.json` 不變。網站：基本面分頁季報卡在 ROE、負債比、每股淨值 3 格之下加近 8 季柱狀，可切換 ROE（近 4 季）、負債比、每股淨值，"
             "柱一律灰色、只表示數值大小；金融、保險等業別只有每股淨值。不新增資料表、不改收集與 check。")
-DBL_R = re.compile(r"約 [\d,]+ 筆（2023 Q4～2026 Q3；2023 Q4 是第 63 輪回補，只用於 2024 Q4 ROE 的一年前同季權益）。")
+DBL_R = re.compile(r"約 [\d,]+ 筆（2022 Q4～2026 Q3；2022 Q4～2023 Q4 是第 63、75 輪回補，用於 ROE 的一年前同季權益與近 12 季走勢）。")
 DBL_T = re.compile(r"\| 基本面 \| \[`quarterly_balance`\]\(#quarterly_balance\) \| 資產負債表（季底時點） \| 52 \| [\d,]+ \|")
 ITER_H = "- 第 63 輪（2026-12-04 使用者選 F52-延伸c ROE、負債比多季走勢，五角色）。"
 
@@ -103,10 +103,10 @@ def check_wiring(src=EXP):
         return False
     expr = PY_BT.strip().split("   # ")[0].rstrip(",")[2:]
     q8 = [[202404], [202502], [202503], [202602], [202603]]
-    ns = {"bs_trend": _fn(export, src, "bs_trend"), "fin": {"1": CUM}, "bal": {"1": BAL}, "fb": {"t": "ci", "q": q8}, "code": "1", "bs_all": {"1": {}}}
-    return (eval(expr, ns) == {"bt": EXP_CI} and eval(expr, {**ns, "bs_all": {}}) == {}
-            and eval(expr, {**ns, "fb": {"t": "fh", "q": q8}}) == {"bt": {"bv": EXP_CI["bv"]}}
-            and src.index("def bs_trend(") < src.index('**({"bt": bs_trend(') and len(re.findall("SELECT", src)) == T61.SELECTS
+    ns = {"bt_stock": _fn(export, src, "bt_stock"), "fin": {"1": CUM}, "bal": {"1": BAL}, "fb": {"t": "ci", "q": q8}, "code": "1", "bs_all": {"1": {}}}
+    return (eval(expr, ns) == {"bt": ns["bt_stock"](CUM, BAL, "ci")} and list(eval(expr, ns)["bt"]) == ["q", "roe", "dr", "bv"] and eval(expr, {**ns, "bs_all": {}}) == {}
+            and eval(expr, {**ns, "fb": {"t": "fh", "q": q8}}) == {"bt": {"q": [202304, 202402, 202404, 202502, 202503, 202504, 202602], "bv": [18.5] * 6 + [18.46]}}
+            and src.index("def bs_trend(") < src.index("def bt_stock(") < src.index('**({"bt": bt_stock(') and len(re.findall("SELECT", src)) == T61.SELECTS
             and {n: H(_grab_py(src, n)) for n in HASH_PY} == HASH_PY)
 
 
@@ -237,7 +237,7 @@ def check_files(stk=STK, html=HTML):
     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
     return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=acb1e66a", "app.css?v=d1508f41", "tools.js?v=0a050889",
-                                                                                                         "help.js?v=f47f5f6c", "compare.js?v=4e7e7d19"))
+                                                                                                         "help.js?v=f47f5f6c", "compare.js?v=c98ea0a0"))
 
 
 def _segs(exp=EXP, stk=STK, readme=README, it=ITER, dbl=DBL):
@@ -274,7 +274,7 @@ def test_data():
     fs = sorted(D.glob("*.json")) if D.exists() and L.exists() else []
     t0 = L.stat().st_mtime - 3600 if fs else 0                     # 比這次匯出（latest.json）早 1 小時以上的檔 = 不再匯出的舊檔，略過
     xs = [json.loads(f.read_text(encoding="utf-8")) for f in fs if f.stat().st_mtime >= t0]
-    if not any("bt" in x for x in xs):
+    if not any("q" in x.get("bt", {}) for x in xs):
         print("  （尚未用第 63 輪匯出，略過實際資料）")
         return
     nt = full = 0
@@ -282,9 +282,9 @@ def test_data():
         if "bt" not in x:
             assert "bs" not in x, x["code"]
             continue
-        nt, bt, bs, qs = nt + 1, x["bt"], x["bs"], [r[0] for r in x["fin"]["q"]]
-        assert list(x).index("bt") == list(x).index("bs") + 1 and list(bt) == (["roe", "dr", "bv"] if x["fin"]["t"] == "ci" else ["bv"]), x["code"]
-        for k, a in bt.items():
+        nt, bt, bs, qs = nt + 1, x["bt"], x["bs"], x["bt"]["q"]
+        assert list(x).index("bt") == list(x).index("bs") + 1 and list(bt) == (["q", "roe", "dr", "bv"] if x["fin"]["t"] == "ci" else ["q", "bv"]), x["code"]
+        for k, a in list(bt.items())[1:]:
             nd = 2 if k == "bv" else 1
             assert len(a) == len(qs) and a[-1] == bs[k] and all(v is None or round(v, nd) == v for v in a), (x["code"], k)
             if len(qs) >= 5 and qs[-5] == qs[-1] - 100:
@@ -305,9 +305,9 @@ def test_contrast():
         ("bt 拿掉", check_wiring, EXP, PY_BT, ""),
         ("bt 放進 bs 內", check_wiring, EXP, '**({"bs": bs_all[code]} if', '**({"bs": {**bs_all[code], "bt": None}} if'),
         ("bt 放在 bs 之前", check_wiring, EXP, PY_BS + PY_BT, PY_BT + PY_BS),
-        ("bt 不限有 bs 的檔", check_wiring, EXP, '[r[0] for r in fb["q"]])} if code in bs_all else {})', '[r[0] for r in fb["q"]])} if fb else {})'),
+        ("bt 不限有 bs 的檔", check_wiring, EXP, 'fb["t"])} if code in bs_all else {})', 'fb["t"])} if fb else {})'),
         ("非一般業也輸出 roe／dr", check_export, EXP, 'if tbl != "ci":', 'if tbl == "--":'),
-        ("qs 改成 sorted(cum)[-8:]", check_wiring, EXP, '[r[0] for r in fb["q"]])} if', '[y * 100 + q for y, q in sorted(fin[code])[-8:]])} if'),
+        ("業別寫死 ci", check_wiring, EXP, 'bal[code], fb["t"])} if', 'bal[code], "ci")} if'),
         ("ROE 改用單季年化", check_export, EXP, roe, "[(lambda s, e: None if s is None or s[3] is None or not e else _r1(s[3] * 4, e))(fin_single(cum, *divmod(k, 100)), "
                                                      "bs_equity(bal.get(divmod(k, 100)))) for k in qs]"),
         ("roe 用 _f（2 位）", check_export, EXP, roe, "[(lambda y, q, e0, e1, ni: None if None in (e0, e1, ni) or e0 + e1 <= 0 else _f(ni * 200 / (e0 + e1)))"
@@ -339,12 +339,12 @@ def test_contrast():
         ("位置放到 EPS 柱之後", check_card, STK, "box.insertAdjacentHTML('afterend', `<div class=\"bt-box\"", "$('#finBox').insertAdjacentHTML('beforeend', `<div class=\"bt-box\""),
         ("呼叫行換位置", check_src, STK, JS_BS + JS_BT, JS_BT + JS_BS),
         ("改了 renderBs", check_src, STK, "if (B.q !== F.q[F.q.length - 1][0]) return;", "if (B.q !== F.q[F.q.length - 1][0]) { return; }"),
-        ("node 14 不支援 ??=", check_src, STK, "const Q = F.q, n = Q.length", "T.x ??= 1; const Q = F.q, n = Q.length"),
+        ("node 14 不支援 ??=", check_src, STK, "const Q = T.q ?", "T.x ??= 1; const Q = T.q ?"),
         ("?v= 沒更新", lambda h: check_files(STK, h), HTML, "stock.js?v=", "stock.js?v=0"),
         ("用詞（清單中的任一詞）", lambda s: check_words(EXP, s) == [], STK, "灰柱只表示數值大小", f"灰柱只表示數值大小{sorted(WORDS)[0]}"),
         ("用詞（單字詞）", lambda s: check_words(EXP, s) == [], STK, "季報卡近 8 季走勢（ROE", f"季報卡近 8 季走勢（{min(w for w in WORDS if len(w) == 1)} ROE"),
         ("README 行改位置", check_docs, README, README_T + "\n", ""),
-        ("dblayout 範圍沒改", lambda d: check_docs(README, ITER, d), DBL, "2023 Q4～2026 Q3；", "2024 Q1～2026 Q3；"),
+        ("dblayout 範圍沒改", lambda d: check_docs(README, ITER, d), DBL, "2022 Q4～2026 Q3；", "2023 Q4～2026 Q3；"),
     ]
     for name, check, src, old, new in rows:
         bad = _mut(src, old, new)
