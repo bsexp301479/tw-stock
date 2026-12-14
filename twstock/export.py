@@ -1288,6 +1288,16 @@ def sx_export(sxp, days, last, industries):
     return {"d": str(d), "b5": b5 and str(b5), "b20": b20 and str(b20), "r": rows}, off, site
 
 
+def sx_hist(days, sxp, idx, sx) -> dict:
+    """
+    第 80 輪 F80-1：site/data/sx.json = {d: 交易日（到 sx 的資料日為止）, TAIEX: 對齊的加權指數收盤, s: {類股顯示名: 對齊的收盤}}；今日頁類股走勢，點了才載入。
+    類股 = sx["r"] 的類股（名稱、順序相同，所以合併類別不列）；那天沒有值為 None（不拿前後日子補），新類股前面為 None。
+    """
+    D = [d for d in days if str(d) <= sx["d"]]
+    at = [{nm: c for nm, c, _ in sxp.get(d, ())} for d in D]
+    return {"d": [str(d) for d in D], "TAIEX": [_f(idx.get(d)) for d in D], "s": {r[0]: [_f(a.get(r[0] + "類指數")) for a in at] for r in sx["r"]}}
+
+
 def _load_twse_index(cur):
     """第 51 輪：twse_index → (ixr_close {日期: 加權報酬指數收盤}, sxp {日期: [(名稱, 收盤, 漲跌)]})；資料表不存在（還沒 setup-db）→ None。"""
     if cur.execute("SELECT OBJECT_ID('twse_index')").fetchone()[0] is None:
@@ -2393,6 +2403,7 @@ def export_all() -> float:
     sx, sx_off, sx_site = sx_export(sxp, p_days, latest_date, {v["industry"] for v in stocks.values() if v["market"] == "TWSE"})
     if sx:
         latest["sx"] = sx                                       # 第 51 輪 F51-3：證交所上市類股指數（沒有資料不輸出）
+        _write(SITE_DATA_DIR / "sx.json", sx_hist(p_days, sxp, idx_close["TWSE"], sx))   # 第 80 輪 F80-1：類股指數歷史（今日頁點類股才載入）
     if latest_date in ixr_close:
         latest["ixr"] = {"d": str(latest_date), "pf": ixr_perf(p_days, ixr_close, w52_start)}   # 第 51 輪 F51-5：近期表現的加權報酬指數同期
     if mn_latest:

@@ -270,6 +270,9 @@ function renderToday(t) {
   $('#sxMore')?.addEventListener('click', () => { App.sxAll = !App.sxAll; renderToday(); });   // 第 51 輪 F51-3：類股指數表（狀態只存在 App，不寫 localStorage）
   $('#view').querySelectorAll('.sx th.sort').forEach(el => el.addEventListener('click', () => { const k = el.dataset.k, o = App.sxSort || { k: 'p', d: -1 };
     App.sxSort = { k, d: o.k === k ? -o.d : -1 }; renderToday(); }));
+  $('#view .sx tbody')?.addEventListener('click', e => { const n = e.target.closest('tr[data-sx]')?.dataset.sx;   // 第 80 輪 F80-2：點類股展開／收合走勢
+    if (n) { App.sxSel = App.sxSel === n ? null : n; renderToday(); } });
+  sxDraw();
   $('#alMore')?.addEventListener('click', () => { App.alertAll = !App.alertAll; renderToday(); });
   $('#view details.al-box')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });
   mnWire();                                                              // 第 53 輪 F53-6
@@ -322,9 +325,42 @@ function sxCard(L) {
   const short = '證交所編製的上市類股價格指數，不含股息；和泡泡圖、錢流的本站自算類股不同';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   const full = `證交所每天公布的上市類股價格指數：依成分股市值加權，只含上市股票，不含股息；收盤與漲跌點數為官方數字，漲跌 % = 漲跌點數 ÷ 前一日收盤。5 日、20 日 = 從往前第 5、20 個交易日${S.b5 && S.b20 ? `（${md(S.b5)}、${md(S.b20)}）` : ''}的收盤起算，和選股的 5 日、20 日報酬同一個起點；本站沒有那天的指數時寫「--」。「電子工業」「化學生技醫療」兩個合併類別、水泥窯製等綜合類別與大盤、主題指數不列入。泡泡圖、錢流的類股是本站依成分股自算，含上櫃股票，和這裡的數字不會相同。點「漲跌」「5 日」「20 日」可以換排序，再點一次反過來排。`;
   return `<section class="sec card sx"><div class="sec-h"><h2>類股指數</h2><span class="muted small">證交所，上市，${md(S.d)}${S.d < L.date ? '（尚未更新）' : ''}</span><span class="sp"></span>${S.r.length > 10 ? `<button class="chip" id="sxMore">${App.sxAll ? '只顯示前 10' : '顯示全部'}</button>` : ''}</div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>類股</th><th>收盤</th>${th('p', '漲跌')}${th('r5', '5 日')}${th('r20', '20 日')}</tr></thead><tbody>${list.map(([r]) =>
-      `<tr><td class="nm"><b>${r[0]}</b></td><td class="num ${cls(r[2])}">${fmt(r[1], 2)}</td><td class="num ${cls(r[3])}">${pv(r[3])}<span class="sub2">${sgn(r[2])}</span></td><td class="num ${cls(r[4])}">${pv(r[4])}</td><td class="num ${cls(r[5])}">${pv(r[5])}</td></tr>`).join('')}</tbody></table></div>
+    <div class="muted small">點一列看走勢，再點一次收起</div>
+    <div class="tbl-wrap" style="container-type:inline-size"><table class="tbl"><thead><tr><th>類股</th><th>收盤</th>${th('p', '漲跌')}${th('r5', '5 日')}${th('r20', '20 日')}</tr></thead><tbody style="cursor:pointer">${list.map(([r]) =>
+      `<tr data-sx="${r[0]}"><td class="nm"><b>${r[0]}</b></td><td class="num ${cls(r[2])}">${fmt(r[1], 2)}</td><td class="num ${cls(r[3])}">${pv(r[3])}<span class="sub2">${sgn(r[2])}</span></td><td class="num ${cls(r[4])}">${pv(r[4])}</td><td class="num ${cls(r[5])}">${pv(r[5])}</td></tr>${App.sxSel === r[0] ? '<tr class="bl-x"><td colspan="5" style="cursor:auto"><div id="sxBox" style="position:sticky;left:0;width:100cqw"></div></td></tr>' : ''}`).join('')}</tbody></table></div>
     <div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
+}
+
+// 第 80 輪 F80-2：類股走勢（展開在點的那一列下面）。資料 data/sx.json 點了才載入；起點、算法與期間同報酬率比較頁（compare.js cmpCalc，兩條線起點都是 0%），
+// 圖表放在 stock.js 的 charts（換頁、重畫時釋放）。App.sxSel = 類股、App.sxK = 期間，不寫 localStorage
+async function sxDraw() {
+  disposeKCharts();
+  const box = $('#sxBox'), n = App.sxSel;
+  if (!box) return;
+  box.innerHTML = '<div class="muted small">載入中…</div>';
+  const H = App.sxH || (App.sxH = await getJSON('data/sx.json').catch(() => null)), v = H?.s[n];
+  if (!box.isConnected) return;                                          // 載入時換了類股、分頁或頁面
+  if (!v || H.d[H.d.length - 1] !== App.latest.sx.d) { App.sxH = null; box.innerHTML = '<div class="empty">走勢資料還沒有這一天的類股指數，請重新整理或重新匯出資料</div>'; return; }
+  const k = App.sxK || '60', X = cmpCalc(H, [{ c: n, d_: H.d, adj: v }], k), L = [X.rows[0].line, X.ix.line], T = L[0].length, sl = d => d.split('-').join('/');
+  const gap = !X.late.length && v[H.d.indexOf(X.b)] == null;             // 起點那天沒有這個類股的指數：不拿前後日子補（同表格的「--」）
+  box.innerHTML = `${segHTML('sxSeg', CMP_KEYS.slice(1), k)}${gap ? `<div class="empty">${sl(X.b)} 沒有這個類股的指數，請換一個期間</div>` : `<div class="kleg" id="sxL" style="margin-top:6px"></div><div id="sxC" class="chart-box" style="height:200px;cursor:crosshair"></div>
+    <div class="muted small">${sl(X.b)} 收盤 = 0%${X.late.length ? '（本站從這天才有這個類股的指數）' : ''}；實線 = ${n}，虛線 = 加權指數，都不含股息</div>`}`;
+  onSeg('sxSeg', x => { App.sxK = x; sxDraw(); });
+  const LC = window.LightweightCharts;
+  if (gap) return;
+  const show = i => { $('#sxL').innerHTML = `<span><b>${sl(L[0][i][0])}</b></span><span><i class="cmp-dot" style="background:var(--cmp1)"></i>${n} <b>${L[0][i][2] ? '--' : pc(L[0][i][1]) + '%'}</b></span><span><i class="cmp-dot cmp-ix"></i>加權 <b>${pc(L[1][i][1])}%</b></span>`; };
+  show(T - 1);
+  if (!LC) return;
+  const c = LC.createChart($('#sxC'), { autoSize: true, handleScroll: false, handleScale: false,
+    layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
+    grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } }, rightPriceScale: { borderVisible: false, entireTextOnly: true },
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: (t, type) => { const [y, m, d] = t.split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; } },
+    localization: { locale: 'zh-TW', timeFormatter: sl } });
+  [[1, '--text2', 2, 1], [0, '--cmp1', 0, 2]].forEach(([j, color, st, w]) => c.addLineSeries({ color: css(color), lineStyle: st, lineWidth: w, priceFormat: { type: 'custom', minMove: 0.01, formatter: x => sgn(x) + '%' },
+    priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(L[j].map(([d, x]) => ({ time: d, value: x }))));
+  charts = [c];
+  c.timeScale().fitContent();
+  c.subscribeCrosshairMove(p => { const i = p.logical == null ? -1 : Math.round(p.logical); show(p.time !== undefined && i >= 0 && i < T ? i : T - 1); });
 }
 
 // 名稱旁的處置／注意小標記（latest.json 只放有效的警示）
