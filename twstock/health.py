@@ -510,7 +510,7 @@ def financials_status(today: date, counts: dict, fin_on, closed) -> tuple:
     return ABNORMAL, f"{head}，最後一次收集季報 {fin_on or '尚無紀錄'}"
 
 
-def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None, dt=None, balance=None, profile=None) -> tuple:
+def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenue=None, financials=None, *, share=None, news=None, dt=None, balance=None, profile=None, tidx=None) -> tuple:
     """回傳 (輸出文字, 回傳碼)。純函式：不連資料庫、不發請求；schedule 由呼叫端傳入（schedule_status()）；revenue = 各月營收家數（None 不印營收一行）；
     financials = 各季季報家數 {(年, 季): (總家數, 金融業家數)}（None 不印季報一行）；share = share_state 的結果（None 不印集保股權分散一行）。"""
     items, med = evaluate(days, snap, now), medians(snap)
@@ -558,6 +558,9 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     if profile is not None:
         out.append(profile_line(profile, days[-1], closed))                     # 第 62 輪 F62-4：只顯示，不算異常
         out[-1] += f"；最後寫入成功 {state['profile_ok']:%m/%d %H:%M}" if state.get("profile_ok") else ""     # 第 69 輪 F69-2
+    tl = tidx_line(tidx, days, snap["index.TAIEX"]) if tidx is not None else None
+    if tl:
+        out.append(tl)                                                          # 第 81 輪：只顯示，不算異常
     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
     if rev:
         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
@@ -772,6 +775,36 @@ def dt_line(dt, days, today: date, closed) -> str:
             + (f"；⚠️ 已過 T+2 仍是參考值：{md(late)}" if late else ""))
 
 
+def tidx_state(cur, start, end) -> tuple:
+    """第 81 輪：(表是否存在, {"P"／"R": {日期: Row(列數)}})；check 用。"""
+    row = cur.execute("SELECT OBJECT_ID('twse_index')").fetchone()
+    out = {"P": {}, "R": {}}
+    if not (row and row[0] is not None):
+        return False, out
+    for d, kind, n in cur.execute("SELECT trade_date, kind, COUNT(*) FROM twse_index WHERE trade_date BETWEEN ? AND ? "
+                                  "GROUP BY trade_date, kind", start, end).fetchall():
+        out[kind][d] = Row(n)
+    return True, out
+
+
+def tidx_line(tidx, days, taiex):
+    """第 81 輪：check 的證交所指數一行（只顯示，不算異常）；沒有漏收回 None（不印）。只看加權指數（taiex）已有的日子：
+    那天收過 MI_INDEX 卻沒寫進 twse_index，下次收集不會再抓。筆數規則同 assess（近 20 日中位數 × 80%），下限 1 列。"""
+    ok, got = tidx
+    if not ok:
+        return "證交所指數：尚未建立資料表，請執行一次 python -m twstock setup-db"
+    med, parts, bad = medians(got), [], set()
+    for kind, label in (("P", "價格指數"), ("R", "報酬指數")):
+        miss = [(d, got[kind].get(d, Row())) for d in days if d in taiex]
+        miss = [(d, r.n) for d, r in miss if assess(Spec(kind, label, 1, False), r, med[kind])]
+        if miss:
+            parts.append(f"{label}（中位數 {med[kind]:,.0f} 列）" + "、".join(f"{d:%m/%d} {n:,} 列" for d, n in miss[-8:])
+                         + (f" 等 {len(miss)} 天" if len(miss) > 8 else ""))
+            bad |= {d for d, _ in miss}
+    return (f"⚠️  證交所指數漏收：{'；'.join(parts)}。下次收集不會自動補，請執行 python -m twstock history --start {min(bad)} --end {max(bad)} "
+            "--only index --force，再執行 python -m twstock export") if bad else None
+
+
 def revenue_counts(cur) -> dict:
     """{(年, 月): 家數}；SQL 與 collectors.catchup._revenue_counts 相同。"""
     return {(y, m): n for y, m, n in cur.execute(
@@ -802,11 +835,12 @@ def run_check(n: int, now: datetime) -> int:
         dt = dt_state(cur, start)                                   # 第 55 輪 F55-3
         balance = balance_count(cur, *fin_latest_quarter(now.date())[:2])     # 第 62 輪 F62-1
         profile = profile_state(cur)                                # 第 62 輪 F62-4
+        tidx = tidx_state(cur, start, days[-1])                     # 第 81 輪
         adhoc = [r[0] for r in cur.execute("SELECT holiday_date FROM market_holidays WHERE source = 'adhoc' AND holiday_date BETWEEN ? AND ? "
                                            "ORDER BY holiday_date", start, days[-1]).fetchall()]
     finally:
         conn.close()
-    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt, balance=balance, profile=profile)
+    text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt, tidx=tidx, balance=balance, profile=profile)
     print(text)
     return rc
 
