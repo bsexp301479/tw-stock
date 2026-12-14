@@ -226,7 +226,7 @@ function renderToday(t) {
     </section>
 
     <section class="sec">
-      <div class="sec-h"><h2>資金象限</h2><span class="sp"></span>${groupSeg()}</div>
+      <div class="sec-h"><h2>資金象限</h2><span class="muted small">近 5 日</span><span class="sp"></span>${groupSeg()}</div>
       <div class="quads">
         ${QUADS.map(([q, d]) => `<a class="quad q-${q}" href="#/bubble" data-q="${q}"><div class="t">${q}</div><div class="n num">${counts[q]}</div><div class="d">${d}</div></a>`).join('')}
       </div>
@@ -845,8 +845,9 @@ function bubbleList(groups) {
   return `${nHit ? `<div class="small bl-hit">已標示「${App.blHit}」${nHit} 個</div>` : ''}<div class="muted small tbl-cap">資料日 ${md(L.dates[k])}。近5日 = 近 5 日法人累計（億）；日均差 = 近 5 日日均 − 20 日日均（億/天），正 = 偏流入；成交 = 成交額（億）。點一列看成分股</div>
     <div class="tbl-wrap"><table class="tbl bl-tbl"><thead><tr><th>${{ industry: '類股', chain: '產業鏈', concept: '概念股' }[App.group]}</th><th>近5日</th><th>日均差</th><th>漲跌</th><th>成交</th></tr></thead><tbody>` +
     groups.filter(g => g.frames[k]).sort((a, b) => b.frames[k][0] - a.frames[k][0]).map(g => { const [n5, dv, ch, tv] = g.frames[k];
+      const d1 = Math.abs(dv) < 0.05 ? 0 : dv;   // 第 84 輪 F82-6：四捨五入後是 0 寫「0.0」、灰色
       return `<tr data-bl="${esc(g.name)}"${g.name === open || g.quadrant === App.blHit ? ` class="${[g.name === open && 'on', g.quadrant === App.blHit && 'q-hit'].filter(Boolean).join(' ')}"` : ''}><td class="nm"><b>${esc(g.name)}</b><span><i style="color:${QC[g.quadrant]}">${g.quadrant}</i></span></td>
-        <td class="num ${ycls(n5)}">${yi(n5)}</td><td class="num ${cls(dv)}">${sgn(dv, 1)}</td><td class="num ${cls(ch)}">${sgn(ch)}%</td><td class="num">${fmt(tv)}</td></tr>` +
+        <td class="num ${ycls(n5)}">${yi(n5)}</td><td class="num ${cls(d1)}">${sgn(d1, 1)}</td><td class="num ${cls(ch)}">${sgn(ch)}%</td><td class="num">${fmt(tv)}</td></tr>` +
         (g.name === open ? `<tr class="bl-x"><td colspan="5"><div class="muted small">${groupMeta(g)}</div><div class="tbl-wrap panel-list"><table class="tbl">${groupRows(g)}</table></div>` +
           (g.codes.filter(c => L.stocks[c]).length > 10 ? `<button class="chip" data-blall="${App.blAll ? 1 : 0}">${App.blAll ? '只顯示前 10 檔' : `顯示全部 ${g.codes.filter(c => L.stocks[c]).length} 檔`}</button>` : '') + '</td></tr>' : ''); }).join('') +
     '</tbody></table></div>';
@@ -869,8 +870,8 @@ function renderBubble() {
       <div class="card"><div class="sec-h"><h2>象限說明</h2></div>
         <div class="small" style="line-height:1.9">
           <div><b class="up">漲潮</b>：近 5 日淨流入，而且比 20 日平均更積極 → 資金正在加速進場</div>
-          <div><b style="color:var(--amber)">輪動</b>：仍是淨流入，但力道比過去弱 → 可能接近尾聲、資金轉往他處</div>
-          <div><b style="color:var(--blue)">觀望</b>：仍是淨流出，但賣壓比過去小 → 可能止跌、留意回流</div>
+          <div><b style="color:var(--amber)">輪動</b>：仍是淨流入，但日均比 20 日平均少 → 流入放緩</div>
+          <div><b style="color:var(--blue)">觀望</b>：仍是淨流出，但日均比 20 日平均少 → 流出放緩</div>
           <div><b class="dn">退潮</b>：淨流出且賣壓加大 → 資金正在撤出</div>
           ${list ? '' : `<div class="muted" style="margin-top:6px">按圖下方 ▶ 可回放近 ${L.dates.length} 個交易日的變化；軸為對稱對數刻度。</div>`}
         </div></div>
@@ -1724,7 +1725,7 @@ function renderActive() {
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>檔數</th><th>合計張數</th><th>估算市值</th><th>各 ETF 權重</th></tr></thead><tbody>` +
       R.held.map(r => `<tr data-code="${r.c}"><td class="nm"><b>${esc(r.n)}</b><span>${r.c}</span></td><td class="num">${r.k}</td>
         <td class="num">${fmt(r.l)}</td><td class="num">${fmt(r.v, 1)}</td>
-        <td class="small">${r.e.map(x => `<a href="#/etf/${x.e}">${x.e}</a> ${fmt(x.w, 2)}%`).join('、')}</td></tr>`).join('') +
+        <td class="small" style="white-space:normal;min-width:15em">${r.e.map(x => `<span class="nw"><a href="#/etf/${x.e}">${x.e}</a> ${fmt(x.w, 2)}%</span>`).join('、')}</td></tr>`).join('') +
       `</tbody></table></div>
       <div class="muted small" style="margin-top:6px">${ACT_NOTE}標「新」= 前一持股日沒有持有，「清」= 最新持股日已出清。</div></section>`;
   $('#view').addEventListener('click', e => { if (!e.target.closest('a')) onRowClick(e); });   // 列內的 ETF 連結不要被整列的個股連結蓋掉
