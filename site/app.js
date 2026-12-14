@@ -1076,7 +1076,7 @@ RANK_GROUPS[1][1].push('dtr');                                                  
 const RANK_HELP = { 'n+': 'inst', 'n-': 'inst', 'f+': 'inst', 'f-': 'inst', 't+': 'inst', 't-': 'inst', 'd+': 'inst', 'd-': 'inst', fs: 'inst', ts: 'inst', s: 'inst', 'p+': 'lm', 'p-': 'lm',
   vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', 's+': 'margin', 's-': 'margin', sr: 'sr', mu: 'mu', 'l+': 'sbl', lp: 'sbl', tv: 'tv' };
 // screen.json 排行的額外篩選與表格欄位
-const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE, dtr: x => isNum(x.dtl) && x.dtl >= 1000 };
+const RANK_FILTER = { ry: x => !(x.rm < revMonth()), nh: x => x.nh > 0, dy: x => isNum(x.pe) && x.pe > 0 && x.cap !== 1 && x.dyk !== 2, pe: x => x.pe > 0 && x.cap !== 1, dv: x => x.dva <= 90, sr: x => isNum(x.mb) && x.mb >= MARGIN_BASE, dtr: x => isNum(x.dtl) && x.dtl >= 1000 };
 const RANK_COLS = { vr: ['vr'], nh: ['nh'], rs20: ['rs20'], ry: ['ry'], dy: ['dy', 'pe', 'pb', 'dv'], dv: ['dv', 'dy'], pe: ['pe', 'pb', 'dy'], to: ['to', 'mc'], dtr: ['dtr', 'dtr20', 'dtl'] };
 // 第 23 輪 F23-4d：匯出的連續天數最多看 30 日（streak(…[-30:])），30 寫「買30+」「賣30+」
 const streakTxt = v => v ? (v > 0 ? '買' : '賣') + Math.abs(v) + (Math.abs(v) >= 30 ? '+' : '') : '--';
@@ -1145,6 +1145,7 @@ async function renderRank(arg) {
     (by === 'dv' ? '近期除息 = 近 90 天內除息或除權息，依除息日由近到遠。' + DV_NOTE : '') +
     (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +
     (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
+    (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +
     (S ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內<a href="#/help/cchg" style="color:var(--blue)">股本變動</a>的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
   $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('rank')}<span class="sp"></span>
@@ -1309,7 +1310,8 @@ const SCR_COLS = {
   ry: ['營收年增', x => x.ry, (v, x) => { const old = x.rm && String(x.rm) !== revMonth(), low = revLow(x);     // 第 14 輪：月份小字與基期低放第二行（欄寬）
     return spct(v) + (old || low ? `<span class="sub2">${old ? `（${x.rm % 100}月）` : ''}${low ? `<i class="al al-b" title="去年同月營收 ${fmt(x.rb)} 千元">基期低</i>` : ''}</span>` : ''); }],
   rc: ['累計年增', x => x.rc, spct], rh: ['營收新高(年)', x => x.rh, int0], r3: ['連3月年增', x => x.r3, v => v === 1 ? '✓' : '--'],
-  pe: ['本益比', x => x.pe, v => fmt(v, 2), 1], dy: ['殖利率', x => x.dy, spct], pb: ['淨值比', x => x.pb, v => fmt(v, 2), 1],
+  pe: ['本益比', x => x.pe, v => fmt(v, 2), 1], dy: ['殖利率', x => x.dy, (v, x) => spct(v) + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2
+  pb: ['淨值比', x => x.pb, v => fmt(v, 2), 1],
   pbp: ['淨值比位置', x => x.pbp, v => fmt(v) + '%', 1],
   eq: ['單季EPS', x => x.eq, (v, x) => fmt(v, 2) + finTag(x)], ey: ['EPS年增', x => x.ey, (v, x) => epsLow(v, x.eb) ? `基期低${finTag(x)}<span class="sub2">去年同季 ${fmt(x.eb, 2)} 元</span>` : spct(v) + finTag(x)],
   eb: ['去年同季EPS', x => x.eb, (v, x) => fmt(v, 2) + finTag(x)],   // 第 22 輪 F22-11：「單季 EPS 轉盈」的對照欄（年增無法計算）
@@ -1417,7 +1419,7 @@ const SCREEN_CONDS = [
   { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；含金融、保險等業別，這些業別的資本結構和一般業不同' },
   { id: 'dr', g: '基本面', label: '負債比 ≤ {v}%', opts: [30, 50, 70], def: 50, f: (x, v) => isNum(x.dr) && x.dr <= v, cols: ['dr'], title: '最新一季季底的負債總計 ÷ 資產總計；只計一般業，金融、保險等業別不列入' },
   { id: 'pe', g: '基本面', label: '0 < 本益比 ≤ {v}', opts: [10, 15, 20], def: 15, val: true, f: (x, v, st) => isNum(x.pe) && x.pe > 0 && x.pe <= v && valGuard(x, st), cols: ['pe'] },
-  { id: 'dy', g: '基本面', label: '殖利率 ≥ {v}%', opts: [3, 4, 5, 6], def: 5, val: true, f: (x, v, st) => isNum(x.dy) && x.dy >= v && valGuard(x, st), cols: ['dy', 'dv', 'dvg'] },
+  { id: 'dy', g: '基本面', label: '殖利率 ≥ {v}%', opts: [3, 4, 5, 6], def: 5, val: true, f: (x, v, st) => isNum(x.dy) && x.dy >= v && valGuard(x, st) && (!st.xc || x.dyk !== 2), cols: ['dy', 'dv', 'dvg'] },
   // 第 35 輪 F35-2：股利（近 365 天最近一次除息或除權息；null = 沒有 → 不符合）
   { id: 'dvk', g: '基本面', label: '近一年有現金配息', sw: true, f: x => x.dvk >= 1, cols: ['dv'], title: '近 365 天有除息或除權息；純配股不算' },
   { id: 'dvf', g: '基本面', label: '最近一次已填息', sw: true, f: x => isNum(x.dvn), cols: ['dv'], title: DV_TITLE },

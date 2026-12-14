@@ -50,11 +50,12 @@ BREADTH_DAYS = 60              # 市場寬度走勢天數
 NH_DAYS = (240, 120, 60, 20)    # C3：創 N 日新高／新低的 N（由大到小，取符合的最大 N）
 HL_DAYS, HL_REV_DAYS = 5, 20     # 第 21 輪 F21-1：近期新訊號看最近 5 個交易日；營收看最近 20 個交易日
 HL_EPS_YOY, HL_EPS_BASE = 50, 0.1   # 第 22 輪 F22-11：EPS 年增事件門檻（%）；去年同季 < 0.1 元為基期低（同前端 EPS_BASE），不產生事件
+EPS_ADJ_MIN, EPS_EV_DAYS, EPS_SIGN_TOL = 0.03, 100, Decimal("0.02")   # 第 83 輪 F82-1：股數變動未滿 3% 不換算；減資、面額變更最晚到申報截止後幾天；捨入造成的正負相反（元）不算
 PF_DAYS = (5, 20, 60, 120)       # 第 23 輪 F23-1：個股頁近期表現的 N 日區間（另有今年以來 y、52 週 w、上市以來 s）
 EPF_KEYS = {20: "r20", 60: "r60", "y": "ry", "w": "rw"}   # 第 46 輪 F46-3：ETF 列表的含息報酬欄（epf 的區間 → latest.json ETF 列的鍵）
 CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視為官方已換算
 SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "nh", "nl",
-               "rm", "ry", "rc", "rh", "r3", "cap", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
+               "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
                "ld",                                                                                  # 第 60 輪 F60-1：上市（櫃）日期
@@ -319,6 +320,12 @@ def _cap_event(ev, today):
         if e["t"] in CAP_TYPES and abs(e["r"] / e["p"] - 1) >= 0.1:
             return {"d": e["d"], "t": e["t"]} if (today - date.fromisoformat(e["d"])).days <= CAP_DAYS else None
     return None
+
+
+def dy_mark(ev, today):
+    """第 83 輪 F82-2：官方殖利率把配股用面額折成股利、且每股基準是變動前。近 365 天有股本變動（參考價變動 ≥ 10%）→ 2；只有較小的配股 → 1；都沒有 → None。"""
+    y = [e for e in ev if e["t"] in CAP_TYPES and (today - date.fromisoformat(e["d"])).days <= 365]
+    return 2 if any(abs(e["r"] - e["p"]) >= 0.1 * e["p"] for e in y) else 1 if any(e.get("k") in ("s", "sc") for e in y) else None
 
 
 def dividends(d_, c, ev, official):
@@ -1503,6 +1510,71 @@ def highlight_eps(cum, seen, fq, days):
     return [[kind, str(days[i]), fq[0] * 100 + fq[1]]] if kind and i >= 0 and days[i] >= days[-HL_REV_DAYS] else []
 
 
+# ─── 第 83 輪 F82-1：每股盈餘換成最新股數（配股、面額變更、彌補虧損減資會回頭改算以前各季的 EPS，累計相減前要先換成同一個股數）───
+def eps_jump(cum: dict, bal: dict, ev, a, b):
+    """
+    上一季 a → 本季 b 的股數倍數（會回頭改算的股本變動）；沒有或沒有把握 → None。
+    r = 加權平均股數比（累計淨利 ÷ 累計 EPS）；要和下面任一項吻合才算（差 ≤ 0.1 × |m − 1| ＋ EPS 捨入誤差，捨入誤差要小於變動幅度的一半），現金增資、現金減資按天數加權，不會吻合：
+      1. 事件（本季第一天～申報截止日，減資、面額變更、上櫃反推再加 EPS_EV_DAYS 天；只有現增的「權」不算）：純配股、減資、面額變更、上櫃反推 m = 前收 ÷ 參考價；
+         含現金的「權息」不知道配股倍數，r 在 1＋EPS_ADJ_MIN 與 m 之間就用 r；
+      2. 季底股數比（權益 ÷ 每股淨值）：本站沒有 2025/10/30 以前的事件，變動 ≥ 10%（跨年度 ≥ 50%）才用；先看本季 ÷ 上一季，再看下一季 ÷ 本季（季底後才除權；下一季 r 沒有往同方向再變，同一次變動才不會用兩次）；
+      3. 配股的「權息」而 r 比 m 還大（例如特別股股利集中在本季扣除）：下一季 ÷ 本季的季底股數比在 1＋EPS_ADJ_MIN 與 m 之間就用它，條件同上。
+    """
+    (na, ea), (nb, eb) = cum[a][3:], cum[b][3:]
+    if None in (na, ea, nb, eb) or na * ea <= 0 or nb * eb <= 0:
+        return None
+    na, ea, nb, eb = map(float, (na, ea, nb, eb))
+    r = nb / eb / (na / ea)
+    er = r * (0.005 / abs(ea) + 0.005 / abs(eb))
+    if abs(r - 1) < EPS_ADJ_MIN:
+        return None
+    c, top = (b[0] + b[1] // 4, b[1] % 4 + 1), 0
+    sh = lambda k: float(bs_equity(bal[k])) / float(bal[k][4]) if bal.get(k) and bal[k][4] and bs_equity(bal[k]) else 0
+    ok = lambda m: er < abs(m - 1) / 2 and abs(r - m) <= 0.1 * abs(m - 1) + er
+    lo, hi = str(date(b[0], b[1] * 3 - 2, 1)), date.fromisoformat(fin_due_dates(b[0] * 100 + b[1])[-1])
+    for e in ev:
+        if e["t"] not in CAP_TYPES or e.get("k") == "c" or not lo <= e["d"] <= str(hi + timedelta(days=EPS_EV_DAYS * (e["t"] in ("減", "面", "調")))):
+            continue
+        m = e["p"] / e["r"]
+        if abs(m - 1) < EPS_ADJ_MIN:
+            continue
+        if e["t"] != "權息" and e.get("k") != "sc":
+            if ok(m):
+                return m
+        elif er < (r - 1) / 2:
+            if r <= m + 0.1 * (m - 1) + er:
+                return r
+            top = m if e.get("k") == "s" else top
+    nc, ec = cum.get(c, (None,) * 5)[3:]
+    nr = float(nc) / float(ec) / (nb / eb) if nc and ec else 0
+    for x, y in ((a, b), (b, c)):
+        m = sh(y) / sh(x) if sh(x) else 0
+        if x == b and (nr <= 0 or (nr - 1) * (m - 1) >= EPS_ADJ_MIN * abs(m - 1)):
+            return None
+        if m > 0 and abs(m - 1) >= (0.1 if b[1] > 1 else 0.5) and ok(m):
+            return m
+    return m if 1 + EPS_ADJ_MIN <= m <= top else None
+
+
+def eps_rebase(cum: dict, bal: dict, ev) -> tuple:
+    """(換算後的 cum, [[季別, 股數倍數], ...] 舊到新)：該季起股數改變，之前各季的累計 EPS ÷ 倍數；沒有股本變動 → 值和 cum 完全相同、[]。
+    沒有把握換算、但累計相減的單季 EPS 和單季淨利正負相反（差 > EPS_SIGN_TOL 元）→ 之前各季的累計 EPS 都改 None（不顯示、不比較），該季記 [季別, None]。"""
+    out, adj, f, cut, ks = {}, [], 1.0, False, sorted(cum)
+    for a, b in reversed(list(zip(ks, ks[1:]))):
+        if m := None if cut else eps_jump(cum, bal, ev, a, b):
+            f *= m
+            adj.insert(0, [b[0] * 100 + b[1], float(f"{m:.3g}")])
+        s = fin_single(cum, *b) if not (m or cut) and b[1] > 1 else (None,) * 5
+        if None not in s[3:] and s[3] * s[4] < 0 and abs(s[4]) > EPS_SIGN_TOL:
+            cut = True
+            adj.insert(0, [b[0] * 100 + b[1], None])
+        if cut:
+            out[a] = (*cum[a][:4], None)
+        elif f != 1 and cum[a][4] is not None:
+            out[a] = (*cum[a][:4], cum[a][4] / Decimal(str(f)))
+    return {**cum, **out}, adj
+
+
 # ─── 第 10 輪 B5：季報（資料庫存累計值，這裡相減成單季；個股與選股共用）──────
 def _r1(a, b):
     """a ÷ b × 100，四捨五入（ROUND_HALF_UP）到 1 位小數。"""
@@ -2168,6 +2240,8 @@ def export_all() -> float:
         if code in act_lots and dates[-1] in d_ and tn[d_.index(dates[-1])] is not None:
             t_lots = round(tn[d_.index(dates[-1])] / 1000)
             act = {"d": str(dates[-1]), "t": t_lots, "e": act_lots[code], "p": trust_share(t_lots, act_lots[code])}
+        if code in fin:
+            fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), ev)   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值
 
         sj = {
             "code": code, **info, "concepts": concept_of.get(code, []), "chains": chain_of.get(code, []),
@@ -2181,7 +2255,7 @@ def export_all() -> float:
                       "n": [round(x / 1000) if x is not None else None for x in total]},     # 第 24 輪 F24-8：官方合計
             "revenue": rev_rows[-REVENUE_MONTHS:],
             # 第 10 輪 B5；第 15 輪 F15-1：c 加 eb（去年同期累計 EPS）
-            **({"fin": {**fb, "c": {**fb["c"], "eb": fin_cum_base(fin[code])}}}
+            **({"fin": {**fb, "c": {**fb["c"], "eb": fin_cum_base(fin[code])}, **({"adj": eadj} if eadj else {})}}
                if (fb := fin_stock(fin.get(code), *fin_meta.get(code, (None, None)))) else {}),
             **({"bs": bs_all[code]} if code in bs_all else {}),             # 第 52 輪 F52-4：資產負債表（和 fin 同一季）
             **({"bt": bt_stock(fin[code], bal[code], fb["t"])} if code in bs_all else {}),   # 第 63 輪 F63-2；第 75 輪 F75-2 改近 12 季、自帶季別 q
@@ -2297,7 +2371,7 @@ def export_all() -> float:
         mkt = info["market"]
         screen[code] = {**price_stats(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))],
                                       tv, b_days, idx_close[mkt]),
-                        **revenue_stats(rev_rows), "cap": int(cap is not None),
+                        **revenue_stats(rev_rows), "cap": int(cap is not None), "dyk": dy_mark(ev, latest_date),   # 第 83 輪 F82-2
                         **screen_margin(mrows, mlast.get(mkt), m5.get(mkt), conv, mkt),
                         "pbp": (stock_val.get(code) or {}).get("pb", [None])[0],     # F9-4：淨值比一年位置（cap 由前端估值規則排除）
                         **fin_screen(fin.get(code)),                                  # 第 10 輪 B5

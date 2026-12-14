@@ -97,6 +97,16 @@ function divHTML(dv, mkt, P, etf = false) {
     `</tbody></table></div><div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
 }
 
+// 第 83 輪 F82-2、F82-9：近 365 天（以資料日計，去年同一天不算，季配才不會算成 5 次）的股利列；stk = 其中有配股
+const dvYear = dv => { const t = Date.parse(App.latest.date), y = (dv || []).filter(r => t - Date.parse(r.d) < 365 * 864e5); return { y, stk: y.some(r => r.k === 's' || r.k === 'sc') }; };
+function dvSumHTML(dv, ev, lc) {
+  const { y } = dvYear(dv), c = y.filter(r => r.t !== '權'), t = Date.parse(App.latest.date);
+  if (!c.length) return '';
+  if (c.some(r => r.c == null)) return '<div class="small val-note">近一年有除權息的官方表沒有拆開現金與配股，不計算現金股利合計</div>';
+  const chg = (ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) <= 365 * 864e5), sum = c.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0);
+  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%` : ''}</div>`;
+}
+
 // 第 40 輪 F40-3：股利卡「即將除權息」一行（nx 一筆；數字照預告值，不另外四捨五入）
 function nxText(n, etf) {
   const p = [n.c > 0 ? `${etf ? '配息' : '現金股利'} ${dfmt(n.c, 8)} 元` : '', n.s > 0 ? `每千股配股 ${dfmt(n.s, 8)} 股` : '',
@@ -356,7 +366,7 @@ window.renderStock = async function (code, sub) {
     ${tab === 'chip' ? '' : `<section class="sec metrics${tab === 'k' ? ' kv' : ' m3'}">
       ${cardsHTML(tab === 'k' ? kvCards
         : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
-         ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), valSub('dy', fund.dy))]])}
+         ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), dvYear(data.dv).stk && fund.dy > 0 ? '含配股' : valSub('dy', fund.dy))]])}
     </section>`}
     ${tab === 'chip' ? `<div class="sec chip-rng"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}</div>
     ${chipSec('法人買賣超', `${fd}，億，估算（張數 × 收盤）`, inCards, chLeg(E ? '收盤（原始價）' : '收盤（還原）', 'cpC', 64) + `<div class="chip-inv">${segHTML('chipInv', CHIP_I, chipI)}</div>` + chLeg('每日買賣超（張，未還原）', 'ciC', 120) +
@@ -409,6 +419,7 @@ window.renderStock = async function (code, sub) {
   if (App.ptStuck) { App.ptStuck = false; ptab.style.position = 'static'; const y = ptab.getBoundingClientRect().top + scrollY; ptab.style.position = ''; scrollTo(0, y - topH()); }   // 固定狀態換分頁：新分頁從分頁列下方開始
   const dvh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '配息與填息' : '股利與填息'))[0];   // 第 39 輪 F39-3：連結加在 divHTML 外，卡片字面不變
   if (dvh) dvh.insertAdjacentHTML('afterend', `<span class="sp"></span><a class="small dv-go" href="#/tools/dv?c=${code}">試算 →</a>`);
+  if (dvh && !E && data.dv) dvh.parentElement.insertAdjacentHTML('afterend', dvSumHTML(data.dv, data.ev, P.c.filter(isNum).at(-1)));   // 第 83 輪 F82-9
   if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend', data.nx.map(n => `<div class="small dv-nx">${esc(nxText(n, E))}</div>`).join(''));   // 第 40 輪 F40-3：卡片標題列下一行
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
   if (pfh) pfh.parentElement.insertAdjacentHTML('beforeend', `<span class="sp"></span><a class="small cmp-go" href="#/compare/${code}">比較 →</a>`);
@@ -427,6 +438,7 @@ window.renderStock = async function (code, sub) {
   if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
+  if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1
   if (tab === 'fund' && data.band) { renderBand(data, bandView(data));                // 第 37 輪 F37-3：本益比／淨值比切換
     onSeg('bandSeg', v => { localStore('bandV', null, v); document.querySelectorAll('#bandSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); renderBand(data, v); }); }
   if (tab === 'chip') onSeg('chipSeg', v => { chipN = v; document.querySelectorAll('#chipSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); buildChip(data, E); });
@@ -1015,6 +1027,15 @@ function renderBs(B, F) {
     '資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法各業別相同，但資本結構不同，金融、保險等業別和一般業並列時要留意。保險業 2026 年起改用 IFRS 17 編製，保險公司與含保險子公司的公司，2026 年各季 ROE 的一年前同季權益是改用前申報的數字。';
   $('#finBox > .metrics').insertAdjacentHTML('afterend', `<div class="metrics bs" style="margin-top:8px">${cells.map(([l, x, sub, t]) => `<div class="card stat" title="${t}"><div class="l">${l}</div><div class="v num " style="font-size:16px">${x}</div><div class="s">${sub}</div></div>`).join('')}</div>`);
   $('#finBox').insertAdjacentHTML('beforeend', `<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div>`);
+}
+
+// ─── 第 83 輪 F82-1：季報卡 EPS 柱圖下加一行（F.adj = [[季別, 股數倍數；null = 無法確認], ...]，只寫圖上有的季別；renderFin 不改）───
+function renderAdj(F, B) {
+  const A = F.adj.filter(a => a[0] >= F.q[0][0]), m = A.filter(a => a[1] != null), x = A.find(a => a[1] == null);
+  const t = [m.length ? m.map(a => `${qName(a[0])} 起股數變為 ${fmt(a[1], 2)} 倍`).join('；') + '（配股、面額變更或減資）：之前各季 EPS 已換成最新股數，和公司當時公告的數字不同' : '',
+    x ? `${qName(x[0])} 的單季 EPS 和淨利正負相反（可能是股數變動），這一季與之前各季的 EPS 不顯示` : '',
+    B && B.bvp != null && A.some(a => a[0] > B.q - 100) ? '每股淨值沒有換算，不能直接和去年同季比較' : ''].filter(Boolean).join('；');
+  if (t) [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`);
 }
 
 // ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───
