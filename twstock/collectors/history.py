@@ -153,7 +153,7 @@ def run_news_days(start: date, end: date, force=False) -> bool:
         except RuntimeError as e:
             print(f"❌ 在 {d} 停止：{e}")
             return False
-    print(f"🎉 補抓完成！查了 {len(todo)} 天，新增 {new:,} 筆；網站資料請再執行 python -m twstock export")
+    print(f"🎉 補抓完成！查了 {len(todo)} 天，新增 {new:,} 筆；網站資料請再執行 python3 -m twstock export")
     return True
 
 

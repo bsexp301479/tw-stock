@@ -270,6 +270,10 @@ function renderToday(t) {
   if ($('#spanSeg')) onSeg('spanSeg', v => { localStore('span', null, v); renderToday(); });
   $('#flowMore')?.addEventListener('click', () => { App.flowAll = !App.flowAll; renderToday(); });
   $('#sxMore')?.addEventListener('click', () => { App.sxAll = !App.sxAll; renderToday(); });   // 第 51 輪 F51-3：類股指數表（狀態只存在 App，不寫 localStorage）
+  $('#view').querySelectorAll('.sx th.sort, .sx tr[data-sx]').forEach(el => { el.tabIndex = 0; });   // 第 86 輪 D560：Tab 停在排序欄與各列；Enter／空白鍵同點一下
+  $('#view .sx')?.addEventListener('keydown', e => { const t = e.target, a = t.dataset.k ? 'k' : 'sx';   // App.sxFoc：鍵盤觸發才記下，重畫後焦點放回同一欄／列
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches('th.sort, tr[data-sx]')) { e.preventDefault(); App.sxFoc = [a, t.dataset[a]]; t.click(); } });
+  if (App.sxFoc) { const [a, v] = App.sxFoc; App.sxFoc = null; [...$('#view').querySelectorAll(`.sx [data-${a}]`)].find(el => el.dataset[a] === v)?.focus(); }
   $('#view').querySelectorAll('.sx th.sort').forEach(el => el.addEventListener('click', () => { const k = el.dataset.k, o = App.sxSort || { k: 'p', d: -1 };
     App.sxSort = { k, d: o.k === k ? -o.d : -1 }; renderToday(); }));
   $('#view .sx tbody')?.addEventListener('click', e => { const n = e.target.closest('tr[data-sx]')?.dataset.sx;   // 第 80 輪 F80-2：點類股展開／收合走勢
@@ -960,7 +964,7 @@ function drawBubble(groups, dates) {
       x: xs, y: ys,
       text: lab.text, textposition: 'middle center',
       // 第 28 輪 D28-07：Plotly basic 的 d3-format 不認得 +.1f（會顯示原始數字、正值沒有 +），先格式化成字串；近 5 日和泡泡上的字同一種小數位
-      customdata: gs.map(g => { const f = g.frames[k]; return [g.name, amount(f[0]), sgn(f[1], 1) + '億/天', sgn(f[2]) + '%', fmt(f[3]) + '億']; }),
+      customdata: gs.map(g => { const f = g.frames[k]; return [g.name, amount(f[0]), sgn(Math.abs(f[1]) < 0.05 ? 0 : f[1], 1) + '億/天', sgn(f[2]) + '%', fmt(f[3]) + '億']; }),
       textfont: { size: lab.font, color: '#fff' },
       hovertemplate: '<b>%{customdata[0]}</b><br>近5日 %{customdata[1]}<br>5日日均−20日日均 %{customdata[2]}<br>漲跌 %{customdata[3]}<br>成交 %{customdata[4]}<extra></extra>',
       marker: {
@@ -1655,7 +1659,7 @@ function renderEtf() {
         <td class="num">${r.mb == null ? '--' : fmt(r.mb)}</td>${lots(r.m1)}
         <td class="num">${r.sb == null ? '--' : fmt(r.sb)}</td>${lots(r.s1)}
         <td class="num">${r.lb == null ? '--' : fmt(r.lb)}</td>${lots(r.l1)}
-        <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvr == null ? '--' : fmt(r.dvr, 2) + '%'}</td>
+        <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvr == null ? '--' : fmt(r.dvr, 2) + '%' + (r.y1 ? '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>' : '')}</td>
         <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td></tr>`).join('') +
       `</tbody></table></div></div>
       ${more}
@@ -1917,7 +1921,7 @@ function etfWatchTable(list) {
       <td class="num ${cls(r.ch)}">${pfmt(r.c)}</td>${r.c != null && !r.p && r.dvd === App.latest.date ? '<td class="num flat" title="除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息">除息</td>'
         : `<td class="num ${cls(r.ch)}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`}
       <td class="num">${fmt(r.v)}</td><td class="num">${fmt(r.tv, 2)}億</td>
-      <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvc > 0 && r.c > 0 ? fmt(r.dvc / r.c * 100, 2) + '%' : '--'}</td>
+      <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvc > 0 && r.c > 0 ? fmt(r.dvc / r.c * 100, 2) + '%' + (r.y1 ? '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>' : '') : '--'}</td>
       <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td></tr>`).join('') + '</tbody></table></div>' +
     '<div class="muted small h-note">配息率 = 近一年配息 ÷ 今日收盤，股價下跌時會變高；最近除息的第二行是填息狀態，算法同 ETF 列表。</div>';   // 第 42 輪 F42-5
 }
@@ -2209,7 +2213,7 @@ async function init() {
   try {
     App.latest = await getJSON('data/latest.json');
   } catch (e) {
-    $('#view').innerHTML = '<div class="empty">找不到 data/latest.json，請先執行 <code>python -m twstock export</code></div>';
+    $('#view').innerHTML = '<div class="empty">找不到 data/latest.json，請先執行 <code>python3 -m twstock export</code></div>';
     return;
   }
   renderStatus();

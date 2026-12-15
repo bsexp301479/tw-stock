@@ -370,7 +370,7 @@ def check_line(src=HEA):
     line = _fns(health, src, ("t2_day", "dt_line"))[1]
     days = health.due_days(TM(12, 2, 22), 10, CLOSED)
     full = {"TWSE": {D(11, 26): (0, D(11, 27), 1250), D(12, 1): (0, D(12, 1), 1253)}, "TPEx": {D(11, 30): (0, D(12, 1), 840), D(12, 1): (1, D(12, 3), 847)}}
-    rows = [((False, {}), "當沖：尚未建立資料表，請執行一次 python -m twstock setup-db"), ((True, {}), "當沖：尚無資料"),
+    rows = [((False, {}), "當沖：尚未建立資料表，請執行一次 python3 -m twstock setup-db"), ((True, {}), "當沖：尚無資料"),
             ((True, full), "當沖最新：上市 2026-12-01（1,253 筆）、上櫃 2026-12-01（847 筆）；參考值（未到 T+2）：11/26、11/30、12/01；⚠️ 已過 T+2 仍是參考值：11/26"),
             ((True, {"TWSE": {D(12, 1): (1, D(12, 3), 9)}}), "當沖最新：上市 2026-12-01（9 筆）、上櫃 尚無資料；全部已是最終版")]
     return [(r, line(r[0], days, D(12, 2), CLOSED)) for r in rows if line(r[0], days, D(12, 2), CLOSED) != r[1]]

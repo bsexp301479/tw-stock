@@ -34,7 +34,7 @@ OLD_C, NEW_C = "9ad637c8", "00667f9a"     # health.py 改前、改後（sha1 前
 # ─── 逐字（02-pm.md 二之一、二之二）──────────────────────────────────────
 Q_OBJ = "SELECT OBJECT_ID('twse_index')"
 Q_CNT = "SELECT trade_date, kind, COUNT(*) FROM twse_index WHERE trade_date BETWEEN ? AND ? GROUP BY trade_date, kind"
-NO_TABLE = "證交所指數：尚未建立資料表，請執行一次 python -m twstock setup-db"
+NO_TABLE = "證交所指數：尚未建立資料表，請執行一次 python3 -m twstock setup-db"
 SIG = ("balance=None, profile=None, tidx=None) -> tuple:", "balance=None, profile=None) -> tuple:")
 CALL = ("dt=dt, tidx=tidx, balance=balance, profile=profile)", "dt=dt, balance=balance, profile=profile)")
 REPORT = '''    tl = tidx_line(tidx, days, snap["index.TAIEX"]) if tidx is not None else None
@@ -53,8 +53,8 @@ ITER_H = "- 第 81 輪（2026-12-14 自動模式照傾向選 F51-延伸e check �
 
 def line(*parts, a, b):
     """預期的一行；parts = (表名, 中位數, 日期與列數)，a、b = 指令起訖。"""
-    return ("⚠️  證交所指數漏收：" + "；".join(f"{n}（中位數 {m} 列）{t}" for n, m, t in parts) + f"。下次收集不會自動補，請執行 python -m twstock history --start {a} --end {b} "
-            "--only index --force，再執行 python -m twstock export")
+    return ("⚠️  證交所指數漏收：" + "；".join(f"{n}（中位數 {m} 列）{t}" for n, m, t in parts) + f"。下次收集不會自動補，請執行 python3 -m twstock history --start {a} --end {b} "
+            "--only index --force，再執行 python3 -m twstock export")
 
 
 def _seg(src):
@@ -230,7 +230,7 @@ def check_run(src=HEA):
 def check_cmd(src=HEA):
     """驗收 8、19：提示裡的兩個指令交給 __main__ 解析（換掉執行的函式，不真的執行）。"""
     s = report(_mod(src), lambda d, k, n: 0 if (d, k) in ((DAYS[3], "R"), (LAST, "P")) else n)[0]
-    cmds, got = re.findall(r"python -m twstock ([^，]+)", s), []
+    cmds, got = re.findall(r"python3 -m twstock ([^，]+)", s), []
     with mock.patch.object(cli, "cmd_history", got.append), mock.patch.object(cli, "cmd_export", got.append):
         assert [cli.main(shlex.split(c)) for c in cmds] == [0, 0]
     h, e = got
@@ -307,7 +307,7 @@ def test_contrast():
         ("起訖只取列出的 8 天", check_text, "bad |= {d for d, _ in miss}", "bad |= {d for d, _ in miss[-8:]}"),
         ("起訖只取最後一張表", check_text, "bad |= {d for d, _ in miss}", "bad = {d for d, _ in miss}"),
         ("算成異常", check_quiet, '"\\n".join(out), (1 if abnormal else 0)', '"\\n".join(out), (1 if abnormal or tl else 0)'),
-        ("不管有沒有都印", check_quiet, 'python -m twstock export") if bad else None', 'python -m twstock export") if bad else "證交所指數：齊全"'),
+        ("不管有沒有都印", check_quiet, 'python3 -m twstock export") if bad else None', 'python3 -m twstock export") if bad else "證交所指數：齊全"'),
         ("位置移到月營收之後", check_quiet, "    if tl:\n        out.append(tl)", "    if tl:\n        LATE = tl"),
         ("表不存在時照樣查", check_table, "    if not (row and row[0] is not None):\n        return False, out\n    for d, kind, n", "    for d, kind, n"),
         ("表不存在時不提示", check_table, f'        return "{NO_TABLE}"', "        return None"),

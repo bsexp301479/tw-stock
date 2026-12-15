@@ -32,7 +32,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 CAT, HEA, EXP, README, ITER = (SRC(p) for p in ("twstock/collectors/catchup.py", "twstock/health.py", "twstock/export.py", "README.md",
                                                  "docs/iterations/README.md"))
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
-OLD_C = "bc69f3b8"                                       # 改前 catchup.py 的 sha1 前 8 碼（第 76 輪起含 items、warnings 兩行）
+OLD_C = "ccaaea3d"                                       # 改前 catchup.py 的 sha1 前 8 碼（第 76 輪起含 items、warnings 兩行）
 
 # ─── 逐字（02-pm.md 二之一 A、B、C）──────────────────────────────────────
 NEW_L = ('    detail = {"written": written, "undated": undated, "errors": {str(k): health.err_line(v) for k, v in errors.items()},'

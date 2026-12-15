@@ -2416,6 +2416,8 @@ def export_all() -> float:
                     dt_seen.append((m, code, edt["r"]))
             _write(p, E)
             edv[code] = etf_div_row(E.get("dv", []), latest_date)
+            if "dvc" in edv[code] and date.fromisoformat(E["prices"]["d"][0]) > date.fromisoformat(E["prices"]["d"][-1]) - timedelta(days=365):
+                edv[code]["y1"] = 1                            # 第 86 輪 D571：第一筆行情晚於最後一筆往前 365 天（同個股頁）→ 配息率標「未滿一年」
             for k, _, r, i, _ in epf or ():                    # 第 46 輪 F46-3：ETF 列表的含息報酬欄（放在配息欄之後；缺值不輸出）與加權同期
                 if k in EPF_KEYS and r is not None:
                     edv[code][EPF_KEYS[k]] = r

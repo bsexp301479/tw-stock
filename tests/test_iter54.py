@@ -333,7 +333,7 @@ def check_history(src=HIS):
     ok4, c4, _ = _hist(src, D(11, 26), D(11, 29), state=st, force=True)
     ok5, c5, out5 = _hist(src, table=False)
     stops = [_hist(src, fail=e) for e in (FetchError("x"), SchemaError("y"), RuntimeError("z"))]
-    return (ok and out == head + "🎉 補抓完成！查了 30 天，新增 60 筆；網站資料請再執行 python -m twstock export\n"
+    return (ok and out == head + "🎉 補抓完成！查了 30 天，新增 60 筆；網站資料請再執行 python3 -m twstock export\n"
             and [c[0] for c in calls] == [D(10, 28) + timedelta(days=i) for i in range(30)] and all(c[1] == D(11, 30) for c in calls)
             and [c[2] for c in calls[:5]] == [True, True, True, False, False]
             and ok2 and c2[-1][0] == D(11, 29) and out2.startswith("  ℹ️  今天（2026-11-30）的公告還沒結束，只查到 2026-11-29\n\n📰")
@@ -379,7 +379,7 @@ def check_line(src=HEA):
             and fn(ns, rec, t, CLOSED, days=days) == head + nd
             and fn(T53._ns((D(12, 4),)), rec, t, CLOSED, days=days) == head + nd + "；⚠️ 近 30 天漏收：上市 12/04" + GAP_TAIL
             and fn(T53._ns((D(12, 4),)), rec, t, CLOSED) == head + "；⚠️ 近 30 天漏收：上市 12/04" + GAP_TAIL
-            and fn((False, {}), {}, t, CLOSED, days=days) == "重大訊息：尚未建立資料表，請執行一次 python -m twstock setup-db")
+            and fn((False, {}), {}, t, CLOSED, days=days) == "重大訊息：尚未建立資料表，請執行一次 python3 -m twstock setup-db")
 
 
 def test_line():

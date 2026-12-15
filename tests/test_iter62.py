@@ -67,7 +67,7 @@ def check_count(hea=HEA):
 
 
 INSIDE = "（收集期間內，collect --catch-up 每天會自動補抓）"
-OUTSIDE = "（可用 python -m twstock history --start {e} --end {e} --only balance --force 重抓）"
+OUTSIDE = "（可用 python3 -m twstock history --start {e} --end {e} --only balance --force 重抓）"
 
 
 def check_note(hea=HEA):
@@ -162,11 +162,11 @@ def check_lines(hea=HEA):
             ({"export_errors": [N(12, 3), N(12, 2, 23, 59)]}, [EX + "12/03 00:00" + NOT_YET]),                   # 邊界
             ({"export_errors": [N(12, 2, 23, 59)], "gap_errors": [(N(12, 2, 23, 59), ("a", "b"))]}, []),
             ({"gap_errors": [(N(12, 3, 22, 28), ("2026-10-05", "2026-11-19")), (N(12, 3, 9), ("2026-09-01", "2026-11-18"))]},
-             [GP + "12/03 09:00、12/03 22:28，缺口從 2026-10-05 起；請補抓：python -m twstock history --start 2026-10-05 --end 2026-11-19"]),
+             [GP + "12/03 09:00、12/03 22:28，缺口從 2026-10-05 起；請補抓：python3 -m twstock history --start 2026-10-05 --end 2026-11-19"]),
             ({"run_errors": [(N(12, 3, 22, 28), {"revenue": "m"})], "ok_at": {"revenue": N(12, 3, 23)}, "export_errors": one,
               "export_ok": N(12, 3, 23), "gap_errors": [(N(12, 3, 22, 28), ("2026-10-05", "2026-11-19"))]},
              ["⚠️  最近收集失敗：月營收，12/03 22:28，訊息：m；之後已成功（12/03 23:00）", EX + "12/03 22:28；之後已成功（12/03 23:00）",
-              GP + "12/03 22:28，缺口從 2026-10-05 起；請補抓：python -m twstock history --start 2026-10-05 --end 2026-11-19"]),
+              GP + "12/03 22:28，缺口從 2026-10-05 起；請補抓：python3 -m twstock history --start 2026-10-05 --end 2026-11-19"]),
             ({"run_errors": [(N(12, 3, 22), {"alerts": "a"})]}, ["⚠️  最近收集失敗：處置／注意股，12/03 22:00，訊息：a；之後還沒有成功紀錄"])]
     for st, want in rows:
         got = f({**S0, **st}, D(12, 3))
@@ -216,7 +216,7 @@ def _gap_world():
 def check_world(cat=CAT):
     bad, pre = [], cat.replace(GAP_LINE, "")
     (rc, out, req, d), (rc0, out0, req0, d0) = (_run(_gap_world(), TM(11, 2, 18), c, days=3) for c in (cat, pre))
-    m = re.search(r"❌ 資料缺口超過 3 個交易日。請補抓：python -m twstock history --start (\S+) --end (\S+)\n", out)
+    m = re.search(r"❌ 資料缺口超過 3 個交易日。請補抓：python3 -m twstock history --start (\S+) --end (\S+)\n", out)
     if not m or d.get("gap") != [m.group(1), m.group(2)] or d["gap"][0] != "2026-10-05" or (rc, out, req) != (rc0, out0, req0) \
             or {k: v for k, v in d.items() if k != "gap"} != d0 or rc != 1:
         bad.append(("缺口", d.get("gap"), m and m.groups()))
@@ -289,7 +289,7 @@ def check_profile(hea=HEA):
              (line([TW, TP, ("TPEx", D(11, 20), 2), ("TWSE", D(10, 1), 1)]), "上市 1,098 家（出表 12/02）、上櫃 900 家（出表 12/03）；另 3 家不在最新官方表（保留最後一份）"),
              (line([("TPEx", D(11, 20), 1500), ("TPEx", D(12, 3), 900)]), "上市 尚無資料、上櫃 900 家（出表 12/03）；另 1,500 家不在最新官方表（保留最後一份）"),
              (line([TW]), "上市 1,098 家（出表 12/02）、上櫃 尚無資料"), (line([]), "尚無資料"),
-             (line([], ok=False), "尚未建立資料表，請執行一次 python -m twstock setup-db")]
+             (line([], ok=False), "尚未建立資料表，請執行一次 python3 -m twstock setup-db")]
     bad += [(got, want) for got, want in cases if got != HEAD + want]
     return bad
 
@@ -321,7 +321,7 @@ def check_run_check(hea=HEA):
         exec(_grab_py(hea, "run_check"), ns)
         rc = ns["run_check"](20, TM(10, 31, 12))
     out = buf.getvalue()
-    ok = rc == 0 and HEAD + "尚未建立資料表，請執行一次 python -m twstock setup-db\n" in out and "資產負債表" not in out \
+    ok = rc == 0 and HEAD + "尚未建立資料表，請執行一次 python3 -m twstock setup-db\n" in out and "資產負債表" not in out \
         and w.requests == [] and w.merges == [] and w.runs == runs and "❌" not in out
     return [] if ok else [out[-500:]]
 

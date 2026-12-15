@@ -60,7 +60,7 @@ def cmd_collect(args):
         return 1
     days = DEFAULT_DAYS if args.days is None else args.days
     if not 1 <= days <= MAX_DAYS:
-        print(f"❌ --days 上限 {MAX_DAYS}（更早的缺口請用 python -m twstock history）")
+        print(f"❌ --days 上限 {MAX_DAYS}（更早的缺口請用 python3 -m twstock history）")
         return 1
     # 不帶參數 = 今天（台灣時間）
     date_ = None if args.catch_up else args.date or tw_now().date()
@@ -162,7 +162,7 @@ def cmd_serve(args):
         if e.errno not in (errno.EADDRINUSE, 10048):  # 10048：Windows 的 WSAEADDRINUSE
             raise
         print(f"⚠️  埠 {args.port} 已被使用，可能網站已經在執行：{url}")
-        print(f"   要另開一個請指定其他埠，例如：python -m twstock serve --port {args.port + 1}")
+        print(f"   要另開一個請指定其他埠，例如：python3 -m twstock serve --port {args.port + 1}")
         return 1
     with httpd:
         print(f"🌐 本機預覽：{url}（Ctrl+C 停止）")
@@ -194,7 +194,7 @@ def cmd_chanlun(args):
 
 def main(argv=None):
     _utf8_console()
-    p = argparse.ArgumentParser(prog="python -m twstock", description="台股資料收集與網站產生工具",
+    p = argparse.ArgumentParser(prog="python3 -m twstock", description="台股資料收集與網站產生工具",
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True, metavar="指令")
 

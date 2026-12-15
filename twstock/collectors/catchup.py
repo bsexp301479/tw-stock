@@ -260,7 +260,7 @@ def _connect_or_fail(retry: bool):
 def _db_failed(e, notify, now) -> int:
     print(f"\n❌ 連不上資料庫（{DB_CONFIG['server']}）或資料表不存在：{str(e).splitlines()[0][:200]}\n"
           "   1. 確認 Docker Desktop 已啟動、資料庫容器已啟動（例如 docker start MySqlServer）\n"
-          "   2. 更新程式後請執行一次 python -m twstock setup-db\n"
+          "   2. 更新程式後請執行一次 python3 -m twstock setup-db\n"
           "   資料庫恢復後重跑 collect --catch-up 會自動補齊；網站資料沒有變動。")
     if notify:
         health.notify_once({"db": "連不上資料庫，請確認 Docker 與容器已啟動"}, now.date())
@@ -376,7 +376,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         print(f"  ❌ {k}：{errors[k]}")
     if gap_hint:
         result = health.ABNORMAL
-        print(f"  ❌ 資料缺口超過 {days} 個交易日。請補抓：python -m twstock history --start {gap_hint} --end {plan['days'][0]}")
+        print(f"  ❌ 資料缺口超過 {days} 個交易日。請補抓：python3 -m twstock history --start {gap_hint} --end {plan['days'][0]}")
 
     # 先寫紀錄再匯出：這次有新資料時，匯出的「更新於」才是這次的時間；沒有新資料（new_data=0）不會推進
     finished = tw_now()

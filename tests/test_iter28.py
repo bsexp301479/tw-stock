@@ -197,7 +197,7 @@ def test_bubble_source():
     assert ".bl-x .tbl-wrap{width:0;min-width:100%}" in CSS                                        # 展開的表不撐寬清單
     tpl = re.search(r"hovertemplate: '(<b>%\{customdata\[0\]\}.*?)'", APP).group(1)
     assert ":+" not in tpl and ":," not in tpl and "%{customdata[1]}" in tpl                       # Plotly basic 不認得 +.1f
-    assert "return [g.name, amount(f[0]), sgn(f[1], 1) + '億/天', sgn(f[2]) + '%', fmt(f[3]) + '億'];" in APP   # 近 5 日和泡泡上的字同一種格式
+    assert "return [g.name, amount(f[0]), sgn(Math.abs(f[1]) < 0.05 ? 0 : f[1], 1) + '億/天', sgn(f[2]) + '%', fmt(f[3]) + '億'];" in APP   # 近 5 日和泡泡上的字同一種格式
 
 
 # ─── D28-05、06：個股走勢分頁 ─────────────────────────────

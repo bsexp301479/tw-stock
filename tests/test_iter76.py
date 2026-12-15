@@ -31,7 +31,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 CAT, HEA, TC, EXP, README, ITER = (SRC(p) for p in ("twstock/collectors/catchup.py", "twstock/health.py", "twstock/tradingcal.py", "twstock/export.py",
                                                     "README.md", "docs/iterations/README.md"))
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
-OLD_C, HEA_C, TC_C = "0f1ed1ef", "00667f9a", "3b0cc55b"     # 改前 catchup.py；health.py、tradingcal.py 本輪不變（sha1 前 8 碼）
+OLD_C, HEA_C, TC_C = "36d49be1", "531542ab", "3b0cc55b"     # 改前 catchup.py；health.py、tradingcal.py 本輪不變（sha1 前 8 碼）
 
 # ─── 逐字（02-pm.md 二之一 A、B、C）──────────────────────────────────────
 NEW_M = ('"m": health.err_line(i.reason[1]) if i.reason[0] == "error" else i.reason[1]} for i in items if i.status != health.OK]}'

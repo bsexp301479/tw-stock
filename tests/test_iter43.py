@@ -309,7 +309,7 @@ def check_lines(fn=health.check_report):
     for now, share, line in ((TM(12, 1, 10), (True, D(11, 20), 1992, 367), "集保股權分散最新一週：2026-11-20（股票 1,992 檔、ETF 367 檔）"),
                              (TM(12, 7, 10), (True, D(11, 20), 1992, 367), "集保股權分散最新一週：2026-11-20（股票 1,992 檔、ETF 367 檔），⚠️ 已落後 2 週，漏收的週無法回補"),
                              (TM(12, 1, 10), (True, None, 0, 0), "集保股權分散最新一週：尚無資料"),
-                             (TM(12, 1, 10), (False, None, 0, 0), "集保股權分散：尚未建立資料表，請執行一次 python -m twstock setup-db")):
+                             (TM(12, 1, 10), (False, None, 0, 0), "集保股權分散：尚未建立資料表，請執行一次 python3 -m twstock setup-db")):
         days = health.due_days(now, 20, CLOSED)
         snap = t3._full_snapshot(days)
         st = {"alerts_at": datetime.combine(days[-1], datetime.min.time()).replace(hour=19), "events_to": days[-1]}
@@ -325,7 +325,7 @@ def check_lines(fn=health.check_report):
     buf = io.StringIO()
     with t3.env(w), mock.patch.object(health, "load_snapshot", w.snapshot), contextlib.redirect_stdout(buf):
         rc = health.run_check(20, TM(11, 30, 12))
-    if rc != 0 or "集保股權分散：尚未建立資料表，請執行一次 python -m twstock setup-db" not in buf.getvalue() or w.requests:
+    if rc != 0 or "集保股權分散：尚未建立資料表，請執行一次 python3 -m twstock setup-db" not in buf.getvalue() or w.requests:
         bad.append(("run_check", rc))
     return bad
 

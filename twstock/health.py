@@ -438,7 +438,7 @@ def balance_note(balance, today: date) -> str:
     if not g:
         return f"；資產負債表 {nb:,} 家"
     end = date(y, 3 * q, 31 if q in (1, 4) else 30)
-    how = "收集期間內，collect --catch-up 每天會自動補抓" if inside else f"可用 python -m twstock history --start {end} --end {end} --only balance --force 重抓"
+    how = "收集期間內，collect --catch-up 每天會自動補抓" if inside else f"可用 python3 -m twstock history --start {end} --end {end} --only balance --force 重抓"
     return f"；資產負債表 {nb:,} 家，有損益表、沒有資產負債表 {g:,} 家（{how}）"
 
 
@@ -613,7 +613,7 @@ def run_fail_lines(state, last_day: date) -> list:
     gp = [r for r in state.get("gap_errors") or [] if r[0] >= since][::-1]
     if gp:
         a, b = gp[-1][1]
-        out.append(f"⚠️  最近收集失敗：資料缺口過大，{at([t for t, _ in gp])}，缺口從 {a} 起；請補抓：python -m twstock history --start {a} --end {b}")
+        out.append(f"⚠️  最近收集失敗：資料缺口過大，{at([t for t, _ in gp])}，缺口從 {a} 起；請補抓：python3 -m twstock history --start {a} --end {b}")
     return out
 
 
@@ -634,7 +634,7 @@ def share_line(share, today: date, closed) -> str:
     """第 43 輪 F43-1：check 的集保股權分散一行（只顯示，不算異常）。漏收 2 週以上（有交易日的週才算）加 ⚠️。"""
     ok, latest, ns, ne = share
     if not ok:
-        return "集保股權分散：尚未建立資料表，請執行一次 python -m twstock setup-db"
+        return "集保股權分散：尚未建立資料表，請執行一次 python3 -m twstock setup-db"
     if latest is None:
         return "集保股權分散最新一週：尚無資料"
     lag = weeks_behind(latest, today, closed)
@@ -653,7 +653,7 @@ def profile_line(profile, last_day: date, closed) -> str:
     """第 62 輪 F62-4：check 的公司基本資料一行（只顯示，不算異常）。各市場只數最新出表日期的列；出表後到 last_day 已 ≥ 3 個交易日加 ⚠️。"""
     ok, rows = profile
     if not ok:
-        return "公司基本資料：尚未建立資料表，請執行一次 python -m twstock setup-db"
+        return "公司基本資料：尚未建立資料表，請執行一次 python3 -m twstock setup-db"
     if not rows:
         return "公司基本資料：尚無資料"
     top = {mk: max((d, n) for m, d, n in rows if m == mk) for mk in {r[0] for r in rows}}
@@ -717,7 +717,7 @@ def news_line(news, records, today: date, closed, *, days=None) -> str:
     第 54 輪 F54-4：days = load_state 的 news_days；有紀錄時接「依日期補抓最後成功」（抓取日最晚的那一次）。"""
     ok, mks = news
     if not ok:
-        return "重大訊息：尚未建立資料表，請執行一次 python -m twstock setup-db"
+        return "重大訊息：尚未建立資料表，請執行一次 python3 -m twstock setup-db"
     if not records:
         return "重大訊息最後成功：尚無執行紀錄"
     label = {"TWSE": "上市", "TPEx": "上櫃"}
@@ -763,7 +763,7 @@ def dt_line(dt, days, today: date, closed) -> str:
     """第 55 輪 F55-3：check 的當沖一行（只顯示，不算異常）。參考值 = 評估範圍內 fin = 0 的日子；T+2 已早於今天仍是 0 的另加 ⚠️。"""
     ok, mks = dt
     if not ok:
-        return "當沖：尚未建立資料表，請執行一次 python -m twstock setup-db"
+        return "當沖：尚未建立資料表，請執行一次 python3 -m twstock setup-db"
     if not any(mks.values()):
         return "當沖：尚無資料"
     label = {"TWSE": "上市", "TPEx": "上櫃"}
@@ -792,7 +792,7 @@ def tidx_line(tidx, days, taiex):
     那天收過 MI_INDEX 卻沒寫進 twse_index，下次收集不會再抓。筆數規則同 assess（近 20 日中位數 × 80%），下限 1 列。"""
     ok, got = tidx
     if not ok:
-        return "證交所指數：尚未建立資料表，請執行一次 python -m twstock setup-db"
+        return "證交所指數：尚未建立資料表，請執行一次 python3 -m twstock setup-db"
     med, parts, bad = medians(got), [], set()
     for kind, label in (("P", "價格指數"), ("R", "報酬指數")):
         miss = [(d, got[kind].get(d, Row())) for d in days if d in taiex]
@@ -801,8 +801,8 @@ def tidx_line(tidx, days, taiex):
             parts.append(f"{label}（中位數 {med[kind]:,.0f} 列）" + "、".join(f"{d:%m/%d} {n:,} 列" for d, n in miss[-8:])
                          + (f" 等 {len(miss)} 天" if len(miss) > 8 else ""))
             bad |= {d for d, _ in miss}
-    return (f"⚠️  證交所指數漏收：{'；'.join(parts)}。下次收集不會自動補，請執行 python -m twstock history --start {min(bad)} --end {max(bad)} "
-            "--only index --force，再執行 python -m twstock export") if bad else None
+    return (f"⚠️  證交所指數漏收：{'；'.join(parts)}。下次收集不會自動補，請執行 python3 -m twstock history --start {min(bad)} --end {max(bad)} "
+            "--only index --force，再執行 python3 -m twstock export") if bad else None
 
 
 def revenue_counts(cur) -> dict:

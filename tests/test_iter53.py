@@ -328,7 +328,7 @@ def check_line(src=HEA):
     fn = _fns(health, src, ("news_gaps", "news_line"))[1]
     head = "重大訊息最後成功：上市 2026-12-21（出表 12/21，發言日 12/18，94 筆）、上櫃 2026-12-21（出表 12/21，發言日 12/18，57 筆）"
     t = D(12, 21)
-    return (fn((False, {}), {}, t, CLOSED) == "重大訊息：尚未建立資料表，請執行一次 python -m twstock setup-db"
+    return (fn((False, {}), {}, t, CLOSED) == "重大訊息：尚未建立資料表，請執行一次 python3 -m twstock setup-db"
             and fn(_ns(), {}, t, CLOSED) == "重大訊息最後成功：尚無執行紀錄"
             and fn(_ns(), REC, t, CLOSED) == head
             and fn(_ns(), {"TWSE": REC["TWSE"]}, t, CLOSED) == head.split("、上櫃")[0] + "、上櫃 尚無紀錄"
@@ -354,7 +354,7 @@ def test_line():
     w, buf = NewsWorld(D(11, 27), table=False), io.StringIO()
     with t3.env(w), mock.patch.object(health, "load_snapshot", w.snapshot), contextlib.redirect_stdout(buf):
         rc = health.run_check(20, TM(11, 30, 12))
-    assert rc == 0 and "重大訊息：尚未建立資料表，請執行一次 python -m twstock setup-db" in buf.getvalue() and w.requests == [] and w.merges == []
+    assert rc == 0 and "重大訊息：尚未建立資料表，請執行一次 python3 -m twstock setup-db" in buf.getvalue() and w.requests == [] and w.merges == []
 
 
 # ─── 匯出（驗收 24～29）─────────────────────────────────────────
