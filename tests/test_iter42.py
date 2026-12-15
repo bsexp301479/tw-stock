@@ -26,7 +26,7 @@ DATE = "2026-11-20"
 EX_TIP = "除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息"
 
 BASE = ["fmt", "pfmt", "sgn", "esc", "cls", "md", "yi", "pctCell", "alertBadge", "wCtl", "holdTag", "HL_KINDS"]
-HOLD = ["EX_TIP", "etfPct", "holdLoad", "holdSave", "holdKind", "holdCalc", "holdSum", "holdView", "holdY", "holdP", "holdTd", "holdQ", "holdK",
+HOLD = ["EX_TIP", "noteHTML", "etfPct", "holdLoad", "holdSave", "holdKind", "holdCalc", "holdSum", "holdView", "holdY", "holdP", "holdTd", "holdQ", "holdK",
         "holdIn", "holdTds", "holdFoot", "holdAll", "holdCap", "holdTable", "holdWire", "holdEdit", "holdLine", "watchToday", "etfWatchTable", "shareWatch"]
 MOCK = r"""
 const window = {};
@@ -85,7 +85,7 @@ console.log(JSON.stringify({ rows: rows.map(r => [r.c, r.f, r.tx, holdTds(r)]), 
     assert o["foot"][1] == ('<tr><td class="nm"><b>合計</b><span>3 檔</span></td><td></td><td></td><td></td><td class="num">146,735.50</td>'
                             '<td class="num dn">-8,362.50<span class="sub2">不含 1 檔</span></td><td class="num up">+19,167</td><td class="num up">+15.06%</td></tr>'), o["foot"][1]
     assert o["all"] == ('全部持股（股票＋ETF）　市值 2,861,215.50 元　今日損益 <span class="dn">-143,362.50</span> 元　'
-                        '未實現損益 <span class="up">+665,503.50</span> 元（<span class="up">+30.46%</span>）'), o["all"]
+                        '未實現損益 <span class="up">+665,503.50</span> 元（<span class="up">+30.46%</span>）（今日損益不含無成交、除息 2 檔）'), o["all"]
     txt = re.sub(r"<[^>]+>", "", o["line"])
     assert txt == "持股 5 檔　今日損益 -143,362.50 元　未實現損益 +665,503.50 元（+30.46%）（今日損益不含無成交、除息 2 檔）以 11/20 收盤全部出售試算，已扣出售手續費與證交稅", txt
     assert not BAD.search(json.dumps(o, ensure_ascii=False))
@@ -341,7 +341,7 @@ console.log(JSON.stringify(out));""" % (DATE, json.dumps(H)))
     assert "<b>合計</b><span>2 檔</span>" in h2 and "<b>合計</b><span>2 檔</span>" in h2.split('data-h="e"')[1]   # 00632R 無持股，ETF 合計 2 檔
     e = o["etf"]
     assert '<div class="seg" id="wcolSeg"><button data-v="flow" class="">行情</button><button data-v="hold" class="on">持股</button></div>' in e
-    assert e.count("h-cap") == 1 and e.index("h-cap") < e.index('data-h="e"') and "全部持股" not in e.split("h-all")[1][:80]
+    assert e.count("h-cap") == 1 and e.index("h-cap") < e.index("h-all") < e.index('data-h="e"') and "全部持股　市值" in e and "股票＋ETF" not in e   # 第 85 輪：只有 ETF 也在上方顯示合計
     r632 = e.split('data-etf="00632R"')[1].split("</tr>")[0]
     assert '<td class="num">--</td><td class="num">--</td><td class="num flat">無成交</td><td class="num">--</td><td class="num">--</td>' in r632   # 無成交 4～8 欄
     assert "<b>合計</b><span>1 檔</span>" in e                                                       # 無成交不計入合計
@@ -506,7 +506,7 @@ def test_call_not_copy_and_counts():
     assert APP.count("ycls(") == 14 and APP.count('class="note-dup"') == 3 and STK.count("note-dup") == 2
     assert APP.count("addEventListener('click', onEtfRow)") == 2 and APP.count("rm ? wCtl(c) : ''") == 1 and APP.count('<td class="nm">${wCtl(c)}') == 1
     new = "".join(T32._grab(APP, n) for n in HOLD[:-2]) + T32._grab(STK, "grpTag") + T32._grab(STK, "etfCards")
-    assert "noteHTML(" not in new and "data-group" not in new and "tl-" not in new
+    assert new.count("noteHTML(") == 1 and "data-group" not in new and "tl-" not in new
     v = {f: hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8] for f in ("app.js", "stock.js", "app.css", "tools.js")}
     for f, h in v.items():
         assert f'{f}?v={h}"' in HTML, f"site/index.html 的 {f}?v= 請改成 {h}"

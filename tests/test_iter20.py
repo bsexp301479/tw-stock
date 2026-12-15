@@ -58,7 +58,7 @@ def test_render_watch():
     if not node:
         print("  （沒有 node，略過 renderWatch 執行）"); return
     names = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge",
-             "segHTML", "onSeg", "flowNote", "wCtl", "stockTable", "spanSeg", "onEtfRow", "watchGestures", "renderWatch", "etfWatchTable"]
+             "segHTML", "onSeg", "flowNote", "wCtl", "stockTable", "spanSeg", "onEtfRow", "watchGestures", "renderWatch", "etfWatchTable", "holdLoad", "watchGone"]
     latest = {"date": "2026-11-10", "flow_date": "2026-11-10", "holdings": {"00981A": {}},
               "stocks": {"2330": {"n": "台積電", "i": "半導體", "c": 1460, "p": 1.2, "tv": 300.5, "f1": 10, "t1": 1, "d1": 0, "n1": 11, "fs": 2, "ts": 1, "s": 2}},
               "etfs": {"rows": {"0056": {"n": "元大高股息", "m": "TWSE", "c": 36.5, "ch": -0.2, "p": -0.54, "v": 30000, "tv": 11.02},
@@ -78,7 +78,7 @@ console.log(JSON.stringify(out));"""
     for k in o:
         assert ("<h2>自選 ETF</h2>" if k == "etf" else "<h2>自選</h2>") in o[k]          # 第 23 輪 F23-4c：只有 ETF 時合併成「自選 ETF」
     b = o["both"]
-    assert 'data-code="2330"' in b and b.count("data-etf=") == 3 and "9999" not in b      # 不存在的代號不顯示
+    assert 'data-code="2330"' in b and b.count("data-etf=") == 3 and '<a href="#/stock/9999"><b>9999</b></a>' in b and "data-code=\"9999\"" not in b   # 第 85 輪：不在行情清單的代號另列「沒有最新行情」
     assert '<a class="pill hold" href="#/etf/00981A">持股</a>' in b and "rspanSeg" in b
     assert ">無成交</td>" in b and '<td class="num">11.02億</td>' in b and '<td class="num dn">-0.54%</td>' in b
     assert b.index('data-code="2330"') < b.index('data-etf="0056"')                       # 股票在上
