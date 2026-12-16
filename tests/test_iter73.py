@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "8b51c8a1", "stock.js": "46f99baf", "tools.js": "0a050889", "compare.js": "2c6932ed", "help.js": "304ff0a8"}
+KEEP_V = {"app.css": "78787623", "stock.js": "46f99baf", "tools.js": "0a050889", "compare.js": "2c6932ed", "help.js": "304ff0a8"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
 WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}

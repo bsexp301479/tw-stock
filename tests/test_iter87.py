@@ -8,6 +8,7 @@ test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
 import contextlib
 import io
 import json
+import sqlite3
 import sys
 import types
 from datetime import date
@@ -117,7 +118,7 @@ def _plan(cat, now, counts, revenue_on):
 def check_plan(src=CAT):
     cat = _mod(src, "twstock.collectors.catchup", "twstock.collectors")
     ok, gap, low = {(2026, 10): 1980, (2026, 11): 1975}, ["2881"], {(2026, 10): 1980, (2026, 11): 1500}
-    got = [_plan(cat, T(12, d, 18), {**ok, "gap": gap}, D(12, 10)) for d in (10, 11, 15, 16)]
+    got = [_plan(cat, T(12, d, 18), {**ok, "gap": gap}, D(12, 9)) for d in (10, 11, 15, 16)]
     return (got == [[], [(2026, 11)], [(2026, 11)], []]
             and _plan(cat, T(12, 12, 18), {**ok, "gap": gap}, D(12, 12)) == []              # 當天已收過
             and _plan(cat, T(12, 12, 18), {**ok, "gap": []}, D(12, 10)) == [] and _plan(cat, T(12, 12, 18), ok, D(12, 10)) == []
@@ -130,7 +131,10 @@ def check_gap_sql(src=HEA):
     for d in (date(2026, 12, 16), date(2027, 1, 5), date(2027, 2, 1)):
         cur = _Cur([("1589",)])
         out.append((h.revenue_gap(cur, d), cur.args[0]))
-    return out == [(["1589"], (2026, 10, 2026, 11)), (["1589"], (2026, 11, 2026, 12)), (["1589"], (2026, 12, 2027, 1))]
+    db = sqlite3.connect(":memory:")                     # 第 89 輪 Q87-4：SQL 實際跑在記憶體資料庫，只列 11 月沒有、10 月有的代號
+    db.executescript("CREATE TABLE stocks (stock_id, stock_code); CREATE TABLE monthly_revenue (stock_id, revenue_year, revenue_month);"
+                     "INSERT INTO stocks VALUES (1, '1101'), (2, '1589'), (3, '2330'); INSERT INTO monthly_revenue VALUES (1, 2026, 10), (1, 2026, 11), (2, 2026, 10), (3, 2026, 11);")
+    return h.revenue_gap(types.SimpleNamespace(execute=lambda sql, *a: db.execute(sql, a)), date(2026, 12, 16)) == ["1589"] and out == [(["1589"], (2026, 10, 2026, 11)), (["1589"], (2026, 11, 2026, 12)), (["1589"], (2026, 12, 2027, 1))]
 
 
 def check_line(src=HEA):
@@ -271,6 +275,8 @@ def test_contrast():
         ("再收集不看當天", check_plan, (_mut(CAT, RE_IN, "\n".join(ln[4:] for ln in RE_IN.split("\n"))),)),
         ("提示不看已齊", check_line, (_mut(HEA, 'gap = revenue.get("gap") if rev and rev[0] == OK else None', 'gap = revenue.get("gap")'),)),
         ("提示列 11 個", check_line, (_mut(HEA, "'、'.join(gap[:10])", "'、'.join(gap[:11])"),)),
+        ("10 日也再收", check_plan, (_mut(CAT, "health.REVENUE_DUE_DAY < now.day", "health.REVENUE_DUE_DAY <= now.day"),)),
+        ("缺漏改成都有", check_gap_sql, (_mut(HEA, "AND NOT EXISTS (SELECT 1 FROM monthly_revenue b", "AND EXISTS (SELECT 1 FROM monthly_revenue b"),)),
         ("月份對調", check_gap_sql, (_mut(HEA, '*((y - 1, 12) if m == 1 else (y, m - 1)), y, m)', 'y, m, *((y - 1, 12) if m == 1 else (y, m - 1)))'),)),
         ("用詞", check_text, (_new_lines() + ["營收" + sorted(WORDS)[0]],)),
     ]

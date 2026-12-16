@@ -96,7 +96,7 @@ def check_screen(app=APP):
     line = next(ln for ln in app.splitlines() if "｜融資融券 上市" in ln)
     i, j = line.index("${S.fhd ?"), line.index("｜股權分散 ${md(S.shd)}` : ''}") + len("｜股權分散 ${md(S.shd)}` : ''}")
     js += "const COLS = {\n" + cols + "\n};\nconst dl = S => `" + line[i:j] + "`;\n" + r"""
-const X = [{ c: 50, fh: 30, kh: 70 }, { c: 49.99, fh: 29.99, kh: 69.99 }, { c: 100, fh: null, kh: null }, { c: 100.05 }, {}];
+const X = [{ c: 50, fh: 30, kh: 70 }, { c: 49.99, fh: 29.99, kh: 69.99 }, { c: 100, fh: null, kh: null }, { c: 100.05 }, {}, { c: null }];
 const out = { c: SCREEN_CONDS.map(c => [c.id, c.g, c.label, c.opts, c.def, c.cols || null, c.title, X.map(x => c.f(x, c.id === 'cl' ? 100 : c.def === 10 ? 50 : c.def))]),
   help: ['cg', 'cl', 'fh', 'kh'].map(k => SCR_HELP[k] || null), cols: [COLS.fh[0], COLS.fh[2](35.2), COLS.kh[0], COLS.kh[2](79.384)],
   dl: [dl({ fhd: { TWSE: '2026-12-16', TPEx: '2026-12-16' }, shd: '2026-12-11' }), dl({ fhd: { TWSE: '2026-12-16', TPEx: '2026-12-15' } }), dl({})] };
@@ -107,11 +107,11 @@ console.log(JSON.stringify(out));"""
     if o == "ERR":
         return False
     T1 = "今日收盤（今日無成交用最後成交日的收盤）；和「收盤 {}」一起勾選就是股價區間"
-    want = [["cg", "價量", "收盤 ≥ {v} 元", "num", 10, None, T1.format("≤"), [True, False, True, True, False]],
-            ["cl", "價量", "收盤 ≤ {v} 元", "num", 100, None, T1.format("≥"), [True, True, True, False, False]],
-            ["fh", "法人", "外資持股比率 ≥ {v}%", [10, 30, 50], 30, ["fh"], "外資及陸資持有股數占發行股數的比例（官方值，資料日見頁頂）", [True, False, False, False, False]],
+    want = [["cg", "價量", "收盤 ≥ {v} 元", "num", 10, None, T1.format("≤"), [True, False, True, True, False, False]],
+            ["cl", "價量", "收盤 ≤ {v} 元", "num", 100, None, T1.format("≥"), [True, True, True, False, False, False]],
+            ["fh", "法人", "外資持股比率 ≥ {v}%", [10, 30, 50], 30, ["fh"], "外資及陸資持有股數占發行股數的比例（官方值，資料日見頁頂）", [True, False, False, False, False, False]],
             ["kh", "法人", "持股超過 1,000 張比率 ≥ {v}%", [50, 70, 90], 70, ["kh"],
-             "集保股權分散表持股超過 1,000 張的股數占比（每週一次，資料日見頁頂）；含外資、法人、ETF 與公司大股東", [True, False, False, False, False]]]
+             "集保股權分散表持股超過 1,000 張的股數占比（每週一次，資料日見頁頂）；含外資、法人、ETF 與公司大股東", [True, False, False, False, False, False]]]
     tbl, conds = _grab(app, "screenTable"), _grab(app, "SCREEN_CONDS")
     ids = re.findall(r"^  \{ id: '(\w+)', g: '(.+?)'", conds, re.M)
     pv, inst = [k for k, g in ids if g == "價量"], [k for k, g in ids if g == "法人"]
@@ -140,7 +140,8 @@ def _ref(c):
 
 TL = "\n".join(_grab(TOOLS, n) for n in ("TL_RULES", "tlTick", "tlPx", "tlLimit"))
 CASES = {"2330": (2020, "2,220", "1,820"), "1236": (25.85, "28.40", "23.30"), "2881": (122.5, "134.5", "110.5"),
-         "950": (950, "1,045", "855"), "9.5": (9.5, "10.45", "8.55"), "99.9": (99.9, "109.5", "90.0")}
+         "950": (950, "1,045", "855"), "9.5": (9.5, "10.45", "8.55"), "99.9": (99.9, "109.5", "90.0"),
+         "912": (912, "1,000", "821")}
 
 
 def check_head(stk=STK):

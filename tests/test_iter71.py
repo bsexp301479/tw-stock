@@ -22,7 +22,7 @@ APP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/index.html"
 SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
 _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
 OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
-KEEP_V = {"app.css": "8b51c8a1", "stock.js": "46f99baf", "tools.js": "0a050889", "help.js": "304ff0a8", "compare.js": "2c6932ed"}
+KEEP_V = {"app.css": "78787623", "stock.js": "46f99baf", "tools.js": "0a050889", "help.js": "304ff0a8", "compare.js": "2c6932ed"}
 
 # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
 P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
