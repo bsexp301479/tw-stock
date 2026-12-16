@@ -564,6 +564,9 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     rev = revenue_status(now.date(), revenue, state.get("revenue_on"), closed) if revenue is not None else None
     if rev:
         out.append(rev[1] if rev[0] != ABNORMAL else f"{rev[1]}，❌ 異常")
+    gap = revenue.get("gap") if rev and rev[0] == OK else None     # 第 87 輪 F87-1（D605）：98% 看不出少數公司缺月；已齊時才提示，不改狀態與回傳碼
+    if gap:
+        out.append(f"另有 {len(gap)} 家停在較舊月份（上個月有、這個月沒有）：{'、'.join(gap[:10])}{'…' if len(gap) > 10 else ''}")
     fin = financials_status(now.date(), financials, state.get("financials_on"), closed) if financials is not None else None
     if fin:
         out.append(fin[1] + balance_note(balance, now.date()) + ("，❌ 異常" if fin[0] == ABNORMAL else ""))     # 第 62 輪 F62-1
@@ -811,6 +814,15 @@ def revenue_counts(cur) -> dict:
         "SELECT revenue_year, revenue_month, COUNT(*) FROM monthly_revenue GROUP BY revenue_year, revenue_month").fetchall()}
 
 
+def revenue_gap(cur, today: date) -> list:
+    """第 87 輪 F87-1：今天的上一個月（同 revenue_status）沒有營收、再上一個月有的代號；放在營收家數的 "gap" 鍵，catchup 與 check 共用。"""
+    y, m = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+    return [r[0] for r in cur.execute(
+        "SELECT s.stock_code FROM monthly_revenue a JOIN stocks s ON s.stock_id = a.stock_id WHERE a.revenue_year = ? AND a.revenue_month = ? "
+        "AND NOT EXISTS (SELECT 1 FROM monthly_revenue b WHERE b.stock_id = a.stock_id AND b.revenue_year = ? AND b.revenue_month = ?) "
+        "ORDER BY s.stock_code", *((y - 1, 12) if m == 1 else (y, m - 1)), y, m).fetchall()]
+
+
 def financial_counts(cur) -> dict:
     """{(年, 季): (總家數, 金融業家數)}；catchup 與 check 共用。"""
     return {(y, q): (n, nf) for y, q, n, nf in cur.execute(
@@ -828,7 +840,7 @@ def run_check(n: int, now: datetime) -> int:
         # 至少載入 MEDIAN_DAYS 個交易日，--days 小於 20 時中位數才有意義
         start = due_days(now, max(n, MEDIAN_DAYS), closed)[0]
         snap, state = load_snapshot(cur, start, days[-1]), load_state(cur)
-        revenue = revenue_counts(cur)
+        revenue = {**revenue_counts(cur), "gap": revenue_gap(cur, now.date())}
         financials = financial_counts(cur)
         share = share_state(cur)                                    # 第 43 輪 F43-1
         news = news_state(cur, now.date() - timedelta(days=45))     # 第 53 輪 F53-3

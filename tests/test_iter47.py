@@ -306,7 +306,7 @@ def test_index():
 def check_chip(stk=STK):
     o = T._node("\n".join(_grab(APP, n) for n in ("fmt", "sgn", "cls", "yi")) + "\nconsole.log(JSON.stringify([506.77, 54.21, 0.01, null].map(yi)));")
     return ("['法人5日', yi(s?.n5), cls(s?.n5), `自營 ${yi(s?.d5)}`]," in stk and "const inCards = E ? [] : [['法人1日'" in stk
-            and (o is None or o == ["+507億", "+54.2億", "0億", "--"]))
+            and (o is None or o == ["+507億", "+54.2億", "+100萬", "--"]))
 
 
 def test_chip():

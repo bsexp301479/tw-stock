@@ -59,7 +59,7 @@ def check_rev(stk=STK):
     if o == "ERR":
         return False
     t = _tr(o[0])
-    return ([m for m in range(1, 11) if TAG in t[f"{m} 月"][-1]] == [2, 4, 6, 10] and t["2 月"][-1] == "+20.00%" + TAG and t["1 月"][-1] == "+10.00%" and t["8 月"][-1] == "--"
+    return ([m for m in range(1, 11) if TAG in t[f"{m} 月"][-1]] == [2, 4, 6, 10] and t["2 月"][-1] == "+20.00%" + TAG + '<span class="rv-m">月增 --</span>' and t["1 月"][-1] == "+10.00%" + '<span class="rv-m">月增 --</span>' and t["8 月"][-1] == "--" + '<span class="rv-m">月增 --</span>'
             and "官方" not in t["累計"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("</table></div>" + OFF_NOTE) > 0
             and TAG not in o[1] and OFF_NOTE not in o[1] and all("年增是官方公布值，一般等於今年該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
 
@@ -74,8 +74,8 @@ def check_none(stk=STK):
     if o == "ERR":
         return False
     h = [x.split("</div>")[0] for x in o]
-    return (h[0].endswith(f">2026 {NO_YEAR}") and "0.00" not in o[0] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["累計"]] == ["--", "--", "--"] and _tr(o[0])["1 月"] == ["1.0", "--", "+5.00%"]
-            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.6 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["累計"]] == ["2.0", "1.6", "+25.00%"])
+    return (h[0].endswith(f">2026 {NO_YEAR}") and "0.00" not in o[0] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["累計"]] == ["--", "--", "", "--"] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["1 月"]] == ["1.0", "--", "--", "+5.00%月增 --"]
+            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.6 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["累計"]] == ["2.0", "1.6", "", "+25.00%"])
 
 
 def test_revenue():

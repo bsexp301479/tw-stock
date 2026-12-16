@@ -29,9 +29,9 @@ const cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : 'flat';
 // 第 50 輪 F50-1（R73）：有成交且收在漲停價／跌停價（匯出的 lm = 1／-1）時，百分比下面加小字「漲停」「跌停」
 const pctCell = s => s.nt ? `<td class="flat small" title="最後成交 ${s.nt}">無成交</td>`
   : `<td class="num ${cls(s.p)}${s.rel ? ' rel' : ''}"${s.rel ? ` title="相對 ${md(s.rel)} 收盤（前一交易日無成交）"` : ''}>${sgn(s.p)}%${s.lm === 1 ? '<span class="sub2">漲停</span>' : s.lm === -1 ? '<span class="sub2">跌停</span>' : ''}</td>`;
-// 不到 0.05 億四捨五入後是 0，避免顯示「-0.0億」
+// 不到 0.05 億四捨五入後是 0，避免顯示「-0.0億」；第 87 輪 F87-3（R427）：不到 0.05 億改寫「萬」（四捨五入到萬），四捨五入後是 0 才寫「0億」
 // 第 30 輪 D30-10：ycls 是 yi 數字的漲跌色，顯示「0億」時為灰色（顏色跟著顯示的數字）
-const yi = n => n == null ? '--' : Math.abs(n) < 0.05 ? '0億' : sgn(n, Math.abs(n) >= 100 ? 0 : 1) + '億', ycls = n => cls(n != null && Math.abs(n) < 0.05 ? 0 : n);
+const yi = n => n == null ? '--' : Math.abs(n) < 0.05 ? (Math.round(n * 1e4) ? sgn(Math.round(n * 1e4), 0) + '萬' : '0億') : sgn(n, Math.abs(n) >= 100 ? 0 : 1) + '億', ycls = n => cls(n != null && !Math.round(n * 1e4) ? 0 : n);
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 async function getJSON(url) {
@@ -272,8 +272,8 @@ function renderToday(t) {
   $('#sxMore')?.addEventListener('click', () => { App.sxAll = !App.sxAll; renderToday(); });   // 第 51 輪 F51-3：類股指數表（狀態只存在 App，不寫 localStorage）
   $('#view').querySelectorAll('.sx th.sort, .sx tr[data-sx]').forEach(el => { el.tabIndex = 0; });   // 第 86 輪 D560：Tab 停在排序欄與各列；Enter／空白鍵同點一下
   $('#view .sx')?.addEventListener('keydown', e => { const t = e.target, a = t.dataset.k ? 'k' : 'sx';   // App.sxFoc：鍵盤觸發才記下，重畫後焦點放回同一欄／列
-    if ((e.key === 'Enter' || e.key === ' ') && t.matches('th.sort, tr[data-sx]')) { e.preventDefault(); App.sxFoc = [a, t.dataset[a]]; t.click(); } });
-  if (App.sxFoc) { const [a, v] = App.sxFoc; App.sxFoc = null; [...$('#view').querySelectorAll(`.sx [data-${a}]`)].find(el => el.dataset[a] === v)?.focus(); }
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches('th.sort, tr[data-sx]')) { e.preventDefault(); App.sxFoc = [a, t.dataset[a]]; t.click(); } else if ((e.key === 'Enter' || e.key === ' ') && t.id === 'sxMore') App.sxFoc = ['more']; });   // 第 87 輪 F87-4：「顯示全部」用原生按鈕的點擊，這裡只記下
+  if (App.sxFoc) { const [a, v] = App.sxFoc; App.sxFoc = null; (a === 'more' ? $('#sxMore') : [...$('#view').querySelectorAll(`.sx [data-${a}]`)].find(el => el.dataset[a] === v))?.focus(); }
   $('#view').querySelectorAll('.sx th.sort').forEach(el => el.addEventListener('click', () => { const k = el.dataset.k, o = App.sxSort || { k: 'p', d: -1 };
     App.sxSort = { k, d: o.k === k ? -o.d : -1 }; renderToday(); }));
   $('#view .sx tbody')?.addEventListener('click', e => { const n = e.target.closest('tr[data-sx]')?.dataset.sx;   // 第 80 輪 F80-2：點類股展開／收合走勢

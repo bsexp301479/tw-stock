@@ -98,6 +98,9 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
             prev = (y - 1, 12) if m == 1 else (y, m - 1)
             if revenue_counts.get((y, m), 0) < revenue_counts.get(prev, 0) * REVENUE_DONE_RATIO or not revenue_counts.get((y, m)):
                 plan["revenue"].append((y, m))
+        ym = revenue_month_for(now.date())          # 第 87 輪 F87-1（R430、D606）：已達 98% 後，11～15 日還有「上個月有、這個月沒有」的公司就每天再收 1 次
+        if revenue_counts.get("gap") and health.REVENUE_DUE_DAY < now.day <= health.REVENUE_DUE_DAY + 5 and ym not in plan["revenue"]:
+            plan["revenue"].append(ym)
     fq = fin_quarter_for(now.date())
     if fq and fin_counts is not None and state.get("financials_on") != now.date() and not fin_done(fin_counts, *fq, now.date(), closed):
         plan["financials"] = fq
@@ -320,7 +323,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
             plan = plan_for_date(date_, now, is_closed, financial_counts(cur), closed)
         else:
             fq = fin_quarter_for(now.date())          # 第 58 輪 F58-1：窗口外不查資產負債表缺口
-            plan = make_plan(now, days, before, state, closed, _revenue_counts(cur), financial_counts(cur), share=share, news=news,
+            plan = make_plan(now, days, before, state, closed, {**_revenue_counts(cur), "gap": health.revenue_gap(cur, now.date())}, financial_counts(cur), share=share, news=news,
                              dt=dt[1] if dt[0] else None, bal=health.balance_gap(cur, *fq) if fq else None)
     finally:
         conn.close()

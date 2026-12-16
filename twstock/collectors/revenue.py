@@ -31,13 +31,26 @@ def _record(r: dict) -> dict:
     }
 
 
-def fetch_monthly_revenue(market: str, year: int, month: int) -> dict:
-    """{股票代號: {revenue, revenue_mom, revenue_yoy}}；尚未公布回傳 {}。"""
+def fetch_monthly_revenue(market: str, year: int, month: int, need=()) -> dict:
+    """{股票代號: {revenue, revenue_mom, revenue_yoy}}；尚未公布回傳 {}。
+    need = 上個月有、這個月還沒有的代號：OpenAPI 已是這個月但缺這些公司或營收空白時，再抓同月 CSV 只補這些（第 87 輪 R429）。"""
     roc = year - 1911
     rows = request("GET", _OPENAPI[market])
-    if rows and rows[0].get("資料年月") == f"{roc}{month:02d}":
-        return {r["公司代號"].strip(): _record(r) for r in rows}
+    if not (rows and rows[0].get("資料年月") == f"{roc}{month:02d}"):
+        return _csv(market, roc, month)
+    got = {r["公司代號"].strip(): _record(r) for r in rows}
+    miss = {c for c in need if (got.get(c) or {}).get("revenue") is None}
+    if miss:            # 2026/11 實測：OpenAPI 少 7 家金控、保險，同月 CSV 都有
+        try:
+            extra = _csv(market, roc, month)
+        except FetchError as e:
+            print(f"    ⚠️  {market} {year}/{month:02d} 補抓 CSV 失敗，先寫 OpenAPI 的部分：{e}")
+            extra = {}
+        got.update({c: extra[c] for c in miss if c in extra})
+    return got
 
+
+def _csv(market: str, roc: int, month: int) -> dict:
     url = f"https://mopsov.twse.com.tw/nas/t21/{_MOPSOV_MARKET[market]}/t21sc03_{roc}_{month}.csv"
     raw = request("GET", url, expect_json=False).content
     try:
@@ -73,15 +86,21 @@ def collect_monthly_revenue(year: int, month: int, force: bool = False) -> int:
                            SELECT 1 FROM monthly_revenue mr
                            WHERE mr.stock_id = s.stock_id
                              AND mr.revenue_year = ? AND mr.revenue_month = ?
+                       ) THEN 1 ELSE 0 END,
+                       CASE WHEN EXISTS (
+                           SELECT 1 FROM monthly_revenue mr
+                           WHERE mr.stock_id = s.stock_id
+                             AND mr.revenue_year = ? AND mr.revenue_month = ?
                        ) THEN 1 ELSE 0 END
                 FROM stocks s WHERE s.market_type = ?
-            """, year, month, market)
-            pending = {code for code, has_row in cursor.fetchall() if force or not has_row}
+            """, year, month, *revenue_month_for(date(year, month, 1)), market)
+            got = cursor.fetchall()
+            pending = {code for code, has_row, _ in got if force or not has_row}
             if not pending:
                 print(f"    ℹ️  {market} {year}/{month:02d} 營收已齊全，略過")
                 continue
 
-            revenue = fetch_monthly_revenue(market, year, month)
+            revenue = fetch_monthly_revenue(market, year, month, {c for c, has_row, had in got if had and not has_row})
             rows = [{"stock_code": c, **r} for c, r in revenue.items()
                     if c in pending and r["revenue"] is not None]
             if rows:
