@@ -377,7 +377,7 @@ def test_export_wiring():
     i = src.index('**({"fh": [fhr.get(x) for x in d_]} if (fhr := fh.get(code)) else {}),')
     assert src.index('**({"sh": sh_stock[code]} if code in sh_stock else {}),') > i                                 # 沒有 sh 不輸出鍵，舊檔不變
     assert src.index('                E["nx"] = nx_etf[code]') < src.index('                E["sh"] = sh_etf[code]') < src.index("            _write(p, E)")
-    assert src.count("sh_stock") == 3 and src.count("sh_etf") == 3                                                    # 不進 screen.json、latest.json
+    assert src.count("sh_stock") == 5 and src.count("sh_etf") == 3                                                    # 第 88 輪：screen.json 加 kh（sh_stock 多 2 次）；不進 latest.json
     assert src.index("eev = _load_etf_events(cur)") < src.index("sh_stock, sh_etf = share_export(_load_share(cur))") < src.index("conn.close()", src.index("eev ="))
 
     class Cur:

@@ -1333,6 +1333,7 @@ const SCR_COLS = {
   ld: ['上市櫃日期', x => x.lda, (v, x) => x.ld.replace(/-/g, '/') + '<span class="sub2">' + (x.ly >= 1 ? '滿 ' + x.ly + ' 年' : '未滿 1 年') + '</span>', 1],   // 第 60 輪 F60-1：排序 = 上市天數，少的在前
   mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'], to: ['週轉率', x => x.to, v => fmt(v, 2) + '%'],   // 第 12 輪 B11
   lb: ['借券餘額', x => x.lb, v => fmt(v)], l5: ['借券5日', x => x.l5, v => sgn(v, 0)], lp: ['借券占股本', x => x.lp, v => fmt(v, 2) + '%'],
+  fh: ['外資持股', x => x.fh, v => fmt(v, 2) + '%'], kh: ['超過千張', x => x.kh, v => fmt(v, 2) + '%'],   // 第 88 輪 F87-5b
   dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],   // 第 55 輪
 };
 const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整">股本變動</i>';
@@ -1355,7 +1356,7 @@ function screenTable(list, cols, o = {}) {
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${fmt(x.tv, 1)}億</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
-        return `<td class="num ${['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+        return `<td class="num ${['fh', 'kh'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
     '</tbody></table></div>';
 }
 
@@ -1372,6 +1373,8 @@ const SCREEN_CONDS = [
   // 第 12 輪 B11：目前股數計算；null（沒有股數）不符合
   { id: 'mc', g: '流動性', label: '市值 ≥ {v} 億', opts: [50, 100, 500, 1000], def: 100, f: scrGe('mc'), cols: ['mc'], title: '收盤 × 目前發行股數' },
   { id: 'to', g: '流動性', label: '週轉率 ≥ {v}%', opts: [1, 3, 5, 10], def: 3, f: scrGe('to'), cols: ['to'], title: '今日成交股數 ÷ 目前發行股數；增資、減資前後可能失真' },
+  { id: 'cg', g: '價量', label: '收盤 ≥ {v} 元', opts: 'num', def: 10, f: scrGe('c'), title: '今日收盤（今日無成交用最後成交日的收盤）；和「收盤 ≤」一起勾選就是股價區間' },   // 第 88 輪 F87-5a（R433）
+  { id: 'cl', g: '價量', label: '收盤 ≤ {v} 元', opts: 'num', def: 100, f: (x, v) => isNum(x.c) && x.c <= v, title: '今日收盤（今日無成交用最後成交日的收盤）；和「收盤 ≥」一起勾選就是股價區間' },
   { id: 'p', g: '價量', label: '今日漲幅 ≥ {v}%', opts: 'num', def: 3, f: scrGe('p') },
   { id: 'lm', g: '價量', label: '今日收在{v}', opts: [[1, '漲停價'], [-1, '跌停價']], def: 1, f: (x, v) => x.lm === v, title: '收盤等於當天的漲停價或跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制、今日無成交，都不列入' },   // 第 50 輪 F50-1（R73）
   { id: 'r5', g: '價量', label: '5 日報酬 ≥ {v}%', opts: 'num', def: 10, f: scrGe('r5'), cols: ['r5'] },
@@ -1403,6 +1406,8 @@ const SCREEN_CONDS = [
   { id: 'n5r', g: '法人', label: '法人 5 日買超 ≥ 成交額 {v}%', opts: [3, 5, 10], def: 3, title: '5 日成交額以 20 日均額 × 5 估計',
     f: (x, v) => isNum(x.n5) && isNum(x.a20) && x.a20 > 0 && x.n5 >= x.a20 * 5 * v / 100, cols: ['n5r'] },
   { id: 'n20', g: '法人', label: '法人 20 日買超', sw: true, f: scrPos('n20'), cols: ['n20'] },
+  { id: 'fh', g: '法人', label: '外資持股比率 ≥ {v}%', opts: [10, 30, 50], def: 30, f: scrGe('fh'), cols: ['fh'], title: '外資及陸資持有股數占發行股數的比例（官方值，資料日見頁頂）' },   // 第 88 輪 F87-5b（R434～R436）
+  { id: 'kh', g: '法人', label: '持股超過 1,000 張比率 ≥ {v}%', opts: [50, 70, 90], def: 70, f: scrGe('kh'), cols: ['kh'], title: '集保股權分散表持股超過 1,000 張的股數占比（每週一次，資料日見頁頂）；含外資、法人、ETF 與公司大股東' },
   { id: 'm5d', g: '信用', label: '融資 5 日減少 ≥ {v}%', opts: [2, 5, 10], def: 2, f: (x, v) => { const b = m5Base(x); return b > 0 && -x.m5 / b * 100 >= v; }, cols: ['m5', 'm5p'] },
   { id: 'm5u', g: '信用', label: '融資 5 日增加 ≥ {v}%（5 日前 ≥ 1,000 張）', opts: [5, 10, 20], def: 10,
     f: (x, v) => { const b = m5Base(x); return isNum(b) && b >= MARGIN_BASE && x.m5 / b * 100 >= v; }, cols: ['m5', 'm5p'] },
@@ -1447,7 +1452,7 @@ const SCREEN_CONDS = [
 ];
 // 第 68 輪 F68-1：選股條件對應的名詞（#/help/代號）；結果上方列出已選條件的名詞
 const SCR_HELP = { to: 'to', lm: 'lm', r5: 'adj', r20: 'adj', r60: 'adj', ma: 'bias', bx: 'bias', nh: 'nh', nl: 'nh', hd: 'w52', vr: 'vr', dtr: 'dtr', rs20: 'rs', rs60: 'rs', kx: 'kd', rl: 'rsi', ru: 'rsi',
-  s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
+  s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', fh: 'fh', kh: 'big', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
   ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd',
   nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld', xc: 'cchg', xm: 'mstop' };
 const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];
@@ -1536,7 +1541,7 @@ async function renderScreen(q) {
     const chip = ([id, name], ref) => `<button class="chip${ref ? ' ref' : ''}${st.ps === id ? ' on' : ''}" data-ps="${id}"${ref ? ' title="風險檢查，不是買賣訊號"' : ''}>${name}</button>`;
     $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('screen')}</div>
-      <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}</div>
+      <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}${S.fhd ? `｜外資持股 ${[...new Set(Object.values(S.fhd))].map(md).join('、')}` : ''}${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}</div>
       <div style="margin-top:8px">${notes}</div>
       <div class="sec-h" style="margin:8px 0 0;gap:6px"><span class="muted small">預設：</span>${SCREEN_PRESETS.filter(p => p[0][0] !== 'r').map(p => chip(p)).join('')}
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>

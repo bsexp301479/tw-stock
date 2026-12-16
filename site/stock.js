@@ -160,7 +160,7 @@ function renderBand(data, k) {
   const short = '倍數是用近一年的資料算的，不代表股價會回到某條線';                      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   box.innerHTML = `<div class="kleg" id="bandL"></div><div id="bandC" class="chart-box" style="height:220px"></div>
     <div class="kleg band-lg">${lg}<span class="lg"><i class="cl"></i>收盤（原始價）</span></div>
-    <div class="small">${md(f.date)} 收盤 ${pfmt(close)} 元 = ${base} ${fmt(close / f[k], 2)} 元 × ${fmt(f[k], 2)} 倍${pos}</div>
+    <div class="small">${md(f.date)} 收盤 ${pfmt(close)} 元 ≈ ${base} ${fmt(E[E.length - 1] != null ? E[E.length - 1] : close / f[k], 2)} 元 × ${fmt(f[k], 2)} 倍${pos}</div>
     ${ex.filter(Boolean).map(t => `<div class="muted small">${t}</div>`).join('')}<div class="muted small" style="margin-top:6px">${noteHTML(short, BAND_NOTE(k, B.n))}</div>`;
   if (!LC || !T.length) return;
   const dt = t => typeof t === 'string' ? t : [t.year, t.month, t.day].map(x => String(x).padStart(2, '0')).join('-');
@@ -266,6 +266,11 @@ window.renderStock = async function (code, sub) {
   const tab0 = pageTab('stockTab', STOCK_TABS), tab = E && tab0 === 'fund' ? 'k' : tab0;   // 分頁：走勢／籌碼／基本面（頁首永遠顯示）；第 15 輪：ETF 沒有基本面
   if (sub && sub !== tab) history.replaceState(history.state, '', `#/stock/${code}/${tab}`);   // 第 28 輪 D28-08：不認得的分頁（ETF 的 fund）補成實際顯示的分頁
   const fd = md(App.latest.flow_date);
+  // 第 88 輪 F87-6、F87-7（R437～R440）：新上市（櫃）第幾個交易日 = 日線筆數（第一筆早於上市日、或晚於上市日 15 天以上 → 轉換市場、停止交易後恢復，不算；D623）；
+  // 下一交易日漲跌停價 = 今日收盤 ±10% 依升降單位（tools.js tlLimit）
+  const nDay = data.co?.l && P.d[0] >= data.co.l && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5 ? P.d.length : 0, ND = App.latest.nd;
+  const limTxt = E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
+    : (L => `<span title="參考價 = ${md(P.d[last])} 收盤 ${pfmt(close)}；漲跌停 = 參考價 ±10%，依升降單位取到可成交價"><span class="nw">下一交易日 ${md(ND)} 漲停 <b class="up">${tlPx(L[0])}</b></span>　<span class="nw">跌停 <b class="dn">${tlPx(L[1])}</b></span></span>`)(tlLimit(Math.round(close * 100)));
   // 第 15 輪：ETF 的 52 週高低由原始價計算（和匯出端 h52 同樣取資料日往前 365 天）
   const w0 = new Date(Date.parse(P.d[last]) - 365 * 864e5).toISOString().slice(0, 10), inW = (x, i) => x != null && P.d[i] >= w0;
   const eHL = E && P.h.some(inW) ? [Math.max(...P.h.filter(inW)), Math.min(...P.l.filter(inW))] : [];
@@ -288,9 +293,9 @@ window.renderStock = async function (code, sub) {
   if (E && E.dvc && hlFrom) { mtCards[0][3] = `每單位，${hlSub}，未滿一年`; if (E.c > 0) mtCards[1][3] = '未滿一年；' + mtCards[1][3]; }   // 第 84 輪 F82-6
   // 頁首關鍵數字列：寬螢幕每個分頁都併進頁首卡，切換分頁時頁首不變（手機只在走勢分頁、放 K 線卡下方）
   const kvCards = [
-         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],
-         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],
-         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', fundSub(fund.pe)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy)], ['法人5日', yi(s?.n5), cls(s?.n5), '至 ' + fd]], ...mtCards];
+         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],   // 第 88 輪 F87-9
+         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],
+         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', fundSub(fund.pe)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy)], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
   const slCards = !SL ? [] : [['借券賣出餘額', fmt(SL.lb) + ' 張', '', subs(`1日 ${sgn(SL.l1, 0)}　5日 ${SL.l5 == null ? '--' : sgn(SL.l5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'lb', SL.d), '增', '減'))],
     ...E ? [] : [['借券占股本', SL.lp == null ? '--' : fmt(SL.lp, 2) + '%', '', SL.lx == null ? '' : `融券的 ${fmt(SL.lx, 1)} 倍`]]];
   // 第 28 輪 D28-01：籌碼分頁分三組，日期寫在組標題一次；每組下方是同主題的時間序列圖（張），區間共用
@@ -356,7 +361,7 @@ window.renderStock = async function (code, sub) {
             ${dvLast ? `<span class="muted small">今天除息，每單位配息 ${dfmt(dvLast.c)} 元，除息前收盤 ${pfmt(dvLast.p)}</span>` : ''}
           </div>
           ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(hlTag).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
-          <div class="s-ohlc small num muted"><span class="nw">開 <b>${pfmt(P.o[last])}</b></span>　<span class="nw">高 <b class="up">${pfmt(P.h[last])}</b></span>　<span class="nw">低 <b class="dn">${pfmt(P.l[last])}</b></span>　<span class="nw">昨收 <b>${pfmt(prev)}</b></span>　<span class="nw">量 <b>${fmt(P.v[last])}</b> 張</span></div>
+          <div class="s-ohlc small num muted"><span class="nw">開 <b>${pfmt(P.o[last])}</b></span>　<span class="nw">高 <b class="up">${pfmt(P.h[last])}</b></span>　<span class="nw">低 <b class="dn">${pfmt(P.l[last])}</b></span>　<span class="nw">昨收 <b>${pfmt(prev)}</b></span>　<span class="nw">量 <b>${fmt(P.v[last])}</b> 張</span>${nDay && nDay <= 5 ? `　<span class="nw">上市（櫃）第 ${nDay} 個交易日</span>　<span class="nw">前 5 個交易日沒有漲跌幅限制</span>` : ''}${limTxt ? '　' + limTxt : ''}</div>
         </div>
         <button class="star ${watching ? 'on' : ''}" id="starBtn">${watching ? '★ 已加入自選' : '☆ 加入自選'}</button>
         <a class="tl-go" href="#/tools/dt?c=${code}">試算</a>

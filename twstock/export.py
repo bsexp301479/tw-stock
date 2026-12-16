@@ -57,6 +57,7 @@ CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視�
 SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
+               "fh", "kh",                                                                            # 第 88 輪 F87-5b：外資持股比率、持股超過 1,000 張比率
                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
                "ld",                                                                                  # 第 60 輪 F60-1：上市（櫃）日期
                "dtr", "dtr20", "dtl",                                                                 # 第 55 輪
@@ -1944,6 +1945,11 @@ def _load_balance(cur):
     return bal
 
 
+def screen_chip(fhr, sh, fhd, shd):
+    """第 88 輪 F87-5b（R436）：screen.json 的 fh = 該市場最新外資持股日（fhd）的外資持股比率 %、kh = 最新股權分散週（shd）持股超過 1,000 張的比率 %（sh["k"]）；沒有那天的資料 → None。"""
+    return {"fh": (fhr or {}).get(fhd), "kh": sh["k"][-1] if sh and sh["d"] and sh["d"][-1] == shd else None}
+
+
 def screen_build(rows, head):
     """screen.json：欄式。rows：{代號: {SCREEN_KEYS…}}（依代號排序）；head：d、fd、md、sd（第 11 輪：各市場借券資料日）。rmd = 各營收月份的檔數。"""
     codes = sorted(rows)
@@ -2208,6 +2214,8 @@ def export_all() -> float:
     _write(SITE_DATA_DIR / "ix.json", ix_export(p_days, idx_close["TWSE"]))   # 第 48 輪 F48-1：比較頁的交易日曆＋加權收盤
     _write(SITE_DATA_DIR / "ixr.json", ixr_export(p_days, ixr_close))         # 第 51 輪 F51-4：比較頁的加權報酬指數（含息）；沒有資料也寫（全部 null）
     db_first = min(rows[0][0] for rows in prices.values())   # 全市場最早日線
+    fh_d = {m: max((d for c, x in fh.items() if stocks.get(c, {}).get("market") == m for d in x), default=None) for m in ("TWSE", "TPEx")}   # 第 88 輪 F87-5b
+    sh_d = max((x["d"][-1] for x in sh_stock.values() if x["d"]), default=None)
     bs_all = {c: x for c, x in ((c, bs_stock(fin.get(c), (bal or {}).get(c), fin_meta.get(c, (None,))[0])) for c in prices if c in stocks) if x}   # 第 52 輪 F52-4
 
     for code, rows in prices.items():
@@ -2382,6 +2390,7 @@ def export_all() -> float:
                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
                         "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1
                         "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
+                        **screen_chip(fh.get(code), sh_stock.get(code), fh_d[mkt], sh_d),                   # 第 88 輪 F87-5b
                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
 
     industries = defaultdict(list)
@@ -2434,6 +2443,7 @@ def export_all() -> float:
         "status": status,
         "date": str(latest_date),
         "flow_date": str(dates[-1]),
+        "nd": str(next(latest_date + timedelta(n) for n in range(1, 30) if is_trading_day(latest_date + timedelta(n), closed))),   # 第 88 輪 F87-6：下一交易日（休市表）
         "dates": replay_dates,
         "market": {k: {**v, "turnover": round(v["turnover"], 1)} for k, v in market.items()},
         "insti": {k: round(v, 1) for k, v in insti_total.items()},
@@ -2488,7 +2498,8 @@ def export_all() -> float:
         latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}   # 第 55 輪 F55-4：官方比重
     # screen.json 在 latest.json 之前寫：中途失敗時前端比對 d／fd 會顯示不同步
     S = screen_build(screen, {"d": str(latest_date), "fd": str(dates[-1]), "md": {m: str(d) for m, d in mlast.items()},
-                              "sd": {m: str(d) for m, d in slast.items()}, "dtd": {m: [str(d), fin] for m, (d, fin, _) in dtm.items()}})
+                              "sd": {m: str(d) for m, d in slast.items()}, "dtd": {m: [str(d), fin] for m, (d, fin, _) in dtm.items()},
+                              "fhd": {m: str(d) for m, d in fh_d.items() if d}, **({"shd": sh_d} if sh_d else {})})   # 第 88 輪 F87-5b
     _write(SITE_DATA_DIR / "screen.json", S)
     _write(SITE_DATA_DIR / "latest.json", latest)
     size = (SITE_DATA_DIR / "latest.json").stat().st_size / 1024

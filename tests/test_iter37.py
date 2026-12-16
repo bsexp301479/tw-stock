@@ -243,7 +243,7 @@ console.log(JSON.stringify(out));"""
     assert b.index('id="bandL"') < b.index('id="bandC"') < b.index("band-lg")       # 十字線讀數在上、圖例在圖下方
     assert re.findall(r"第 (\d+) 百分位 ([\d.]+) 倍", b) == [("90", "20.00"), ("75", "18.00"), ("50", "15.00"), ("25", "12.00"), ("10", "10.00")]
     assert '<i class="dash"></i>第 90' in b and '<i class="mid"></i>第 50' in b and '<i class="cl"></i>收盤（原始價）' in b
-    assert "11/20 收盤 100 元 = 近 4 季 EPS 5.00 元 × 20.00 倍（近一年第 38 百分位）" in b                # 倍數用 fund.pe、位置用 val.pe
+    assert "11/20 收盤 100 元 ≈ 近 4 季 EPS 5.10 元 × 20.00 倍（近一年第 38 百分位）" in b                # 倍數用 fund.pe、位置用 val.pe
     assert "線斷開 = 當時近 4 季 EPS ≤ 0，官方不計算本益比" in b and "金融業" not in b and "間距很寬" not in b
     assert "<summary>倍數是用近一年的資料算的，不代表股價會回到某條線<i>說明</i></summary>" in b and "近 242 個有官方值的交易日" in b
     assert "<b>11/19</b>" in o["leg"] and "近 4 季 EPS <b>5.10 元</b>" in o["leg"] and "本益比約 <b>20.00 倍</b>" in o["leg"]
