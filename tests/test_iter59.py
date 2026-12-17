@@ -303,7 +303,7 @@ def check_export_src(src=EXP):
         '            **({"co": co_all[code]} if code in co_all else {}),         # 第 59 輪 F59-3：公司基本資料（沒有該代號不輸出）', "        }",
         '        pf_listed(sj.get("pf"), listed.get(code), d_[0], p_days)       # 第 59 輪 F59-5：「上市以來」不是官方上市日 → "r"（本站資料）',
         '        _write(SITE_DATA_DIR / "stocks" / f"{code}.json", sj)']
-    assert src.count("co_all") == 4 and src.count("sj = {") == 1 and '"pf": stock_perf(' in src
+    assert src.count("co_all") == 5 and src.count("sj = {") == 1 and '"pf": stock_perf(' in src
     j = src.index("    print(dt_note(dtx and dtm, dt_seen))")
     assert src.index("    print(co_note(prof is not None, sum(c in co_all for c in prices if c in stocks), co_out, sum(c not in listed for c in snapshot)))", j) < src.index('    print(f"✅ 匯出完成')
     assert "OBJECT_ID('company_profile')" in _grab_py(src, "_load_profile") and "tax_id" not in _grab_py(src, "_load_profile")

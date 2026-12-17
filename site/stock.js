@@ -61,14 +61,20 @@ function coLink(w) {
   return esc(w);
 }
 const coYears = (d, t) => { const [y, m, n] = d.split('-').map(Number), [ty, tm, tn] = t.split('-').map(Number); return ty - y - (tm < m || (tm === m && tn < n) ? 1 : 0); };
+// 第 91 輪 F87-7：co.ip = 新上市（櫃）未滿 1 年的承銷價（上市）或首日參考價（上櫃）{p 價格, d 最後成交日, c 收盤, x 期間有除權息或減資}；沒有 ip 不輸出
+const IP_NOTE = { TWSE: '承銷價依證交所「最近上市公司」開放資料，上市未滿 1 年才顯示。',
+  TPEx: '首日參考價 = 上櫃第一個交易日的收盤 − 漲跌（櫃買中心計算首日漲跌的基準）。櫃買中心沒有承銷價的開放資料；有公開承銷的初次上櫃，首日參考價通常就是承銷價，分割新設、轉換為控股公司則不是。上櫃未滿 1 年才顯示。' };
 function coHTML(co, mkt) {
   const v = x => x == null ? '--' : esc(x), dt = d => d ? `${d.replace(/-/g, '/')}（${coYears(d, App.latest.date) >= 1 ? `滿 ${coYears(d, App.latest.date)} 年` : '未滿 1 年'}）` : '--';
+  const I = co.ip, ipn = mkt === 'TWSE' ? '承銷價' : '首日參考價';
   const rows = [['公司全名', v(co.n)], ['董事長', v(co.ch)], ['總經理', v(co.pr)], ['發言人', co.sp ? v(co.sp) + (co.st ? `（${esc(co.st)}）` : '') : '--'],
-    ['成立日期', dt(co.f)], [mkt === 'TWSE' ? '上市日期' : '上櫃日期', dt(co.l)], ['實收資本額', co.c == null ? '--' : `${fmt(co.c / 1e8, 2)} 億元`],
+    ['成立日期', dt(co.f)], [mkt === 'TWSE' ? '上市日期' : '上櫃日期', dt(co.l)],
+    I && [ipn, `${fmt(I.p, 2)} 元${I.c == null ? '' : `（${md(I.d)} 收盤 ${fmt(I.c, 2)}，相對${ipn} ${sgn((I.c / I.p - 1) * 100)}%${I.x ? '；期間有除權息或減資，收盤未調整' : ''}）`}`],
+    ['實收資本額', co.c == null ? '--' : `${fmt(co.c / 1e8, 2)} 億元`],
     co.pv && ['每股面額', esc(co.pv)], co.ps > 0 && ['特別股', `${fmt(co.ps)} 股`], co.fr && ['外國企業註冊地', esc(co.fr)], co.w && ['公司網址', coLink(co.w)]];
   return `<section class="sec card"><div class="sec-h"><h2>公司資料</h2><span class="muted small">官方基本資料 ${md(co.d)}</span></div>` +
     rows.filter(Boolean).map(([k, x]) => `<div class="al-near al-l"><span class="muted" style="flex:none;min-width:7.5em">${k}</span><span>${x}</span></div>`).join('') +
-    `<div class="muted small">依證交所、櫃買中心每日公開的公司基本資料；姓名、職稱照官方原文。</div></section>`;
+    `<div class="muted small">依證交所、櫃買中心每日公開的公司基本資料；姓名、職稱照官方原文。${I ? IP_NOTE[mkt] : ''}</div></section>`;
 }
 
 // 第 24 輪 F24-6：股利與填息（匯出端 dv：d 除權息日、t 類型、k 分類、c 現金股利、s 每仟股配股、a 權值＋息值（沒有 c 時）、p 除權息前收盤、

@@ -2,7 +2,7 @@
 
 - 資料庫：`TwStock`（Docker 容器 `MySqlServer`，Azure SQL Edge）
 - 依據：實際資料庫的 `sys.tables`／`sys.columns`／`sys.indexes`／`sys.foreign_keys`（唯讀查詢），欄位說明取自 `twstock/db.py` 的 DDL 註解
-- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數於 2026-12-01 setup-db、回補後依 sys.indexes 與當天筆數補上。第 59 輪的 company_profile 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後依 sys.indexes 與當天筆數補上
+- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數於 2026-12-01 setup-db、回補後依 sys.indexes 與當天筆數補上。第 59 輪的 company_profile 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後依 sys.indexes 與當天筆數補上。第 91 輪的 new_listing 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後補上
 - 建表／遷移：`python3 -u -m twstock setup-db`（可重複執行）
 
 ## 共通慣例
@@ -22,6 +22,7 @@
 | 基本資料 | [`industry_chains`](#industry_chains) | 產業鏈族群 | 第 4 輪前 | 6,537 |
 | 基本資料 | [`market_holidays`](#market_holidays) | 休市日 | 第 4 輪前 | 24 |
 | 基本資料 | [`company_profile`](#company_profile) | 公司基本資料（上市、上櫃官方每日快照） | 59 | 1,998 |
+| 基本資料 | [`new_listing`](#new_listing) | 上市案承銷價與備註（證交所最近上市公司） | 91 | 399 |
 | 行情 | [`daily_prices`](#daily_prices) | 股票日成交 | 第 4 輪前 | 503,177 |
 | 行情 | [`etf_daily`](#etf_daily) | ETF 日成交 | 4 | 86,623 |
 | 行情 | [`market_index`](#market_index) | 大盤指數 | 第 4 輪前 | 532 |
@@ -66,6 +67,7 @@ stocks.stock_id
   └─ institutional_trades
   └─ margin_trades
   └─ monthly_revenue
+  └─ new_listing
   └─ price_events
   └─ quarterly_balance
   └─ quarterly_financials
@@ -162,6 +164,30 @@ ETF 基本資料。約 370 筆。
 **索引／條件約束**
 
 - PK `PK__market_h__30A67917C66527E2`：(holiday_date)
+
+### new_listing
+
+最近上市公司（第 91 輪）。來源：證交所 OpenAPI `/v1/company/newlisting`（全量清單，2026-12-18 實測 797 列，其中有上市日期 420 列）；每次有寫入日線的收集在產業別之後抓 1 次，或 `python3 -m twstock newlisting`。只收有上市日期（官方 `ApprovedListingDate`，民國 7 碼）且代號在 `stocks` 的列；同代號同上市日只留第一筆。只放上市（上櫃的首日參考價由日線推算，不存表）。
+
+| # | 欄位 | 型別 | NULL | 預設 | 說明 |
+|---:|---|---|:---:|---|---|
+| 1 | `id` | INT |  |  | 自動編號主鍵 |
+| 2 | `stock_id` | INT |  |  | FK → stocks |
+| 3 | `listed` | DATE |  |  | 上市買賣日期（官方 `ApprovedListingDate`） |
+| 4 | `ipo_price` | DECIMAL(10,2) | Y |  | 承銷價（元，CHECK > 0）；官方空白、-、0 存 NULL（櫃轉市、轉投控上市都是空白） |
+| 5 | `note` | NVARCHAR(60) | Y |  | 官方備註原文（櫃轉市、創新板、科技事業…；超過 60 字截斷） |
+| 6 | `seen_date` | DATE |  |  | 最近一次在回應中看到的台灣日期（每次寫入都更新） |
+| 7 | `created_at` | DATETIME |  | GETDATE() | 新增時間 |
+| 8 | `updated_at` | DATETIME |  | GETDATE() | `ipo_price`、`note` 最後一次變動的時間（容器 GETDATE()，UTC）；只有 `seen_date` 變動時不更新 |
+
+- 匯出時只取 `listed` 等於 `company_profile.listed`、備註不含「轉」、上市未滿 1 年的列，寫進 `stocks/{代號}.json` 的 `co.ip`。
+
+**索引／條件約束**
+
+- PK `PK__new_list__3213E83F0D8A9106`：(id)
+- UNIQUE `UQ_new_listing`：(stock_id, listed)
+- FK：stock_id → stocks(stock_id)
+- CHECK：`ipo_price > 0`
 
 ### company_profile
 

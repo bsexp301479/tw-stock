@@ -558,6 +558,8 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     if profile is not None:
         out.append(profile_line(profile, days[-1], closed))                     # 第 62 輪 F62-4：只顯示，不算異常
         out[-1] += f"；最後寫入成功 {state['profile_ok']:%m/%d %H:%M}" if state.get("profile_ok") else ""     # 第 69 輪 F69-2
+    if state.get("newlisting") is not None:
+        out.append(newlisting_line(state["newlisting"], days[-1], closed))     # 第 91 輪 F87-7：只顯示，不算異常（run_check 放進 state）
     tl = tidx_line(tidx, days, snap["index.TAIEX"]) if tidx is not None else None
     if tl:
         out.append(tl)                                                          # 第 81 輪：只顯示，不算異常
@@ -668,6 +670,40 @@ def profile_line(profile, last_day: date, closed) -> str:
         return f"{label} {n:,} 家（出表 {d:%m/%d}" + (f"，⚠️ 已 {lag} 個交易日沒有更新）" if lag >= 3 else "）")
     k = sum(r[2] for r in rows) - sum(n for _, n in top.values())
     return f"公司基本資料：{one('TWSE', '上市')}、{one('TPEx', '上櫃')}" + (f"；另 {k:,} 家不在最新官方表（保留最後一份）" if k else "")
+
+
+def newlisting_rows(cur):
+    """第 91 輪 F87-7：new_listing 全部列 [(代號, 上市日, 承銷價, 備註, 最近看到)]；資料表不存在 → None。check 與匯出共用。"""
+    row = cur.execute("SELECT OBJECT_ID('new_listing')").fetchone()
+    if not (row and row[0] is not None):
+        return None
+    return cur.execute("SELECT s.stock_code, n.listed, n.ipo_price, n.note, n.seen_date FROM new_listing n JOIN stocks s ON s.stock_id = n.stock_id").fetchall()
+
+
+def newlisting_state(cur, since) -> tuple:
+    """第 91 輪 F87-7：(newlisting_rows, [(代號, 上市日, 本站第一筆日線)])；後者是 since 之後上市的上市公司（表不存在時不查）。check 用。"""
+    rows = newlisting_rows(cur)
+    if rows is None:
+        return None, []
+    return rows, cur.execute("SELECT p.code, p.listed, (SELECT MIN(d.trade_date) FROM daily_prices d JOIN stocks s ON s.stock_id = d.stock_id "
+                             "WHERE s.stock_code = p.code) FROM company_profile p WHERE p.market = 'TWSE' AND p.listed >= ?", since).fetchall()
+
+
+def newlisting_line(nl, last_day: date, closed) -> str:
+    """第 91 輪 F87-7：check 的最近上市公司一行（只顯示，不算異常）。未滿 1 年同 export.ipo_export；
+    近 1 年上市（本站第一筆日線不早於上市日）卻沒有同日的 new_listing → ⚠️ 列代號；最近看到後已 ≥ 5 個交易日 → ⚠️。"""
+    rows, tw = nl
+    if rows is None:
+        return "最近上市公司（承銷價）：尚未建立資料表，請執行 python3 -m twstock setup-db"
+    if not rows:
+        return "最近上市公司（承銷價）：尚無資料"
+    young = lambda d: d <= last_day and last_day.year - d.year - ((last_day.month, last_day.day) < (d.month, d.day)) < 1
+    near, have, seen = [r for r in rows if young(r[1])], {(r[0], r[1]) for r in rows}, max(r[4] for r in rows)
+    miss = sorted(c for c, l, d0 in tw if young(l) and d0 is not None and d0 >= l and (c, l) not in have)
+    lag = len(trading_days(seen + timedelta(days=1), last_day, closed))
+    return (f"最近上市公司（承銷價）：{len(rows):,} 列，最近一筆上市 {max(r[1] for r in rows):%m/%d}（最近看到 {seen:%m/%d}）；"
+            f"近 1 年上市 {len(near)} 檔，有承銷價 {sum(r[2] is not None for r in near)} 檔" + (f"；⚠️ 沒有對到：{'、'.join(miss[:5])}" if miss else "") +
+            (f"；⚠️ 已 {lag} 個交易日沒有更新" if lag >= 5 else ""))
 
 
 def share_exists(cur) -> bool:
@@ -848,6 +884,7 @@ def run_check(n: int, now: datetime) -> int:
         balance = balance_count(cur, *fin_latest_quarter(now.date())[:2])     # 第 62 輪 F62-1
         profile = profile_state(cur)                                # 第 62 輪 F62-4
         tidx = tidx_state(cur, start, days[-1])                     # 第 81 輪
+        state["newlisting"] = newlisting_state(cur, days[-1] - timedelta(days=366))     # 第 91 輪 F87-7
         adhoc = [r[0] for r in cur.execute("SELECT holiday_date FROM market_holidays WHERE source = 'adhoc' AND holiday_date BETWEEN ? AND ? "
                                            "ORDER BY holiday_date", start, days[-1]).fetchall()]
     finally:

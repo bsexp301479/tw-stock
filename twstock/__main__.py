@@ -25,6 +25,7 @@
   python -m twstock serve                            本機預覽網站 http://localhost:8000
   python -m twstock futures --start 2025-01-01       台指期日 K 與期貨三大法人未平倉
   python -m twstock chains                           更新產業鏈族群（櫃買產業價值鏈平台）
+  python -m twstock newlisting                       只更新最近上市公司的承銷價（證交所 1 個請求；有寫入日線的收集也會一併更新）
   python -m twstock chanlun 2330                     纏論結構圖（output/chanlun_2330.svg）
   python -m twstock backup [--out 資料夾]            備份資料庫（COPY_ONLY＋RESTORE VERIFYONLY），預設存到專案上一層的 _backups/
 """
@@ -187,6 +188,17 @@ def cmd_chains(args):
     update_chains()
 
 
+def cmd_newlisting(args):
+    from .collectors.daily import PARSE_ERRORS
+    from .collectors.newlisting import collect_newlisting
+    from .fetch import FetchError
+    try:
+        collect_newlisting()
+    except (FetchError, RuntimeError, *PARSE_ERRORS) as e:     # 同收集的 _guard：只印 ⚠️
+        print(f"  ⚠️  newlisting 失敗：{e}")
+        return 1
+
+
 def cmd_chanlun(args):
     from .analysis.chanlun import draw
     draw(args.code, args.days)
@@ -253,6 +265,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_futures)
 
     sub.add_parser("chains", help="更新產業鏈族群").set_defaults(fn=cmd_chains)
+    sub.add_parser("newlisting", help="只更新最近上市公司的承銷價（1 個請求）").set_defaults(fn=cmd_newlisting)
 
     s = sub.add_parser("chanlun", help="纏論結構圖 SVG")
     s.add_argument("code")

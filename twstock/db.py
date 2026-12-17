@@ -710,6 +710,21 @@ DDL = [
         CONSTRAINT UQ_company_profile UNIQUE (code)
     )
     """,
+    # 第 91 輪 F87-7：最近上市公司（證交所 /v1/company/newlisting 全量清單；只放上市、只收 stocks 已有的代號；一年約 30 列）
+    """
+    IF OBJECT_ID('new_listing') IS NULL
+    CREATE TABLE new_listing (
+        id          INT IDENTITY(1,1) PRIMARY KEY,
+        stock_id    INT            NOT NULL REFERENCES stocks(stock_id),
+        listed      DATE           NOT NULL,                     -- 上市買賣日期（官方 ApprovedListingDate）
+        ipo_price   DECIMAL(10,2)  NULL CHECK (ipo_price > 0),   -- 承銷價（元）；官方空白、-、0 → NULL
+        note        NVARCHAR(60)   NULL,                         -- 官方備註原文（櫃轉市、創新板…）
+        seen_date   DATE           NOT NULL,                     -- 最近一次在回應中看到的台灣日期
+        created_at  DATETIME       NOT NULL DEFAULT GETDATE(),
+        updated_at  DATETIME       NOT NULL DEFAULT GETDATE(),   -- ipo_price、note 最後一次變動
+        CONSTRAINT UQ_new_listing UNIQUE (stock_id, listed)
+    )
+    """,
     # 第 11 輪：發行股數（update_industry 一併寫入；目前股數，不保留歷史）
     "IF COL_LENGTH('stocks', 'shares') IS NULL ALTER TABLE stocks ADD shares BIGINT NULL",
     # 第 19 輪：減除股利參考價（只扣股利、不扣現金增資；TWT49U、TPEX_EX 才有，其他來源 NULL），分辨配股與現金增資
@@ -766,4 +781,4 @@ def setup_database():
           "etfs、etf_daily、margin_trades、etf_margin、margin_market、etf_holdings、etf_holding_summary、market_breadth、quarterly_financials、quarterly_balance（第 52 輪）、material_news（第 53 輪）、"
           "day_trades、etf_day_trades、day_trade_market（第 55 輪）、"
           "company_profile（第 59 輪）、"
-          "sbl_trades、etf_sbl（第 11 輪另加 stocks.shares）、etf_events（第 24 輪另加 price_events 股利欄）、foreign_holdings（第 29 輪）、dividend_notices（第 40 輪）、share_distribution（第 43 輪）、twse_index（第 51 輪）、etf_holding_gaps")
+          "sbl_trades、etf_sbl（第 11 輪另加 stocks.shares）、etf_events（第 24 輪另加 price_events 股利欄）、foreign_holdings（第 29 輪）、dividend_notices（第 40 輪）、share_distribution（第 43 輪）、new_listing（第 91 輪）、twse_index（第 51 輪）、etf_holding_gaps")

@@ -28,6 +28,7 @@ from .config import SITE_DATA_DIR, tw_now
 from .health import FIN_DUE, HOLDINGS, build_status, fin_quarter_for, load_state, prev_quarter, share_exists
 from .tradingcal import is_trading_day, load_closed, trading_days
 from .health import news_gaps, news_state         # 第 53 輪 F53-4
+from .health import newlisting_rows               # 第 91 輪 F87-7
 
 REPLAY = 20                    # 泡泡圖回放天數
 FUTURES_DAYS = 500             # 首頁台指期日 K 匯出天數
@@ -1955,6 +1956,48 @@ def co_note(exists: bool, n: int, out: dict, j: int) -> str:
     return f"  📌 公司基本資料：個股 {n:,} 檔有 co（出表 上市 {o('TWSE')}、上櫃 {o('TPEx')}）；新上市判斷沿用本站日線 {j:,} 檔"
 
 
+def nl_map(rows):
+    """第 91 輪 F87-7：health.newlisting_rows 的列 → {代號: {上市日: (承銷價, 備註)}}；None（表不存在）→ None。"""
+    if rows is None:
+        return None
+    nl = defaultdict(dict)
+    for code, d, p, note, _ in rows:
+        nl[code][d] = (p, note)
+    return nl
+
+
+def ipo_export(market, listed, d_, c, chg, nl, ev_dates, latest_date):
+    """
+    第 91 輪 F87-7（R458～R462）：co.ip = {p 價格, d 最後成交日, c 收盤, x 期間有除權息或減資}；不輸出 → None。
+    只在上市（櫃）未滿 1 年（年數同 stock.js coYears、以資料日計）。上市 p = new_listing 同一上市日的承銷價（備註含「轉」不輸出）；
+    上櫃 p = 本站第一筆日線（必須就是官方上櫃日，D683）的收盤 − 漲跌，必須 > 0。
+    """
+    if listed is None or listed > latest_date or latest_date.year - listed.year - ((latest_date.month, latest_date.day) < (listed.month, listed.day)) >= 1:
+        return None
+    if market == "TWSE":
+        p, note = nl.get(listed, (None, None))
+        if p is None or "轉" in (note or ""):
+            return None
+    else:
+        if d_[0] != listed or c[0] is None or chg[0] is None or c[0] - chg[0] <= 0:
+            return None
+        p = c[0] - chg[0]
+    out = {"p": float(p)}
+    j = next((k for k in range(len(c) - 1, -1, -1) if c[k] is not None), None)
+    if j is not None:
+        out.update(d=str(d_[j]), c=float(c[j]))
+        if any(listed < e <= d_[j] for e in ev_dates):
+            out["x"] = 1
+    return out
+
+
+def ipo_note(nl, n: dict) -> str:
+    """第 91 輪 F87-7：匯出 📌 一行。nl = nl_map 的結果（None = 表不存在），n = {市場: 有 ip 的個股檔數}。"""
+    if nl is None:
+        return f"  📌 承銷價：尚未建立 new_listing（請執行 setup-db），上市不輸出承銷價；上櫃首日參考價 {n['TPEx']} 檔"
+    return f"  📌 承銷價：上市 {n['TWSE']} 檔、上櫃首日參考價 {n['TPEx']} 檔（最近上市公司 {sum(map(len, nl.values())):,} 列）"
+
+
 def _load_balance(cur):
     """{代號: {(年, 季): (資產, 負債, 母公司權益, 權益總計, 每股淨值)}}；資料表不存在 → None。"""
     if cur.execute("SELECT OBJECT_ID('quarterly_balance')").fetchone()[0] is None:
@@ -2194,6 +2237,7 @@ def export_all() -> float:
     dtx = _load_dt(cur, min(rows[0][0] for rows in prices.values()))   # 第 55 輪 F55-4：當沖（表不存在時 None）；第 61 輪 F61-1：讀全期（ra）
     prof = _load_profile(cur)                                  # 第 59 輪 F59-3：公司基本資料（表不存在時 None）
     co_all, listed, co_out = profile_export(prof)
+    nl_all = nl_map(newlisting_rows(cur))                      # 第 91 輪 F87-7：最近上市公司（表不存在時 None）
     dtm, dtr = dtx or ({}, {})
     dt_seen = []
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
@@ -2233,6 +2277,7 @@ def export_all() -> float:
     insti_total = {"foreign": 0.0, "trust": 0.0, "dealer": 0.0}
     insti_otc = {"foreign": 0.0, "trust": 0.0, "dealer": 0.0}     # 上櫃估算（張數 × 收盤）
     bad_all, miss_all, n_ev, n_inferred = [], [], 0, 0
+    n_ip = {"TWSE": 0, "TPEx": 0}                              # 第 91 輪 F87-7：有 co.ip 的個股檔數
     w52_start = latest_date - timedelta(days=365)
     _write(SITE_DATA_DIR / "ix.json", ix_export(p_days, idx_close["TWSE"]))   # 第 48 輪 F48-1：比較頁的交易日曆＋加權收盤
     _write(SITE_DATA_DIR / "ixr.json", ixr_export(p_days, ixr_close))         # 第 51 輪 F51-4：比較頁的加權報酬指數（含息）；沒有資料也寫（全部 null）
@@ -2273,6 +2318,10 @@ def export_all() -> float:
             act = {"d": str(dates[-1]), "t": t_lots, "e": act_lots[code], "p": trust_share(t_lots, act_lots[code])}
         if code in fin:
             fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), ev)   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值
+        ip = ipo_export(info["market"], listed.get(code), d_, c, ch, (nl_all or {}).get(code, {}), [e["d"] for e in events.get(code, [])], latest_date)
+        if ip:              # 第 91 輪 F87-7：有 listed 就有 co（profile_export）；只進 stocks/{代號}.json 的 co
+            co_all[code]["ip"] = ip
+            n_ip[info["market"]] += 1
 
         sj = {
             "code": code, **info, "concepts": concept_of.get(code, []), "chains": chain_of.get(code, []),
@@ -2554,6 +2603,7 @@ def export_all() -> float:
     print(news_note(news, mn_base, mn_latest))                  # 第 53 輪 F53-4
     print(dt_note(dtx and dtm, dt_seen))                        # 第 55 輪 F55-4
     print(co_note(prof is not None, sum(c in co_all for c in prices if c in stocks), co_out, sum(c not in listed for c in snapshot)))   # 第 59 輪 F59-3
+    print(ipo_note(nl_all, n_ip))                              # 第 91 輪 F87-7
     print(f"✅ 匯出完成：資料日 {latest_date}，個股 {len(prices)} 檔，"
           f"類股 {len(latest['groups']['industry'])}、產業鏈 {len(latest['groups']['chain'])}、"
           f"概念 {len(latest['groups']['concept'])}，台指期 {len(futures['d']) if futures else 0} 天，"

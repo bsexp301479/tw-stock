@@ -27,6 +27,7 @@ from .financials import collect_financials
 from .futures import collect_futures, collect_futures_institutional
 from .industry import update_industry
 from .news import collect_news, collect_news_day
+from .newlisting import collect_newlisting
 from .notices import collect_notices
 from .profile import RESULT as PROFILE
 from .revenue import collect_monthly_revenue, revenue_month_for
@@ -211,6 +212,7 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
         PROFILE.clear()                                                     # 第 69 輪 F69-2：公司基本資料寫入結果
         _guard("industry", errors, update_industry)
         undated.update({"profile": dict(PROFILE)} if PROFILE else {})
+        _guard("newlisting", errors, collect_newlisting)                     # 第 91 輪 F87-7：最近上市公司（承銷價）；失敗只 ⚠️，不列入 undated_errors
         age = chains_age_days()
         if age is None or age >= CHAINS_REFRESH_DAYS:
             _guard("chains", errors, update_chains)
