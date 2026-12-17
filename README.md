@@ -148,6 +148,18 @@ python3 tests/test_iter88.py                     # 第 88 輪測試（選股收�
 - Mac 睡眠：電腦睡著時排程不會執行，喚醒後合併補跑一次，所以資料通常是「下次打開電腦時補齊」，不會遺失（處置／注意股例外，只查得到近幾日）。要當天晚上就有資料，可固定喚醒（需要管理者權限）：`sudo pmset repeat wakeorpoweron MTWRF 17:25:00`。
 - 資料庫容器：重開機後容器沒啟動時收集會失敗（回傳 2、提示啟動）。可設定自動重啟：`docker update --restart unless-stopped MySqlServer`，並在 Docker Desktop 設定開機啟動。
 
+## 部署到 Cloudflare Pages
+
+網站部署在 Cloudflare Pages 專案 `tw-marketflow`：<https://tw-marketflow.pages.dev/>。每次 `export` 之後執行下面這一行，把整個 `site/`（含 `site/data/`）重新上傳：
+
+```bash
+(cd /tmp && PATH=/opt/homebrew/bin:$PATH npx wrangler pages deploy ~/ClaudeWorkSpace/tw-stock/site --project-name tw-marketflow --branch main --commit-dirty=true)
+```
+
+- 需要 Node 18 以上（Homebrew 的 node 在 `/opt/homebrew/bin`，系統預設的 `/usr/local/bin/node` 是 v14，所以指令前面加 `PATH=`）。第一次使用先執行 `PATH=/opt/homebrew/bin:$PATH npx wrangler login`，在瀏覽器按授權。
+- 要在 `/tmp` 執行：家目錄有 `package.json`，在家目錄底下執行時 wrangler 會建 `~/.wrangler`，之後就讀不到登入資料（顯示 Not logged in）。出現這個情況時，確認 `~/.wrangler` 是 wrangler 建的再移除。
+- `.DS_Store` 不會上傳；只上傳 `site/`，不含程式碼與資料庫設定。
+
 ## 備份與還原
 
 資料庫在容器裡，`docker rm` 會一起刪掉。處置／注意股歷史、主動 ETF 持股都無法完整重抓，請定期備份。
