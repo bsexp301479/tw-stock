@@ -87,7 +87,7 @@ def test_f12_site():
     assert "<th>借券餘額</th><th>借券增減</th>" in app and "['l1+', '借券增加', -1]" in app
     assert "['to', '週轉率', 'to', -1, 'x']" in app and "'rs20', 'to']]" in app and "to: ['to', 'mc']" in app
     assert "{ id: 'mc', g: '流動性'" in app and "{ id: 'to', g: '流動性'" in app
-    assert "'lb', 'lp', 'mc', 'to'].includes(k)" in app
+    assert "'lb', 'lp', 'mc', 'to', 'dvs'].includes(k)" in app
 
 
 

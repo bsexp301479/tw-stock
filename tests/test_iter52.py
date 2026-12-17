@@ -478,7 +478,7 @@ def test_screen():
     assert et < APP.index(COND["roe"]) < APP.index(COND["dr"]) < pe
     assert "  // 第 52 輪 F52-5：資產負債表（最新一季；null = 資料不足、金融等業別的負債比 → 不符合）\n" + COND["roe"] in APP
     assert "eh: ['EPS新高(季)', x => x.eh, int0],\n" + COLS in APP
-    assert "'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to'].includes(k) || k === 'dv' ? '' : cls(v)" in APP
+    assert "'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)" in APP
     assert "（欄位會標出和欄名不同的季別）。" + B3 + "融資融券為張；" in APP
 
 

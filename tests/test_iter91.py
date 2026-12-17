@@ -175,7 +175,7 @@ NLX = {L: (Decimal("140.00"), None)}
 
 
 def check_ipo(src=EXP):
-    f, T = _fn(export, src, "ipo_export"), D("2026-12-17")
+    f, T = (lambda g: lambda *a: g(*a, set()))(_fn(export, src, "ipo_export")), D("2026-12-17")
     ok = (f("TWSE", L, DAYS, C, CH, NLX, [], T) == {"p": 140.0, "d": "2026-12-17", "c": 79.8}
           and f("TWSE", L, DAYS, C, CH, {L: (Decimal("140"), "櫃轉市")}, [], T) is None and f("TWSE", L, DAYS, C, CH, {L: (Decimal("140"), "創新板")}, [], T)["p"] == 140.0
           and f("TWSE", L, DAYS, C, CH, {D("2026-03-25"): (Decimal("140"), None)}, [], T) is None and f("TWSE", L, DAYS, C, CH, {L: (None, None)}, [], T) is None
@@ -199,7 +199,7 @@ def check_export_wire(src=EXP):
     i = next(k for k, l in enumerate(ls) if l.startswith("        ip = ipo_export(info[\"market\"], listed.get(code), d_, c, ch, (nl_all or {}).get(code, {}), "))
     note = '    print(ipo_note(nl_all, n_ip))                              # 第 91 輪 F87-7\n'
     return (ls[i + 1].startswith("        if ip:") and ls[i + 2] == '            co_all[code]["ip"] = ip\n' and ls[i + 4:i + 6] == ["\n", "        sj = {\n"]
-            and '[e["d"] for e in events.get(code, [])], latest_date)' in ls[i] and src.count('"ip"') == 1
+            and '[e["d"] for e in events.get(code, [])], latest_date, closed)' in ls[i] and src.count('"ip"') == 1
             and "    nl_all = nl_map(newlisting_rows(cur))" in src and src.index("    nl_all = nl_map(") < src.index("    conn.close()\n    mlast")
             and src.index("    print(co_note(prof is not None") < src.index(note) < src.index('    print(f"✅ 匯出完成')
             and all(H12(_grab_py(src, n)) == h for n, h in (("profile_export", "b41dcac53541"), ("co_note", "02f6ca87414b"), ("pf_listed", "082d1825a800"))))
@@ -298,7 +298,7 @@ def check_card(stk=STK):
 
 def check_files(html=HTML, stk=STK):
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
-    return v == SHA(stk) != OLD_STK and "app.js?v=30599ac1" in html and "help.js?v=304ff0a8" in html
+    return v == SHA(stk) != OLD_STK and "app.js?v=e7e7159f" in html and "help.js?v=304ff0a8" in html
 
 
 def check_docs(readme=README, main=MAIN):
@@ -328,7 +328,7 @@ def test_contrast():
         ("新列放錯位置", check_card, STK, "    I && [ipn,", "    false && [ipn,"), ("沒有 ip 也加說明", check_card, STK, "${I ? IP_NOTE[mkt] : ''}", "${IP_NOTE[mkt]}"),
         ("備註排除拿掉", check_ipo, EXP, 'if p is None or "轉" in (note or ""):', "if p is None:"),
         ("1 年改 2 年", check_ipo, EXP, "(listed.month, listed.day)) >= 1:", "(listed.month, listed.day)) >= 2:"),
-        ("上櫃首日條件拿掉", check_ipo, EXP, "if d_[0] != listed or c[0] is None", "if c[0] is None"),
+        ("上櫃首日條件拿掉", check_ipo, EXP, "if d_[0] < listed or trading_days(listed, d_[0] - timedelta(days=1), closed) or c[0] is None", "if c[0] is None"),
         ("x 看全部事件", check_ipo, EXP, "if any(listed < e <= d_[j] for e in ev_dates):", "if ev_dates:"),
         ("p 用首日收盤", check_ipo, EXP, "        p = c[0] - chg[0]\n", "        p = c[0]\n"),
         ("上市日不比對", check_ipo, EXP, "p, note = nl.get(listed, (None, None))", "p, note = next(iter(nl.values()), (None, None))"),

@@ -57,6 +57,7 @@ EPF_KEYS = {20: "r20", 60: "r60", "y": "ry", "w": "rw"}   # 第 46 輪 F46-3：E
 CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視為官方已換算
 SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
+               "dvs",                                                                                 # 第 92 輪 F92-1：連續有現金股利年數
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
                "fh", "kh",                                                                            # 第 88 輪 F87-5b：外資持股比率、持股超過 1,000 張比率
                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
@@ -897,6 +898,23 @@ def div_years(official):
             r[1], r[4] = (None, round(r[4] + (total or 0), 6)) if cash is None else (r[1] if r[1] is None else round(r[1] + round(cash, 4), 4), r[4])
         r[2] = None if twse_s or r[2] is None else round(r[2] + (stock or 0), 2)
     return [out[y] if out[y][1] is None else out[y][:4] for y in sorted(out)]
+
+
+def div_run(dvy, ly):
+    """
+    第 92 輪 F92-1（R465）：screen.json 的 dvs = 連續有現金股利年數，同 stock.js dvyHTML 的 n。dvy = div_years 的結果、ly = 資料日年份；沒有 dvy → None。
+    沒有事件的年份算 0 次；最後一年（資料日年份或更晚）0 次就從前一年往前數；次數 > 0 才算（上市權息算有，純配股不算）。
+    """
+    if not dvy:
+        return None
+    m = {r[0]: r[3] for r in dvy}
+    k = [m.get(y, 0) for y in range(dvy[0][0], max(ly, dvy[-1][0]) + 1)]
+    if not k[-1]:
+        k.pop()
+    n = 0
+    while n < len(k) and k[-1 - n]:
+        n += 1
+    return n
 
 
 def etf_div_row(dv, today):
@@ -1966,11 +1984,11 @@ def nl_map(rows):
     return nl
 
 
-def ipo_export(market, listed, d_, c, chg, nl, ev_dates, latest_date):
+def ipo_export(market, listed, d_, c, chg, nl, ev_dates, latest_date, closed):
     """
     第 91 輪 F87-7（R458～R462）：co.ip = {p 價格, d 最後成交日, c 收盤, x 期間有除權息或減資}；不輸出 → None。
     只在上市（櫃）未滿 1 年（年數同 stock.js coYears、以資料日計）。上市 p = new_listing 同一上市日的承銷價（備註含「轉」不輸出）；
-    上櫃 p = 本站第一筆日線（必須就是官方上櫃日，D683）的收盤 − 漲跌，必須 > 0。
+    上櫃 p = 本站第一筆日線的收盤 − 漲跌，必須 > 0；第一筆日線不早於官方上櫃日，兩者之間（不含第一筆那天）沒有交易日（第 92 輪 R466；closed = 休市日）。
     """
     if listed is None or listed > latest_date or latest_date.year - listed.year - ((latest_date.month, latest_date.day) < (listed.month, listed.day)) >= 1:
         return None
@@ -1979,7 +1997,7 @@ def ipo_export(market, listed, d_, c, chg, nl, ev_dates, latest_date):
         if p is None or "轉" in (note or ""):
             return None
     else:
-        if d_[0] != listed or c[0] is None or chg[0] is None or c[0] - chg[0] <= 0:
+        if d_[0] < listed or trading_days(listed, d_[0] - timedelta(days=1), closed) or c[0] is None or chg[0] is None or c[0] - chg[0] <= 0:
             return None
         p = c[0] - chg[0]
     out = {"p": float(p)}
@@ -2318,7 +2336,7 @@ def export_all() -> float:
             act = {"d": str(dates[-1]), "t": t_lots, "e": act_lots[code], "p": trust_share(t_lots, act_lots[code])}
         if code in fin:
             fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), ev)   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值
-        ip = ipo_export(info["market"], listed.get(code), d_, c, ch, (nl_all or {}).get(code, {}), [e["d"] for e in events.get(code, [])], latest_date)
+        ip = ipo_export(info["market"], listed.get(code), d_, c, ch, (nl_all or {}).get(code, {}), [e["d"] for e in events.get(code, [])], latest_date, closed)
         if ip:              # 第 91 輪 F87-7：有 listed 就有 co（profile_export）；只進 stocks/{代號}.json 的 co
             co_all[code]["ip"] = ip
             n_ip[info["market"]] += 1
@@ -2463,6 +2481,7 @@ def export_all() -> float:
                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
                         "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1
                         "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
+                        "dvs": div_run(dvy, latest_date.year),                              # 第 92 輪 F92-1（R465）：dvy = 上面個股 JSON 的 div_years 結果
                         **screen_chip(fh.get(code), sh_stock.get(code), fh_d[mkt], sh_d),                   # 第 88 輪 F87-5b
                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
 

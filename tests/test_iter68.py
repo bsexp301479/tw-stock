@@ -33,7 +33,7 @@ SC = {"to": "to", "lm": "lm", "r5": "adj", "r20": "adj", "r60": "adj", "ma": "bi
       "m5d": "margin", "m5u": "margin", "sr": "sr", "mu": "mu", "lp": "sbl", "l5": "sbl", "ry": "rev", "rc": "rev", "rh": "rev", "r3": "rev", "ey": "eps", "gmy": "rev",
       "e4": "eps", "eh": "eps", "ed": "eps", "et": "eps", "roe": "roe", "dr": "roe", "pe": "pe", "dy": "dy", "dvk": "exd", "dvf": "fill", "dvu": "fill", "dvr": "exd",
       "nxd": "nx", "mnd": "mn", "pb": "pb", "pbp": "pos", "xd": "alert", "xt": "alert", "tv": "tv", "a20": "tv", "mc": "mc", "p": "lm", "lyr": "ld", "xc": "cchg", "xm": "mstop"}
-NO_SC = {"mk", "xn", "cg", "cl"}
+NO_SC = {"mk", "xn", "cg", "cl", "dvs"}
 LINK = lambda i: f'<a class="muted small nw" href="#/help/{i}">名詞說明 →</a>'
 HELPA = "const helpA = id => `<a class=\"muted small nw\" href=\"#/help/${id}\">名詞說明 →</a>`;\n"
 OBS = "  new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1\n"
@@ -121,7 +121,7 @@ def check_map(app=APP, stk=STK, hlp=HLP, fut="台指期近月"):
             and all(f'<div class="l">{p}' in nol or f"['{p}', " in nol or f"'{p}" in nol for p, _ in hl)
             and all(v in terms and v not in groups for v in vals)
             and set(rk) <= ranks and ranks == set(rk) and len(ranks) == 32
-            and set(sc) <= set(conds) and set(conds) - set(sc) == NO_SC and len(conds) == 69)
+            and set(sc) <= set(conds) and set(conds) - set(sc) == NO_SC and len(conds) == 70)
 
 
 # ─── helpLinks（驗收 12～17）：簡易 DOM 替身在 node 執行 ─────────────────────

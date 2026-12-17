@@ -228,7 +228,7 @@ def T47_nxd(app):
 def check_color(app=APP):
     m = re.search(r"\.includes\(k\) \|\| k === 'dv' \? '' : cls\(v\)", app)
     seg = app[app.rindex("[", 0, m.start()):m.start()]
-    return ("['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to']" == seg
+    return ("['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs']" == seg
             and "  mn: ['重大訊息', x => x.mna, (v, x) => md(x.mnr[0]) + '<span class=\"sub2\">近 7 天 ' + x.mnr[1] + ' 則</span>', 1],   // 第 56 輪 F56-4" in app
             and app.index("  nx: ['即將除息'") < app.index("  mn: ['重大訊息'") < app.index("  mc: ['市值'"))
 
