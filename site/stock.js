@@ -107,6 +107,27 @@ function dvSumHTML(dv, ev, lc) {
   return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%` : ''}</div>`;
 }
 
+// 第 90 輪 F87-8：歷年股利（Y.y = [年, 現金, 配股每千股（null = 上市有配股）, 次數, 權值＋息值（現金 null 時）]，舊到新；Y.f = 本站除權息資料起日）。
+// 從第一個有紀錄的年逐年列到資料日年份（沒有紀錄寫 0 次）；新到舊，預設近 5 年；連續年數從資料日年份往回（今年還沒有就從去年）；不算殖利率（D638）
+function dvyHTML(Y, etf) {
+  const ly = +App.latest.date.slice(0, 4), fy = +Y.f.slice(0, 4), m = new Map(Y.y.map(r => [r[0], r])), rows = [], k = etf ? '配息' : '現金股利';
+  for (let y = Y.y[0][0]; y <= Math.max(ly, Y.y.at(-1)[0]); y++) rows.push(m.get(y) || [y, 0, 0, 0]);   // D648：事件日晚於資料日的年份也列出
+  let i = rows.length - (rows.at(-1)[3] ? 1 : 2), n = 0;
+  for (; i >= 0 && rows[i][3]; i--) n++;
+  const run = n <= 1 ? '' : i < 0 && rows[0][0] === fy ? `${fy} 起每年都有${k}（${n} 年）` : `連續 ${n} 年有${k}（${rows[i + 1][0]} 起）`;   // 用 <= 1：test_iter63 的反證改檔案中第一個「n 小於 2」字面
+  const cash = r => r[1] == null ? `<span title="上市除權息的官方表只有權值＋息值合計 ${dfmt(r[4], 6)} 元，無法拆分現金與配股">--</span>` : dfmt(r[1]);
+  const stk = r => r[2] == null ? '<span title="上市的官方表沒有配股數">有</span>' : r[2] ? fmt(r[2], 2) : '--';
+  const short = `依${etf ? '除息日歸年，同一年度的配息可能在不同年除息' : '除權息日歸年，同一年度的股利可能在不同年除權息'}；資料自 ${fy} 年起`;
+  const full = `年度依${etf ? '除息日' : '除權息日'}，不是股利所屬年度：例如去年 12 月和今年 1 月的兩次${k}分別算在兩年。${k}是當年每次金額合計；次數是${etf ? '除息' : '除息與除權息'}的次數。` +
+    (etf ? '配息來源可能含收益平準金、資本利得，不等於獲利。' : '配股是上櫃每千股無償配股的股數合計；上市的官方表沒有配股數，只寫「有」，上市除權息那一年的現金股利寫「--」（滑過可看權值＋息值合計）。只有現金增資的除權不列入。') +
+    `今年只算到資料日。本站除權息資料自 ${Y.f} 起，已下市或改代號的不收錄。`;
+  const tr = rows.slice().reverse().map((r, j) => `<tr class="dvy-r"${j >= 5 ? ' style="display:none"' : ''}><td>${r[0]}${r[0] === ly ? `<span>至 ${md(App.latest.date)}</span>` : ''}</td>` +
+    `<td class="num">${cash(r)}</td>${etf ? '' : `<td class="num">${stk(r)}</td>`}<td class="num">${r[3]}</td></tr>`).join('');
+  return `<section class="sec card"><div class="sec-h"><h2>${etf ? '歷年配息' : '歷年股利'}</h2></div>${run ? `<div class="small val-note">${run}</div>` : ''}` +
+    `<div class="tbl-wrap"><table class="tbl dv-tbl"><thead><tr><th>${etf ? '除息年度' : '除權息年度'}</th><th>${etf ? '配息' : '現金股利'}<br>（元）</th>${etf ? '' : '<th>配股<br>每千股</th>'}<th>次數</th></tr></thead><tbody>${tr}</tbody></table></div>` +
+    `${rows.length > 5 ? `<button class="chip" id="dvyMore" style="margin-top:8px">顯示全部 ${rows.length} 年</button>` : ''}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
+}
+
 // 第 40 輪 F40-3：股利卡「即將除權息」一行（nx 一筆；數字照預告值，不另外四捨五入）
 function nxText(n, etf) {
   const p = [n.c > 0 ? `${etf ? '配息' : '現金股利'} ${dfmt(n.c, 8)} 元` : '', n.s > 0 ? `每千股配股 ${dfmt(n.s, 8)} 股` : '',
@@ -427,6 +448,7 @@ window.renderStock = async function (code, sub) {
   const dvh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '配息與填息' : '股利與填息'))[0];   // 第 39 輪 F39-3：連結加在 divHTML 外，卡片字面不變
   if (dvh) dvh.insertAdjacentHTML('afterend', `<span class="sp"></span><a class="small dv-go" href="#/tools/dv?c=${code}">試算 →</a>`);
   if (dvh && !E && data.dv) dvh.parentElement.insertAdjacentHTML('afterend', dvSumHTML(data.dv, data.ev, P.c.filter(isNum).at(-1)));   // 第 83 輪 F82-9
+  if (dvh && data.dvy) { dvh.closest('section').insertAdjacentHTML('afterend', dvyHTML(data.dvy, E)); $('#dvyMore')?.addEventListener('click', e => { document.querySelectorAll('#view .dvy-r').forEach(r => { r.style.display = ''; }); e.currentTarget.remove(); }); }   // 第 90 輪 F87-8
   if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend', data.nx.map(n => `<div class="small dv-nx">${esc(nxText(n, E))}</div>`).join(''));   // 第 40 輪 F40-3：卡片標題列下一行
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
   if (pfh) pfh.parentElement.insertAdjacentHTML('beforeend', `<span class="sp"></span><a class="small cmp-go" href="#/compare/${code}">比較 →</a>`);

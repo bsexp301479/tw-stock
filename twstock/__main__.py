@@ -20,7 +20,7 @@
   python -m twstock history --start 2024-01-01 --only balance     只補資產負債表（季底日在範圍內的季別，每季上市、上櫃各 1 個請求；已有的季別自動略過，--force 重抓）
   python -m twstock history --start 2026-10-28 --end 2026-11-26 --only news   只補重大訊息（依日期查公開資訊觀測站，每天 1 個請求、上市上櫃一起；不查今天；已收過的日子自動略過，--force 重查）
   python -m twstock revenue --year 2026 --month 9    收集指定月份營收
-  python -m twstock events --start 2025-10-30        補抓除權息／減資／面額變更事件（還原價格用；第 19 輪起另存減除股利參考價，分辨配股與現金增資；第 24 輪起一併寫入股利金額與 ETF 除息；和收集共用鎖）
+  python -m twstock events --start 2025-10-30        補抓除權息／減資／面額變更事件（還原價格用；第 19 輪起另存減除股利參考價，分辨配股與現金增資；第 24 輪起一併寫入股利金額與 ETF 除息；和收集共用鎖；第 90 輪起歷年股利也用舊年度，2021 起每半年一個指令回補，例如 --start 2021-01-01 --end 2021-07-02）
   python -m twstock export                           從資料庫匯出網站 JSON（site/data：latest.json、screen.json、stocks/、etfs/、etfp/；含季報、期現貨價差與下次結算日、營收與 EPS 基期、ETF 個股頁、處置／注意股清單與接近處置推算）
   python -m twstock serve                            本機預覽網站 http://localhost:8000
   python -m twstock futures --start 2025-01-01       台指期日 K 與期貨三大法人未平倉

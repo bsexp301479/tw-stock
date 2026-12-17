@@ -861,6 +861,8 @@ def etf_dividends(d_, c, events, gx=()):
     stop = {i for i, d in enumerate(d_) if str(d) in set(gx) - ex}
     out = []
     for d, p, r, cash in events:
+        if d < d_[0]:
+            continue                                            # 第 90 輪 D632：日線起點之前（回補的舊年度）只進歷年表 dvy（R443）
         row = {"d": str(d), "t": "息", "c": float(cash), "p": float(p), "r": float(r)}
         out.append(row)
         i = bisect_left(d_, d)
@@ -874,6 +876,26 @@ def etf_dividends(d_, c, events, gx=()):
                 row.update(f=str(d_[j]), n=j - i + 1)
                 break
     return out
+
+
+def div_years(official):
+    """
+    第 90 輪 F87-8：歷年股利 [[年, 現金, 配股每千股, 次數(, 權值＋息值)]]（依除權息日年度，舊到新；沒有就是 []）。
+    official = 一檔全部官方事件（含日線起點之前）；ETF 傳 t「息」、src「etf」、a = (None, 配息, None)。
+    次數 = 息、權息筆數；現金 = 每筆四捨五入 4 位後合計，年內有現金 NULL 的（上市權息）→ None，第 5 欄 = 那些列的權值＋息值合計。
+    配股 = 上櫃每仟股配股合計；上市權、權息且 k 為 s、sc → None（官方表沒有股數，畫面寫「有」）；沒有 = 0。只有現增、分類不明的權不列。
+    """
+    out = {}
+    for e in official:
+        t, (total, cash, stock), twse_s = e["t"], e["a"], e["src"] == "TWT49U" and e.get("k") in ("s", "sc")
+        if not (t in ("息", "權息") or t == "權" and ((stock or 0) > 0 or twse_s)):
+            continue
+        r = out.setdefault(e["d"].year, [e["d"].year, 0, 0, 0, 0])
+        if t != "權":
+            r[3] += 1
+            r[1], r[4] = (None, round(r[4] + (total or 0), 6)) if cash is None else (r[1] if r[1] is None else round(r[1] + round(cash, 4), 4), r[4])
+        r[2] = None if twse_s or r[2] is None else round(r[2] + (stock or 0), 2)
+    return [out[y] if out[y][1] is None else out[y][:4] for y in sorted(out)]
 
 
 def etf_div_row(dv, today):
@@ -2143,6 +2165,7 @@ def export_all() -> float:
         events[code].append({"d": d, "t": t, "p": float(p), "r": float(r), "src": src,
                              "k": rights_kind(t, float(p), float(r), dr and float(dr)),
                              "a": tuple(None if x is None else float(x) for x in amt)})     # 第 24 輪 F24-6：股利金額
+    ev_from = min((e["d"] for x in events.values() for e in x), default=latest_date)   # 第 90 輪：歷年表的資料起日（回補起點）
     mdates, mofficial, mstocks, metfs, mper = _load_margin(cur)
     first_m = min((ds[0] for ds in mdates.values()), default=latest_date)
     etf_px, etf_latest = _load_etfs(cur, first_m - timedelta(days=60))
@@ -2288,6 +2311,7 @@ def export_all() -> float:
             **({"pf": stock_perf(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))], p_days,
                                  idx_close[info["market"]], w52_start)} if d_[-1] == latest_date and any(x is not None for x in c) else {}),
             "dv": dividends(d_, c, ev, events.get(code, [])),      # 第 24 輪 F24-6：股利與填息（沒有紀錄是 []）
+            **({"dvy": {"f": str(ev_from), "y": dvy}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
             **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_]) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
@@ -2423,6 +2447,8 @@ def export_all() -> float:
                 E["dt"] = edt                                  # 第 55 輪 F55-4：當沖（分母 etf_daily.volume；放在最後）
                 if edt["r"] is not None:
                     dt_seen.append((m, code, edt["r"]))
+            if dvy := div_years([{"d": d, "t": "息", "src": "etf", "a": (None, float(x), None)} for d, _, _, x in eev.get(code, ())]):
+                E["dvy"] = {"f": str(ev_from), "y": dvy}            # 第 90 輪 D637：歷年配息（放在最後；沒有就不輸出）
             _write(p, E)
             edv[code] = etf_div_row(E.get("dv", []), latest_date)
             if "dvc" in edv[code] and date.fromisoformat(E["prices"]["d"][0]) > date.fromisoformat(E["prices"]["d"][-1]) - timedelta(days=365):

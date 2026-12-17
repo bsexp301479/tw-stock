@@ -65,8 +65,8 @@ def test_etf_dividends():
     assert export.etf_dividends(DAYS, c, [(DAYS[1], 30.0, 29.0, 1.0)]) == [{"d": "2026-07-02", "t": "息", "c": 1.0, "p": 30.0, "r": 29.0}]
     # 無成交（None）跳過、不算填息，但天數照算
     assert export.etf_dividends(DAYS, c, [(DAYS[3], 20.5, 20.0, 0.05)])[0] == {"d": "2026-07-06", "t": "息", "c": 0.05, "p": 20.5, "r": 20.0, "f": "2026-07-09", "n": 4}
-    # 除息日不在行情（停牌）：只列，不算
-    assert export.etf_dividends(DAYS, c, [(D("2026-06-30"), 15.0, 14.0, 1.0)]) == [{"d": "2026-06-30", "t": "息", "c": 1.0, "p": 15.0, "r": 14.0}]
+    # 第 90 輪 D632：除息日在日線起點之前（回補的舊年度）→ 不列（只進歷年表 dvy）
+    assert export.etf_dividends(DAYS, c, [(D("2026-06-30"), 15.0, 14.0, 1.0)]) == []
     assert export.etf_dividends(DAYS, c, ()) == []
 
 
