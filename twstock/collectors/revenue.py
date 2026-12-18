@@ -33,7 +33,8 @@ def _record(r: dict) -> dict:
 
 def fetch_monthly_revenue(market: str, year: int, month: int, need=()) -> dict:
     """{股票代號: {revenue, revenue_mom, revenue_yoy}}；尚未公布回傳 {}。
-    need = 上個月有、這個月還沒有的代號：OpenAPI 已是這個月但缺這些公司或營收空白時，再抓同月 CSV 只補這些（第 87 輪 R429）。"""
+    need = 上個月有、這個月還沒有的代號：OpenAPI 已是這個月但缺這些公司或營收空白時，再抓同月 CSV 只補這些（第 87 輪 R429）；
+    第 93 輪 R469：該月結束後才加入本站、這個月還沒有的代號也算（OpenAPI 只列申報時已上市櫃的公司，CSV 依目前名單產生）。"""
     roc = year - 1911
     rows = request("GET", _OPENAPI[market])
     if not (rows and rows[0].get("資料年月") == f"{roc}{month:02d}"):
@@ -91,9 +92,9 @@ def collect_monthly_revenue(year: int, month: int, force: bool = False) -> int:
                            SELECT 1 FROM monthly_revenue mr
                            WHERE mr.stock_id = s.stock_id
                              AND mr.revenue_year = ? AND mr.revenue_month = ?
-                       ) THEN 1 ELSE 0 END
+                       ) OR s.created_at >= ? THEN 1 ELSE 0 END
                 FROM stocks s WHERE s.market_type = ?
-            """, year, month, *revenue_month_for(date(year, month, 1)), market)
+            """, year, month, *revenue_month_for(date(year, month, 1)), date(year + month // 12, month % 12 + 1, 1), market)   # 第 93 輪 R469
             got = cursor.fetchall()
             pending = {code for code, has_row, _ in got if force or not has_row}
             if not pending:

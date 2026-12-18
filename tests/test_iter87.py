@@ -106,7 +106,7 @@ def check_collect(src=REV):
     rev.fetch_monthly_revenue = lambda mk, y, m, need=(): seen.append((mk, need)) or {}
     with contextlib.redirect_stdout(io.StringIO()):
         rev.collect_monthly_revenue(2027, 1)
-    return seen == [("TWSE", {"B"}), ("TPEx", {"B"})] and cur.args[0] == (2027, 1, 2026, 12, "TWSE")
+    return seen == [("TWSE", {"B"}), ("TPEx", {"B"})] and cur.args[0] == (2027, 1, 2026, 12, date(2027, 2, 1), "TWSE")
 
 
 def _plan(cat, now, counts, revenue_on):
