@@ -50,13 +50,13 @@ def check_data(src=HELP):
             for k, n, d, l in re.findall(r"^\| ([a-z0-9]+) \| (.+?) \| (.+?) \|(.*?)\|$", PM[PM.index("## 二之一"):PM.index("## 二之二")], re.M)}
     G = {g[0]: [x[0] for x in g[2]] for g in H}
     X = {x[0]: x for g in H for x in g[2]}
-    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe")):
+    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe", "pm")):
         bad.append("6 列和 57/02-pm.md 二之一不同")
     f, p, d, e = G.get("flow", []), G.get("px", []), G.get("fund", []), G.get("etf", [])
     if not ("grp" in f and f[f.index("grp") + 1:f.index("grp") + 2] == ["sx"] and p[-1:] == ["lm"] and d[-3:] == ["rev", "roe", "mn"]
             and e == ["units", "pm", "issuer", "tr", "ixr"]):
         bad.append(("位置", f, p[-2:], d[-3:], e))
-    if len(H) != 8 or sum(len(g[2]) for g in H) != 55 or sum(len(x) == 5 for x in X.values()) != 32:
+    if len(H) != 8 or sum(len(g[2]) for g in H) != 57 or sum(len(x) == 5 for x in X.values()) != 33:
         bad.append("數量")
     if any(X.get(k, [""] * 5)[4:] != [u] for k, u in LINKS.items()) or len(X.get("ixr", [])) != 3:
         bad.append("連結")
@@ -125,7 +125,7 @@ console.log(JSON.stringify(out));""", src)
     for a, h, html, sc, nr in o:
         if [h, sc, nr] != (["#/help/" + a, ["help-" + a], 1] if a else ["#/help", [], 0]):
             bad.append((a, h, sc, nr))
-        if not (html.startswith(T45.TOP) and html.endswith(T45.END) and html.count('class="help-t') == 55 and html.count('<section class="sec card" id="help-') == 8
+        if not (html.startswith(T45.TOP) and html.endswith(T45.END) and html.count('class="help-t') == 57 and html.count('<section class="sec card" id="help-') == 8
                 and html.count('<a class="chip" href="#/help/') == 8 and html.count(' on"') == bool(a) and (not a or f'<div class="help-t on" id="help-{a}">' in html)):
             bad.append(("版面", a))
     return bad + T45.check_page(src) + ([] if T47.check_help(src) else ["#/help/tr"])
@@ -136,7 +136,7 @@ def test_page():
 
 
 # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
-OTHER_V = (("app.js", "e7e7159f"), ("app.css", "78787623"), ("stock.js", "2790bb1c"), ("tools.js", "0a050889"), ("compare.js", "2c6932ed"))
+OTHER_V = (("app.js", "e7e7159f"), ("app.css", "78787623"), ("stock.js", "cf845cdb"), ("tools.js", "0a050889"), ("compare.js", "2c6932ed"))
 KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
 
 

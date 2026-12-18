@@ -24,7 +24,7 @@ APP, STK, HLP, HTML, README, ITER, EXP, FC, PM = (SRC(p) for p in (
 _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
 WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
 OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
-KEEP_V = {"app.css": "78787623", "stock.js": "2790bb1c", "tools.js": "0a050889", "compare.js": "2c6932ed"}
+KEEP_V = {"app.css": "78787623", "stock.js": "cf845cdb", "tools.js": "0a050889", "compare.js": "2c6932ed"}
 
 # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
 B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
@@ -79,7 +79,7 @@ def check_help(hlp=HLP, strict=None):
     p, f = G["px"], G["fund"]
     strict = SHA(hlp) == NEW_H if strict is None else strict
     d = [l for l in difflib.unified_diff(old_help(hlp).splitlines(), hlp.splitlines(), n=0, lineterm="") if not l.startswith(("---", "+++", "@@"))]
-    return (len(H) == 8 and len(X) == 55 and len(links) == 32 and len(ids) == len(set(ids)) and "#/rank/tv" in links and "#/today/fut" in links
+    return (len(H) == 8 and len(X) == 57 and len(links) == 33 and len(ids) == len(set(ids)) and "#/rank/tv" in links and "#/today/fut" in links
             and sorted(w) == sorted(NEW_T + ("ixr",)) and all(X.get(k) == w[k] for k in w)
             and p[p.index("to"):p.index("to") + 3] == ["to", "tv", "mc"] and p[-1] == "lm" and f[f.index("eps") + 1] == "ld" and f[-3:] == ["rev", "roe", "mn"]
             and G["fut"] == ["basis", "near", "oi"] and G["etf"] == ["units", "pm", "issuer", "tr", "ixr"] and len(X["ixr"]) == 3
