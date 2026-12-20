@@ -53,12 +53,13 @@ LAT = {"stocks": {"2330": {"n": "台積電", "i": "半導體", "c": 1000, "p": 1
                   **{str(1100 + k): {"n": f"測{k}", "i": "水泥", "c": 10, "p": 0, "tv": k} for k in range(12)}},
        "etfs": {"rows": {"0050": {"n": "元大台灣50", "c": 70, "p": 0.5, "tv": 8}}},
        "gone": {"2867": {"n": "三商壽", "i": "其他", "d": "2026-08-19"}, "3426": {"n": "台興", "i": "其他", "d": "2026-06-01"},
-                "5371": {"n": "中光電", "i": "其他", "d": "2026-08-21"}, "6666": {"n": "a<b", "i": "其他", "d": "2025-11-26"}, "8888": {"n": "測試", "i": "其他", "d": "2026-01-02"}}}
+                "5371": {"n": "中光電", "i": "其他", "d": "2026-08-21"}, "6666": {"n": "a<b", "i": "其他", "d": "2025-11-26"}, "8888": {"n": "測試", "i": "其他", "d": "2026-01-02"},
+                "9867": {"n": "三商壽", "i": "其他", "d": "2026-03-02"}}}   # 第 100 輪 D784：同名 gone 依代號
 
 
 def _search(app):
     js = "\n".join(_grab(app, n) for n in ("fmt", "pfmt", "sgn", "cls", "esc", "setupSearch")) + """
-const L = %s, App = { latest: L, watch: new Set() }, H = {}, location = { hash: '' };
+const L = %s, App = { latest: L, watch: new Set(['5371']) }, H = {}, location = { hash: '' };
 const input = { value: '', addEventListener(t, f) { H[t] = f; }, blur() {} }, list = { innerHTML: '', addEventListener() {} };
 const $ = s => s === '#q' ? input : list, document = { addEventListener() {} }, K = k => H.keydown({ key: k, preventDefault() {} });
 setupSearch();
@@ -78,7 +79,7 @@ def check_search(app=APP):
     if o == "ERR":
         return False
     codes = lambda h: re.findall(r'<a href="#/stock/(\w+)"', h)
-    return (o["三商壽"] == ROW.format("2867", "三商壽", "其他", "2026-08-19") and codes(o["中光電"]) == ["3718", "5371"]
+    return (o["三商壽"] == ROW.format("2867", "三商壽", "其他", "2026-08-19") + ROW.format("9867", "三商壽", "其他", "2026-03-02") and codes(o["中光電"]) == ["3718", "5371"]
             and o["中光電"].endswith(ROW.format("5371", "中光電", "其他", "2026-08-21")) and o["中光電"].count("qstar") == 1
             and codes(o["台"]) == ["2330", "0050", "3426"] and codes(o["28"]) == ["2867"] and len(codes(o["測"])) == 12 and "8888" not in codes(o["測"])
             and ROW.format("6666", "a&lt;b", "其他", "2025-11-26") == o["a<"]
@@ -153,6 +154,8 @@ def test_contrast():
         ("gone 列加星號", check_search, APP, "(s.d ? `", "(0 ? `"), ("日期改月日", check_search, APP, "最後成交 ${s.d}", "最後成交 ${s.d.slice(5)}"),
         ("找不到改回舊字", check_search, APP, "；本站沒有留存資料的代號不在清單內", "；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內"),
         ("試著開啟回來", check_search, APP, "不在清單內</div>` : '')", "不在清單內，<a href=\"#/stock/${t}\">試著開啟 ${t} 的個股頁</a></div>` : '')"),
+        ("gone 組內代號倒序", check_search, APP, "pick(Object.entries(App.latest.gone || {}))", "pick(Object.entries(App.latest.gone || {}).reverse())"),
+        ("自選的 gone 列加星號", check_search, APP, "最後成交 ${s.d}</span></a>", "最後成交 ${s.d}</span>${App.watch.has(c) ? '★' : ''}</a>"),   # 第 100 輪 D784
         ("名稱不跳脫", check_search, APP, '<span class="qn">${esc(s.n)}</span>', '<span class="qn">${s.n}</span>'),
         ("app.js 版號沒更新", check_files, HTML, SHA(APP), OLD_V), ("README 少測試行", check_files, README, README_T, ""),
         ("README 少一段", check_files, README, "- 第 99 輪搜尋與月營收：", "- 第 99 輪："), ("輪次紀錄少一行", lambda s: check_files(it=s), ITER, "- 第 99 輪（", "- 第 99 輪 "),
