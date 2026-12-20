@@ -38,7 +38,7 @@ HASH_PY = {"bs_stock": "c73d5d616e33", "bs_screen": "357d8f5791e6", "bs_note": "
 JS_BS = "  if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）\n"
 JS_BT = "  if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）\n"
 JS_HDR = "// ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───\nfunction renderBt("
-HASH_JS = {"renderFin": "bf5ce2d35f52", "renderBs": "9c020818593d", "renderRevenue": "a0614abee7fc"}
+HASH_JS = {"renderFin": "bf5ce2d35f52", "renderBs": "9c020818593d", "renderRevenue": "993305fe638c"}
 TITLE = {"roe": "近 {n} 季 ROE（%，每一季都是往前 4 季的淨利）", "dr": "近 {n} 季負債比（%，季底）", "bv": "近 {n} 季每股淨值（元，季底）",
          "fh": "近 {n} 季每股淨值（元，季底）"}
 SHORT = "灰柱只表示數值大小，不比較增減；「--」= 該季沒有資料或無法計算"
