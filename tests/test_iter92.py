@@ -123,7 +123,7 @@ X = [{"dvs": 6}, {"dvs": 5}, {"dvs": 4}, {"dvs": 3}, {"dvs": 2}, {"dvs": 0}, {"d
 def check_app(app=APP):
     conds = re.findall(r"\{ id: '(\w+)'", _grab(app, "SCREEN_CONDS"))
     ok = (COND in app and COL in app and f"const DVS_TITLE = '{TITLE}';\n" in app and conds.count("dvs") == 1 and conds[conds.index("dvk") + 1] == "dvs"
-          and "'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)" in app and "dvs" not in _grab(app, "SCR_HELP")
+          and "'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)" in app and "dvs: 'dvs'" in _grab(app, "SCR_HELP")
           and app.index("  dvg: ['距填息價'") < app.index(COL) < app.index("  nx: ['即將除息'"))
     if not ok:
         return False
@@ -206,7 +206,7 @@ def test_contrast():
         ("選項 4 個", check_app, APP, "opts: [3, 5], def: 3, f: scrGe('dvs')", "opts: [3, 4, 5, 6], def: 3, f: scrGe('dvs')"),
         ("用大於", check_app, APP, "f: scrGe('dvs')", "f: (x, v) => x.dvs > v"), ("欄上漲跌色", check_app, APP, "'mc', 'to', 'dvs'].includes(k)", "'mc', 'to'].includes(k)"),
         ("不在近一年有現金配息之後", check_app, APP.replace(COND, ""), "  { id: 'dvr'", COND + "  { id: 'dvr'"),
-        ("說明少一句", check_app, APP, "純配股不算；本站", "本站"), ("加名詞連結", check_app, APP, "dvk: 'exd', ", "dvk: 'exd', dvs: 'exd', "),
+        ("說明少一句", check_app, APP, "純配股不算；本站", "本站"), ("名詞連結連錯", check_app, APP, " dvs: 'dvs',", " dvs: 'exd',"),
         ("app.js 版本沒更新", check_files, HTML, SHA(APP), OLD_APP), ("README 少測試行", check_files, README, README_T, ""),
         ("README 少休市", check_files, README, "颱風臨時休市的 6898、6938", "6898"),
     ]

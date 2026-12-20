@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "78787623", "stock.js": "cf845cdb", "tools.js": "0a050889", "compare.js": "2c6932ed", "help.js": "7a385fa2"}
+KEEP_V = {"app.css": "78787623", "stock.js": "95635b7f", "tools.js": "0a050889", "compare.js": "2c6932ed", "help.js": "7a385fa2"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
 WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
@@ -99,7 +99,7 @@ def check_map(app=APP, hlp=HLP):
         return False
     terms, groups = {x[0] for g in t for x in g[1]}, {g[0] for g in t}
     conds = re.findall(r"\{ id: '(\w+)'", _grab(app, "SCREEN_CONDS"))
-    return (sc == [list(x) for x in T68.SC.items()] and len(sc) == 65 and sc[-2:] == [["xc", "cchg"], ["xm", "mstop"]]
+    return (sc == [list(x) for x in T68.SC.items()] and len(sc) == 66 and sc[-2:] == [["xc", "cchg"], ["xm", "mstop"]]
             and all(v in terms and v not in groups for _, v in sc) and set(conds) - {k for k, _ in sc} == T68.NO_SC and {k for k, _ in sc} <= set(conds))
 
 

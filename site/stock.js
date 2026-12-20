@@ -1105,7 +1105,8 @@ function renderRevenue(rows) {
   const box = $('#revBox');
   if (!rows.length) { box.innerHTML = '<div class="empty">沒有月營收資料</div>'; return; }
   const ym = r => `${r[0]}/${String(r[1]).padStart(2, '0')}`;
-  const amt = v => fmt(v / 1e5, v >= 9995e3 ? 0 : v >= 99500 ? 1 : 2);   // 千元 → 億；第 94 輪 R475：小數位依四捨五入後的值（≥ 100 億 0 位、≥ 1.0 億 1 位）
+  const amt = v => v == null ? '--' : v < 0 ? (v > -500 ? '> -0.01' : '-' + amt(-v)) : v === 0 ? '0' : v < 500 ? '< 0.01'   // 第 95 輪 R476、R477：負數用絕對值決定小數位；0 寫「0」；0 < |值| < 500 千元寫「< 0.01」／「> -0.01」
+    : fmt(v / 1e5, v >= 9995e3 ? 0 : v >= 99500 ? 1 : 2);   // 千元 → 億；第 94 輪 R475：小數位依四捨五入後的值（≥ 100 億 0 位、≥ 1.0 億 1 位）
   const pc = v => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v) + '%'}</td>`;
   // 檢視切換：今年 vs 去年同期（預設）／近 36 個月；切換時只重畫營收這一塊
   const view = localStore('revView', 'yoy') === '36' ? '36' : 'yoy';
