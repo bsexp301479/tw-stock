@@ -110,7 +110,7 @@ function dvSumHTML(dv, ev, lc) {
   if (!c.length) return '';
   if (c.some(r => r.c == null)) return '<div class="small val-note">近一年有除權息的官方表沒有拆開現金與配股，不計算現金股利合計</div>';
   const chg = (ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) <= 365 * 864e5), sum = c.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0);
-  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（近 365 天現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用去年的股利）` : ''}</div>`;
+  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（近 365 天現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
 }
 
 // 第 90 輪 F87-8：歷年股利（Y.y = [年, 現金, 配股每千股（null = 上市有配股）, 次數, 權值＋息值（現金 null 時）]，舊到新；Y.f = 本站除權息資料起日）。

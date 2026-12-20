@@ -92,6 +92,7 @@ def check_fetch(src=EV):
         ([], "", ([], [])), ([{"fields": ["名稱"], "data": []}], "", ([], [])), ([{"fields": None, "data": None}], "", ([], [])),
         ([other, EXQ], "", "fixture"),
         ([{"fields": EXQ["fields"], "data": []}], "", ([], [])),
+        ([{"fields": EXQ["fields"], "data": []}, other], "", ([], [])),
     ]
     for tables, want, ret in cases:
         ev.request = lambda *a, **k: {"tables": tables}
