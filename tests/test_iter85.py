@@ -124,11 +124,10 @@ console.log(JSON.stringify(['2867', ' 5371 ', '00679b', '三商壽', '9999', '12
     o = _node(js)
     if o is None:
         return True
-    n = "，可輸入代號或名稱的一部分；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內"
-    L = lambda c: f'，<a href="#/stock/{c}">試著開啟 {c} 的個股頁</a>'
-    return o != "ERR" and o[:6] == [f'<div class="qnone">找不到「2867」{n}{L("2867")}</div>', f'<div class="qnone">找不到「5371」{n}{L("5371")}</div>',
-                                    f'<div class="qnone">找不到「00679b」{n}{L("00679B")}</div>', f'<div class="qnone">找不到「三商壽」{n}</div>',
-                                    f'<div class="qnone">找不到「9999」{n}{L("9999")}</div>', f'<div class="qnone">找不到「12」{n}</div>'] and o[6].startswith('<a href="#/stock/2330"')
+    n = "，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內"
+    return o != "ERR" and o[:6] == [f'<div class="qnone">找不到「2867」{n}</div>', f'<div class="qnone">找不到「5371」{n}</div>',
+                                    f'<div class="qnone">找不到「00679b」{n}</div>', f'<div class="qnone">找不到「三商壽」{n}</div>',
+                                    f'<div class="qnone">找不到「9999」{n}</div>', f'<div class="qnone">找不到「12」{n}</div>'] and o[6].startswith('<a href="#/stock/2330"')
 
 
 # ─── 個股頁頁首與技術面說明 ─────────────────────────────────────────
@@ -232,8 +231,7 @@ def test_contrast():
         ("沒有合計也換行", check_hold, APP, "${V.all.n ? '<br>' : ''}", "<br>"), ("說明不收合", check_hold, APP, "noteHTML(s0, [", "(t => t)(["), ("短句改字", check_hold, APP, "已扣出售手續費與證交稅；金額單位：元`", "已扣出售手續費與證交稅`"),
         ("今日小卡不提示", check_hold, APP, "${g ? `另有 ${g} 檔", "${0 ? `另有 ${g} 檔"), ("表格下方仍有合計", check_src, APP, "<div class=\"h-msg\" role=\"status\"></div>`;", "<div class=\"h-msg\" role=\"status\"></div><div class=\"h-all\"></div>`;"),
         ("展開狀態不保留", check_src, APP, "  if (op) sec.querySelector('.h-cap details').open = true;\n", ""),
-        ("搜尋不說明", check_search, APP, "；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內", ""), ("名稱也給連結", check_search, APP, "/^[0-9A-Z]{4,6}$/i.test(t)", "/./.test(t)"),
-        ("連結不轉大寫", check_search, APP, "u = t.toUpperCase()", "u = t"), ("3 碼也給連結", check_search, APP, "{4,6}$/i.test(t)", "{2,6}$/i.test(t)"),
+        ("搜尋不說明", check_search, APP, "；本站沒有留存資料的代號不在清單內", ""),
         ("清單內也算", check_head, STK, "const gone = !s && P.d[last]", "const gone = P.d[last]"), ("同日也算", check_head, STK, "P.d[last] < App.latest.date", "P.d[last] <= App.latest.date"),
         ("仍算漲跌", check_head, STK, "noTrade || gxLast || gone ? null : s?.ch", "noTrade || gxLast ? null : s?.ch"), ("頁首寫無成交", check_head, STK, "${gone ? '<span class=\"s-chg flat\">沒有最新行情</span>' : ", "${"),
         ("小字不換", check_head, STK, "${gone ? `最後成交 ${P.d[lt]}；", "${0 ? `最後成交 ${P.d[lt]}；"), ("小字只寫月日", check_head, STK, "`最後成交 ${P.d[lt]}；", "`最後成交 ${md(P.d[lt])}；"),

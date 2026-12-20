@@ -126,7 +126,7 @@ def test_contrast():
         ("test_iter96 少新 case", check_case, T96SRC, CASE, ""),
         ("stock.js 版本沒更新", check_files, HTML, SHA(STK), OLD_V["stock.js"]), ("help.js 版本沒更新", check_files, HTML, SHA(HLP), OLD_V["help.js"]),
         ("README 少測試行", check_files, README, README_T, ""), ("README 少一段", check_files, README, "- 第 98 輪名詞說明文字：", "- 第 98 輪 "),
-        ("README 少不改匯出", check_files, README, "只改網站文字，不改匯出。\n- 今日頁", "只改網站文字。\n- 今日頁"),
+        ("README 少不改匯出", check_files, README, "只改網站文字，不改匯出。\n- 第 99 輪", "只改網站文字。\n- 第 99 輪"),
     ]
     miss = []
     for name, f, src, a, b in rows:

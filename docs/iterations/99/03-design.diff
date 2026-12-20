@@ -1,0 +1,382 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -140,6 +140,7 @@
+ python3 tests/test_iter96.py                     # 第 96 輪測試（事件欄名不符提示、上櫃除權息日漲跌是文字）
+ python3 tests/test_iter97.py                     # 第 97 輪測試（股利卡殖利率口徑、歷年股利 4 位小數、月營收年增基期的說明）
+ python3 tests/test_iter98.py                     # 第 98 輪測試（殖利率與營收年增的名詞說明、股利卡官方殖利率口徑）
++python3 tests/test_iter99.py                     # 第 99 輪測試（搜尋找得到沒有最新行情的股票、找不到時不給連結）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -265,6 +266,7 @@
+ - 第 95 輪網站小項：月營收表與累計句的「億」，負數改用絕對值決定小數位、和正數同一套（-13.28 億寫「-13.3」、-120.96 億寫「-121」）；營收 0 寫「0」，0 < |值| < 500 千元寫「< 0.01」（負數「> -0.01」），不再顯示「0.00」；月營收圖的懸停數字不改。條件選股勾「連續有現金股利」時，條件下方的「名詞說明：」列出「除權息年度、連續有現金股利年數」連結。不改匯出。
+ - 第 97 輪網站說明文字：個股頁股利與填息卡的「以收盤計算 X%」後補括號「（近 365 天現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用去年的股利）」，期間有配股或股本變動、沒有收盤、官方表沒有拆開現金與配股時不加；歷年股利（ETF 歷年配息）卡的說明全文補一句：金額照官方每股（每單位）金額，每次四捨五入到小數 4 位後相加；月營收「今年 vs 去年」與「近 36 個月」的說明補一句去年同月很小、負數、0 時的年增。只改網站文字，不改匯出。
+ - 第 98 輪名詞說明文字：個股頁股利與填息卡括號裡的官方殖利率改寫「用最近一個股利所屬年度的股利」（原「用去年的股利」）；名詞說明「殖利率」括號同樣改寫，並補一句股利卡「以收盤計算」是近 365 天的現金股利 ÷ 最新收盤、算法不同；「營收年增、毛利率、淨利率」補兩句：去年同月是負數時官方以去年的絕對值當分母、公司重編去年營收時官方年增用重編後的數字。只改網站文字，不改匯出。
++- 第 99 輪搜尋與月營收：匯出在 `latest.json` 加 `gone`（本次匯出有個股頁、但最新一天沒有行情的股票，每檔名稱、產業、最後成交日；ETF 不列），上方搜尋框用代號或名稱找得到這些股票，排在股票、ETF 之後（合計仍最多 12 筆），右側寫「最後成交 YYYY-MM-DD」，沒有自選星號；找不到時改寫「本站沒有留存資料的代號不在清單內」，拿掉「試著開啟 XXXX 的個股頁」連結。2025 年月營收缺的 7 格用一次性白名單腳本依官方 CSV 回補（不用 `revenue` 指令，腳本不進專案），官方沒有的格（例如 2236 2025/03）不補，逐格結果見 `docs/iterations/99/04-dev.md`。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+diff --git a/site/app.js b/site/app.js
+--- a/site/app.js
++++ b/site/app.js
+@@ -126,13 +126,13 @@
+   let hits = [], active = -1;
+   const go = code => { list.hidden = true; input.value = ''; input.blur(); location.hash = '#/stock/' + code; };
+   const draw = () => {
+-    const t = input.value.trim(), u = t.toUpperCase();   // 第 85 輪 F82-4
++    const t = input.value.trim();   // 第 85 輪 F82-4
+     list.innerHTML = hits.map(([c, s], i) =>
+       `<a href="#/stock/${c}" class="${i === active ? 'on' : ''}"><span class="code">${c}</span><span class="qn">${esc(s.n)}</span><span class="muted small ind" style="margin-left:auto">${esc(s.i ?? 'ETF')}</span>` +
++      (s.d ? `<span class="px muted small">最後成交 ${s.d}</span></a>` :   // 第 99 輪 F82-10：沒有最新行情（不加自選星號）
+       `<span class="px num ${cls(s.p)}">${pfmt(s.c)}${s.p == null ? '' : ' ' + sgn(s.p) + '%'}</span>` +
+-      `<span class="qstar${App.watch.has(c) ? ' on' : ''}" role="button" data-w="${c}" title="${App.watch.has(c) ? '從自選移除' : '加入自選'}">${App.watch.has(c) ? '★' : '☆'}</span></a>`).join('') ||   // D27-09
+-      (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號或名稱的一部分；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內` +
+-        (/^[0-9A-Z]{4,6}$/i.test(t) ? `，<a href="#/stock/${u}">試著開啟 ${u} 的個股頁</a>` : '') + '</div>' : '');   // 第 25 輪 D25-11
++      `<span class="qstar${App.watch.has(c) ? ' on' : ''}" role="button" data-w="${c}" title="${App.watch.has(c) ? '從自選移除' : '加入自選'}">${App.watch.has(c) ? '★' : '☆'}</span></a>`)).join('') ||   // D27-09
++      (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內</div>` : '');   // 第 25 輪 D25-11；第 99 輪不給清單外代號的連結（R490）
+     list.hidden = !list.innerHTML;
+   };
+   input.addEventListener('input', () => {
+@@ -143,7 +143,7 @@
+     const byTv = (a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0), nm = s => s.n.toLowerCase();
+     const pick = all => { const rest = all.filter(([c]) => !c.toLowerCase().startsWith(q));   // 代號轉小寫：00981A
+       return all.filter(([c]) => c.toLowerCase().startsWith(q)).concat(rest.filter(([, s]) => nm(s).startsWith(q)).sort(byTv), rest.filter(([, s]) => !nm(s).startsWith(q) && nm(s).includes(q)).sort(byTv)); };
+-    hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {}))).slice(0, 12);
++    hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {}))).slice(0, 12);   // 第 99 輪 F82-10
+     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
+     draw();
+   });
+diff --git a/site/index.html b/site/index.html
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=78787623">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" defer></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+-<script src="app.js?v=26f05be8" defer></script>
++<script src="app.js?v=e97724c6" defer></script>
+ <script src="stock.js?v=3887b07a" defer></script>
+ <script src="tools.js?v=0a050889" defer></script>
+ <script src="help.js?v=50d5e2e6" defer></script>
+diff --git a/twstock/export.py b/twstock/export.py
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -2304,6 +2304,7 @@
+     sh_d = max((x["d"][-1] for x in sh_stock.values() if x["d"]), default=None)
+     bs_all = {c: x for c, x in ((c, bs_stock(fin.get(c), (bal or {}).get(c), fin_meta.get(c, (None,))[0])) for c in prices if c in stocks) if x}   # 第 52 輪 F52-4
+ 
++    gone = {}                                                   # 第 99 輪 F82-10：有個股頁、沒有最新行情
+     for code, rows in prices.items():
+         info = stocks.get(code)
+         if not info:
+@@ -2407,6 +2408,7 @@
+                 arr.append((src[i] or 0) * close / YI if close else 0.0)
+ 
+         if d_[-1] != latest_date:
++            gone[code] = {"n": info["name"], "i": info["industry"], "d": str(next((d_[i] for i in range(len(d_) - 1, -1, -1) if c[i] is not None), d_[-1]))}   # 第 99 輪 F82-10：搜尋用
+             continue    # 今天沒有資料列（停牌、下市）的股票不列入
+         traded = [i for i, x in enumerate(c) if x is not None]
+         if not traded:
+@@ -2575,6 +2577,8 @@
+     }
+     if latest["etfs"] and eix:
+         latest["etfs"]["ix"] = {str(k): eix[k] for k in EPF_KEYS if k in eix}   # 第 46 輪 F46-3：{"20", "60", "y", "w"}
++    if gone:
++        latest["gone"] = gone                                   # 第 99 輪 F82-10：搜尋找得到沒有最新行情、但有個股頁的股票（依代號）
+     if nx := nx_latest(nx_stock, nx_etf):
+         latest["nx"] = nx                                       # 第 47 輪 F47-1a：自選頁、今日卡的即將除權息（空的時候不輸出）
+     # 第 17 輪 F17-2：注意累計預警（推算）；處置中、即將處置不列
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "26f05be8"), ("app.css", "78787623"), ("stock.js", "3887b07a"), ("tools.js", "0a050889"), ("compare.js", "2c6932ed"))
++OTHER_V = (("app.js", "e97724c6"), ("app.css", "78787623"), ("stock.js", "3887b07a"), ("tools.js", "0a050889"), ("compare.js", "2c6932ed"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "26f05be8"), ("app.css", "78787623"), ("tools.js", "0a050889"), ("help.js", "50d5e2e6"), ("compare.js", "2c6932ed"))))
++                    for n, h in (("app.js", "e97724c6"), ("app.css", "78787623"), ("tools.js", "0a050889"), ("help.js", "50d5e2e6"), ("compare.js", "2c6932ed"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=26f05be8", "app.css?v=78787623", "tools.js?v=0a050889",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=e97724c6", "app.css?v=78787623", "tools.js?v=0a050889",
+                                                                                                          "help.js?v=50d5e2e6", "compare.js?v=2c6932ed"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=26f05be8", "app.css?v=78787623", "stock.js?v=3887b07a", "tools.js?v=0a050889", "help.js?v=50d5e2e6")))
++            and all(s in html for s in ("app.js?v=e97724c6", "app.css?v=78787623", "stock.js?v=3887b07a", "tools.js?v=0a050889", "help.js?v=50d5e2e6")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter85.py b/tests/test_iter85.py
+--- a/tests/test_iter85.py
++++ b/tests/test_iter85.py
+@@ -124,11 +124,10 @@
+     o = _node(js)
+     if o is None:
+         return True
+-    n = "，可輸入代號或名稱的一部分；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內"
+-    L = lambda c: f'，<a href="#/stock/{c}">試著開啟 {c} 的個股頁</a>'
+-    return o != "ERR" and o[:6] == [f'<div class="qnone">找不到「2867」{n}{L("2867")}</div>', f'<div class="qnone">找不到「5371」{n}{L("5371")}</div>',
+-                                    f'<div class="qnone">找不到「00679b」{n}{L("00679B")}</div>', f'<div class="qnone">找不到「三商壽」{n}</div>',
+-                                    f'<div class="qnone">找不到「9999」{n}{L("9999")}</div>', f'<div class="qnone">找不到「12」{n}</div>'] and o[6].startswith('<a href="#/stock/2330"')
++    n = "，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內"
++    return o != "ERR" and o[:6] == [f'<div class="qnone">找不到「2867」{n}</div>', f'<div class="qnone">找不到「5371」{n}</div>',
++                                    f'<div class="qnone">找不到「00679b」{n}</div>', f'<div class="qnone">找不到「三商壽」{n}</div>',
++                                    f'<div class="qnone">找不到「9999」{n}</div>', f'<div class="qnone">找不到「12」{n}</div>'] and o[6].startswith('<a href="#/stock/2330"')
+ 
+ 
+ # ─── 個股頁頁首與技術面說明 ─────────────────────────────────────────
+@@ -232,8 +231,7 @@
+         ("沒有合計也換行", check_hold, APP, "${V.all.n ? '<br>' : ''}", "<br>"), ("說明不收合", check_hold, APP, "noteHTML(s0, [", "(t => t)(["), ("短句改字", check_hold, APP, "已扣出售手續費與證交稅；金額單位：元`", "已扣出售手續費與證交稅`"),
+         ("今日小卡不提示", check_hold, APP, "${g ? `另有 ${g} 檔", "${0 ? `另有 ${g} 檔"), ("表格下方仍有合計", check_src, APP, "<div class=\"h-msg\" role=\"status\"></div>`;", "<div class=\"h-msg\" role=\"status\"></div><div class=\"h-all\"></div>`;"),
+         ("展開狀態不保留", check_src, APP, "  if (op) sec.querySelector('.h-cap details').open = true;\n", ""),
+-        ("搜尋不說明", check_search, APP, "；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內", ""), ("名稱也給連結", check_search, APP, "/^[0-9A-Z]{4,6}$/i.test(t)", "/./.test(t)"),
+-        ("連結不轉大寫", check_search, APP, "u = t.toUpperCase()", "u = t"), ("3 碼也給連結", check_search, APP, "{4,6}$/i.test(t)", "{2,6}$/i.test(t)"),
++        ("搜尋不說明", check_search, APP, "；本站沒有留存資料的代號不在清單內", ""),
+         ("清單內也算", check_head, STK, "const gone = !s && P.d[last]", "const gone = P.d[last]"), ("同日也算", check_head, STK, "P.d[last] < App.latest.date", "P.d[last] <= App.latest.date"),
+         ("仍算漲跌", check_head, STK, "noTrade || gxLast || gone ? null : s?.ch", "noTrade || gxLast ? null : s?.ch"), ("頁首寫無成交", check_head, STK, "${gone ? '<span class=\"s-chg flat\">沒有最新行情</span>' : ", "${"),
+         ("小字不換", check_head, STK, "${gone ? `最後成交 ${P.d[lt]}；", "${0 ? `最後成交 ${P.d[lt]}；"), ("小字只寫月日", check_head, STK, "`最後成交 ${P.d[lt]}；", "`最後成交 ${md(P.d[lt])}；"),
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=26f05be8" in html and "help.js?v=50d5e2e6" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=e97724c6" in html and "help.js?v=50d5e2e6" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
+diff --git a/tests/test_iter98.py b/tests/test_iter98.py
+--- a/tests/test_iter98.py
++++ b/tests/test_iter98.py
+@@ -126,7 +126,7 @@
+         ("test_iter96 少新 case", check_case, T96SRC, CASE, ""),
+         ("stock.js 版本沒更新", check_files, HTML, SHA(STK), OLD_V["stock.js"]), ("help.js 版本沒更新", check_files, HTML, SHA(HLP), OLD_V["help.js"]),
+         ("README 少測試行", check_files, README, README_T, ""), ("README 少一段", check_files, README, "- 第 98 輪名詞說明文字：", "- 第 98 輪 "),
+-        ("README 少不改匯出", check_files, README, "只改網站文字，不改匯出。\n- 今日頁", "只改網站文字。\n- 今日頁"),
++        ("README 少不改匯出", check_files, README, "只改網站文字，不改匯出。\n- 第 99 輪", "只改網站文字。\n- 第 99 輪"),
+     ]
+     miss = []
+     for name, f, src, a, b in rows:
+diff --git a/tests/test_iter99.py b/tests/test_iter99.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_iter99.py
+@@ -0,0 +1,187 @@
++"""第 99 輪（不連網、不連資料庫）：F82-10 搜尋找得到沒有最新行情、但本站有個股頁的股票（latest.json 的 gone，R488）、
++找不到時不連到本站沒有檔案的頁面（拿掉「試著開啟」，R490）。匯出讀原始碼並執行 gone 那一行；搜尋取出 setupSearch 在 node 執行；
++實際資料只讀 site/data（還沒重新匯出、沒有 gone 時略過）；最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++Q93-1 的 2025 年月營收回補要連資料庫，不在這裡測（見 docs/iterations/99/03-design.md）。
++
++  python3 tests/test_iter99.py
++"""
++import hashlib
++import json
++import re
++import sys
++from datetime import date
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "tests"))
++import test_iter52 as T52  # noqa: E402
++import test_iter56 as T56  # noqa: E402
++import test_iter61 as T61  # noqa: E402
++import test_iter62 as T62  # noqa: E402
++import test_iter75 as T75  # noqa: E402
++
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++APP, EXP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "twstock/export.py", "site/index.html", "README.md", "docs/iterations/README.md"))
++_grab, _node, _mut = T56._grab, T56._node, T52._mut
++WORDS = T61.WORDS | T62.WORDS | T75.WORDS
++SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
++OLD_V = "26f05be8"
++NONE = "，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內"
++ROW = '<a href="#/stock/{0}" class=""><span class="code">{0}</span><span class="qn">{1}</span><span class="muted small ind" style="margin-left:auto">{2}</span><span class="px muted small">最後成交 {3}</span></a>'
++README_T = "python3 tests/test_iter99.py                     # 第 99 輪測試（搜尋找得到沒有最新行情的股票、找不到時不給連結）"
++
++
++# ─── 匯出：gone 在「今天沒有資料列」那一支記下，非空才輸出（A1～A3）──────────────
++def check_export(src=EXP):
++    a, b = src.index("    gone = {}"), src.index("    for code, rows in prices.items():")
++    m = re.search(r'\n        if d_\[-1\] != latest_date:\n            gone\[code\] = (\{.*?\})   # .*\n            continue    #', src)
++    k = src.index('    if gone:\n        latest["gone"] = gone')
++    if not (src[a:b].count("\n") == 1 and m and src.index('latest["etfs"]["ix"]') < k < src.index("    if nx := nx_latest(")):
++        return False
++    f = lambda d_, c: eval(m.group(1), {"info": {"name": "甲", "industry": "其他"}, "d_": d_, "c": c})
++    D = [date(2026, 8, 19), date(2026, 8, 20), date(2026, 8, 21)]
++    return (f(D, (1, 2, 3)) == {"n": "甲", "i": "其他", "d": "2026-08-21"} and f(D, (1, None, None))["d"] == "2026-08-19"
++            and f(D, (None, None, None))["d"] == "2026-08-21" and f(D[:1], (5,))["d"] == "2026-08-19")
++
++
++def test_export():
++    assert check_export()
++
++
++# ─── 搜尋（node，假資料；A7～A13）────────────────────────────────────
++LAT = {"stocks": {"2330": {"n": "台積電", "i": "半導體", "c": 1000, "p": 1, "tv": 9}, "3718": {"n": "中光電投控", "i": "光電", "c": 44.95, "p": 1.93, "tv": 5},
++                  **{str(1100 + k): {"n": f"測{k}", "i": "水泥", "c": 10, "p": 0, "tv": k} for k in range(12)}},
++       "etfs": {"rows": {"0050": {"n": "元大台灣50", "c": 70, "p": 0.5, "tv": 8}}},
++       "gone": {"2867": {"n": "三商壽", "i": "其他", "d": "2026-08-19"}, "3426": {"n": "台興", "i": "其他", "d": "2026-06-01"},
++                "5371": {"n": "中光電", "i": "其他", "d": "2026-08-21"}, "6666": {"n": "a<b", "i": "其他", "d": "2025-11-26"}, "8888": {"n": "測試", "i": "其他", "d": "2026-01-02"}}}
++
++
++def _search(app):
++    js = "\n".join(_grab(app, n) for n in ("fmt", "pfmt", "sgn", "cls", "esc", "setupSearch")) + """
++const L = %s, App = { latest: L, watch: new Set() }, H = {}, location = { hash: '' };
++const input = { value: '', addEventListener(t, f) { H[t] = f; }, blur() {} }, list = { innerHTML: '', addEventListener() {} };
++const $ = s => s === '#q' ? input : list, document = { addEventListener() {} }, K = k => H.keydown({ key: k, preventDefault() {} });
++setupSearch();
++const s = v => { input.value = v; H.input(); return list.innerHTML; }, out = {};
++for (const v of ['三商壽', '中光電', '台', '28', '測', 'a<', '9999', '00986B']) out[v] = s(v);
++s('中光電'); K('ArrowDown'); K('ArrowDown'); out.on = list.innerHTML; K('Enter'); out.k1 = location.hash;
++location.hash = ''; s('3426'); K('Enter'); out.k2 = location.hash;
++delete L.gone; out.x1 = s('三商壽'); out.x2 = s('2330');
++console.log(JSON.stringify(out));""" % json.dumps(LAT, ensure_ascii=False)
++    return _node(js)
++
++
++def check_search(app=APP):
++    o = _search(app)
++    if o is None:
++        return "試著開啟" not in app
++    if o == "ERR":
++        return False
++    codes = lambda h: re.findall(r'<a href="#/stock/(\w+)"', h)
++    return (o["三商壽"] == ROW.format("2867", "三商壽", "其他", "2026-08-19") and codes(o["中光電"]) == ["3718", "5371"]
++            and o["中光電"].endswith(ROW.format("5371", "中光電", "其他", "2026-08-21")) and o["中光電"].count("qstar") == 1
++            and codes(o["台"]) == ["2330", "0050", "3426"] and codes(o["28"]) == ["2867"] and len(codes(o["測"])) == 12 and "8888" not in codes(o["測"])
++            and ROW.format("6666", "a&lt;b", "其他", "2025-11-26") == o["a<"]
++            and o["9999"] == f'<div class="qnone">找不到「9999」{NONE}</div>' and o["00986B"] == f'<div class="qnone">找不到「00986B」{NONE}</div>'
++            and ROW.format("5371", "中光電", "其他", "2026-08-21").replace('class=""', 'class="on"') in o["on"] and o["k1"] == "#/stock/5371" and o["k2"] == "#/stock/3426"
++            and o["x1"] == f'<div class="qnone">找不到「三商壽」{NONE}</div>' and codes(o["x2"]) == ["2330"]
++            and "試著開啟" not in app and "toUpperCase()" not in _grab(app, "setupSearch"))
++
++
++def test_search():
++    assert check_search()
++
++
++# ─── 實際資料（只讀 site/data；A4、A5）────────────────────────────────
++def check_data(L=None, S=ROOT / "site" / "data"):
++    p = S / "latest.json"
++    if L is None and not p.exists():
++        return True
++    L = L or json.loads(p.read_text(encoding="utf-8"))
++    if "gone" not in L:                                  # 還沒用新版匯出
++        return True
++    t = p.stat().st_mtime - 3600
++    want = sorted(f.stem for f in (S / "stocks").glob("*.json") if f.stem not in L["stocks"] and f.stat().st_mtime >= t)
++    if sorted(L["gone"]) != want or not want:
++        return False
++    for code, g in L["gone"].items():
++        d = json.loads((S / "stocks" / f"{code}.json").read_text(encoding="utf-8"))
++        P = d["prices"]
++        last = next((P["d"][i] for i in range(len(P["d"]) - 1, -1, -1) if P["c"][i] is not None), P["d"][-1])
++        if g != {"n": d["name"], "i": d["industry"], "d": last} or code in L["etfs"]["rows"] or (S / "etfp" / f"{code}.json").exists():
++            return False
++    return not any("d" in r for r in list(L["stocks"].values()) + list(L["etfs"]["rows"].values()))
++
++
++def test_data():
++    assert check_data()
++
++
++# ─── 版號、README、用詞（A14、A27、A28）──────────────────────────────
++def check_files(html=HTML, readme=README, it=ITER):
++    v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
++    rl = readme.splitlines()
++    t = [k for k, ln in enumerate(rl) if ln.startswith("python3 tests/test_iter98.py ")]
++    r = [k for k, ln in enumerate(rl) if ln.startswith("- 第 99 輪搜尋與月營收：")]
++    return (v == SHA(APP) != OLD_V and html.count("?v=") == 6 and len(t) == 1 and rl[t[0] + 1] == README_T
++            and len(r) == 1 and rl[r[0] - 1].startswith("- 第 98 輪名詞說明文字：") and all(s in rl[r[0]] for s in ("gone", "最後成交", "試著開啟", "2025 年", "官方沒有"))
++            and "- 第 99 輪（" in it)
++
++
++def check_words(txt=None):
++    new = [NONE, "最後成交", SRC("tests/test_iter99.py")] + [ln for ln in README.splitlines() if "第 99 輪" in ln]
++    ds = [ROOT / "docs" / "iterations" / "99" / n for n in ("02-pm.md", "03-design.md")]
++    s = txt or "\n".join(new + [x.read_text(encoding="utf-8") for x in ds if x.exists()])
++    return sorted(w for w in WORDS if w in s.replace("借券賣出", ""))
++
++
++def test_files_words():
++    assert check_files()
++    assert check_words() == [], check_words()
++
++
++# ─── 反證（A29）────────────────────────────────────────────────────
++def test_contrast():
++    p = ROOT / "site" / "data" / "latest.json"
++    L = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
++    rows = [
++        ("gone 不輸出", check_export, EXP, '        latest["gone"] = gone', "        pass"), ("少 d", check_export, EXP, 'info["industry"], "d": str(', 'info["industry"], "x": str('),
++        ("多一個鍵", check_export, EXP, '{"n": info["name"], ', '{"n": info["name"], "m": info["market"], '), ("d 取到空收盤", check_export, EXP, "if c[i] is not None), d_[-1])", "if c[i] is None), d_[-1])"),
++        ("gone 排在股票前", check_search, APP, "hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {})))",
++         "hits = pick(Object.entries(App.latest.gone || {})).concat(pick(Object.entries(App.latest.stocks)), pick(Object.entries(App.latest.etfs?.rows || {})))"),
++        ("不讀 gone", check_search, APP, ", pick(Object.entries(App.latest.gone || {}))", ""), ("沒有 gone 會出錯", check_search, APP, "App.latest.gone || {}", "App.latest.gone"),
++        ("gone 列加星號", check_search, APP, "(s.d ? `", "(0 ? `"), ("日期改月日", check_search, APP, "最後成交 ${s.d}", "最後成交 ${s.d.slice(5)}"),
++        ("找不到改回舊字", check_search, APP, "；本站沒有留存資料的代號不在清單內", "；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內"),
++        ("試著開啟回來", check_search, APP, "不在清單內</div>` : '')", "不在清單內，<a href=\"#/stock/${t}\">試著開啟 ${t} 的個股頁</a></div>` : '')"),
++        ("名稱不跳脫", check_search, APP, '<span class="qn">${esc(s.n)}</span>', '<span class="qn">${s.n}</span>'),
++        ("app.js 版號沒更新", check_files, HTML, SHA(APP), OLD_V), ("README 少測試行", check_files, README, README_T, ""),
++        ("README 少一段", check_files, README, "- 第 99 輪搜尋與月營收：", "- 第 99 輪："), ("輪次紀錄少一行", lambda s: check_files(it=s), ITER, "- 第 99 輪（", "- 第 99 輪 "),
++    ]
++    if L.get("gone"):                                   # 用新版匯出後才有實際資料的反證
++        g, e = next(iter(L["gone"].items())), next(iter(L["etfs"]["rows"]))
++        dl = lambda s: check_data(json.loads(s))
++        rows += [("列到 ETF", dl, json.dumps(L, ensure_ascii=False), '"gone": {', '"gone": {"%s": {"n": "x", "i": "ETF", "d": "2026-12-17"}, ' % e),
++                 ("少一檔", dl, json.dumps(L, ensure_ascii=False), json.dumps({g[0]: g[1]}, ensure_ascii=False)[1:-1] + ", ", ""),
++                 ("d 不是最後收盤", dl, json.dumps(L, ensure_ascii=False), '"d": "%s"' % g[1]["d"], '"d": "2000-01-01"'),
++                 ("股票列也有 d", dl, json.dumps(L, ensure_ascii=False), '"stocks": {"', '"stocks": {"0000": {"n": "x", "d": 1}, "')]
++    if _node("console.log(1)") is None:
++        rows = [r for r in rows if r[1] is not check_search]
++    miss = []
++    for name, f, src, a, b in rows:
++        try:
++            bad = not f(_mut(src, a, b))
++        except (IndexError, KeyError, TypeError, ValueError, AttributeError):
++            bad = True
++        if not bad:
++            miss.append(name)
++    assert not miss, miss
++    assert all(check_words(w) for w in WORDS)
++    print(f"  反證 {len(rows)} 項都被擋下")
++
++
++if __name__ == "__main__":
++    for name, f in list(globals().items()):
++        if name.startswith("test_") and callable(f):
++            f()
++            print("OK", name)
++    print("全部通過")

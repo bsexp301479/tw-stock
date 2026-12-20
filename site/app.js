@@ -126,13 +126,13 @@ function setupSearch() {
   let hits = [], active = -1;
   const go = code => { list.hidden = true; input.value = ''; input.blur(); location.hash = '#/stock/' + code; };
   const draw = () => {
-    const t = input.value.trim(), u = t.toUpperCase();   // 第 85 輪 F82-4
+    const t = input.value.trim();   // 第 85 輪 F82-4
     list.innerHTML = hits.map(([c, s], i) =>
       `<a href="#/stock/${c}" class="${i === active ? 'on' : ''}"><span class="code">${c}</span><span class="qn">${esc(s.n)}</span><span class="muted small ind" style="margin-left:auto">${esc(s.i ?? 'ETF')}</span>` +
+      (s.d ? `<span class="px muted small">最後成交 ${s.d}</span></a>` :   // 第 99 輪 F82-10：沒有最新行情（不加自選星號）
       `<span class="px num ${cls(s.p)}">${pfmt(s.c)}${s.p == null ? '' : ' ' + sgn(s.p) + '%'}</span>` +
-      `<span class="qstar${App.watch.has(c) ? ' on' : ''}" role="button" data-w="${c}" title="${App.watch.has(c) ? '從自選移除' : '加入自選'}">${App.watch.has(c) ? '★' : '☆'}</span></a>`).join('') ||   // D27-09
-      (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號或名稱的一部分；沒有最新行情的股票（可能已停止買賣或改代號）不在清單內` +
-        (/^[0-9A-Z]{4,6}$/i.test(t) ? `，<a href="#/stock/${u}">試著開啟 ${u} 的個股頁</a>` : '') + '</div>' : '');   // 第 25 輪 D25-11
+      `<span class="qstar${App.watch.has(c) ? ' on' : ''}" role="button" data-w="${c}" title="${App.watch.has(c) ? '從自選移除' : '加入自選'}">${App.watch.has(c) ? '★' : '☆'}</span></a>`)).join('') ||   // D27-09
+      (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內</div>` : '');   // 第 25 輪 D25-11；第 99 輪不給清單外代號的連結（R490）
     list.hidden = !list.innerHTML;
   };
   input.addEventListener('input', () => {
@@ -143,7 +143,7 @@ function setupSearch() {
     const byTv = (a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0), nm = s => s.n.toLowerCase();
     const pick = all => { const rest = all.filter(([c]) => !c.toLowerCase().startsWith(q));   // 代號轉小寫：00981A
       return all.filter(([c]) => c.toLowerCase().startsWith(q)).concat(rest.filter(([, s]) => nm(s).startsWith(q)).sort(byTv), rest.filter(([, s]) => !nm(s).startsWith(q) && nm(s).includes(q)).sort(byTv)); };
-    hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {}))).slice(0, 12);
+    hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {}))).slice(0, 12);   // 第 99 輪 F82-10
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
     draw();
   });

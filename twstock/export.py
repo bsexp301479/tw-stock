@@ -2304,6 +2304,7 @@ def export_all() -> float:
     sh_d = max((x["d"][-1] for x in sh_stock.values() if x["d"]), default=None)
     bs_all = {c: x for c, x in ((c, bs_stock(fin.get(c), (bal or {}).get(c), fin_meta.get(c, (None,))[0])) for c in prices if c in stocks) if x}   # 第 52 輪 F52-4
 
+    gone = {}                                                   # 第 99 輪 F82-10：有個股頁、沒有最新行情
     for code, rows in prices.items():
         info = stocks.get(code)
         if not info:
@@ -2407,6 +2408,7 @@ def export_all() -> float:
                 arr.append((src[i] or 0) * close / YI if close else 0.0)
 
         if d_[-1] != latest_date:
+            gone[code] = {"n": info["name"], "i": info["industry"], "d": str(next((d_[i] for i in range(len(d_) - 1, -1, -1) if c[i] is not None), d_[-1]))}   # 第 99 輪 F82-10：搜尋用
             continue    # 今天沒有資料列（停牌、下市）的股票不列入
         traded = [i for i, x in enumerate(c) if x is not None]
         if not traded:
@@ -2575,6 +2577,8 @@ def export_all() -> float:
     }
     if latest["etfs"] and eix:
         latest["etfs"]["ix"] = {str(k): eix[k] for k in EPF_KEYS if k in eix}   # 第 46 輪 F46-3：{"20", "60", "y", "w"}
+    if gone:
+        latest["gone"] = gone                                   # 第 99 輪 F82-10：搜尋找得到沒有最新行情、但有個股頁的股票（依代號）
     if nx := nx_latest(nx_stock, nx_etf):
         latest["nx"] = nx                                       # 第 47 輪 F47-1a：自選頁、今日卡的即將除權息（空的時候不輸出）
     # 第 17 輪 F17-2：注意累計預警（推算）；處置中、即將處置不列
