@@ -218,7 +218,7 @@ def _tpex_quote(row: list, idx: dict) -> dict:
         "open_price":  clean_number(row[idx["開盤"]]),
         "high_price":  clean_number(row[idx["最高"]]),
         "low_price":   clean_number(row[idx["最低"]]),
-        "change":      clean_number(row[idx["漲跌"]]),          # 上櫃的漲跌本身帶正負號
+        "change":      clean_number(row[idx["漲跌"]]),          # 上櫃的漲跌本身帶正負號；除權息日官方是文字（除息／除權／除權息）→ None，匯出以事件參考價補
         "volume":      clean_number(row[idx["成交股數"]], int),
         "trade_value": clean_number(row[idx["成交金額(元)"]], int),
         "trade_count": clean_number(row[idx["成交筆數"]], int),

@@ -137,6 +137,7 @@ python3 tests/test_iter92.py                     # 第 92 輪測試（選股連�
 python3 tests/test_iter93.py                     # 第 93 輪測試（新上市（櫃）月營收補收）
 python3 tests/test_iter94.py                     # 第 94 輪測試（主動 ETF 個股頁淨值卡、名詞 2 條、月營收億的小數位）
 python3 tests/test_iter95.py                     # 第 95 輪測試（月營收億的負數、0 與極小值，選股連續有現金股利名詞連結）
+python3 tests/test_iter96.py                     # 第 96 輪測試（事件欄名不符提示、上櫃除權息日漲跌是文字）
 ```
 
 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。

@@ -43,7 +43,10 @@ def parse_events_all(source: str, fields, rows) -> tuple:
     j = idx.get(dcol)
     amt = [idx.get(n) if n else None for n in _AMOUNTS.get(source, (None,) * 3)]
     need = [n for n in names if n]
-    if not all(n in idx for n in need):
+    missing = [n for n in need if n not in idx]
+    if missing:
+        if rows:      # 第 96 輪 Q90-1：有資料列卻缺必要欄才提示（整段沒有事件不印）；回傳值不變
+            print(f"  ⚠️ {source} 欄名不符，缺少：{'、'.join(missing)}（本段事件略過）")
         return [], []
     out, etfs = [], []
     for row in rows or []:
@@ -74,7 +77,10 @@ def fetch_events(source: str, start, end) -> list:
     if not isinstance(data, dict):
         raise FetchError(f"事件回應格式不符：{source}")
     if source == "TPEX_EX":
-        data = next((t for t in data.get("tables", []) if "代號" in (t.get("fields") or [])), {})
+        tables = data.get("tables", [])
+        data = next((t for t in tables if "代號" in (t.get("fields") or [])), {})
+        if not data and any(t.get("data") for t in tables):     # 第 96 輪 Q90-1
+            print("  ⚠️ TPEX_EX 找不到含「代號」的表（本段事件略過）")
     return parse_events_all(source, data.get("fields"), data.get("data"))
 
 
