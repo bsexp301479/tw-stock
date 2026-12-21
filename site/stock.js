@@ -395,7 +395,7 @@ window.renderStock = async function (code, sub) {
           ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(hlTag).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
           <div class="s-ohlc small num muted"><span class="nw">開 <b>${pfmt(P.o[last])}</b></span>　<span class="nw">高 <b class="up">${pfmt(P.h[last])}</b></span>　<span class="nw">低 <b class="dn">${pfmt(P.l[last])}</b></span>　<span class="nw">昨收 <b>${pfmt(prev)}</b></span>　<span class="nw">量 <b>${fmt(P.v[last])}</b> 張</span>${nDay && nDay <= 5 ? `　<span class="nw">上市（櫃）第 ${nDay} 個交易日</span>　<span class="nw">前 5 個交易日沒有漲跌幅限制</span>` : ''}${limTxt ? '　' + limTxt : ''}</div>
         </div>
-        <button class="star ${watching ? 'on' : ''}" id="starBtn">${watching ? '★ 已加入自選' : '☆ 加入自選'}</button>
+        ${gone && !watching ? '' : `<button class="star ${watching ? 'on' : ''}" id="starBtn">${watching ? '★ 已加入自選' : '☆ 加入自選'}</button>`}
         <a class="tl-go" href="#/tools/dt?c=${code}">試算</a>
       </div>
       ${tab !== 'k' && matchMedia('(min-width:721px)').matches ? `<section class="sec metrics kv">${cardsHTML(kvCards)}</section>` : ''}

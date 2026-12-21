@@ -46,6 +46,7 @@ CAP_DAYS = 90
 MARGIN_DAYS = 20               # 首頁上市股票融資增減迷你柱天數
 COVER_MIN = 99.0               # 維持率分子涵蓋的融資張數 ÷ 官方融資張數（%）低於此值不顯示
 HOLD_DAYS = 60                 # ETF 持股 JSON 的持股日數
+ETFP_OLD_MAX = 20              # 第 101 輪 Q99-1：etfp/ 不在名單的舊檔一次最多清幾檔（超過不刪，只提示）
 ACTIVE_TOP = 20                # 主動 ETF 彙總排行（第 7 輪 F7-2）各區塊的列數
 BREADTH_DAYS = 60              # 市場寬度走勢天數
 NH_DAYS = (240, 120, 60, 20)    # C3：創 N 日新高／新低的 N（由大到小，取符合的最大 N）
@@ -2529,6 +2530,12 @@ def export_all() -> float:
                 if k in EPF_KEYS and i is not None:
                     eix.setdefault(k, i)
             n_etf, kb_etf = n_etf + 1, kb_etf + p.stat().st_size / 1024
+    # 第 101 輪 Q99-1：清掉 etfp/ 不在這次名單的舊檔（只限 ETF 代號檔名；這次一檔都沒寫、或舊檔超過 ETFP_OLD_MAX 檔就不刪）
+    etfp_old = sorted(p.stem for p in (SITE_DATA_DIR / "etfp").glob("*.json") if p.stem not in edv and re.fullmatch(r"\d{4,6}[A-Z]?", p.stem))
+    if etfp_old and n_etf and len(etfp_old) <= ETFP_OLD_MAX:
+        for c in etfp_old:
+            (SITE_DATA_DIR / "etfp" / f"{c}.json").unlink()
+    etfp_msg = "" if not etfp_old else f"；清掉不在名單的舊檔 {len(etfp_old)} 檔：{'、'.join(etfp_old)}" if n_etf and len(etfp_old) <= ETFP_OLD_MAX else f"；⚠️ 不在名單的舊檔 {len(etfp_old)} 檔，沒有刪除（這次寫 {n_etf} 檔，上限 {ETFP_OLD_MAX} 檔）"
 
     if futures:
         fd_ = date.fromisoformat(futures["d"][-1])
@@ -2609,7 +2616,7 @@ def export_all() -> float:
     lm_o = lambda m, k: "--" if (official_breadth.get(m) or {}).get(k) is None else official_breadth[m][k]   # 官方家數（沒有 → --）
     print(f"  📌 收在漲停 上市 {lm_n('TWSE', 1)}／上櫃 {lm_n('TPEx', 1)}、跌停 上市 {lm_n('TWSE', -1)}／上櫃 {lm_n('TPEx', -1)}"
           f"（本站推算；官方 漲停 上市 {lm_o('TWSE', 'ul')}／上櫃 {lm_o('TPEx', 'ul')}、跌停 上市 {lm_o('TWSE', 'dl')}／上櫃 {lm_o('TPEx', 'dl')}）")
-    print(f"  📌 ETF 個股 {n_etf} 檔，{kb_etf / 1024:.1f} MB（etfp/，原始價）")
+    print(f"  📌 ETF 個股 {n_etf} 檔，{kb_etf / 1024:.1f} MB（etfp/，原始價）{etfp_msg}")
     if tx is None:                                              # 第 51 輪：證交所指數
         print("  📌 證交所指數：尚未建立 twse_index（請執行 setup-db），類股指數與含息線不輸出")
     else:

@@ -1797,7 +1797,7 @@ function renderWatch() {
   const pf = Object.values(R).some(r => r.r20 != null || r.r60 != null || r.ry != null || r.rw != null), ep = pf && wc === 'perf';   // 第 47 輪 F47-6：同 ETF 列表 hasPf（EPF_COLS 的鍵）
   $('#view').innerHTML = `<section class="sec watch${App.watchEdit ? ' editing' : ''}">
       ${App.watchAdd ? watchAddNote(S, R) : ''}${App.watchShare ? `<div class="flow-note">${App.watchShare.ok ? '已複製分享連結。' : '請複製這個連結，'}在另一台裝置開啟，確認後會加入那裡的自選。<input class="w-url" readonly value="${esc(App.watchShare.url)}"></div>` : ''}
-      ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c])?.n || c).join('、'))}　<button class="chip" id="watchUndo">復原</button></div>` : ''}
+      ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}　<button class="chip" id="watchUndo">復原</button></div>` : ''}
       <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span class="muted small">存在這個瀏覽器裡，換裝置不會同步${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張、成交額為億元'}</span><span class="sp"></span>${list.length ? App.screen === null ? '<span class="muted small">表現、基本面資料尚未產生</span>' : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}</div>
       ${stk ? `<div class="card">${list.length ? HV ? holdCap(HV, App.latest) + holdTable(HV.s, false, HV) : wc === 'flow' ? stockTable(list, span, true) : watchColTable(list, wc)
         : '<div class="empty">還沒有自選股。打開任一檔個股或 ETF，按名稱旁的「☆ 加入自選」；或在上方搜尋，按清單右側的 ☆ 直接加入。<div style="margin-top:10px"><button class="chip" id="watchFind">搜尋股票</button></div></div>'}</div>` : ''}
@@ -1952,9 +1952,9 @@ function etfWatchPerf(list, ix) {
 const nxKind = t => t === '息' ? '除息' : t === '權' ? '除權' : '除權息';   // 同 stock.js nxText
 // 第 85 輪 F82-4：自選裡沒有最新行情的代號（latest.json 沒有，不另外讀檔）；「移除」走 onRowClick 的 data-unwatch（可復原）
 function watchGone(gone) {
-  const H = holdLoad();
+  const H = holdLoad(), G = App.latest.gone || {};   // 第 101 輪 Q99-4：有 latest.json gone 的補名稱
   return `<div class="card w-gone" style="margin-top:12px"><div class="sec-h"><h2>沒有最新行情</h2><span class="muted small">${md(App.latest.date)} 的行情清單沒有這 ${gone.length} 個代號，可能已停止買賣、下市或改代號</span></div>` +
-    gone.map(c => `<div class="al-row"><a href="#/stock/${esc(c)}"><b>${esc(c)}</b></a>${H[c] ? `　<span class="small nw">持股 ${fmt(H[c][0])} 股，不在合計內</span>` : ''}　<button class="chip" data-unwatch="${esc(c)}">移除</button></div>`).join('') +
+    gone.map(c => `<div class="al-row"><a href="#/stock/${esc(c)}"><b>${esc(c)}</b>${G[c] ? ` ${esc(G[c].n)}` : ''}</a>${H[c] ? `　<span class="small nw">持股 ${fmt(H[c][0])} 股，不在合計內</span>` : ''}　<button class="chip" data-unwatch="${esc(c)}">移除</button></div>`).join('') +
     '<div class="muted small">這些代號不列入行情表與持股合計。按代號看本站留存的最後資料（不一定有）；按「移除」會從自選刪除，已填的持股一起刪除，可按「復原」。</div></div>';
 }
 function watchNx() {

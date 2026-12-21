@@ -14,7 +14,7 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 def test_star_on_etf_page():
     # ETF 頁也輸出自選鈕（不再用 E 判斷）；點擊處理不分股票、ETF
-    assert re.search(r"^\s*<button class=\"star \$\{watching", STK, re.M)
+    assert re.search(r"^\s*\$\{gone && !watching \? '' : `<button class=\"star \$\{watching", STK, re.M)   # 第 101 輪 Q99-15：沒有最新行情且不在自選時不輸出
     assert "${E ? '' : `<button class=\"star" not in STK
     assert "App.watch.has(code) ? App.watch.delete(code) : App.watch.add(code);" in STK
 
