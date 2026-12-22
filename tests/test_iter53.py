@@ -501,7 +501,7 @@ console.log(JSON.stringify([run({ mnQ: ' 2330 ' }), run({ mnQ: 'ky' }), run({ mn
 def test_board():
     assert check_board() and check_filter()
     assert "    ${alertBoard(L)}${newsBoard(L)}`,   // 第 53 輪 F53-6\n" in APP
-    assert "  $('#view details.al-box')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });\n  mnWire();" in APP
+    assert "  $('#view details.al-box:not(.nx-box)')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });\n  mnWire();" in APP
     assert all("newsBoard" not in _grab(APP, n) for n in ("alertBoard", "watchGrp", "renderWatch"))
     assert APP.index("function watchGrp(") < APP.index("function newsBoard(") < APP.index("function breadthCard(")
 

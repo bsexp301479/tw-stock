@@ -285,6 +285,7 @@ function renderToday(t) {
         ${QUADS.map(([q, d]) => `<a class="quad q-${q}" href="#/bubble" data-q="${q}"><div class="t">${q}</div><div class="n num">${counts[q]}</div><div class="d">${d}</div></a>`).join('')}
       </div>
     </section>
+    ${nxBoard(L)}
     ${alertBoard(L)}${newsBoard(L)}`,   // 第 53 輪 F53-6
     credit: `<section class="sec grid ${marginCard(L) && valCard(L) ? 'g2' : 'g-one'}">${marginCard(L)}${valCard(L)}</section>`,   // 信用交易、估值左右並排
     fut: fut.trim() || '<div class="empty">沒有期貨資料</div>',
@@ -332,7 +333,9 @@ function renderToday(t) {
     if (n) { App.sxSel = App.sxSel === n ? null : n; renderToday(); } });
   sxDraw();
   $('#alMore')?.addEventListener('click', () => { App.alertAll = !App.alertAll; renderToday(); });
-  $('#view details.al-box')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });
+  $('#view details.nx-box')?.addEventListener('toggle', e => { App.nxOpen = e.target.open; });   // 第 110 輪 F109-4
+  if ($('#nxSeg')) onSeg('nxSeg', v => { App.nxK = v; document.querySelectorAll('#nxSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#nxL').innerHTML = nxList(L); });
+  $('#view details.al-box:not(.nx-box)')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });
   mnWire();                                                              // 第 53 輪 F53-6
   $('#view').addEventListener('click', onRowClick);
   if (tab === 'fut') { drawFutures(L.futures); drawOI(L.futures_oi); }
@@ -517,6 +520,33 @@ function etfSblLine(B) {
   const one = (x, name) => !x ? '' : `${name} ${wan(x.lb)} <span class="${cls(x.l1)}">${sgn(x.l1, 0)}</span>`;
   return `<div class="s num">ETF 借券賣出　${[one(B.TWSE, '上市'), one(B.TPEx, '上櫃')].filter(Boolean).join('　')}　<a class="muted small" href="#/etf">ETF 頁 →</a></div>
       <div class="note-dup">${noteHTML('ETF 借券賣出多為造市、套利與避險，不等於看空', 'ETF 借券賣出多為造市、套利與避險（例如價格高於淨值時借券賣出，申購後還券），不等於看空')}</div>`;
+}
+
+// 第 110 輪 F109-4（R523～R525）：總覽「即將除權息」＝全市場預告（latest.nx，口徑與文字同自選頁 watchNx）。依日期，同日股票在前、ETF 在後，各依代號；
+// 今天（台灣日期）以前的不列（資料沒更新時）；都沒有就不輸出。App.nxK = all／s／e、App.nxOpen 只在這次瀏覽記住
+function nxAll(L) {
+  const R = L.etfs?.rows || {}, now = twParts(App.now()).date, k = c => L.nx[c][0] + (L.stocks[c] ? 0 : 1) + c;
+  return Object.keys(L.nx || {}).filter(c => (L.stocks[c] || R[c]) && L.nx[c][0] >= now).sort((a, b) => k(a) < k(b) ? -1 : 1);
+}
+function nxRow(L, c) {
+  const [, t, x] = L.nx[c], s = L.stocks[c], amt = x == null ? '金額待公告' : x > 0 ? `${s ? '現金股利' : '配息'} ${dfmt(x, 8)} 元` : '';
+  return `<div class="al-row"><a href="#/stock/${c}"><b>${esc((s || L.etfs.rows[c]).n)}</b> <span class="muted small">${c}</span></a>${App.watch.has(c) ? '<span class="hi" role="img" aria-label="自選" title="自選">★</span>' : ''}` +
+    `　<span class="nw">${nxKind(t)}</span>${amt && `　<span class="nw">${amt}</span>`}　<a class="small" href="#/tools/dv?c=${c}">試算 →</a></div>`;
+}
+function nxList(L) {
+  const by = {};
+  nxAll(L).filter(c => !App.nxK || App.nxK === 'all' || (App.nxK === 's') === !!L.stocks[c]).forEach(c => (by[L.nx[c][0]] ||= []).push(c));
+  return Object.entries(by).map(([d, W]) => `<div class="al-grp"><h3>${md(d)}　<span class="muted small">${W.length} 檔</span></h3>${W.map(c => nxRow(L, c)).join('')}</div>`).join('');
+}
+function nxBoard(L) {
+  const W = nxAll(L), n = f => W.filter(f).length, S = n(c => L.stocks[c]), d0 = W.length && L.nx[W[0]][0], d7 = new Date(Date.parse(L.date) + 7 * 864e5).toISOString().slice(0, 10);
+  if (!S || S === W.length) App.nxK = 'all';                            // QA110-1：只剩一類時沒有切換，不留先前的篩選
+  return !W.length ? '' : `<section class="sec card"><details class="al-box nx-box"${App.nxOpen ? ' open' : ''}>
+      <summary class="sec-h"><h2>即將除權息</h2><span class="muted small">${md(d0)} ${n(c => L.nx[c][0] === d0)} 檔${d0 < d7 ? `　${md(d7)} 以前 ${n(c => L.nx[c][0] <= d7)} 檔` : ''}　共 ${W.length} 檔</span><span class="sp"></span><i></i></summary>
+      ${S && S < W.length ? segHTML('nxSeg', [['all', '全部'], ['s', `股票 ${S}`], ['e', `ETF ${W.length - S}`]], App.nxK || 'all') : ''}
+      <div class="w-nx" id="nxL">${nxList(L)}</div>
+      <div class="muted small">預告，以公司或發行人公告為準。來自證交所、櫃買中心的除權除息預告表，每檔只列資料日之後的下一次；除權的配股與現金增資條件見個股頁。</div>
+    </details></section>`;
 }
 
 // 第 16 輪 F16-3：處置／注意清單（即將處置、處置中、今日注意）；注意預設 10 檔
@@ -1210,6 +1240,7 @@ async function renderRank(arg) {
   if (!foot) foot = '金額 = 買賣超張數 × 當日收盤，不含 ETF。成交額門檻以資料日成交額篩選，套用到所有排行。「1日／5日」只切換法人、外資、投信、自營買賣超排行與表格法人欄位的天數；漲幅、跌幅、成交額與連買排行不受影響。連買為連續買超天數，天數相同時以近 5 日金額排序。' +
     (by === 'dv' ? '近期除息 = 近 90 天內除息或除權息，依除息日由近到遠。' + DV_NOTE : '') +
     (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +
+    (by === 'dv' ? '還沒除權息的預告見<a href="#/today/ov" style="color:var(--blue)">今日總覽</a>的「即將除權息」卡（沒有預告時不顯示）。' : '') +   // 第 110 輪 F109-4
     (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
     (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +
     (S ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內<a href="#/help/cchg" style="color:var(--blue)">股本變動</a>的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
@@ -2293,7 +2324,7 @@ function helpLinks() {
 
 // 第 70 輪 F70-2（Q68-1、Q68-2）：helpLinks 之外的三種位置，另一個函式處理（helpLinks 與對照表的字不變）
 // S = 可收合卡片標題（summary.sec-h > h2，全文相同）；I = 含動態字的卡片標題（div.sec-h > h2，包含）；P = 說明行（div.muted.small，開頭相同，接在行尾）
-const HELP_S = { '處置／注意股': 'alert', 重大訊息: 'mn' };
+const HELP_S = { '處置／注意股': 'alert', 重大訊息: 'mn', 即將除權息: 'nx' };
 const HELP_I = [['主動 ETF 一起買了什麼', 'aetf'], ['主動 ETF 彙總（', 'aetf']];
 const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],
   ['點線 = 證交所', 'ixr'], ['獲利大增時本益比會落到一年低點', 'pos'], ['ROE 用近 4 季淨利與平均權益', 'roe']];

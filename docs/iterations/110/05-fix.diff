@@ -1,0 +1,114 @@
+--- a/site/app.js
++++ b/site/app.js
+@@ -540,6 +540,7 @@
+ }
+ function nxBoard(L) {
+   const W = nxAll(L), n = f => W.filter(f).length, S = n(c => L.stocks[c]), d0 = W.length && L.nx[W[0]][0], d7 = new Date(Date.parse(L.date) + 7 * 864e5).toISOString().slice(0, 10);
++  if (!S || S === W.length) App.nxK = 'all';                            // QA110-1：只剩一類時沒有切換，不留先前的篩選
+   return !W.length ? '' : `<section class="sec card"><details class="al-box nx-box"${App.nxOpen ? ' open' : ''}>
+       <summary class="sec-h"><h2>即將除權息</h2><span class="muted small">${md(d0)} ${n(c => L.nx[c][0] === d0)} 檔${d0 < d7 ? `　${md(d7)} 以前 ${n(c => L.nx[c][0] <= d7)} 檔` : ''}　共 ${W.length} 檔</span><span class="sp"></span><i></i></summary>
+       ${S && S < W.length ? segHTML('nxSeg', [['all', '全部'], ['s', `股票 ${S}`], ['e', `ETF ${W.length - S}`]], App.nxK || 'all') : ''}
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=2a06002f">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=599a73e7" defer></script>
++<script src="app.js?v=f9338c50" defer></script>
+ <script src="stock.js?v=40a365bb" defer></script>
+ <script src="tools.js?v=c90c4acb" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "599a73e7"), ("app.css", "2a06002f"), ("stock.js", "40a365bb"), ("tools.js", "c90c4acb"), ("compare.js", "8d611ea8"))
++OTHER_V = (("app.js", "f9338c50"), ("app.css", "2a06002f"), ("stock.js", "40a365bb"), ("tools.js", "c90c4acb"), ("compare.js", "8d611ea8"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "599a73e7"), ("app.css", "2a06002f"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "8d611ea8"))))
++                    for n, h in (("app.js", "f9338c50"), ("app.css", "2a06002f"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "8d611ea8"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=599a73e7", "app.css?v=2a06002f", "tools.js?v=c90c4acb",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=f9338c50", "app.css?v=2a06002f", "tools.js?v=c90c4acb",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=8d611ea8"))
+ 
+ 
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=599a73e7", "app.css?v=2a06002f", "stock.js?v=40a365bb", "tools.js?v=c90c4acb", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=f9338c50", "app.css?v=2a06002f", "stock.js?v=40a365bb", "tools.js?v=c90c4acb", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=599a73e7" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=f9338c50" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
+--- a/tests/test_iter110.py
++++ b/tests/test_iter110.py
+@@ -62,20 +62,21 @@
+ def check_head(app=APP):
+     """R523：標題列檔數；今天以前的不列；沒有預告就沒有卡；只有股票時不出現切換。R525：預設收合。"""
+     nx = lambda *k: {**LAT, "nx": {c: LAT["nx"][c] for c in k}}
+-    head = lambda lat=LAT, now="2026-12-23T10:00:00+08:00", st="{}": _run(app, "const h = nxBoard(L); out.h = h && txt(h.split('</summary>')[0])[0]; out.seg = h.includes('nxSeg'); out.open = h.includes('nx-box\" open'); out.n = txt(h).length;", lat, now, st)
++    head = lambda lat=LAT, now="2026-12-23T10:00:00+08:00", st="{}": _run(app, "const h = nxBoard(L); out.h = h && txt(h.split('</summary>')[0])[0]; out.seg = h.includes('nxSeg'); out.open = h.includes('nx-box\" open'); out.on = h.split('class=\"on\">').slice(1).map(x => x.split('<')[0]).join(); out.t = txt(h.replace(/<\\/button>/g, '</div>')).slice(1, 4).join(); out.x = h.includes('；除權的配股與現金增資條件見個股頁。'); out.n = h.split('al-row').length - 1;", lat, now, st)
+     o = [head(), head(st="{ nxOpen: true, nxK: 'e' }"), head(now="2026-12-23T16:30:00Z"), head(now="2027-01-05T09:00:00+08:00"), head({**LAT, "nx": {}}), head({k: v for k, v in LAT.items() if k != "nx"}),
+-         head(nx("2454")), head(nx("6629"))]
++         head(nx("2454")), head(nx("6629"), st="{ nxK: 'e' }"), head(nx("00907"), st="{ nxK: 's' }")]
+     if o[0] is None:
+         return True
+-    return "ERR" not in o and [x["h"] for x in o] == ["即將除權息12/23 3 檔　12/29 以前 4 檔　共 7 檔"] * 2 + ["即將除權息12/29 1 檔　共 4 檔", "", "", "", "即將除權息01/04 1 檔　共 1 檔", "即將除權息12/29 1 檔　共 1 檔"] \
+-        and [x["seg"] for x in o] == [True, True, True] + [False] * 5 and [x["open"] for x in o[:3]] == [False, True, False]
++    return "ERR" not in o and [x["h"] for x in o] == ["即將除權息12/23 3 檔　12/29 以前 4 檔　共 7 檔"] * 2 + ["即將除權息12/29 1 檔　共 4 檔", "", "", "", "即將除權息01/04 1 檔　共 1 檔", "即將除權息12/29 1 檔　共 1 檔", "即將除權息12/23 1 檔　12/29 以前 1 檔　共 1 檔"] \
++        and [x["seg"] for x in o] == [True, True, True] + [False] * 6 and [x["open"] for x in o[:3]] == [False, True, False] \
++        and [x["on"] for x in o[:2]] == ["全部", "ETF 2"] and o[0]["t"] == "全部,股票 5,ETF 2" and o[0]["x"] and [x["n"] for x in o[-3:]] == [1, 1, 1]   # QA110-1、QA110-2
+ 
+ 
+ def check_wire(app=APP):
+     """R525：在處置／注意股前面；兩張卡的展開各自記住；切換只換清單（焦點留在按鈕）；名詞說明；近期除息的說明有連結。"""
+     t = _grab(app, "renderToday")
+     return ("    ${nxBoard(L)}\n    ${alertBoard(L)}${newsBoard(L)}`" in t and "$('#view details.nx-box')?.addEventListener('toggle', e => { App.nxOpen = e.target.open; });" in t
+-            and "$('#view details.al-box:not(.nx-box)')?.addEventListener('toggle', e => { App.alOpen" in t and re.search(r"onSeg\('nxSeg', v => \{ App\.nxK = v; [^\n]*\$\('#nxL'\)\.innerHTML = nxList\(L\); \}\);\n", t) is not None
++            and "$('#view details.al-box:not(.nx-box)')?.addEventListener('toggle', e => { App.alOpen" in t and re.search(r"onSeg\('nxSeg', v => \{ App\.nxK = v; [^\n]*b\.classList\.toggle\('on', b\.dataset\.v === v\)\); \$\('#nxL'\)\.innerHTML = nxList\(L\); \}\);\n", t) is not None
+             and "即將除權息: 'nx'" in _grab(app, "HELP_S") and "(by === 'dv' ? '還沒除權息的預告見<a href=\"#/today/ov\"" in _grab(app, "renderRank"))
+ 
+ 
+@@ -108,6 +109,8 @@
+         ("ETF 寫現金股利", check_same, "s ? '現金股利' : '配息'} ${dfmt(x, 8)} 元` : ''", "'現金股利'} ${dfmt(x, 8)} 元` : ''"), ("過期的還在", check_head, " && L.nx[c][0] >= now", ""), ("當天的不見", check_head, "L.nx[c][0] >= now", "L.nx[c][0] > now"),
+         ("用瀏覽器時區", check_head, "now = twParts(App.now()).date", "now = App.now().toISOString().slice(0, 10)"), ("7 天算成 6 天", check_head, "+ 7 * 864e5", "+ 6 * 864e5"), ("空卡", check_head, "return !W.length ? ''", "return !L.nx ? ''"),
+         ("預設展開", check_head, "App.nxOpen ? ' open'", "1 ? ' open'"), ("處置卡的展開記錯", check_wire, "details.al-box:not(.nx-box)", "details.al-box"), ("切換後整頁重畫", check_wire, "$('#nxL').innerHTML = nxList(L);", "renderToday();"),
++        ("只剩一類時留著篩選", check_head, "  if (!S || S === W.length) App.nxK = 'all';", ""), ("切換檔數寫反", check_head, "`股票 ${S}`", "`股票 ${W.length - S}`"), ("重畫後按鈕回到全部", check_head, "App.nxK || 'all')", "'all')"),
++        ("現金增資說明不見", check_head, "；除權的配股與現金增資條件見個股頁", ""), ("切換後按鈕樣式不變", check_wire, "b.classList.toggle('on', b.dataset.v === v)", "b"),
+     ]
+     miss = []
+     for name, f, a, b in rows:
