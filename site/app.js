@@ -1707,12 +1707,12 @@ function renderEtf() {
 
 // ─── F7-2：主動 ETF 彙總排行 ─────────────────────────────
 const ACT_NOTE = '估算金額 = 各 ETF 張數增減 × 該 ETF 持股日收盤，不是實際成交金額；只含台股。各 ETF 用自己的最新持股日（跨境 ETF 晚一個交易日）。';
-const actDates = R => R.etfs.map(x => `${x.c} ${md(x.d)}`).join('、') +
+const actDates = R => [...new Set(R.etfs.map(x => x.d))].sort().reverse().map(d => `${md(d)}：${R.etfs.filter(x => x.d === d).map(x => x.c).join('、')}`).join('；') +   // 第 106 輪 F104-12：依日期歸組
   (R.stale.length ? `；未更新：${R.stale.map(x => `${x.c}（停在 ${md(x.d)}）`).join('、')}` : '');
-const actEtfs = r => r.e.map(x => `<a href="#/etf/${x.e}">${x.e}</a> ${sgn(x.d1, 0)}${x.new ? '<i class="al al-new">新</i>' : x.out ? '<i class="al">清</i>' : ''}`).join('、');
+const actEtfs = r => r.e.map(x => `<span style="white-space:nowrap"><a href="#/etf/${x.e}">${x.e} ${esc((App.latest.holdings?.[x.e]?.n || '').replace(/^主動/, ''))}</a> ${sgn(x.d1, 0)}${x.new ? '<i class="al al-new">新</i>' : x.out ? '<i class="al">清</i>' : ''}</span>`).join('、');   // 第 106 輪 F104-12：短名
 const actRows = (list, full) => list.map(r => `<tr data-code="${r.c}"><td class="nm"><b>${esc(r.n)}</b><span>${r.c}</span></td>
     <td class="num ${cls(r.a)}">${sgn(r.a, 2)}</td><td class="num ${cls(r.l1)}">${sgn(r.l1, 0)}</td>` +
-  (full ? `<td class="num ${cls(r.l5)}">${r.l5 == null ? '--' : sgn(r.l5, 0)}</td><td class="small">${actEtfs(r)}</td>` : '') + '</tr>').join('');
+  (full ? `<td class="num ${cls(r.l5)}">${r.l5 == null ? '--' : sgn(r.l5, 0)}</td><td class="small" style="min-width:15em;white-space:normal">${actEtfs(r)}</td>` : '') + '</tr>').join('');
 
 // F8-1：標題的投信與檔數、各檔單位數 1 日變化（申購影響）
 const actTitle = R => `${[...new Set([...R.etfs, ...R.stale].map(x => x.t))].join('、')} ${Object.keys(App.latest.holdings || {}).length} 檔`;
@@ -1776,26 +1776,43 @@ async function renderHoldings(code) {
   const prev = H.dates.at(-2), d5 = H.dates.length > 5 ? H.dates.at(-6) : null;
   const chg = (v, d = 0) => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v, d)}</td>`;
   const name = r => r.tw ? `<b>${esc(r.n)}</b><span>${esc(r.c)}</span>` : `<b>${esc(r.n)}</b><span>${esc(r.c)}（海外）</span>`;
+  // 第 106 輪 F104-11（R509）：和前一個持股日相比的四組；增持、減持附張數變化幅度，由大到小，和單位數變化對照。F104-14（R511）：權重顯示 0.00%、1 日與 5 日都沒有增減的收起來
+  const pct = r => r.l > r.d1 ? r.d1 / (r.l - r.d1) * 100 : Infinity;                // 前一日不到 1 張（顯示 0）時沒有幅度
+  const mvs = [['新進', H.rows.filter(r => r.new)], ['增持', H.rows.filter(r => !r.new && r.d1 > 0).sort((a, b) => pct(b) - pct(a))],
+    ['減持', H.rows.filter(r => r.d1 < 0).sort((a, b) => pct(a) - pct(b))], ['出清', H.out]];
+  const mv = (r, k, sep) => `<span style="display:inline-block">${r.tw ? `<a href="#/stock/${esc(r.c)}">${esc(r.n)}</a>` : esc(r.n)} ` + (k % 3 ? `<span class="${cls(r.d1)}">${sgn(r.d1, 0)}</span> ${unit(r)}${pct(r) < Infinity ? `（${sgn(pct(r))}%）` : ''}`
+    : `${fmt(r.l)} ${unit(r)}（權重 ${fmt(r.pw, 2)}%）`) + sep + '</span>';
+  const any = mvs.some(m => m[1].length), moves = !prev ? '只有一個持股日，還沒有可以比較的資料。' : !any ? '沒有新進、增持、減持或出清。'
+    : mvs.map(([t, l], k) => `<div style="margin-top:4px"><b>${t}</b> ${l.length ? `${l.length} 檔：${l.map((r, i) => mv(r, k, i < l.length - 1 ? '、' : '')).join('')}` : '無'}</div>`).join('');
+  const tiny = r => r.pw != null && r.pw < 0.005 && !r.new && !r.d1 && !r.d5, nz = rows.filter(tiny).length;
+  const row = r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}${tiny(r) ? ` class="hold-z"${App.holdAll ? '' : ' hidden'}` : ''}><td class="nm">${name(r)}${r.new ? '<i class="al al-new">新</i>' : ''}</td>
+        <td class="num">${fmt(r.l)} ${unit(r)}</td><td class="num">${fmt(r.pw, 2)}%</td>${chg(r.d1)}${chg(r.w1, 2)}${chg(r.d5)}</tr>`;
+  const zt = () => `另有 ${nz} 檔權重未滿 0.005%　${App.holdAll ? '收合 ▴' : '展開 ▾'}`;
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>${esc(H.n)}</h2><span class="muted small">${code}　${H.m === 'TWSE' ? '上市' : '上櫃'}　持股日 ${md(S.d)}${H.delay ? '（跨境，晚一個交易日公布）' : ''}</span>
         <span class="sp"></span><a class="muted small" href="#/stock/${code}">行情 →</a>　<a class="muted small" href="#/etf">← ETF 列表</a></div>
-      <div class="grid g-stats">
+      <div class="grid g-stats" style="grid-template-columns:repeat(auto-fit,minmax(min(150px,50% - 5px),1fr))">
         ${[['淨資產', fmt(S.nav, 1) + ' 億'], ['每單位淨值', fmt(S.nu, 2) + ' 元', S.pm == null ? '' : `${md(S.d)} 收盤 ${fmt(S.pc, 2)}，${S.pm > 0 ? '溢價' : S.pm < 0 ? '折價' : '折溢價'} ${fmt(Math.abs(S.pm), 2)}%`], ['股票權重合計', fmt(S.sw, 2) + '%'], ['持股檔數', fmt(S.n) + ' 檔'],
            ['單位數 1 日', S.u1 == null ? '--' : sgn(S.u1) + '%', prev ? `相對 ${md(prev)}` : ''],
            ['期貨', S.fl ? `${fmt(S.fl)} 口（${fmt(S.fa, 1)} 億）` : '無']].map(([l, v, sub]) => `<div class="card stat"><div class="l">${l}</div><div class="v num" style="font-size:16px">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`).join('')}
       </div></section>
     <section class="sec card">
+      <div class="sec-h"><h2>持股異動</h2><span class="muted small">${prev ? `${md(S.d)} 和前一個持股日 ${md(prev)} 相比` : ''}</span></div>
+      <div class="small num">${moves}</div>
+      ${S.u1 == null ? '' : `<div class="muted small" style="margin-top:6px">單位數 1 日 ${sgn(S.u1)}%（${S.u1 > 0 ? '淨申購' : S.u1 < 0 ? '淨贖回' : '幾乎沒有淨申購或淨贖回'}）。${S.u1 > 0 ? mvs[1][1].length ? '增幅接近這個比例的，多半是跟著申購增持；差很多的才比較像經理人的判斷。' : ''
+        : S.u1 < 0 ? mvs[2][1].length ? '減幅接近這個比例的，多半是因應贖回減持；差很多的才比較像經理人的判斷。' : '' : any ? '這些增減不是當天申購、贖回帶動的。' : ''}</div>`}</section>
+    <section class="sec card">
       <div class="sec-h"><h2>持股</h2><span class="muted small">${prev ? `1 日：相對 ${md(prev)}` : '只有一個持股日'}${d5 ? `；5 日：相對 ${md(d5)}` : ''}</span><span class="sp"></span>${segHTML('holdSeg', HOLD_SORT, by)}</div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>持有</th><th>權重</th><th>1 日增減</th><th>1 日權重變化</th><th>5 日增減</th></tr></thead><tbody>` +
-      rows.map(r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}><td class="nm">${name(r)}${r.new ? '<i class="al al-new">新</i>' : ''}</td>
-        <td class="num">${fmt(r.l)} ${unit(r)}</td><td class="num">${fmt(r.pw, 2)}%</td>${chg(r.d1)}${chg(r.w1, 2)}${chg(r.d5)}</tr>`).join('') +
+      rows.filter(r => !tiny(r)).map(row).join('') + (nz ? `<tr><td colspan="6"><button class="chip" type="button" id="holdMore" aria-expanded="${!!App.holdAll}">${zt()}</button></td></tr>` : '') + rows.filter(tiny).map(row).join('') +
       `</tbody></table></div>
       ${H.out.length ? `<div class="sec-h" style="margin-top:12px"><h2>出清</h2><span class="muted small">${md(prev)} 持有、${md(S.d)} 已無</span></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>${md(prev)} 持有</th><th>權重</th></tr></thead><tbody>` +
         H.out.map(r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}><td class="nm">${name(r)}</td><td class="num">${fmt(r.l)} ${unit(r)}</td><td class="num">${fmt(r.pw, 2)}%</td></tr>`).join('') +
         '</tbody></table></div>' : ''}
-      <div class="muted small" style="margin-top:6px">資料來源：${esc(H.trust || '統一')}投信每日申購買回清單。台股為張、海外為股；權重為占基金淨資產 %，權重變化為百分點。
-        本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。${S.u1 == null ? '' : `${S.d === App.latest.date ? '今天' : md(S.d) + ' '}單位數 1 日 ${sgn(S.u1)}%，張數增幅接近這個比例的持股，多半是跟著申購增持；明顯超過的才比較像經理人的判斷。`}權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}</div></section>`;
+      <div class="muted small" style="margin-top:6px">資料來源：${esc(H.trust || '統一')}投信每日申購買回清單。台股為張（四捨五入，不到 1 張的變動看不出來）、海外為股；權重為占基金淨資產 %，權重變化為百分點。
+        本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}</div></section>`;
+  $('#holdMore')?.addEventListener('click', e => { App.holdAll = !App.holdAll; e.target.textContent = zt(); e.target.setAttribute('aria-expanded', App.holdAll); $('#view').querySelectorAll('.hold-z').forEach(t => { t.hidden = !App.holdAll; }); });
   onSeg('holdSeg', v => { localStore('holdSort', null, v); renderHoldings(code); });
   $('#view').addEventListener('click', onRowClick);
 }
