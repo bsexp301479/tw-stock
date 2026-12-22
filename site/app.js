@@ -120,6 +120,11 @@ function stickHeads() {
     .forEach(([w, r, h]) => w.style.setProperty('--th-y', Math.max(0, Math.min(top - r.top, r.height - 2 * h)) + 'px'));
 }
 
+// 第 108 輪 F104-9（R516）：自選頁的表格右邊還有欄位時加 .more（手機把右緣淡出）；捲到底就拿掉
+function moreRight() {
+  document.querySelectorAll('.watch .tbl-wrap').forEach(w => w.classList.toggle('more', w.scrollWidth - w.clientWidth - w.scrollLeft > 1));
+}
+
 // ─── 搜尋 ───────────────────────────────────────────────
 function setupSearch() {
   const input = $('#q'), list = $('#qList');
@@ -1106,19 +1111,19 @@ const onModeSeg = () => onSeg('modeSeg', v => { location.hash = v === 'rank' ? '
 
 function stockTable(list, span = '1', rm = false) {   // rm：自選頁（名稱欄加移除、排序鈕，編輯模式才顯示）
   const k = span === '5' ? '5' : '1', lbl = k === '5' ? '5日' : '1日';
-  const amt = v => `<td class="num ${ycls(v)}">${yi(v)}</td>`;
+  const amt = (v, c = '') => `<td class="num ${ycls(v)}${c}">${yi(v)}</td>`;   // c：第 108 輪 F104-9（R515）自選頁的法人欄，手機移到漲跌後面（.w-m），原位置（.w-c）不顯示
   const fd = md(App.latest.flow_date);
   // 自選頁：1日／5日放在表格說明列的最左邊，切換資金／表現／基本面、1日／5日時按鈕都不移位
   const cap = `<div class="muted small tbl-cap">${k === '5' ? `法人欄位為截至 ${fd} 的近 5 日累計（億）` : `法人欄位為 ${fd} 當日買賣超（億）`}</div>`;
   return `${flowNote()}${rm ? `<div class="cap-row">${spanSeg(span)}${cap}</div>` : cap}
     <div class="tbl-wrap"><table class="tbl"><thead><tr>
-      <th>股票</th><th>收盤</th><th>漲跌</th><th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th>法人${lbl}</th>
+      <th>股票</th><th>收盤</th><th>漲跌</th>${rm ? `<th class="w-m">法人${lbl}</th>` : ''}<th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th${rm ? ' class="w-c"' : ''}>法人${lbl}</th>
       <th>外資連</th><th>投信連</th><th>法人連</th></tr></thead><tbody>` +
     list.map(([c, s]) => `<tr data-code="${c}">
       <td class="nm">${rm ? wCtl(c) : ''}<b>${esc(s.n)}</b>${alertBadge(s)}<span>${c} ${esc(s.i)}</span></td>
-      <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}
+      <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}${rm ? amt(s['n' + k], ' w-m') : ''}
       <td class="num">${fmt(s.tv, 1)}億</td>
-      ${amt(s['f' + k])}${amt(s['t' + k])}${amt(s['d' + k])}${amt(s['n' + k])}
+      ${amt(s['f' + k])}${amt(s['t' + k])}${amt(s['d' + k])}${amt(s['n' + k], rm ? ' w-c' : '')}
       <td class="num ${cls(s.fs)}">${streakTxt(s.fs)}</td><td class="num ${cls(s.ts)}">${streakTxt(s.ts)}</td>
       <td class="num ${cls(s.s)}">${streakTxt(s.s)}</td></tr>`).join('') +
     '</tbody></table></div>';
@@ -1502,6 +1507,9 @@ function scrParse(q) {
 }
 const scrQuery = st => [...SCREEN_CONDS.map(c => c.id), 'o', 'od', 'ps'].filter(k => k in st).map(k => `${k}=${encodeURIComponent(st[k])}`).join('&');
 
+// 第 108 輪 F104-10（R517）：篩選框比對條件名稱、分組與文字選項（例如「漲停價」），寫法同頂端搜尋
+const scrFind = (c, q) => { const s = App.norm([c.g, c.label.replace('{v}', ''), ...(Array.isArray(c.opts) ? c.opts.map(o => o[1] || '') : [])].join('|')); return q.trim().split(/\s+/).every(w => s.includes(App.norm(w))); };
+
 async function renderScreen(q) {
   const S = await loadScreen(), L = App.latest;
   if (!S) {
@@ -1515,6 +1523,7 @@ async function renderScreen(q) {
   else { try { st = JSON.parse(localStore('screen', 'null')); } catch (e) { st = null; } }
   if (!st || typeof st !== 'object') st = { ...SCREEN_DEFAULT };
   let open = matchMedia('(min-width:721px)').matches;                 // 桌面預設展開、手機收合
+  let fq = '', fOn = false;                                            // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）
   const X = screenRows(), M = revMonth();
   const mon = k => k.slice(0, 4) === S.d.slice(0, 4) ? `${Number(k.slice(4))} 月` : `${k.slice(0, 4)}/${k.slice(4)} 月`;
   const mdx = d => d ? md(d) : '--';
@@ -1565,6 +1574,8 @@ async function renderScreen(q) {
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
       <details class="scr-panel card"${open ? ' open' : ''}><summary>條件 ${conds.length - nx} 個${nx ? `＋排除 ${nx} 個` : ''}
         <button class="chip scr-go" id="scrGo">符合 ${fmt(hits.length)} 檔 ↓</button> <button class="chip" id="scrClear">重設</button> <button class="chip" id="scrCopy">複製條件連結</button>${tags ? `<div class="scr-tags">${tags}</div>` : ''}</summary>
+        <div class="scr-f"><input id="scrQ" class="sel" type="search" placeholder="篩選條件名稱" aria-label="篩選條件名稱" value="${esc(fq)}"><button class="chip" type="button" id="scrOn">只看已勾選</button></div>
+        <div class="muted small" id="scrNo" role="status"></div>
         ${SCREEN_GROUPS.map(g => `<div class="scr-grp"><b>${g}</b><div>${SCREEN_CONDS.filter(c => c.g === g).map(condHTML).join('')}</div></div>`).join('')}
       </details>
       ${oscShare(conds, X, cnt, st)}
@@ -1599,6 +1610,16 @@ async function renderScreen(q) {
     }));
     const det = $('#view details.scr-panel');
     det.addEventListener('toggle', () => { open = det.open; });
+    const filt = () => {
+      const grps = [...det.querySelectorAll('.scr-grp')];
+      det.querySelectorAll('[data-c]').forEach(el => { el.closest('.scr-c').hidden = (fOn && !el.checked) || !scrFind(SCREEN_CONDS.find(c => c.id === el.dataset.c), fq); });
+      grps.forEach(g => { g.hidden = !g.querySelector('.scr-c:not([hidden])'); });
+      $('#scrNo').textContent = grps.every(g => g.hidden) ? fOn && !fq.trim() ? '還沒有勾選條件' : '沒有符合篩選的條件' : '';
+      $('#scrOn').classList.toggle('on', fOn); $('#scrOn').setAttribute('aria-pressed', fOn);
+    };
+    filt();
+    $('#scrQ').addEventListener('input', e => { fq = e.target.value; filt(); });
+    $('#scrOn').addEventListener('click', () => { fOn = !fOn; filt(); });
     $('#scrGo').addEventListener('click', e => { e.preventDefault(); $('#scrRes').scrollIntoView(); });
     $('#view').querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); delete st[b.dataset.x]; changed(); }));
     $('#scrClear').addEventListener('click', e => { e.preventDefault(); st = { ...SCREEN_DEFAULT }; save(); draw(); });   // P23：回到預設（保留共同排除）
@@ -2266,6 +2287,7 @@ async function init() {
   history.scrollRestoration = 'manual';                                 // D28-03：捲動位置由 route() 還原（內容是重畫的，瀏覽器自己還原會被蓋掉）
   addEventListener('scroll', saveScroll, { passive: true }); document.addEventListener('click', saveScroll, true);
   new MutationObserver(stickHeads).observe($('#view'), { childList: true });
+  new MutationObserver(moreRight).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class'] }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });   // 第 108 輪：表格內的捲動不冒泡，用 capture
   new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1
   new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });

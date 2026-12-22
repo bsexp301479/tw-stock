@@ -506,7 +506,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("app.css?v=1414dbd5", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
+    for s in ("app.css?v=2a06002f", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
         assert s in HTML, s
     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

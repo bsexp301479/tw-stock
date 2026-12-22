@@ -17,7 +17,7 @@ def test_f13_1_sticky_and_key_column():
     assert "keyCol($(`#view th.sort[data-k=\"${o}\"]`)?.cellIndex);" in APP
     assert "keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);" in APP and 'class="tbl etf-tbl"' in APP
     # rankKeyCol 的位置依賴各表的欄序：欄序改了這裡要一起改
-    assert "<th>股票</th><th>收盤</th><th>漲跌</th><th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th>法人${lbl}</th>\n      <th>外資連</th><th>投信連</th><th>法人連</th>" in APP
+    assert "<th>股票</th><th>收盤</th><th>漲跌</th>${rm ? `<th class=\"w-m\">法人${lbl}</th>` : ''}<th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th${rm ? ' class=\"w-c\"' : ''}>法人${lbl}</th>\n      <th>外資連</th><th>投信連</th><th>法人連</th>" in APP
     assert "<th>股票</th><th>收盤</th><th>漲跌</th><th>5日漲跌</th><th>融資餘額</th><th>融資${lbl}</th><th>估算（億）</th>${by === 'mr' ? '<th>增加率</th>' : ''}\n      <th>融券餘額</th><th>融券${lbl}</th><th>券資比</th><th>使用率</th>" in APP
     assert "<th>股票</th><th>收盤</th><th>漲跌</th><th>5日漲跌</th><th>借券餘額</th><th>借券${lbl}</th><th>估算（億）</th><th>占股本</th>" in APP
     assert "<th>ETF</th><th>收盤</th><th>漲跌</th><th>成交量</th><th>成交額</th><th>融資餘額</th><th>融資增減</th><th>融券餘額</th><th>融券增減</th><th>借券餘額</th><th>借券增減</th>" in APP

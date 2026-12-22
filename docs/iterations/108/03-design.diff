@@ -1,0 +1,601 @@
+diff --git a/README.md b/README.md
+index a2b0c99..c421eb2 100644
+--- a/README.md
++++ b/README.md
+@@ -147,6 +147,7 @@ python3 tests/test_iter104.py                    # 第 104 輪測試（搜尋寫
+ python3 tests/test_iter105.py                    # 第 105 輪測試（連買訊號已中斷、個股頁卡片跳轉列、重大訊息提示與發言日說明）
+ python3 tests/test_iter106.py                    # 第 106 輪測試（主動 ETF 持股異動、彙總的短名與日期歸組、低權重持股收合）
+ python3 tests/test_iter107.py                    # 第 107 輪測試（比較頁的入口、配息率與最近除息、輸入框寫法統一）
++python3 tests/test_iter108.py                    # 第 108 輪測試（手機自選表的法人欄與右緣淡出、選股條件的篩選框）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -278,6 +279,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker
+ - 第 105 輪個股頁近況：法人、投信連買訊號在連買停止後保留標籤並加「已中斷」（個股頁、自選頁、新訊號頁一致）；籌碼、基本面分頁列下方有卡片跳轉列；近 7 天有重大訊息時頁首顯示則數並連到該卡；今日頁說明當天公告官方隔天才提供。
+ - 第 106 輪主動 ETF 在買什麼：持股頁上方加「持股異動」，列出和前一個持股日相比的新進、增持、減持、出清，增持、減持附張數變化幅度，並和單位數 1 日變化對照，看得出是不是跟著申購、贖回增減；權重未滿 0.005% 而且 1 日、5 日都沒有增減的持股收成一行，可展開，持股檔數仍是官方數字；手機六張小卡改兩欄；彙總頁的參與 ETF 加短名，持股日依日期歸組。
+ - 第 107 輪比較 ETF 更容易：ETF 列表、自選頁、工具頁各加「比較 →」（自選頁帶入前 4 檔，股票與 ETF 各一個；工具頁帶入目前這一檔）；比較表多「配息率」與「最近除息」兩欄，不跟期間切換，ETF 的數字同 ETF 列表，股票是近一年現金股利 ÷ 最新收盤（同個股頁股利卡的「以收盤計算」，不是官方殖利率），有股本變動或官方沒拆開現金與配股時不計算；比較頁的輸入框和頂端搜尋用同一套寫法（臺／台、全形、.TW）。只改網站，不用重新匯出。
++- 第 108 輪手機自選與選股：手機的自選資金表把「法人1日／5日」移到漲跌後面，不用往右捲；自選頁的表格右邊還有欄位時，右緣淡出，捲到底就恢復；電腦版欄序不變。選股的條件面板上方加「篩選條件名稱」與「只看已勾選」，可用條件名稱、分組（例如「信用」）或選項文字（例如「漲停價」）找，只影響顯示，不改已選的條件。只改網站，不用重新匯出。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+diff --git a/site/app.css b/site/app.css
+index 26c7a34..fe7270d 100644
+--- a/site/app.css
++++ b/site/app.css
+@@ -392,4 +392,7 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
+ .help-btn{font-size:16px;font-weight:700;line-height:1;text-decoration:none}.help-g{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.help-t{padding:8px 6px;border-top:1px solid var(--border);scroll-margin-top:calc(var(--top-h,56px) + 8px)}.sec-h+.help-t{border-top:0}.help-t a{color:var(--blue);white-space:nowrap}.help-t.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--blue)}   /* 第 45 輪：名詞說明 */
+ .card.w-nx{margin-top:12px}.w-nx .sec-h{margin-bottom:4px}.w-nx .al-row{line-height:1.7}.w-nx a.small{color:var(--blue);white-space:nowrap}a.pill.pill-nx{border-color:var(--blue);color:var(--blue)}   /* 第 47 輪 F47-1：即將除權息卡、頁頭標籤 */
+ .cmp-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;flex:none}.cmp-ix{background:var(--text2)}.cmp i.dash{background:none;height:0;border-top:2px dashed var(--text2);border-radius:0}.cmp-pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 6px}.cmp-c{display:inline-flex;align-items:center}.cmp-x{border:none;background:none;margin-left:4px;padding:0 2px;color:var(--text2);font-size:15px;line-height:1}.cmp-q{position:relative;flex:0 1 220px}.cmp-q input{width:100%;padding:6px 12px;border-radius:999px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:14px;outline:none}.cmp-q input:focus{border-color:var(--blue)}.cmp-q .qlist{z-index:30}.cmp-w{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.cmp .seg{margin-top:6px;max-width:100%;overflow-x:auto}.cmp .seg button{white-space:nowrap}.cmp-s{margin:6px 0 2px}.cmp-ch{height:260px;cursor:crosshair}.cmp-tbl td:first-child{white-space:normal;min-width:8.5em}a.chip[href^="#/compare"]{display:inline-flex;align-items:center}@media (max-width:720px){.cmp-q{flex:1 1 100%}.cmp-q input{font-size:16px}.cmp-ch{height:220px}}@media (max-width:360px){.cmp .seg button{padding:4px 6px}}   /* 第 48 輪 F48-3：報酬率比較頁 */
++/* 第 108 輪 F104-9：自選資金表的法人欄，手機移到漲跌後面；右邊還有欄位時右緣淡出。F104-10：選股條件的篩選列 */
++.w-m{display:none}@media (max-width:720px){.w-m{display:table-cell}.w-c{display:none}.watch .tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}}
++.scr-f{display:flex;gap:6px;padding:8px 0}.scr-f input{flex:0 1 240px;min-width:0}.scr-f .chip{flex:none}.scr-c[hidden],.scr-grp[hidden]{display:none}
+ #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */
+diff --git a/site/app.js b/site/app.js
+index db0c1a0..4fc4c43 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -120,6 +120,11 @@ function stickHeads() {
+     .forEach(([w, r, h]) => w.style.setProperty('--th-y', Math.max(0, Math.min(top - r.top, r.height - 2 * h)) + 'px'));
+ }
+ 
++// 第 108 輪 F104-9（R516）：自選頁的表格右邊還有欄位時加 .more（手機把右緣淡出）；捲到底就拿掉
++function moreRight() {
++  document.querySelectorAll('.watch .tbl-wrap').forEach(w => w.classList.toggle('more', w.scrollWidth - w.clientWidth - w.scrollLeft > 1));
++}
++
+ // ─── 搜尋 ───────────────────────────────────────────────
+ function setupSearch() {
+   const input = $('#q'), list = $('#qList');
+@@ -1106,19 +1111,19 @@ const onModeSeg = () => onSeg('modeSeg', v => { location.hash = v === 'rank' ? '
+ 
+ function stockTable(list, span = '1', rm = false) {   // rm：自選頁（名稱欄加移除、排序鈕，編輯模式才顯示）
+   const k = span === '5' ? '5' : '1', lbl = k === '5' ? '5日' : '1日';
+-  const amt = v => `<td class="num ${ycls(v)}">${yi(v)}</td>`;
++  const amt = (v, c = '') => `<td class="num ${ycls(v)}${c}">${yi(v)}</td>`;   // c：第 108 輪 F104-9（R515）自選頁的法人欄，手機移到漲跌後面（.w-m），原位置（.w-c）不顯示
+   const fd = md(App.latest.flow_date);
+   // 自選頁：1日／5日放在表格說明列的最左邊，切換資金／表現／基本面、1日／5日時按鈕都不移位
+   const cap = `<div class="muted small tbl-cap">${k === '5' ? `法人欄位為截至 ${fd} 的近 5 日累計（億）` : `法人欄位為 ${fd} 當日買賣超（億）`}</div>`;
+   return `${flowNote()}${rm ? `<div class="cap-row">${spanSeg(span)}${cap}</div>` : cap}
+     <div class="tbl-wrap"><table class="tbl"><thead><tr>
+-      <th>股票</th><th>收盤</th><th>漲跌</th><th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th>法人${lbl}</th>
++      <th>股票</th><th>收盤</th><th>漲跌</th>${rm ? `<th class="w-m">法人${lbl}</th>` : ''}<th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th${rm ? ' class="w-c"' : ''}>法人${lbl}</th>
+       <th>外資連</th><th>投信連</th><th>法人連</th></tr></thead><tbody>` +
+     list.map(([c, s]) => `<tr data-code="${c}">
+       <td class="nm">${rm ? wCtl(c) : ''}<b>${esc(s.n)}</b>${alertBadge(s)}<span>${c} ${esc(s.i)}</span></td>
+-      <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}
++      <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}${rm ? amt(s['n' + k], ' w-m') : ''}
+       <td class="num">${fmt(s.tv, 1)}億</td>
+-      ${amt(s['f' + k])}${amt(s['t' + k])}${amt(s['d' + k])}${amt(s['n' + k])}
++      ${amt(s['f' + k])}${amt(s['t' + k])}${amt(s['d' + k])}${amt(s['n' + k], rm ? ' w-c' : '')}
+       <td class="num ${cls(s.fs)}">${streakTxt(s.fs)}</td><td class="num ${cls(s.ts)}">${streakTxt(s.ts)}</td>
+       <td class="num ${cls(s.s)}">${streakTxt(s.s)}</td></tr>`).join('') +
+     '</tbody></table></div>';
+@@ -1502,6 +1507,9 @@ function scrParse(q) {
+ }
+ const scrQuery = st => [...SCREEN_CONDS.map(c => c.id), 'o', 'od', 'ps'].filter(k => k in st).map(k => `${k}=${encodeURIComponent(st[k])}`).join('&');
+ 
++// 第 108 輪 F104-10（R517）：篩選框比對條件名稱、分組與文字選項（例如「漲停價」），寫法同頂端搜尋
++const scrFind = (c, q) => App.norm([c.g, c.label.replace('{v}', ''), ...(Array.isArray(c.opts) ? c.opts.map(o => o[1] || '') : [])].join('|')).includes(App.norm(q));
++
+ async function renderScreen(q) {
+   const S = await loadScreen(), L = App.latest;
+   if (!S) {
+@@ -1515,6 +1523,7 @@ async function renderScreen(q) {
+   else { try { st = JSON.parse(localStore('screen', 'null')); } catch (e) { st = null; } }
+   if (!st || typeof st !== 'object') st = { ...SCREEN_DEFAULT };
+   let open = matchMedia('(min-width:721px)').matches;                 // 桌面預設展開、手機收合
++  let fq = '', fOn = false;                                            // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）
+   const X = screenRows(), M = revMonth();
+   const mon = k => k.slice(0, 4) === S.d.slice(0, 4) ? `${Number(k.slice(4))} 月` : `${k.slice(0, 4)}/${k.slice(4)} 月`;
+   const mdx = d => d ? md(d) : '--';
+@@ -1565,6 +1574,8 @@ async function renderScreen(q) {
+         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
+       <details class="scr-panel card"${open ? ' open' : ''}><summary>條件 ${conds.length - nx} 個${nx ? `＋排除 ${nx} 個` : ''}
+         <button class="chip scr-go" id="scrGo">符合 ${fmt(hits.length)} 檔 ↓</button> <button class="chip" id="scrClear">重設</button> <button class="chip" id="scrCopy">複製條件連結</button>${tags ? `<div class="scr-tags">${tags}</div>` : ''}</summary>
++        <div class="scr-f"><input id="scrQ" class="sel" type="search" placeholder="篩選條件名稱" aria-label="篩選條件名稱" value="${esc(fq)}"><button class="chip" type="button" id="scrOn">只看已勾選</button></div>
++        <div class="muted small" id="scrNo" role="status"></div>
+         ${SCREEN_GROUPS.map(g => `<div class="scr-grp"><b>${g}</b><div>${SCREEN_CONDS.filter(c => c.g === g).map(condHTML).join('')}</div></div>`).join('')}
+       </details>
+       ${oscShare(conds, X, cnt, st)}
+@@ -1599,6 +1610,16 @@ async function renderScreen(q) {
+     }));
+     const det = $('#view details.scr-panel');
+     det.addEventListener('toggle', () => { open = det.open; });
++    const filt = () => {
++      const grps = [...det.querySelectorAll('.scr-grp')];
++      det.querySelectorAll('[data-c]').forEach(el => { el.closest('.scr-c').hidden = (fOn && !el.checked) || !scrFind(SCREEN_CONDS.find(c => c.id === el.dataset.c), fq); });
++      grps.forEach(g => { g.hidden = !g.querySelector('.scr-c:not([hidden])'); });
++      $('#scrNo').textContent = grps.every(g => g.hidden) ? '沒有符合篩選的條件' : '';
++      $('#scrOn').classList.toggle('on', fOn); $('#scrOn').setAttribute('aria-pressed', fOn);
++    };
++    filt();
++    $('#scrQ').addEventListener('input', e => { fq = e.target.value; filt(); });
++    $('#scrOn').addEventListener('click', () => { fOn = !fOn; filt(); });
+     $('#scrGo').addEventListener('click', e => { e.preventDefault(); $('#scrRes').scrollIntoView(); });
+     $('#view').querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); delete st[b.dataset.x]; changed(); }));
+     $('#scrClear').addEventListener('click', e => { e.preventDefault(); st = { ...SCREEN_DEFAULT }; save(); draw(); });   // P23：回到預設（保留共同排除）
+@@ -2266,6 +2287,7 @@ async function init() {
+   history.scrollRestoration = 'manual';                                 // D28-03：捲動位置由 route() 還原（內容是重畫的，瀏覽器自己還原會被蓋掉）
+   addEventListener('scroll', saveScroll, { passive: true }); document.addEventListener('click', saveScroll, true);
+   new MutationObserver(stickHeads).observe($('#view'), { childList: true });
++  new MutationObserver(moreRight).observe($('#view'), { childList: true }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });   // 第 108 輪：表格內的捲動不冒泡，用 capture
+   new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1
+   new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2
+   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
+diff --git a/site/index.html b/site/index.html
+index dada184..60e81fe 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -7,10 +7,10 @@
+ <meta name="description" content="台股類股與概念股的三大法人資金流向、個股 K 線與籌碼">
+ <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='11' cy='19' r='8' fill='%23d64545'/><circle cx='22' cy='12' r='6' fill='%23e8a33d'/><circle cx='23' cy='24' r='4' fill='%2330a46c'/></svg>">
+ <script>try{var t=localStorage.getItem('tw.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+-<link rel="stylesheet" href="app.css?v=1414dbd5">
++<link rel="stylesheet" href="app.css?v=cbdbbc15">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" defer></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+-<script src="app.js?v=a17ccc8f" defer></script>
++<script src="app.js?v=de60e9fd" defer></script>
+ <script src="stock.js?v=52cb2d2a" defer></script>
+ <script src="tools.js?v=1fbcd62e" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+diff --git a/tests/test_iter101.py b/tests/test_iter101.py
+index 54aa121..5148492 100644
+--- a/tests/test_iter101.py
++++ b/tests/test_iter101.py
+@@ -27,7 +27,7 @@ _grab, _node, _mut = T56._grab, T56._node, T52._mut
+ WORDS = T61.WORDS | T62.WORDS | T75.WORDS
+ SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
+ OLD = {"app.js": "e97724c6", "stock.js": "3887b07a"}
+-KEEP = {"app.css": "1414dbd5", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
++KEEP = {"app.css": "cbdbbc15", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
+ README_T = "python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）"
+ HEAD = "- 第 101 輪自選與 ETF 舊檔："
+ 
+diff --git b/tests/test_iter108.py b/tests/test_iter108.py
+new file mode 100644
+index 0000000..e4640f6
+--- /dev/null
++++ b/tests/test_iter108.py
+@@ -0,0 +1,159 @@
++"""第 108 輪（不連網、不連資料庫）：手機自選資金表的法人欄（R515）、右緣淡出（R516）、選股條件的篩選（R517）。
++取出 app.js 的函式在 node 執行；最後的 test_contrast 把原始碼改壞（反證），確認對應的檢查會失敗。
++
++  python3 tests/test_iter108.py
++"""
++import hashlib
++import json
++import re
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "tests"))
++import test_iter47 as T47  # noqa: E402
++import test_iter52 as T52  # noqa: E402
++import test_iter56 as T56  # noqa: E402
++
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++APP, CSS, HTML, README = (SRC(p) for p in ("site/app.js", "site/app.css", "site/index.html", "README.md"))
++_grab, _node, _mut = T56._grab, T56._node, T52._mut
++SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
++between = lambda s, a, b: s[s.index(a):s.index(b, s.index(a))]
++
++
++# ─── R515 法人欄 ───────────────────────────────────────────────────
++def _cells(h):
++    """[(class, 文字)…]：表頭與第一列。"""
++    t = h[h.index('<div class="tbl-wrap">'):]
++    cut = lambda tag, x: [(" ".join(c for c in (m[0] or "").split() if c in ("w-m", "w-c")), re.sub("<[^>]+>", "", m[1])) for m in re.findall(rf'<{tag}(?: class="([^"]*)")?>(.*?)</{tag}>', x, re.S)]
++    return cut("th", between(t, "<thead>", "</thead>")), cut("td", between(t, "<tbody>", "</tr>"))
++
++
++def check_col(app=APP):
++    v = {"n": "甲", "i": "半導體", "c": 10, "p": 1, "ch": 0.1, "tv": 9, "fs": 1, "ts": -2, "s": 3}
++    v.update({k + d: x for d, y in (("1", 1), ("5", 5)) for k, x in zip("ftdn", (11 * y, 12 * y, 13 * y, 14 * y))})
++    try:
++        o = T47._watch(f"""const s = {json.dumps(v, ensure_ascii=False)};
++console.log(JSON.stringify([stockTable([['1', s]], '1', true), stockTable([['1', s]], '5', true), stockTable([['1', s]], '1'), stockTable([['1', s]], '5')]));""", app)
++    except Exception:  # noqa: BLE001 反證讓程式丟例外
++        return False
++    if o is None:
++        return True
++    ok = []
++    for h, d, rm in ((o[0], "1", True), (o[1], "5", True), (o[2], "1", False), (o[3], "5", False)):
++        th, td = _cells(h)
++        phone, desk = ([[x[1] for x in r if x[0] != hide] for r in (th, td)] for hide in ("w-c", "w-m"))
++        D = [f"{x}{d}日" for x in ("外資", "投信", "自營", "法人")]
++        ok.append(len(th) == len(td) and desk[0] == ["股票", "收盤", "漲跌", "成交額", *D, "外資連", "投信連", "法人連"] and desk[1][4:8] == [f"+{n * int(d):.1f}億" if n * int(d) < 100 else f"+{n * int(d)}億" for n in (11, 12, 13, 14)])
++        if rm:                                                                              # 自選頁：手機的法人欄在漲跌後面，數字和原位置相同
++            ok.append(phone[0] == ["股票", "收盤", "漲跌", D[3], "成交額", *D[:3], "外資連", "投信連", "法人連"] and phone[1][3] == desk[1][7] and sorted(phone[1]) == sorted(desk[1]))
++        else:                                                                               # 排行頁不變
++            ok.append("w-m" not in h and "w-c" not in h)
++    return all(ok)
++
++
++def test_col():
++    assert check_col()
++
++
++# ─── R516 右緣淡出 ─────────────────────────────────────────────────
++def check_more(app=APP):
++    o = _node(_grab(app, "moreRight") + """
++const W = [[633, 309, 0], [633, 309, 324], [633, 309, 323.5], [633, 309, 100], [309, 309, 0]].map(([scrollWidth, clientWidth, scrollLeft]) => ({ scrollWidth, clientWidth, scrollLeft, classList: { toggle(c, v) { this.r = [c, v]; } } }));
++const document = { querySelectorAll: s => s === '.watch .tbl-wrap' ? W : [] }; moreRight(); console.log(JSON.stringify(W.map(w => w.classList.r)));""")
++    return o is None or o == [["more", x] for x in (True, False, False, True, False)]
++
++
++def check_css(css=CSS, app=APP):
++    m = re.search(r"^\.w-m\{display:none\}@media \(max-width:720px\)\{(.*)\}$", css, re.M)      # 桌機：.w-m 不顯示、不淡出
++    return (bool(m) and m[1].startswith(".w-m{display:table-cell}.w-c{display:none}.watch .tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:")
++            and css.count("w-m{") == 2 and css.count(".tbl-wrap.more") == 1 and ".scr-c[hidden],.scr-grp[hidden]{display:none}" in css
++            and "new MutationObserver(moreRight).observe($('#view'), { childList: true }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });" in app)
++
++
++def test_more():
++    assert check_more() and check_css()
++
++
++# ─── R517 條件篩選 ─────────────────────────────────────────────────
++Q = ["漲停", "ＫＤ", "rsi", "融 資", "信用", "上櫃", "MA60", "{v}", "zzz", "", "臺"]
++
++
++def check_filter(app=APP):
++    norm = between(app, "App.norm = ", ", nm = s")
++    body = between(app, "    const filt = () => {", "    $('#scrQ').addEventListener")
++    js = "const App = {}; " + norm + ";\n" + "\n".join(_grab(app, n) for n in ("isNum", "scrGe", "scrPos", "DVS_TITLE", "DV_TITLE", "epsTurn", "SCREEN_CONDS", "SCREEN_GROUPS", "scrFind")) + f"""
++const Q = {json.dumps(Q)}, by = Q.map(q => SCREEN_CONDS.filter(c => scrFind(c, q)).map(c => c.id));
++function run(fq, fOn, on) {{
++  const G = SCREEN_GROUPS.map(g => {{ const L = SCREEN_CONDS.filter(c => c.g === g).map(c => {{ const row = {{ hidden: false }}; return {{ dataset: {{ c: c.id }}, checked: on.includes(c.id), row, closest: () => row }}; }});
++    return {{ g, L, hidden: false, querySelector: () => L.find(e => !e.row.hidden) || null }}; }});
++  const no = {{}}, btn = {{ classList: {{ toggle: (c, v) => {{ btn[c] = v; }} }}, setAttribute: (k, v) => {{ btn[k] = String(v); }} }};
++  const $ = s => s === '#scrNo' ? no : btn, det = {{ querySelectorAll: s => s === '.scr-grp' ? G : G.flatMap(g => g.L) }};
++  {body}
++  return [G.filter(g => !g.hidden).map(g => g.g), G.flatMap(g => g.L).filter(e => !e.row.hidden).map(e => e.dataset.c), no.textContent, btn.on, btn['aria-pressed']];
++}}
++console.log(JSON.stringify([by, SCREEN_CONDS.length, run('', false, ['s']), run('', true, ['s', 'xd']), run('法人', true, ['s', 'xd']), run('RSI', false, []), run('zzz', false, ['s'])]));"""
++    o = _node(js)
++    if o is None:
++        return True
++    if o == "ERR":
++        return False
++    by, n, every, on, both, rsi, none = o
++    b = dict(zip(Q, by))
++    return (b["漲停"] == ["lm"] and b["ＫＤ"] == ["kx"] and b["rsi"] == ["rl", "ru"] and b["融 資"] == ["m5d", "m5u", "sr", "mu"] and b["信用"] == ["m5d", "m5u", "sr", "mu", "lp", "l5"]
++            and b["上櫃"] == ["mk"] and b["MA60"] == ["ma"] and b["{v}"] == b["zzz"] == b["臺"] == [] and len(b[""]) == n
++            and len(every[0]) == 7 and len(every[1]) == n and every[2:] == ["", False, "false"] and on == [["法人", "排除"], ["s", "xd"], "", True, "true"]
++            and both[:2] == [["法人"], ["s"]] and rsi[:2] == [["技術"], ["rl", "ru"]] and none[:3] == [[], [], "沒有符合篩選的條件"])
++
++
++def check_wire(app=APP):
++    """篩選只影響顯示：輸入與按鈕只呼叫 filt，不存檔、不重畫；重畫（勾選後）保留篩選字；列在條件面板內、第一組之前。"""
++    r = _grab(app, "renderScreen")
++    i = [r.find(x) for x in (
++        "let fq = '', fOn = false;", "const draw = () => {",
++        '</summary>\n        <div class="scr-f"><input id="scrQ" class="sel" type="search" placeholder="篩選條件名稱" aria-label="篩選條件名稱" value="${esc(fq)}">',
++        '<div class="muted small" id="scrNo" role="status"></div>', "${SCREEN_GROUPS.map(",
++        "    filt();\n    $('#scrQ').addEventListener('input', e => { fq = e.target.value; filt(); });\n    $('#scrOn').addEventListener('click', () => { fOn = !fOn; filt(); });")]
++    return (i[0] > -1 and i == sorted(i) and -1 not in i
++            and "fq" not in _grab(app, "scrQuery") and "JSON.stringify(st))" in r and r.count("fq") == 5 and r.count("fOn") == 6)
++
++
++def test_filter():
++    assert check_filter() and check_wire()
++
++
++def check_files(html=HTML, readme=README):
++    return (all(f'{f}?v={SHA(s)}"' in html for f, s in (("app.js", APP), ("app.css", CSS))) and html.count("?v=") == 6
++            and readme.count("python3 tests/test_iter108.py ") == 1 and readme.count("- 第 108 輪手機自選與選股：") == 1)
++
++
++def test_files():
++    assert check_files()
++
++
++def test_contrast():
++    rows = [
++        ("手機沒有法人欄", check_col, APP, "${rm ? amt(s['n' + k], ' w-m') : ''}", ""), ("放錯數字", check_col, APP, "amt(s['n' + k], ' w-m')", "amt(s['f' + k], ' w-m')"), ("固定用 1 日", check_col, APP, "amt(s['n' + k], ' w-m')", "amt(s.n1, ' w-m')"),
++        ("原位置沒有標記", check_col, APP, "rm ? ' w-c' : ''", "''"), ("排行頁也多一欄", check_col, APP, "${rm ? `<th class=\"w-m\">法人${lbl}</th>` : ''}", "<th class=\"w-m\">法人${lbl}</th>"), ("表頭沒有標記", check_col, APP, "<th${rm ? ' class=\"w-c\"' : ''}>法人", "<th>法人"),
++        ("捲到底仍淡出", check_more, APP, " - w.scrollLeft > 1", " > 1"), ("沒有小數容差", check_more, APP, "w.scrollLeft > 1", "w.scrollLeft > 0"), ("套到全部表格", check_more, APP, "'.watch .tbl-wrap'", "'.tbl-wrap'"),
++        ("桌機也顯示", check_css, CSS, ".w-m{display:none}@media", ".w-m{display:table-cell}@media"), ("手機有兩個法人欄", check_css, CSS, ".w-c{display:none}", ""), ("藏不掉條件", check_css, CSS, ".scr-c[hidden],", ""),
++        ("只比對名稱", check_filter, APP, "[c.g, c.label", "[c.label"), ("沒比對選項", check_filter, APP, "c.opts.map(o => o[1] || '')", "[]"), ("輸入沒統一寫法", check_filter, APP, ".includes(App.norm(q))", ".includes(q)"), ("{v} 也比對到", check_filter, APP, "c.label.replace('{v}', '')", "c.label"),
++        ("只看已勾選無效", check_filter, APP, "(fOn && !el.checked) || ", ""), ("空的分組還在", check_filter, APP, "g.hidden = !g.querySelector('.scr-c:not([hidden])');", ""), ("沒有找不到的說明", check_filter, APP, "? '沒有符合篩選的條件' : ''", "? '' : ''"), ("按鈕狀態不對", check_filter, APP, "setAttribute('aria-pressed', fOn)", "setAttribute('aria-pressed', !fOn)"),
++        ("重畫後篩選字不見", check_wire, APP, 'value="${esc(fq)}"', ""), ("重畫後沒套用", check_wire, APP, "    filt();\n    $('#scrQ')", "    $('#scrQ')"), ("篩選時重畫", check_wire, APP, "fq = e.target.value; filt();", "fq = e.target.value; draw();"),
++    ]
++    assert not check_css(app=APP.replace("passive: true, capture: true", "passive: true")) and not check_files(readme="")
++    assert not check_files(HTML.replace("app.js?v=", "app.js?v=0")) and not check_files(HTML.replace("app.css?v=", "app.css?v=0"))
++    if _node("console.log(1)") is None:
++        return
++    miss = [name for name, f, s, a, b in rows if f(_mut(s, a, b))]
++    assert not miss, miss
++    print(f"  反證 {len(rows) + 4} 項都被擋下")
++
++
++if __name__ == "__main__":
++    for name, f in list(globals().items()):
++        if name.startswith("test_") and callable(f):
++            f()
++            print("OK", name)
++    print("全部通過")
+diff --git a/tests/test_iter13.py b/tests/test_iter13.py
+index 65179df..d79d407 100644
+--- a/tests/test_iter13.py
++++ b/tests/test_iter13.py
+@@ -17,7 +17,7 @@ def test_f13_1_sticky_and_key_column():
+     assert "keyCol($(`#view th.sort[data-k=\"${o}\"]`)?.cellIndex);" in APP
+     assert "keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);" in APP and 'class="tbl etf-tbl"' in APP
+     # rankKeyCol 的位置依賴各表的欄序：欄序改了這裡要一起改
+-    assert "<th>股票</th><th>收盤</th><th>漲跌</th><th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th>法人${lbl}</th>\n      <th>外資連</th><th>投信連</th><th>法人連</th>" in APP
++    assert "<th>股票</th><th>收盤</th><th>漲跌</th>${rm ? `<th class=\"w-m\">法人${lbl}</th>` : ''}<th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th${rm ? ' class=\"w-c\"' : ''}>法人${lbl}</th>\n      <th>外資連</th><th>投信連</th><th>法人連</th>" in APP
+     assert "<th>股票</th><th>收盤</th><th>漲跌</th><th>5日漲跌</th><th>融資餘額</th><th>融資${lbl}</th><th>估算（億）</th>${by === 'mr' ? '<th>增加率</th>' : ''}\n      <th>融券餘額</th><th>融券${lbl}</th><th>券資比</th><th>使用率</th>" in APP
+     assert "<th>股票</th><th>收盤</th><th>漲跌</th><th>5日漲跌</th><th>借券餘額</th><th>借券${lbl}</th><th>估算（億）</th><th>占股本</th>" in APP
+     assert "<th>ETF</th><th>收盤</th><th>漲跌</th><th>成交量</th><th>成交額</th><th>融資餘額</th><th>融資增減</th><th>融券餘額</th><th>融券增減</th><th>借券餘額</th><th>借券增減</th>" in APP
+diff --git a/tests/test_iter52.py b/tests/test_iter52.py
+index 6826afe..8469f56 100644
+--- a/tests/test_iter52.py
++++ b/tests/test_iter52.py
+@@ -506,7 +506,7 @@ def test_version_and_docs():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=1414dbd5", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
++    for s in ("app.css?v=cbdbbc15", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
+         assert s in HTML, s
+     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+diff --git a/tests/test_iter53.py b/tests/test_iter53.py
+index dc455ef..e5da263 100644
+--- a/tests/test_iter53.py
++++ b/tests/test_iter53.py
+@@ -528,7 +528,7 @@ def test_version_and_docs():
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=1414dbd5", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
++    for s in ("app.css?v=cbdbbc15", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
+         assert s in HTML, s
+     assert "app.js?v=6cde9106" not in HTML and "stock.js?v=7c592b0f" not in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter53.py" in README and "第 53 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+diff --git a/tests/test_iter54.py b/tests/test_iter54.py
+index 227a2c1..dbc01a6 100644
+--- a/tests/test_iter54.py
++++ b/tests/test_iter54.py
+@@ -405,7 +405,7 @@ def test_screen_and_docs():
+     for f in ("app.js", "stock.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=1414dbd5", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
++    for s in ("app.css?v=cbdbbc15", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92"):
+         assert s in HTML, s
+     assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
+     r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))
+diff --git a/tests/test_iter55.py b/tests/test_iter55.py
+index 8d6fbd9..5341dfb 100644
+--- a/tests/test_iter55.py
++++ b/tests/test_iter55.py
+@@ -482,7 +482,7 @@ def test_screen_and_docs():
+     import hashlib
+     for f in ("app.js", "stock.js", "help.js"):
+         assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
+-    assert all(s in HTML for s in ("app.css?v=1414dbd5", "tools.js?v=1fbcd62e", "compare.js?v=af469a92")) and HTML.count("https://") == 2
++    assert all(s in HTML for s in ("app.css?v=cbdbbc15", "tools.js?v=1fbcd62e", "compare.js?v=af469a92")) and HTML.count("https://") == 2
+     assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
+             "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
+     line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))
+diff --git a/tests/test_iter56.py b/tests/test_iter56.py
+index 11bae86..991dc7c 100644
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@ def test_data():
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "1414dbd5"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "cbdbbc15"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"),
+                                                       ("help.js", "c3a955f3"), ("compare.js", "af469a92"))))
+ 
+ 
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index 15eae22..1de4935 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "a17ccc8f"), ("app.css", "1414dbd5"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"), ("compare.js", "af469a92"))
++OTHER_V = (("app.js", "de60e9fd"), ("app.css", "cbdbbc15"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"), ("compare.js", "af469a92"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+@@ -209,7 +209,7 @@ def test_contrast():
+         ("helpHTML 改了程式", check_files, _m(HELP, ("名詞說明只描述算法與定義", "名詞說明只描述算法"))),
+         ("help.js?v= 沒更新", lambda h: check_files(html=h), _m(HTML, ("help.js?v=" + V, "help.js?v=5c260c9a"))),
+         ("https:// 多 1 個", lambda h: check_files(html=h), _m(HTML, ("</body>", '<a href="https://x.test/">x</a></body>'))),
+-        ("其他 ?v= 被改", lambda h: check_files(html=h), _m(HTML, ("app.css?v=1414dbd5", "app.css?v=00000000"))),
++        ("其他 ?v= 被改", lambda h: check_files(html=h), _m(HTML, ("app.css?v=cbdbbc15", "app.css?v=00000000"))),
+         ("README 行缺 49 個名詞", lambda r: check_docs(r), _m(README, ("49 個名詞", "48 個名詞"))),
+         ("README 行寫到別的輪次", lambda r: check_docs(r), _m(README, ("- 第 57 輪名詞說明補齊：", "- 第 57 輪名詞說明補齊：同第 45 輪，"))),
+         ("README 沒有測試指令", lambda r: check_docs(r), _m(README, (README_TEST, "python3 tests/test_iter57.py"))),
+diff --git a/tests/test_iter59.py b/tests/test_iter59.py
+index 1595443..1ee054f 100644
+--- a/tests/test_iter59.py
++++ b/tests/test_iter59.py
+@@ -380,7 +380,7 @@ def check_page(stk=STK, html=HTML):
+     assert "tab === 'fund' ? `${data.co ? coHTML(data.co, data.market) : ''}${VAL ? `" in stk
+     assert "perfHTML(data.pf, data.market, noTrade ? P.d[lt] : null)" in stk and "coHTML" not in stk[stk.index("function perfHTML"):stk.index("function coLink")]
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    assert v == hashlib.sha1(stk.encode()).hexdigest()[:8] and "app.css?v=1414dbd5" in html
++    assert v == hashlib.sha1(stk.encode()).hexdigest()[:8] and "app.css?v=cbdbbc15" in html
+     return True
+ 
+ 
+diff --git a/tests/test_iter60.py b/tests/test_iter60.py
+index 77414d1..73f505a 100644
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "1414dbd5"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"), ("help.js", "c3a955f3"), ("compare.js", "af469a92"))))
++                    for n, h in (("app.css", "cbdbbc15"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"), ("help.js", "c3a955f3"), ("compare.js", "af469a92"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+index 3f078e8..e5493f3 100644
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "a17ccc8f"), ("app.css", "1414dbd5"), ("tools.js", "1fbcd62e"), ("help.js", "c3a955f3"), ("compare.js", "af469a92"))))
++                    for n, h in (("app.js", "de60e9fd"), ("app.css", "cbdbbc15"), ("tools.js", "1fbcd62e"), ("help.js", "c3a955f3"), ("compare.js", "af469a92"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+index 37cc10d..b1e8c78 100644
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@ def test_page():
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=a17ccc8f", "app.css?v=1414dbd5", "tools.js?v=1fbcd62e",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=de60e9fd", "app.css?v=cbdbbc15", "tools.js?v=1fbcd62e",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=af469a92"))
+ 
+ 
+diff --git a/tests/test_iter64.py b/tests/test_iter64.py
+index 60d5523..23b1f75 100644
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@ def test_cols_dataline_same():
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=1414dbd5", "stock.js?v=52cb2d2a", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92")))
++            and all(s in html for s in ("app.css?v=cbdbbc15", "stock.js?v=52cb2d2a", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3", "compare.js?v=af469a92")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index 9f809f9..4ae333e 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=a17ccc8f", "app.css?v=1414dbd5", "stock.js?v=52cb2d2a", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=de60e9fd", "app.css?v=cbdbbc15", "stock.js?v=52cb2d2a", "tools.js?v=1fbcd62e", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter66.py b/tests/test_iter66.py
+index 54f3e8d..7f148b9 100644
+--- a/tests/test_iter66.py
++++ b/tests/test_iter66.py
+@@ -18,7 +18,7 @@ APP, STK, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js",
+ _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
+ OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
+ NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
+-KEEP_V = {"app.css": "1414dbd5", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
++KEEP_V = {"app.css": "cbdbbc15", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ A_PAIRS = [   # (改前, 改後)，site/app.js
+diff --git a/tests/test_iter67.py b/tests/test_iter67.py
+index 5d1847a..b52bbfb 100644
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "1414dbd5", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
++KEEP_V = {"app.css": "cbdbbc15", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+diff --git a/tests/test_iter68.py b/tests/test_iter68.py
+index 158c351..16af683 100644
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "1414dbd5", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
++KEEP_V = {"app.css": "cbdbbc15", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+diff --git a/tests/test_iter70.py b/tests/test_iter70.py
+index e3d5998..b26cb6f 100644
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@ APP, STK, HLP, HTML, README, ITER, EXP, FC, PM = (SRC(p) for p in (
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "1414dbd5", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "compare.js": "af469a92"}
++KEEP_V = {"app.css": "cbdbbc15", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "compare.js": "af469a92"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+diff --git a/tests/test_iter71.py b/tests/test_iter71.py
+index c846227..ae2d623 100644
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@ APP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/index.html"
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "1414dbd5", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
++KEEP_V = {"app.css": "cbdbbc15", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "help.js": "c3a955f3", "compare.js": "af469a92"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+diff --git a/tests/test_iter72.py b/tests/test_iter72.py
+index 210583d..394f2dd 100644
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@ APP, STK, HLP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/s
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "1414dbd5", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "compare.js": "af469a92", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "cbdbbc15", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "compare.js": "af469a92", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+diff --git a/tests/test_iter73.py b/tests/test_iter73.py
+index 2e5fcaf..989136b 100644
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "1414dbd5", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "compare.js": "af469a92", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "cbdbbc15", "stock.js": "52cb2d2a", "tools.js": "1fbcd62e", "compare.js": "af469a92", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+index 6399399..191bd7a 100644
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@ def check_card(stk=STK):
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=a17ccc8f" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=de60e9fd" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

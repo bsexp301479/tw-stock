@@ -258,7 +258,7 @@ def test_data():
 def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "1414dbd5"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"),
+            and all(f"{n}?v={h}" in html for n, h in (("app.css", "2a06002f"), ("stock.js", "52cb2d2a"), ("tools.js", "1fbcd62e"),
                                                       ("help.js", "c3a955f3"), ("compare.js", "af469a92"))))
 
 
