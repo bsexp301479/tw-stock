@@ -237,7 +237,7 @@ DOM_CASES = [("#/compare/0050,2454,2330/w", "0050,2454,2330", "w", True), ("#/co
 NOTE_PM = PM[PM.index("- 全文（"):]
 NOTE_PM = NOTE_PM[NOTE_PM.index("```\n") + 4:NOTE_PM.index("\n```", NOTE_PM.index("```\n") + 4)].replace("${ix.d[0]}", "2025-10-30")
 PM_TXT = ["報酬率比較", "把最多 4 檔股票或 ETF 放在同一段期間比較，起點都是 0%。", "股票用還原價（含股息）、ETF 含配息；加權指數不含股息",
-          "表格依加入順序排列。最大跌幅滑過可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。",
+          "表格依加入順序排列，手機可向右滑看配息率與最近除息。最大跌幅滑過可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。",
           '<span class="lg"><i class="dash"></i>加權指數（不含息）</span><span class="lg">實線 = 各檔（股票還原價、ETF 含息）</span>',
           "<th>名稱</th><th>區間報酬</th><th>最大跌幅</th><th>年化波動</th>", '<td><i class="cmp-dot cmp-ix"></i><b>加權指數（不含息）</b></td>']
 
@@ -258,7 +258,7 @@ def check_dom(cmp=CMP):
             and "<span><b>2025/11/28</b></span>" in l1 and '<i class="cmp-dot" style="background:var(--cmp1)"></i>0050 <b>' in l1 and "加權 <b>+29.00%</b>" in l1
             and '<button data-v="w" class="on">52 週</button>' in h1 and "自 2025-10-30 收盤起算，至 2025-11-28 收盤" in h1
             and r2 == ["#/compare/2330/w"] and r3 == ["#/compare/2330/w"] and '<div class="muted small cmp-msg">本站無法確認 00981A 的價格調整，暫不比較</div>' in h3
-            and r4 == [] and '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' in h4
+            and r4 == [] and '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' in h4
             and "<table" not in h4 and "cmpSeg" not in h4 and '<div class="empty">找不到交易日資料（data/ix.json），重新匯出資料後才能比較</div>' in h5 and "<table" not in h5
             and '<input id="cmpQ" type="search" placeholder="已滿 4 檔" autocomplete="off" disabled>' in h6 and "cmp-w" not in h6)
 
@@ -270,7 +270,7 @@ def test_dom():
 def test_pm_text():
     for s in PM_TXT[:4] + ["找不到交易日資料（data/ix.json），重新匯出資料後才能比較", "本站無法確認 ${代號} 的價格調整，暫不比較", "最多比較 4 檔，已保留前 4 檔",
                            "已從比較清單移除", "才有成交，比較起點改為", "（各檔與加權指數都從這天起算）", "比較 →"]:
-        assert s in PM, s
+        assert s.replace("，手機可向右滑看配息率與最近除息", "") in PM, s   # 第 107 輪加的一句不在第 48 輪文件
     assert NOTE_PM.startswith("每條線 = 還原收盤") and NOTE_PM.endswith("不代表之後的走勢。")
 
 

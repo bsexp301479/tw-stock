@@ -424,7 +424,7 @@ def check_cmp(cmp=CMP):
     leg = ('<span class="lg"><i class="dash"></i>加權指數（不含息）</span><span class="lg">實線 = 各檔（股票還原價、ETF 含息）</span>'
            '<span class="lg"><i style="background:none;height:0;border-top:2px dotted var(--text2);border-radius:0"></i>加權報酬指數（含息）</span></div>')
     row = (f'<b>加權指數（不含息）</b></td>' + "{}" + f'</tr><tr><td><i class="cmp-dot" style="{ring}"></i><b>加權報酬指數（含息）</b></td>'
-           f'<td class="num up">{ret}%</td><td class="num">0.00%</td><td class="num">{vol}</td></tr></tbody>')
+           f'<td class="num up">{ret}%</td><td class="num">0.00%</td><td class="num">{vol}</td><td class="num">--</td><td class="num">--</td></tr></tbody>')
     note = ("<div class=\"muted small\">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；"
             "兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>")
     tip = lambda d: f'<div class="muted small">加權報酬指數（含息）在 {d} 沒有資料，這個區間不畫點線。</div>'
@@ -498,7 +498,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=0a050889", "help.js?v=c3a955f3"):
+    for s in ("tools.js?v=1fbcd62e", "help.js?v=c3a955f3"):
         assert s in HTML, s
     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

@@ -59,6 +59,17 @@ function cmpCalc(ix, S, k) {
   return { b, end: D[D.length - 1], late: late ? S.filter((s, j) => first[j] === late).map(s => s.c) : [],
     rows: S.map(s => Object.assign({ c: s.c }, cmpLine(D, s.d_, s.adj, b))), ix: cmpLine(D, D, ix.TAIEX, b) };
 }
+// 第 107 輪 F104-8（R513）：近一年配息 ÷ 收盤，不跟期間切換。ETF 用 latest 的 ETF 列（數字同 ETF 列表）；股票同個股頁「以收盤計算」（dvSumHTML）：
+// 有股本變動、官方沒拆開現金與配股時不算。Y = 365 天（毫秒）。{ r 配息率 % 或 null, s 第二行小字, d 最近除息, f 填息狀態 }
+function cmpDiv(c, x, L) {
+  const Y = 31536e6, t = Date.parse(L.date), P = x.prices, st = (n, brk) => n != null ? n + ' 天填息' : brk ? '中斷' : '未填息';
+  const out = (sum, px, no, d, f) => ({ r: !no && sum > 0 && px > 0 ? sum / px * 100 : null, s: no || (t - Date.parse(P.d[0]) < Y ? '未滿一年' : ''), d, f });
+  if (!L.stocks[c]) { const e = L.etfs.rows[c]; return e.dvd ? out(e.dvc, e.c, e.c > 0 ? '' : '無成交', e.dvd, st(e.dvn, e.dvx)) : { r: null, s: '' }; }
+  const y = x.dv ? dvYear(x.dv).y.filter(r => r.t !== '權') : [], l = y[y.length - 1];
+  if (!l) return { r: null, s: '' };
+  const chg = (x.ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) <= Y);
+  return out(y.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0), P.c.filter(v => v != null).pop(), y.some(r => r.c == null) ? '未拆現金' : chg ? '股本變動' : '', l.d, st(l.n, l.x));
+}
 // 搜尋（同頂欄 pick）：代號開頭 → 名稱開頭 → 名稱包含（後兩組依成交額），排除已選的
 function cmpPick(all, q, skip) {
   const byTv = (a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0), nm = s => s.n.toLowerCase(), a = all.filter(([c]) => !skip.includes(c));
@@ -103,7 +114,7 @@ window.renderCompare = async (arg, sub) => {
   const data = ix ? await Promise.all(list.map(c => loadStock(c, L.stocks[c] ? 'stocks' : 'etfp'))) : [];
   const no = list.filter((c, j) => ix && !L.stocks[c] && !data[j].epf);       // ETF 沒有 epf（第 46 輪 D138 防呆）不列入
   if (no.length) msg.push(`本站無法確認 ${no.join('、')} 的價格調整，暫不比較`);
-  const S = list.map((c, j) => ({ c, x: data[j], d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [] })).filter(s => !no.includes(s.c));
+  const S = list.map((c, j) => ({ c, x: data[j], d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [], dv: ix && cmpDiv(c, data[j], L) })).filter(s => !no.includes(s.c));
   list = S.map(s => s.c);
   if (location.hash !== cmpUrl(list, k)) history.replaceState(history.state, '', cmpUrl(list, k));
   const go = (l, v) => { history.replaceState(null, '', cmpUrl(l, v)); window.renderCompare(l.join(','), v); };
@@ -124,22 +135,25 @@ window.renderCompare = async (arg, sub) => {
   const fq = X ? S.filter(s => s.x.bt && !s.x.bt.dr).map(s => s.c) : [], eq = X ? S.filter(s => !L.stocks[s.c]).map(s => s.c) : [], nq = X ? S.filter(s => L.stocks[s.c] && !s.x.bt).map(s => s.c) : [];
   const td = s => `<td class="num ${cls(s.ret)}">${pc(s.ret)}%</td>` + (s.dd[1] ? `<td class="num" title="${s.dd[1]} 高點 → ${s.dd[2]}">${pc(s.dd[0])}%</td>` : '<td class="num">0.00%</td>') +
     `<td class="num">${s.vol == null ? '--' : fmt(cmpR(s.vol), 2) + '%'}</td>`;
+  const s2 = s => s ? `<span class="sub2">${s}</span>` : '';
+  const tdv = v => `<td class="num">${v.r == null ? '--' : fmt(v.r, 2) + '%'}${s2(v.s)}</td><td class="num">${v.d ? md(v.d) + s2(v.f) : '--'}</td>`, no2 = '<td class="num">--</td>'.repeat(2);
   view.innerHTML = `<section class="sec card cmp"><div class="sec-h"><h2>報酬率比較</h2><span class="muted small">至 ${md(ix ? ix.d[ix.d.length - 1] : L.date)}</span></div>
     <div class="muted small">把最多 4 檔股票或 ETF 放在同一段期間比較，起點都是 0%。</div>
     <div class="cmp-pick">${list.map((c, j) => `<span class="chip cmp-c"><i class="cmp-dot" style="background:${col(j)}"></i>${c} ${esc(nm(c))}<button type="button" class="cmp-x" data-x="${c}" aria-label="移除 ${c}">×</button></span>`).join('')}
       <div class="cmp-q">${full ? '<input id="cmpQ" type="search" placeholder="已滿 4 檔" autocomplete="off" disabled>' : '<input id="cmpQ" type="search" placeholder="加入代號或名稱" autocomplete="off">'}<div id="cmpList" class="qlist" hidden></div></div></div>
     ${W.length && !full ? `<div class="cmp-w small"><span class="muted">自選：</span>${W.map(c => `<a href="#" class="chip" data-add="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
     ${msg.map(t => `<div class="muted small cmp-msg">${esc(t)}</div>`).join('')}
-    ${!ix ? '<div class="empty">找不到交易日資料（data/ix.json），重新匯出資料後才能比較</div>' : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `
+    ${!ix ? '<div class="empty">找不到交易日資料（data/ix.json），重新匯出資料後才能比較</div>' : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `
     ${segHTML('cmpSeg', CMP_KEYS, k)}
     <div class="muted small cmp-s">自 ${X.b} 收盤起算，至 ${X.end} 收盤</div>
     ${X.late.length ? `<div class="muted small cmp-late">${X.late.join('、')} 在本站 ${X.b} 才有成交，比較起點改為 ${X.b}（各檔與加權指數都從這天起算）</div>` : ''}
     <div class="kleg" id="cmpL"></div><div id="cmpC" class="chart-box cmp-ch"></div>
     <div class="kleg"><span class="lg"><i class="dash"></i>加權指數（不含息）</span><span class="lg">實線 = 各檔（股票還原價、ETF 含息）</span>${XR ? '<span class="lg"><i style="background:none;height:0;border-top:2px dotted var(--text2);border-radius:0"></i>加權報酬指數（含息）</span>' : ''}</div>
-    <div class="tbl-wrap"><table class="tbl cmp-tbl"><thead><tr><th>名稱</th><th>區間報酬</th><th>最大跌幅</th><th>年化波動</th></tr></thead><tbody>` +
-    X.rows.map((r, j) => `<tr><td><i class="cmp-dot" style="background:${col(j)}"></i><b>${esc(nm(r.c))}</b> <span class="muted small">${r.c}</span>${r.last < X.end ? `<div class="muted small">最後成交 ${md(r.last)}</div>` : ''}</td>${td(r)}</tr>`).join('') +
-    `<tr><td><i class="cmp-dot cmp-ix"></i><b>加權指數（不含息）</b></td>${td(X.ix)}</tr>${XR ? `<tr><td><i class="cmp-dot" style="${ring}"></i><b>加權報酬指數（含息）</b></td>${td(XR)}</tr>` : ''}</tbody></table></div>
-    <div class="muted small">表格依加入順序排列。最大跌幅滑過可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。</div>${XR ? '<div class="muted small">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>' : miss ? `<div class="muted small">加權報酬指數（含息）在 ${miss} 沒有資料，這個區間不畫點線。</div>` : ''}
+    <div class="tbl-wrap"><table class="tbl cmp-tbl"><thead><tr><th>名稱</th><th>區間報酬</th><th>最大跌幅</th><th>年化波動</th><th>配息率</th><th>最近除息</th></tr></thead><tbody>` +
+    X.rows.map((r, j) => `<tr><td><i class="cmp-dot" style="background:${col(j)}"></i><b>${esc(nm(r.c))}</b> <span class="muted small">${r.c}</span>${r.last < X.end ? `<div class="muted small">最後成交 ${md(r.last)}</div>` : ''}</td>${td(r)}${tdv(S[j].dv)}</tr>`).join('') +
+    `<tr><td><i class="cmp-dot cmp-ix"></i><b>加權指數（不含息）</b></td>${td(X.ix)}${no2}</tr>${XR ? `<tr><td><i class="cmp-dot" style="${ring}"></i><b>加權報酬指數（含息）</b></td>${td(XR)}${no2}</tr>` : ''}</tbody></table></div>
+    <div class="muted small">表格依加入順序排列，手機可向右滑看配息率與最近除息。最大跌幅滑過可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。</div>
+    <div class="muted small">配息率 = 近一年（365 天）每單位配息或每股現金股利合計 ÷ 收盤，不跟上方期間切換；用過去的配息，不代表未來，股價下跌時會變高。ETF 和 ETF 列表相同；股票同個股頁股利卡的「以收盤計算」，和官方殖利率（用最近一個股利所屬年度）算法不同。「未滿一年」= 只含掛牌以來的配息；只寫「--」= 近一年沒有現金配息。股票近一年有股本變動，或官方表沒有拆開現金與配股時不計算（--）。</div>${XR ? '<div class="muted small">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>' : miss ? `<div class="muted small">加權報酬指數（含息）在 ${miss} 沒有資料，這個區間不畫點線。</div>` : ''}
     <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>` +
     (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
     <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間缺幾天時線會直接連到下一個有資料的日子。</div>` : '') +
@@ -149,19 +163,20 @@ window.renderCompare = async (arg, sub) => {
   sec.addEventListener('click', e => { const a = e.target.closest('[data-add]'), x = e.target.closest('[data-x]');
     if (a) { e.preventDefault(); go(list.concat(a.dataset.add), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });
   let hits = [], on = -1;
+  const cand = M => Object.entries(M).map(([c, s]) => [c, { ...s, n: App.norm(s.n) }]);   // 第 107 輪（R514）：寫法統一同頂端搜尋；清單仍顯示官方名稱
   const draw = () => { const q = input.value.trim();
-    box.innerHTML = hits.map(([c, s], i) => `<a href="#" data-add="${c}"${i === on ? ' class="on"' : ''}><span class="code">${c}</span><span class="qn">${esc(s.n)}</span><span class="muted small">${esc(s.i ?? 'ETF')}</span></a>`).join('') ||
+    box.innerHTML = hits.map(([c, s], i) => `<a href="#" data-add="${c}"${i === on ? ' class="on"' : ''}><span class="code">${c}</span><span class="qn">${esc(nm(c))}</span><span class="muted small">${esc(s.i ?? 'ETF')}</span></a>`).join('') ||
       (q ? `<div class="qnone">找不到「${esc(q)}」，可輸入代號或名稱的一部分</div>` : '');
     box.hidden = !box.innerHTML; };
-  input.addEventListener('input', () => { const q = input.value.trim().toLowerCase();
-    hits = q ? cmpPick(Object.entries(L.stocks), q, list).concat(cmpPick(Object.entries(R), q, list)).slice(0, 8) : []; on = -1; draw(); });
+  input.addEventListener('input', () => { const q = App.norm(input.value);
+    hits = q ? cmpPick(cand(L.stocks), q, list).concat(cmpPick(cand(R), q, list)).slice(0, 8) : []; on = -1; draw(); });
   input.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;                     // 注音、倉頡選字中的 Enter 不送出
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const n = hits.length;
       if (n) on = e.key === 'ArrowDown' ? (on + 1) % n : (on <= 0 ? n : on) - 1;
       draw(); e.preventDefault();
     } else if (e.key === 'Enter') { e.preventDefault();
-      const q = input.value.trim().toLowerCase(), h = hits[on] || hits.filter(([c]) => c.toLowerCase() === q)[0];
+      const q = App.norm(input.value), h = hits[on] || hits.filter(([c]) => c.toLowerCase() === q)[0];
       if (h) go(list.concat(h[0]), k);
     } else if (e.key === 'Escape') { box.hidden = true; input.blur(); }
   });

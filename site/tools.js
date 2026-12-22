@@ -440,7 +440,7 @@ function tlInfo(I) {
 function tlDraw(tab) {
   const [title, form, out] = TL_VIEW[tab], st = TL[tab], I = TL.info, draw = () => out(st, I, tlToday());
   $('#view').innerHTML = pageTabsHTML('toolTabSeg', TL_TABS, tab) +
-    `<section class="sec card"><div class="sec-h"><h2>${title}</h2>${tlInfo(I)}</div><div class="tl-form tl-${tab}" id="tlForm">${form(st, I)}</div></section>` +
+    `<section class="sec card"><div class="sec-h"><h2>${title}</h2>${tlInfo(I)}<span class="sp"></span><a class="chip" href="#/compare${I && I.code ? '/' + I.code : ''}">報酬率比較 →</a></div><div class="tl-form tl-${tab}" id="tlForm">${form(st, I)}</div></section>` +
     `<section class="sec card tl-out tl-o${tab}" id="tlOut">${draw()}</section><div class="muted small tl-foot">${TL_FOOT}${tab === 'pl' ? '成數、利率、計息與追繳門檻依各機構契約為準。本站不提供投資或借貸建議。' : '本站不提供投資建議。'}</div>`;
   onSeg('toolTabSeg', t => { history.replaceState(null, '', '#/tools/' + t + (TL.code ? '?c=' + TL.code : '')); tlDraw(t); });
   $('#tlForm').addEventListener('input', e => {
