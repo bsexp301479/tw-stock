@@ -492,6 +492,7 @@ window.renderStock = async function (code, sub) {
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
   if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1
+  if (tab === 'fund' && F) renderMargin(F);                                           // 第 112 輪 F109-6：EPS 柱圖可切換毛利率、營益率、稅後淨利率
   if (tab === 'fund' && data.band) { renderBand(data, bandView(data));                // 第 37 輪 F37-3：本益比／淨值比切換
     onSeg('bandSeg', v => { localStore('bandV', null, v); document.querySelectorAll('#bandSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); renderBand(data, v); }); }
   if (tab === 'chip') onSeg('chipSeg', v => { chipN = v; document.querySelectorAll('#chipSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); buildChip(data, E); });
@@ -1115,6 +1116,26 @@ function renderBt(T, F, B) {
     `${S ? '<div class="bt-s">' : ''}<div class="fin-bars" id="btBars">${bars(cur)}</div>${S ? '</div>' : ''}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></div>`);
   if (opts.length > 1) onSeg('btSeg', v => { localStore('btV', null, v); document.querySelectorAll('#btSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     $('#btT').innerHTML = title(v); $('#btBars').innerHTML = bars(v); });
+}
+
+// ─── 第 112 輪 F109-6：單季 EPS 柱圖加切換（毛利率、營益率、稅後淨利率都是匯出端算好的單季 %，和上方各格同一份；沒有任何數字的不列；renderFin 不改）───
+function renderMargin(F) {
+  const opts = [['gm', '毛利率', F.q.map(r => r[3]), '營業毛利'], ['om', '營益率', F.q.map(r => r[4]), '營業利益'], ['nm', '稅後淨利率', F.nm || [], '歸屬母公司業主的淨利']].filter(o => o[2].some(isNum));
+  if (!opts.length) return;                                               // 金控、銀行等沒有三率的業別
+  const T = $('#finBox > .ch-label'), B = $('#finBox > .fin-bars'), eps = [T.innerHTML, B.innerHTML], H = 110, big = e => Math.abs(e) >= 999.5;   // 999.5 起柱上會進位成 1,000
+  const draw = v => {
+    const o = opts.find(x => x[0] === v);
+    if (!o) { [$('#finT').innerHTML, B.innerHTML] = eps; return; }
+    const [, name, A, num] = o, xs = A.filter(isNum), mx = Math.max(0, ...xs), mn = Math.min(0, ...xs), span = mx - mn || 1;
+    $('#finT').textContent = `近 ${A.length} 季單季${name}（%，單季${num} ÷ 單季營收）；灰柱只表示數值大小，「--」= 沒有資料或無法計算${xs.some(big) ? `；「>999」「<-999」= 超過 ±999%（多半是該季營收很小${v === 'nm' ? '，或業外損益很大' : ''}）；柱高照原數字，其他季的柱會很矮，請看柱上的數字` : ''}`;
+    B.innerHTML = A.map((e, i) => { const k = F.q[i][0], h = e == null ? 0 : Math.max(Math.abs(e) / span * H, 1);
+      return `<div class="fb" title="${qName(k)} 單季${name} ${e == null ? '--' : fmt(e, 1) + '%'}"><div class="fb-v num"${big(e) ? ' style="overflow:visible"' : ''}>${e == null ? '--' : big(e) ? (e > 0 ? '&gt;999' : '&lt;-999') : fmt(e, Math.abs(e) < 100 ? 1 : 0)}</div>` +
+        `<div class="fb-a" style="height:${H}px"><b style="top:${mx / span * H}px"></b><i style="top:${(mx - Math.max(e ?? 0, 0)) / span * H}px;height:${h}px"></i></div><div class="fb-l">${qShort(k)}</div></div>`; }).join('');
+  };
+  const saved = localStore('finV', 'eps'), cur = opts.some(o => o[0] === saved) ? saved : 'eps';   // 這檔沒有的選項先看 EPS，不覆寫
+  T.innerHTML = `${segHTML('finSeg', [['eps', 'EPS'], ...opts], cur)}<span id="finT"></span>`;
+  draw(cur);
+  onSeg('finSeg', v => { localStore('finV', null, v); document.querySelectorAll('#finSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(v); });
 }
 
 function renderRevenue(rows) {
