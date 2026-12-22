@@ -190,7 +190,7 @@ console.log(JSON.stringify({ h1, h2: bubbleList(G) }));"""
 
 
 def test_bubble_source():
-    assert "const mob = matchMedia('(max-width:720px)').matches, list = mob && App.bubbleView !== 'chart';" in APP   # 手機預設清單
+    assert "const mob = matchMedia('(max-width:720px)').matches, list = (App.bubbleView || (mob ? 'list' : 'chart')) === 'list';" in APP   # 手機預設清單，桌機預設圖（第 111 輪）
     assert "segHTML('bvSeg', [['chart', '圖'], ['list', '清單']]" in APP and "localStore('bubbleView'" not in APP
     assert "App.blOpen = g.dataset.group; App.blJump = 1;" in APP                                # 今日頁點族群：展開並捲到那一列
     assert "'#view .tbl-wrap:not(.panel-list)'" in APP and ".panel-list{--th-y:0px}" in CSS        # 內層捲動框不位移表頭

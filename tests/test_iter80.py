@@ -51,7 +51,7 @@ CLK = """  $('#view .sx tbody')?.addEventListener('click', e => { const n = e.ta
 HINT = '    <div class="muted small">點一列看走勢，再點一次收起</div>\n'
 BOX = '<tr class="bl-x"><td colspan="5" style="cursor:auto"><div id="sxBox" style="position:sticky;left:0;width:100cqw"></div></td></tr>'
 R_CARD = [(HINT, ""), ('<div class="tbl-wrap" style="container-type:inline-size"><table class="tbl"><thead><tr><th>類股</th>', '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>類股</th>'),
-          ('<tbody style="cursor:pointer">${list.map', "<tbody>${list.map"), ('`<tr data-sx="${r[0]}">', "`<tr>"), ("</tr>${App.sxSel === r[0] ? '" + BOX + "' : ''}`).join('')", "</tr>`).join('')")]
+          ('<tbody style="cursor:pointer">${list.map', "<tbody>${list.map"), ('`<tr data-sx="${r[0]}">', "`<tr>"), ("</tr>${App.sxSel === r[0] ? '" + BOX + "' : ''}${cut && i === 4 ? gap : ''}`).join('')", "</tr>${cut && i === 4 ? gap : ''}`).join('')")]
 T_LOAD, T_NONE = "載入中…", "走勢資料還沒有這一天的類股指數，請重新整理或重新匯出資料"
 T_GAP, T_FOOT, T_NEW = "{} 沒有這個類股的指數，請換一個期間", "{} 收盤 = 0%{}；實線 = {}，虛線 = 加權指數，都不含股息", "（本站從這天才有這個類股的指數）"
 README_T = "python3 tests/test_iter80.py                     # 第 80 輪測試（今日頁類股指數走勢、sx.json）"
@@ -223,7 +223,7 @@ console.log(JSON.stringify({ s: [[{}, SX], [{}, R12], [{ sxAll: true }, R12], [{
     for n, w in o["s"]:
         assert strip(n) == w
         names = re.findall(r'<tr data-sx="([^"]*)"><td class="nm"><b>([^<]*)</b>', n)
-        assert all(a == b for a, b in names) and len(names) == n.count("<tr") - (1 if n else 0) and n.count("</div>\n" + HINT + '    <div class="tbl-wrap" style=') == (1 if n else 0)
+        assert all(a == b for a, b in names) and len(names) == n.count("<tr") - n.count("sx-gap") - (1 if n else 0) and n.count("</div>\n" + HINT + '    <div class="tbl-wrap" style=') == (1 if n else 0)
     assert o["s"][4] == ["", ""] and len(re.findall("data-sx", o["s"][1][0])) == 10
     h = o["b"][0]
     assert h.count(BOX) == 1 and strip(h.replace(BOX, "")) == o["b"][1] and re.search(r'<tr data-sx="食品">(?:(?!</tr>).)*</tr>' + re.escape(BOX), h) and len(o["top"]) == 2 and not any('id="sxBox"' in x for x in o["top"])

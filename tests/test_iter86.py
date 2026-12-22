@@ -37,7 +37,7 @@ README_T = "python3 tests/test_iter86.py                     # 第 86 輪測試�
 Y1L = next(EXP[i:EXP.index("\n", EXP.index("\n", i) + 1) + 1] for i in [EXP.index('            if "dvc" in edv[code] and')])   # 匯出 y1 兩行
 EXP_LATE = EXP.replace(Y1L, "").replace("eix.setdefault(k, i)\n", "eix.setdefault(k, i)\n" + Y1L)                                       # 反證：放到含息報酬鍵之後
 Y1 = '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>'
-SXCARD = "5f2ef75d"                                            # sxCard 改前整段（本輪不動）
+SXCARD = "a2a8d480"                                            # sxCard 整段（第 111 輪改過）
 
 
 # ─── D562：提示指令（驗收 1～3）─────────────────────────────────────────

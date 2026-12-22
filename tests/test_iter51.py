@@ -373,10 +373,10 @@ def check_sx_card(app=APP):
             "泡泡圖、錢流的類股是本站依成分股自算，含上櫃股票，和這裡的數字不會相同。點「漲跌」「5 日」「20 日」可以換排序，再點一次反過來排。")
     v = [(i % 4 if i % 3 else None, i, r[0]) for i, r in enumerate(SX["r"])]       # Y：5 日由高到低，null 最後，同值依官方順序
     want = [n for _, _, n in sorted((x for x in v if x[0] is not None), key=lambda x: (-x[0], x[1]))] + [n for x, _, n in v if x is None]
-    return (nm(a) == ["玻璃陶瓷", "食品", "生技醫療", "運動休閒", "汽車", "觀光餐旅", "造紙", "其他", "水泥", "鋼鐵"] and len(nm(b)) == 32
+    return (nm(a) == ["玻璃陶瓷", "食品", "生技醫療", "運動休閒", "汽車", *nm(b)[-5:]] and len(nm(b)) == 32
             and nm(c)[:3] == ["塑膠", "光電", "油電燃氣"] and nm(b).index("鋼鐵") + 1 == nm(b).index("橡膠") and nm(c).index("鋼鐵") + 1 == nm(c).index("橡膠")
             and '<section class="sec card sx"><div class="sec-h"><h2>類股指數</h2><span class="muted small">證交所，上市，11/03</span><span class="sp"></span><button class="chip" id="sxMore">顯示全部</button></div>' in a
-            and '<button class="chip" id="sxMore">只顯示前 10</button>' in b and '<td class="num dn">-3.03%<span class="sub2">-45.17</span></td>' in b
+            and '<button class="chip" id="sxMore">收合</button>' in b and '<td class="num dn">-3.03%<span class="sub2">-45.17</span></td>' in b
             and '<thead><tr><th>類股</th><th>收盤</th><th class="sort" data-k="p">漲跌 ▼</th><th class="sort" data-k="r5">5 日</th><th class="sort" data-k="r20">20 日</th></tr></thead>' in a
             and '<th class="sort" data-k="p">漲跌 ▲</th><th class="sort" data-k="r5">5 日</th>' in c and '<th class="sort" data-k="r5">5 日 ▼</th>' in y
             and '<td class="num dn">1,446.44</td>' in b and '<td class="num flat">--</td>' in a and "--%" not in "".join(o) and "data-code" not in b and "data-group" not in b
