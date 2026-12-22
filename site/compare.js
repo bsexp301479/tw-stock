@@ -117,7 +117,7 @@ window.renderCompare = async (arg, sub) => {
   const S = list.map((c, j) => ({ c, x: data[j], d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [], dv: ix && cmpDiv(c, data[j], L) })).filter(s => !no.includes(s.c));
   list = S.map(s => s.c);
   if (location.hash !== cmpUrl(list, k)) history.replaceState(history.state, '', cmpUrl(list, k));
-  const go = (l, v) => { history.replaceState(null, '', l.length ? cmpUrl(l, v) : '#/compare//' + v); window.redrawKeepScroll?.(); };   // 第 109 輪：和換頁同一個流程（載入中、失敗、以最後一次為準）
+  const go = (l, v) => { history.replaceState(null, '', l.length ? cmpUrl(l, v) : '#/compare//' + v); return window.redrawKeepScroll?.(); };   // 第 109 輪：和換頁同一個流程（載入中、失敗、以最後一次為準）
   const X = ix && S.length ? cmpCalc(ix, S, k) : null, col = j => `var(--cmp${j + 1})`, full = list.length >= CMP_MAX;
   // 第 51 輪 F51-4（D195、R84）：加權報酬指數（含息）點線。ixr.json 讀不到 → 不輸出任何新東西；長度或最後一天和 ix.json 不同、起點或終點沒有值 → 不畫，寫一行原因
   const ixr = X && (App.cmpIxr || (App.cmpIxr = await getJSON('data/ixr.json').catch(() => null)));
@@ -177,7 +177,7 @@ window.renderCompare = async (arg, sub) => {
       draw(); e.preventDefault();
     } else if (e.key === 'Enter') { e.preventDefault();
       const q = App.norm(input.value), h = hits[on] || hits.filter(([c]) => c.toLowerCase() === q)[0];
-      if (h) go(list.concat(h[0]), k);
+      if (h) go(list.concat(h[0]), k)?.then(() => { if (matchMedia('(hover:hover) and (pointer:fine)').matches) $('#cmpQ')?.focus({ preventScroll: true }); });   // 第 113 輪 D867：觸控裝置不聚焦（會跳出鍵盤）
     } else if (e.key === 'Escape') { box.hidden = true; input.blur(); }
   });
   box.addEventListener('mousedown', e => e.preventDefault());           // 點清單時輸入框不失焦，點其他地方才關閉

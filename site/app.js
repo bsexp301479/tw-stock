@@ -924,7 +924,7 @@ function onRowClick(e) {
   const m = e.target.closest('.w-ev .nw');
   if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
   const tr = e.target.closest('tr[data-code]');
-  if (tr) { location.hash = '#/stock/' + tr.dataset.code; return; }
+  if (tr) { if (!e.target.closest('a')) location.hash = '#/stock/' + tr.dataset.code; return; }   // QA113-3：前一頁留在 #view 的監聽不搶列內連結
   const g = e.target.closest('[data-group]');
   if (g) { localStore('focus', null, g.dataset.group); App.blOpen = g.dataset.group; App.blJump = 1; location.hash = '#/bubble'; }   // D28-04：手機清單展開這一列
 }
@@ -982,11 +982,12 @@ function renderBubble() {
       if (e.target.closest('[data-blall]')) { App.blAll = !App.blAll; $('#blBox').innerHTML = bubbleList(groups); return; }   // D30-08
       const tr = e.target.closest('tr[data-bl]');
       if (!tr) return;
-      const name = tr.dataset.bl, y0 = tr.getBoundingClientRect().top;
+      const name = tr.dataset.bl, y0 = tr.getBoundingClientRect().top, foc = tr === document.activeElement;
       App.blOpen = App.blOpen === name ? null : name; App.blAll = false;
       if (App.blOpen) localStore('focus', null, name);
       $('#blBox').innerHTML = bubbleList(groups);
       window.scrollBy(0, $(`#blBox tr[data-bl="${CSS.escape(name)}"]`).getBoundingClientRect().top - y0);   // 點的那一列留在原位（上方收合時不跳走）
+      if (foc) { const r = $(`#blBox tr[data-bl="${CSS.escape(name)}"]`); r.tabIndex = 0; r.focus({ preventScroll: true }); }   // 第 113 輪 D923：重畫後焦點留在這一列
     });
     if (App.blJump) { App.blJump = 0; requestAnimationFrame(() => $('#blBox tr.on')?.scrollIntoView()); }
     else if (App.blHit) requestAnimationFrame(() => $('#blBox tr.q-hit')?.scrollIntoView());   // 從今日頁點族群進來：捲到展開的那一列（route() 捲到頂端之後）
@@ -1110,7 +1111,7 @@ function drawBubble(groups, dates) {
     gd.on('plotly_click', ev => {
       const name = ev.points[0]?.customdata?.[0];
       const g = groups.find(x => x.name === name);
-      if (g) { localStore('focus', null, name); showGroup(g); if (narrow) $('#gTitle').closest('.card').scrollIntoView(); }   // D27-04：手機點了捲到明細
+      if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); if (narrow) $('#gTitle').closest('.card').scrollIntoView(); }   // D27-04：手機點了捲到明細
     });
   });
 }
@@ -1663,7 +1664,8 @@ async function renderScreen(q) {
         : '<div class="empty">沒有同時符合所有條件的股票。參考各條件的「單獨」檔數，放寬最少的那一個。</div>'}</div>
       <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}</div></section>`;
     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
-    const changed = () => { delete st.ps; save(); draw(); };
+    const changed = () => { const { c, v } = document.activeElement.dataset; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
+      $(`#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件
     onModeSeg();
     $('#view').querySelectorAll('[data-ps]').forEach(b => b.addEventListener('click', () => {
       st = { ...scrParse(SCREEN_PRESETS.find(p => p[0] === b.dataset.ps)[2]), xd: 1, xn: 1, xc: 1, o: 'tv', ps: b.dataset.ps };
@@ -2348,6 +2350,30 @@ function helpMore() {
   });
 }
 
+// 第 113 輪 F109-8（R535～R538）：可點的列用鍵盤操作、開新分頁，各頁的列不改寫。每組列只佔一個 Tab 停靠點，進去後用上下鍵換列
+const ROW = 'tr[data-code]:not(.hl-sub), tr[data-etf], tr[data-bl], .bar-row[data-group]';
+const rowsOf = p => [...p.children].filter(r => r.matches(ROW) && r.offsetParent);   // 沒有顯示的列不算
+function rowTabs() {                                                    // 畫面更新後補；F109-9（R539）：切換鈕與主選單的選取狀態也在這裡補
+  new Set([...$('#view').querySelectorAll(ROW)].map(r => r.parentNode)).forEach(p => { const R = rowsOf(p), s = R.find(r => r.tabIndex === 0) || R[0]; if (s) { [...p.children].forEach(r => { if (r !== s && r.tabIndex === 0) r.tabIndex = -1; }); s.tabIndex = 0; } });   // QA113-1：篩選時藏起來的舊停靠點也要取消
+  $('#view').querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
+  document.querySelectorAll('[data-tab]').forEach(a => a.setAttribute('aria-current', a.classList.contains('on') ? 'page' : 'false'));
+}
+function rowKey(e) {
+  const t = e.target, d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!t.matches(ROW)) return;                                          // 焦點在列內的連結、按鈕、輸入框：照原本
+  if (e.key === 'Enter' || e.key === ' ' && t.dataset.bl) { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: e.metaKey, ctrlKey: e.ctrlKey })); }
+  if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  const R = rowsOf(t.parentNode), n = R[R.indexOf(t) + d];
+  if (n) { R.forEach(r => { r.tabIndex = -1; }); n.tabIndex = 0; n.focus(); }
+}
+function rowNewTab(e) {                                                 // Cmd／Ctrl＋點擊、中鍵；掛在 capture，先於各頁的點擊處理
+  const tr = e.target.closest('#view tr[data-code], #view tr[data-etf]');
+  if (!tr || !(e.button === 1 || e.metaKey || e.ctrlKey) || e.target.closest('a, button, input') || tr.closest('.editing')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.type !== 'mousedown') window.open('#/stock/' + (tr.dataset.code || tr.dataset.etf));   // mousedown 只擋中鍵的自動捲動
+}
+
 // ─── 啟動 ───────────────────────────────────────────────
 async function init(again) {
   if (again !== true) {                                                 // 第 109 輪 F109-3：latest.json 讀不到時按「重新載入」再跑一次
@@ -2374,6 +2400,8 @@ async function init(again) {
   new MutationObserver(moreRight).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class'] }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });   // 第 108 輪：表格內的捲動不冒泡，用 capture
   new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1
   new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2
+  new MutationObserver(rowTabs).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class', 'hidden'] });   // 第 113 輪
+  document.addEventListener('keydown', rowKey); ['mousedown', 'click', 'auxclick'].forEach(t => document.addEventListener(t, rowNewTab, true));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
   window.addEventListener('hashchange', route);
   route();
