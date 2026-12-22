@@ -287,6 +287,8 @@ window.renderStock = async function (code, sub) {
   const watching = App.watch.has(code);
   // 第 22 輪 F22-12：這檔的近期新訊號（文字共用 app.js 的 hlTag；舊 app.js 沒有 hlTag 或不認得的種類不列；ETF 沒有 hl）
   const HL = typeof hlTag === 'function' ? (s?.hl || []).filter(e => HL_KINDS[e[0]]) : [];
+  const hlOff = e => hlTag(e, s).includes('已中斷');   // QA105-1：手機頁首只露出第一個訊號，已中斷的排後面
+  HL.sort((a, b) => hlOff(a) - hlOff(b));
   // 第 25 輪 D25-08：網址有分頁就用網址的；換一檔股票時從「走勢」開始
   const mnGo = sub === 'mn';   // 第 79 輪 F79-3：#/stock/代號/mn = 走勢分頁並捲到重大訊息卡（下面會把網址換回 /k，返回與重新整理不再捲）
   if (mnGo || STOCK_TABS.some(t => t[0] === sub)) localStore('stockTab', null, mnGo ? 'k' : sub); else if (App.stockCode !== code) localStore('stockTab', null, 'k');
@@ -385,14 +387,14 @@ window.renderStock = async function (code, sub) {
               ? `<span class="pill al-d" title="${esc(`處置期間 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）\n原因：${a.r || '--'}\n措施：${a.m || '--'}`)}">${a.s > App.latest.date ? `即將處置（${md(a.s)} 起）` : `處置中（至 ${md(a.e)}）`}</span>`
               : `<span class="pill al-n" title="${esc(`${md(a.a)} 公布注意交易資訊\n${a.r || ''}`)}">注意</span>`).join('')}${nxTag(data.nx, code, E)}
             <span class="pill">${data.market === 'TWSE' ? '上市' : '上櫃'}</span>${E ? '<span class="pill">ETF</span>' : grpTag('industry', data.industry, esc(data.industry))}${data.dt?.ns ? `<a class="pill" href="#/stock/${code}/chip" title="${md(data.dt.d)} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），當天只能先買後賣的當沖">暫停先賣後買 ${md(data.dt.d)}</a>` : ''}
-            ${E && App.latest.holdings?.[code] ? `<a class="pill hold" href="#/etf/${code}">持股 →</a>` : ''}
+            ${E && App.latest.holdings?.[code] ? `<a class="pill hold" href="#/etf/${code}">持股 →</a>` : ''}${data.mn && s?.mnr ? `<a class="pill" href="#/stock/${code}/mn">近 7 天重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）→</a>` : ''}
             ${tagFold([...(data.chains || []).map(([chain, seg, subs]) => grpTag('chain', chain, `${esc(chain)} › ${esc(subs.length ? subs.slice(0, 2).join('、') + (subs.length > 2 ? '…' : '') : seg)}`,
               `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`)),
             ...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}
             <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，可能已停止買賣、下市或改代號，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
             ${dvLast ? `<span class="muted small">今天除息，每單位配息 ${dfmt(dvLast.c)} 元，除息前收盤 ${pfmt(dvLast.p)}</span>` : ''}
           </div>
-          ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(hlTag).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
+          ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(e => hlTag(e, s)).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
           <div class="s-ohlc small num muted"><span class="nw">開 <b>${pfmt(P.o[last])}</b></span>　<span class="nw">高 <b class="up">${pfmt(P.h[last])}</b></span>　<span class="nw">低 <b class="dn">${pfmt(P.l[last])}</b></span>　<span class="nw">昨收 <b>${pfmt(prev)}</b></span>　<span class="nw">量 <b>${fmt(P.v[last])}</b> 張</span>${nDay && nDay <= 5 ? `　<span class="nw">上市（櫃）第 ${nDay} 個交易日</span>　<span class="nw">前 5 個交易日沒有漲跌幅限制</span>` : ''}${limTxt ? '　' + limTxt : ''}</div>
         </div>
         ${gone && !watching ? '' : `<button class="star ${watching ? 'on' : ''}" id="starBtn">${watching ? '★ 已加入自選' : '☆ 加入自選'}</button>`}
@@ -463,6 +465,14 @@ window.renderStock = async function (code, sub) {
   if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend', data.nx.map(n => `<div class="small dv-nx">${esc(nxText(n, E))}</div>`).join(''));   // 第 40 輪 F40-3：卡片標題列下一行
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
   if (pfh) pfh.parentElement.insertAdjacentHTML('beforeend', `<span class="sp"></span><a class="small cmp-go" href="#/compare/${code}">比較 →</a>`);
+  // 第 105 輪 F104-5（R507）：籌碼、基本面分頁列下方的卡片跳轉列（只列這檔有的卡，照畫面順序；捲到固定的分頁列下方，焦點移到卡片標題）
+  const jh = tab === 'k' ? [] : [...document.querySelectorAll('#view .sec-h h2')];
+  if (jh.length > 1) {
+    ptab.insertAdjacentHTML('afterend', `<nav class="tags" id="cardNav" aria-label="跳到卡片">${jh.map((h, i) => `<button class="chip" type="button" data-i="${i}">${h.id === 'bandT' ? '河流圖' : h.textContent}</button>`).join('')}</nav>`);
+    $('#cardNav').addEventListener('click', e => { const h = jh[e.target.dataset.i]; if (!h) return;
+      h.tabIndex = -1; h.focus({ preventScroll: true });
+      scrollTo(0, h.closest('.card').getBoundingClientRect().top + scrollY - topH() - ptab.offsetHeight - 8); });
+  }
   onSeg('stockTabSeg', v => { App.ptStuck = $('#view .s-head').getBoundingClientRect().bottom <= topH(); localStore('stockTab', null, v); history.replaceState(null, '', `#/stock/${code}/${v}`); window.disposeStockCharts(); window.renderStock(code); });
   $('#hlMore')?.addEventListener('click', e => e.currentTarget.parentElement.classList.add('open'));
   $('#tagMore')?.addEventListener('click', e => { const r = $('#view .tag-rest'), b = e.currentTarget; r.hidden = !r.hidden; b.textContent = r.hidden ? b.dataset.n : '收合'; });

@@ -144,6 +144,7 @@ python3 tests/test_iter99.py                     # 第 99 輪測試（搜尋找�
 python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）
 python3 tests/test_iter103.py                    # 第 103 輪測試（復華投信主動 ETF 持股：解析、海外休市缺口、設定、畫面文字）
 python3 tests/test_iter104.py                    # 第 104 輪測試（搜尋寫法統一、名稱按 Enter 進入、搜尋族群與名詞）
+python3 tests/test_iter105.py                    # 第 105 輪測試（連買訊號已中斷、個股頁卡片跳轉列、重大訊息提示與發言日說明）
 ```
 
 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
@@ -272,6 +273,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 - 第 99 輪搜尋與月營收：匯出在 `latest.json` 加 `gone`（本次匯出有個股頁、但最新一天沒有行情的股票，每檔名稱、產業、最後成交日；ETF 不列），上方搜尋框用代號或名稱找得到這些股票，排在股票、ETF 之後（合計仍最多 12 筆），右側寫「最後成交 YYYY-MM-DD」，沒有自選星號；找不到時改寫「本站沒有留存資料的代號不在清單內」，拿掉「試著開啟 XXXX 的個股頁」連結。2025 年月營收缺的 7 格用一次性白名單腳本依官方 CSV 回補（不用 `revenue` 指令，腳本不進專案），官方沒有的格（例如 2236 2025/03）不補，逐格結果見 `docs/iterations/99/04-dev.md`。
 - 第 101 輪自選與 ETF 舊檔：自選頁「沒有最新行情」卡在代號後面補名稱（來自 `latest.json` 的 `gone`；不在 `gone` 的代號照舊只寫代號），從這張卡按「移除」後的「已從自選移除」也寫名稱；個股頁沒有最新行情、又不在自選裡的股票不顯示「☆ 加入自選」按鈕（和搜尋的沒有最新行情列一致），已在自選裡的照舊顯示「★ 已加入自選」，可以從這裡取消。匯出寫完 ETF 個股檔後，刪掉 `site/data/etfp/` 裡這次沒有寫、檔名是 ETF 代號（4～6 位數字，後面最多 1 個大寫英文字母）的 `.json` 舊檔（ETF 下市或最新一天沒有資料列時留下的），匯出訊息「ETF 個股」那行後面列出清掉的代號；這次一檔 ETF 都沒寫、或舊檔超過 20 檔時不刪，只在同一行印 ⚠️。只看 `etfp/` 這一層，不動 `stocks/`、`etfs/` 與其他檔案。
 - 第 104 輪搜尋：搜尋框、ETF 列表篩選框與重大訊息篩選框比對前先統一寫法（全形轉半形、小寫、臺＝台、去空白與結尾 `.TW`／`.TWO`）；名稱完全相同且只有一檔時按 Enter 直接進入；股票與 ETF（最多 12 筆）之後列出名稱符合的族群與名詞各最多 3 筆。
+- 第 105 輪個股頁近況：法人、投信連買訊號在連買停止後保留標籤並加「已中斷」（個股頁、自選頁、新訊號頁一致）；籌碼、基本面分頁列下方有卡片跳轉列；近 7 天有重大訊息時頁首顯示則數並連到該卡；今日頁說明當天公告官方隔天才提供。
 - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
 - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
 - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。

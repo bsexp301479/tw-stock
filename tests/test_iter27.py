@@ -75,7 +75,7 @@ console.log(JSON.stringify({ out, short: short.style.v }));"""
 def test_hl_second_row():
     hl = APP[APP.index("async function renderHl()"):APP.index("// ─── 第 8 輪 F8-2")]
     assert '<div class="hl-sub">' not in hl
-    assert '<tr class="hl-sub" data-code="${x.code}"><td colspan="6">${x.hl.map(hlTag).join(\'\')}</td></tr>' in hl
+    assert '<tr class="hl-sub" data-code="${x.code}"><td colspan="6">${x.hl.map(e => hlTag(e, x)).join(\'\')}</td></tr>' in hl
     assert ".tbl tr:has(+.hl-sub) td{border-bottom:0;padding-bottom:2px}.tbl tr.hl-sub td{padding-top:0;white-space:normal;box-shadow:none}" in CSS
     # 名稱欄的「代號 產業」不撐寬表格（手機 375 不橫捲）
     assert ".tbl td.nm>span{display:block;margin-left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:0;min-width:100%}" in CSS

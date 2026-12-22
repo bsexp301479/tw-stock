@@ -477,7 +477,7 @@ console.log(JSON.stringify([a, b, newsBoard(L1), newsBoard({{ stocks: {{}} }})])
         return False
     a, b, c, e = got
     s = "&lt;b&gt;a&amp;b&lt;/b&gt;&quot;&#39;"
-    return (a.startswith('<section class="sec card"><details class="al-box mn-box">\n  <summary class="sec-h"><h2>重大訊息</h2><span class="muted small">發言日 11/27　上市 2 則　上櫃 尚未收到</span><span class="sp"></span><i></i></summary>')
+    return (a.startswith('<section class="sec card"><details class="al-box mn-box">\n  <summary class="sec-h"><h2>重大訊息</h2><span class="muted small">發言日 11/27（當天公告官方隔天才提供）　上市 2 則　上櫃 尚未收到</span><span class="sp"></span><i></i></summary>')
             and "mnSeg" not in a and 'placeholder="篩選代號、名稱或主旨" aria-label="篩選重大訊息" value=""' in a
             and f'<a class="al-row mn-r" href="#/stock/2330/mn" data-c="2330"><div class="al-l"><b>台積電</b><span class="muted small">2330・上市</span><span class="sp"></span><span class="small num">14:35</span></div><div class="muted small al-why mn-s" title="{s}">{s}</div></a>' in a
             and '<div class="al-row mn-r" data-c="9999"><div class="al-l"><b>某公司</b>' in a and "<b>a&b" not in a
