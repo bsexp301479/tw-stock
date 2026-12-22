@@ -24,8 +24,9 @@ import pyodbc
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import openpyxl  # noqa: E402
 from twstock import db, export, fetch, health, tradingcal  # noqa: E402
-from twstock.collectors import catchup, daily, futures, history  # noqa: E402
+from twstock.collectors import catchup, daily, futures, history, holdings  # noqa: E402
 from twstock.config import TW_TZ  # noqa: E402
 from twstock.fetch import FetchError, SchemaError  # noqa: E402
 from twstock.health import Row  # noqa: E402
@@ -364,6 +365,7 @@ OI_HEAD = "日期,商品名稱,身份別,多方交易口數,多方交易契約�
 ALL_EP = ("MI_INDEX", "BWIBBU_d", "fund/T86", "BFI82U", "dailyQuotes", "peQryDate", "dailyTrade", "futDataDown", "futContractsDateDown",
           "MI_MARGN", "margin/balance", "highlight", "GetPCF",     # 第 5 輪：GetPCF 的日期是持股日
           "etf/buyback",                                            # 第 7 輪群益：和 GetPCF 共用已公布的持股日（down 才用得到）
+          "assetsExcel",                                            # 第 103 輪復華：同上
           "insti/summary",                                          # 第 9 輪：上櫃官方法人金額
           "TWT93U", "margin/sbl",                                   # 第 11 輪：借券賣出（上市、上櫃）
           "MI_QFIIS", "insti/qfii",                                 # 第 29 輪：外資及陸資持股（上市、上櫃）
@@ -423,7 +425,7 @@ class World:
                         ("dailyQuotes", self._quotes), ("peQryDate", self._pe), ("dailyTrade", self._tpex_insti),
                         ("indexInfo/inx", self._inx), ("futDataDown", self._fut), ("futContractsDateDown", self._oi),
                         ("MI_MARGN", self._mgn), ("margin/balance", self._tpex_mgn), ("highlight", self._hl), ("GetPCF", self._pcf),
-                        ("etf/buyback", self._cap), ("insti/summary", self._tpex_amount), ("TWT93U", self._sbl), ("margin/sbl", self._sbl),
+                        ("etf/buyback", self._cap), ("assetsExcel", lambda _: self._fuh(url)), ("insti/summary", self._tpex_amount), ("TWT93U", self._sbl), ("margin/sbl", self._sbl),
                         ("MI_QFIIS", self._qfii), ("insti/qfii", self._qfii), ("TWTB4U", self._dt), ("intraday/stat", self._dt)):
             if key in url:
                 return fn(form)
@@ -483,6 +485,21 @@ class World:
         return Resp({"code": 200, "message": None, "data": {
             "pcf": {"date1": str(post), "date2": str(hold), "nav": 1e9, "totUnit": 1e8, "pUnit": 10.0},
             "stocks": stocks, "bonds": [], "futures": [], "assets": [], "rps": [], "characteristics": []}})
+
+    def _fuh(self, url):
+        """第 103 輪復華 Excel：網址最後一段就是持股日；和 GetPCF 共用「已公布的持股日」。"""
+        hold = datetime.strptime(url[-8:], "%Y%m%d").date()
+        out = Resp()
+        if hold not in self.published["GetPCF"]:
+            out.content = '"查無資料"'.encode()
+            return out
+        wb, buf = openpyxl.Workbook(), io.BytesIO()
+        for row in ([f"日期: {hold:%Y/%m/%d}"], ["基金資產淨值"], ["1,000,000,000"], ["基金在外流通單位數"], ["100,000,000"], ["基金每單位淨值"],
+                    [10.0], ["證券代號", "證券名稱", "股數", "金額", "權重(%)"], *([str(c), "名", "1,000", "1", "1.000%"] for c in range(1100, 1150))):
+            wb.active.append(row)
+        wb.save(buf)
+        out.content = buf.getvalue()
+        return out
 
     def _bwi(self, form):
         if self._no("BWIBBU_d", form):
@@ -753,6 +770,7 @@ def env(world, lock=True, connect_error=None):
             mock.patch.object(catchup, "load_snapshot", world.snapshot), \
             mock.patch.object(history, "load_snapshot", world.snapshot), \
             mock.patch.object(catchup, "chains_age_days", lambda: 1), \
+            mock.patch.object(holdings, "parse_fuh", lambda c, d, post, today=None: PARSE_FUH(c, d, post, post)), \
             mock.patch.object(catchup, "status_changed", lambda *a: False), \
             mock.patch.object(catchup.time, "sleep", lambda s: None), \
             mock.patch.object(export, "export_all", fake_export), \
@@ -772,6 +790,7 @@ def _hit(world, *names):
 
 
 FIRST_DAY = D(11, 2)    # 週一
+PARSE_FUH = holdings.parse_fuh  # 第 103 輪：不用真實時鐘判斷復華的缺口（缺口另在 test_iter103 測）
 
 
 def test_s3_01_t86_late():

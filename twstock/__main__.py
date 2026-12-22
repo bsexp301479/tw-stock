@@ -15,7 +15,7 @@
   python -m twstock history --start 2025-10-30 --only sbl         只補借券賣出（上市、上櫃各 1 個請求／天；晚上 8 點半後才有當天資料）
   python -m twstock history --start 2025-10-30 --only qfii        只補外資及陸資持股（上市、上櫃各 1 個請求／天）
   python -m twstock history --start 2025-10-30 --only dt          只補當沖（上市、上櫃各 1 個請求／天；當天晚上才有當天資料；官方 T+2 日為最終數字）
-  python -m twstock history --start 2025-10-30 --only holdings    只補主動型 ETF 持股（統一、群益投信 8 檔；上市日之前自動略過）
+  python -m twstock history --start 2025-10-30 --only holdings    只補主動型 ETF 持股（統一、群益、復華投信 12 檔；上市日之前自動略過）
   python -m twstock history --start 2024-01-01 --only financials  只補季報（季底日在範圍內的季別，每季上市、上櫃各 1 個請求；已有的季別自動略過）
   python -m twstock history --start 2024-01-01 --only balance     只補資產負債表（季底日在範圍內的季別，每季上市、上櫃各 1 個請求；已有的季別自動略過，--force 重抓）
   python -m twstock history --start 2026-10-28 --end 2026-11-26 --only news   只補重大訊息（依日期查公開資訊觀測站，每天 1 個請求、上市上櫃一起；不查今天；已收過的日子自動略過，--force 重查）

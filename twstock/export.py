@@ -1060,8 +1060,10 @@ def _load_holdings(cur):
     since = min(sorted(v)[-HOLD_DAYS:][0] for v in summary.values())
     held = defaultdict(lambda: defaultdict(dict))
     for code, d, kind, c, name, shares, w in cur.execute("""
-        SELECT e.etf_code, h.hold_date, h.asset_type, h.code, h.name, h.shares, h.weight
-        FROM etf_holdings h JOIN etfs e ON e.etf_id = h.etf_id WHERE h.hold_date >= ?""", since):
+        SELECT e.etf_code, h.hold_date, h.asset_type, h.code, COALESCE(s.stock_name, h.name), h.shares, h.weight
+        FROM etf_holdings h JOIN etfs e ON e.etf_id = h.etf_id
+        LEFT JOIN stocks s ON s.stock_code = h.code AND h.asset_type = 'ST'      -- D815：台股用本站名稱（復華的簡稱不同）
+        WHERE h.hold_date >= ?""", since):
         held[code][d][(kind, c)] = (name, shares, w)
     return {code: (sorted(v)[-HOLD_DAYS:], v, held[code]) for code, v in summary.items() if code in HOLDINGS}
 

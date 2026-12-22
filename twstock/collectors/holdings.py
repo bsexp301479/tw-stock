@@ -10,9 +10,15 @@
 尚未公布的回應 pcf 日期都是西元 1 年、金額 0，不會落入 A、B。
 第 7 輪：群益投信 buyback（parse_capital）。日期語意相同（date1 生效日、date2 持股日）；明細只有股數與權重（沒有市值）。
 尚未公布與非交易日都回 code 400「沒有查詢到」，只請求 tradingcal 算出的生效日，所以一律當成尚未公布。
+第 103 輪：復華投信每日 Excel（parse_fuh）。直接用持股日查詢，檔案沒有生效日，post_date 由 tradingcal 推算。
+海外休市日有兩種回應：「查無資料」，或有持股但淨資產、單位數是 0（沒有估值）→ 都記成 Gap A。
+兩者都可能只是還沒公布，過了生效日才確定。
 """
+import io
 from collections import namedtuple
 from datetime import date, datetime, timedelta
+
+import openpyxl
 
 from .. import db
 from ..fetch import SchemaError, request
@@ -22,6 +28,10 @@ from ..tradingcal import trading_days
 URL = "https://www.ezmoney.com.tw/ETF/Transaction/GetPCF"
 CAP_URL = "https://www.capitalfund.com.tw/CFWeb/api/etf/buyback"
 CAP_NONE = "沒有查詢到"                                   # 群益「沒有查詢到該條件的數據」：尚未公布或非交易日
+FUH_URL = "https://www.fhtrust.com.tw/api/assetsExcel/{}/{:%Y%m%d}"
+FUH_NONE = "查無資料"                                     # 復華：尚未公布、非交易日或海外休市
+FUH_KIND = {("證券代號", "證券名稱", "股數"): "ST", ("ETF代號", "ETF名稱", "單位數"): "ST",    # D811：持有的 ETF 和股票列在一起
+            ("期貨代號", "期貨名稱", "口數"): "GD"}
 Gap = namedtuple("Gap", "reason src_date post_date nav")
 GAP_REASON = {"A": "投信當日無持股清單", "B": "投信只公布彙總、沒有明細"}
 _EPOCH = datetime(1970, 1, 1) + timedelta(hours=8)      # /Date(毫秒)/ 是 UTC，換成台灣時間
@@ -120,11 +130,64 @@ def parse_capital(data: dict, d: date, post: date, today: date = None):
     return summary, rows
 
 
+def parse_fuh(content: bytes, d: date, post: date, today: date = None):
+    """
+    復華每日 Excel → 與 parse_pcf 相同的 (彙總, 明細列)／None／Gap。不認得的段落、日期不是 d → SchemaError。
+    權重 3 位小數，round() 到 2 位（二進位小數，可能差 0.01，D816）；期貨代號 FESB202612 拆成 FESB 與 2026/12。
+    """
+    gap = Gap("A", d, post, None) if today and today > post else None
+    if content[:2] != b"PK":
+        if content.decode("utf-8", "replace").strip().strip('"') != FUH_NONE:
+            raise SchemaError("復華持股檔不是 Excel")
+        return gap
+    try:
+        R = [r[:5] for r in openpyxl.load_workbook(io.BytesIO(content)).active.iter_rows(values_only=True)]
+    except Exception as e:                              # 下載不完整：BadZipFile 等，不可中斷整次收集（QA103-1）
+        raise SchemaError(f"復華持股檔無法讀取：{e}")
+    num = lambda v: float(str(v).replace(",", "").rstrip("%"))
+    label = {str(a[0]).strip(): b[0] for a, b in zip(R, R[1:]) if a[0]}
+    if not any(str(r[0]).strip() == f"日期: {d:%Y/%m/%d}" for r in R):
+        raise SchemaError(f"復華持股檔的日期不是 {d}")
+    if not {"基金資產淨值", "基金在外流通單位數", "基金每單位淨值", "證券代號"} <= label.keys():
+        raise SchemaError("復華持股檔缺少欄位")
+    nav, units = num(label["基金資產淨值"]), int(num(label["基金在外流通單位數"]))
+    if not nav or not units:
+        return gap
+    rows, kind = [], None
+    for code, name, qty, amount, weight in R:
+        if name is None and not (kind and code):
+            continue
+        if name is None:
+            raise SchemaError(f"復華持股檔的 {code} 沒有名稱")
+        code, name = str(code).strip(), str(name).strip()
+        if code.endswith("代號"):
+            kind = FUH_KIND.get((code, name, qty)) if (amount, weight) == ("金額", "權重(%)") else None
+            if kind is None:
+                raise SchemaError(f"復華持股檔有不認得的段落：{code}、{name}、{qty}、{amount}、{weight}")
+            continue
+        month = ""
+        if kind == "GD":
+            code, month = code[:-6], f"{code[-6:-2]}/{code[-2:]}"
+        rows.append({"asset_type": kind, "code": code, "month": month, "name": name, "shares": int(num(qty)),
+                     "amount": num(amount), "weight": num(weight), "currency": "NTD"})
+    stocks, futures = ([r for r in rows if r["asset_type"] == k] for k in ("ST", "GD"))
+    if not stocks:
+        raise SchemaError("復華持股檔沒有股票")
+    summary = {"hold_date": d.isoformat(), "post_date": post.isoformat(), "nav": nav, "units": units,
+               "nav_unit": num(label["基金每單位淨值"]), "n_stocks": len(stocks), "stock_weight": round(sum(r["weight"] for r in stocks), 2),
+               "futures_lots": sum(r["shares"] for r in futures), "futures_amount": sum(r["amount"] for r in futures), "edited_at": None}
+    for r in rows:
+        r["weight"] = round(r["weight"], 2)
+    return summary, rows
+
+
 def fetch_holdings(code: str, d: date, closed):
     f = HOLDINGS[code]
     post = post_date(d, f.delay, closed)
     if f.trust == "群益":
         return parse_capital(request("POST", CAP_URL, json={"fundId": f.fund, "date": cap_date(post)}), d, post, date.today())
+    if f.trust == "復華":
+        return parse_fuh(request("GET", FUH_URL.format(f.fund, d), expect_json=False).content, d, post, date.today())
     data = request("POST", URL, json={"fundCode": f.fund, "date": f"{post.year - 1911}/{post:%m/%d}", "specificDate": True})
     return parse_pcf(data, d, post, date.today())
 

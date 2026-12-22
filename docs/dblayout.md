@@ -941,8 +941,8 @@ ETF 除權息事件。約 1,224 筆。
 | 1 | `id` | BIGINT |  |  | 自動編號主鍵 |
 | 2 | `etf_id` | INT |  |  | ETF ID（→ etfs.etf_id） |
 | 3 | `hold_date` | DATE |  |  | 持股日（回應的 TranDate） |
-| 4 | `asset_type` | NVARCHAR(10) |  |  | 官方 AssetCode：ST 股票、GD 期貨 |
-| 5 | `code` | NVARCHAR(20) |  |  | 持股代號（官方原文，如 2330、BE US、TX） |
+| 4 | `asset_type` | NVARCHAR(10) |  |  | 官方 AssetCode：ST 股票（復華含持有的 ETF）、GD 期貨 |
+| 5 | `code` | NVARCHAR(20) |  |  | 持股代號（官方原文，如 2330、BE US、TX；復華期貨 FESB202612 拆成 FESB 與 month） |
 | 6 | `month` | NVARCHAR(10) |  | '' | 期貨契約年月（2026/11），其他為空字串 |
 | 7 | `name` | NVARCHAR(100) |  |  | 持股名稱 |
 | 8 | `shares` | BIGINT |  |  | 股；期貨為口 |
@@ -992,7 +992,7 @@ ETF 確定沒有持股明細的日期。約 8 筆。
 | 2 | `etf_id` | INT |  |  | ETF ID（→ etfs.etf_id） |
 | 3 | `hold_date` | DATE |  |  | 持股日 |
 | 4 | `reason` | CHAR(1) |  |  | A 當日無持股清單／B 只有彙總沒有明細 |
-| 5 | `src_date` | DATE |  |  | 回應的持股日（A 為前一個海外交易日；B 等於 hold_date） |
+| 5 | `src_date` | DATE |  |  | 回應的持股日（A 為前一個海外交易日；B 與復華等於 hold_date） |
 | 6 | `post_date` | DATE |  |  | 清單生效日（請求參數） |
 | 7 | `nav` | DECIMAL(20,2) | Y |  | B 的彙總淨資產（元） |
 | 8 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
