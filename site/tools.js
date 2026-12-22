@@ -412,13 +412,14 @@ const TL_FOOT = '試算僅供參考，不代表實際成交、扣款或核貸金
 
 // 網址帶代號時讀最新收盤（股票 data/stocks、ETF data/etfp）；不在 latest.json 的代號不發請求
 async function tlLoad(code) {
-  TL.code = code; TL.info = null;
+  TL.code = TL.info = null;                                                            // 第 109 輪 F109-3：讀到才記代號，沒讀完或失敗時下次再讀
   for (let i = 0; i < 10; i++) TL.ac['p' + i] = TL.ac['n' + i] = '';                   // 第 41 輪 F41-2：換代號清空平均成本各列與目前價格（D98 = A）
   Object.assign(TL.ac, { r: '3', cur: '' });
   if (!code) return;
   const L = App.latest, E = !L.stocks[code] && L.etfs && L.etfs.rows && L.etfs.rows[code];
   let d = null;
-  if (/^[0-9A-Za-z]{4,6}$/.test(code) && (L.stocks[code] || E)) try { d = await loadStock(code, E ? 'etfp' : 'stocks'); } catch (e) { /* 讀不到就當作找不到 */ }
+  if (/^[0-9A-Za-z]{4,6}$/.test(code) && (L.stocks[code] || E)) try { d = await loadStock(code, E ? 'etfp' : 'stocks'); } catch (e) { if (e.net || e.miss) throw e; }
+  TL.code = code;
   const P = d && d.prices, i = P ? P.c.map(c => c != null).lastIndexOf(true) : -1;
   if (i < 0) { TL.info = { miss: code }; return; }
   const c = String(P.c[i]), last = P.d[P.d.length - 1];

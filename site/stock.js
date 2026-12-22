@@ -190,6 +190,7 @@ function renderBand(data, k) {
     <div class="kleg band-lg">${lg}<span class="lg"><i class="cl"></i>收盤（原始價）</span></div>
     <div class="small">${md(f.date)} 收盤 ${pfmt(close)} 元 ≈ ${base} ${fmt(E[E.length - 1] != null ? E[E.length - 1] : close / f[k], 2)} 元 × ${fmt(f[k], 2)} 倍${pos}</div>
     ${ex.filter(Boolean).map(t => `<div class="muted small">${t}</div>`).join('')}<div class="muted small" style="margin-top:6px">${noteHTML(short, BAND_NOTE(k, B.n))}</div>`;
+  if (!LC && T.length) return libWait('libLC', '#bandC', () => renderBand(data, k));
   if (!LC || !T.length) return;
   const dt = t => typeof t === 'string' ? t : [t.year, t.month, t.day].map(x => String(x).padStart(2, '0')).join('-');
   const c = LC.createChart($('#bandC'), { autoSize: true, handleScroll: false, handleScale: false,
@@ -252,7 +253,9 @@ window.renderStock = async function (code, sub) {
   const s = App.latest.stocks[code] || E || undefined;
   let data;
   try { data = await loadStock(code, E ? 'etfp' : 'stocks'); }
-  catch (e) { $('#view').innerHTML = `<div class="empty">找不到 ${esc(code)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/today" style="color:var(--blue)">回今日</a></div>`; return; }
+  catch (e) {
+    if (e.net || s || App.latest.gone?.[code]) throw e;                 // 第 109 輪 F109-3（R520）：連線失敗，或清單有這檔卻讀不到 → route() 顯示原因與重新載入
+    $('#view').innerHTML = `<div class="empty">找不到 ${esc(code)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/today" style="color:var(--blue)">回今日</a></div>`; return; }
   const P = data.prices, n = P.d.length;
   document.title = `${data.name} ${code}｜台股資金流`;   // 第 27 輪 D27-10
   const last = n - 1;
@@ -655,6 +658,7 @@ function evLabelPos(items, W, bars = [], h = 18) {
 function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   disposeKCharts();
   $('#kC .ev-lbls')?.remove();   // 第 33 輪 F33-1：上一次的週／月 K 事件標籤
+  if (raw.length && !window.LightweightCharts) return libWait('libLC', '#kC', () => buildCharts(raw, mode, G, adj, osc, E));
   if (!raw.length || !window.LightweightCharts) return;
   const LC = window.LightweightCharts;
   const UP = css('--up'), DN = css('--dn'), FLAT = css('--flat'), text2 = css('--text2'), grid = css('--border');
@@ -887,6 +891,7 @@ function shChart(sh, E, mk) {
 function buildChip(data, E) {
   disposeKCharts();
   const LC = window.LightweightCharts, all = aggregate(data, '日', !E), raw = chipN === 'all' ? all : all.slice(-chipN);
+  if (!LC && raw.length) return libWait('libLC', '#view .chart-box', () => buildChip(data, E));
   if (!LC || !raw.length) return;
   const T = raw.map(r => r.d), text2 = css('--text2'), grid = css('--border'), last = raw.length - 1;
   const dt = t => typeof t === 'string' ? t : [t.year, t.month, t.day].map(x => String(x).padStart(2, '0')).join('-');
@@ -1157,7 +1162,7 @@ function renderRevenueYoY(rows, amt, pc) {
     months.slice().reverse().map(m => `<tr><td>${m} 月</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
     `<tr><td><b>累計</b></td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
     <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於今年該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
-  if (!window.Plotly) { $('#revC').innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'; return; }
+  if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => renderRevenueYoY(rows, amt, pc));
   const x = Array.from({ length: 12 }, (_, i) => `${i + 1}月`), text2 = css('--text2'), grid = css('--border');
   const ys = y => x.map((_, i) => { const r = by.get(y * 100 + i + 1); return r ? r[2] / 1e5 : null; });
   Plotly.newPlot('revC', [
@@ -1172,7 +1177,7 @@ function renderRevenueYoY(rows, amt, pc) {
 }
 
 function drawRevenue(rows, ym) {
-  if (!window.Plotly) { $('#revC').innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'; return; }
+  if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => drawRevenue(rows, ym));
   const x = rows.map(ym), text2 = css('--text2'), grid = css('--border');
   Plotly.newPlot('revC', [
     { type: 'bar', x, y: rows.map(r => r[2] / 1e5), name: '營收',

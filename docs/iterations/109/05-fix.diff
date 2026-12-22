@@ -1,0 +1,192 @@
+--- a/site/app.js	2026-12-23 03:25:14
++++ b/site/app.js	2026-12-23 03:25:14
+@@ -56,13 +56,13 @@
+   try { return await (files[url] = files[url] || readJSON(url)); }
+   finally { if (!bg && nav !== App.nav) await new Promise(() => {}); }
+ }
+-const failHTML = e => `<div class="empty">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
++const failHTML = e => `<div class="empty" role="alert">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
+ // F109-10（R522）：圖表程式庫還沒載完時先顯示文字與表格，載完再畫；id = index.html 的 script
+ function libWait(id, sel, draw) {
+   const box = $(sel), s = $('#' + id);
+   if (!box) return;
+   const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'; };
+-  if (s.dataset.bad) return bad();
++  if (s.dataset.bad || s.dataset.ran) return bad();                      // QA109-1：載完了卻沒有這個程式庫（內容不完整，或被換成網頁）也算失敗
+   const t = setTimeout(() => { box.innerHTML = '<div class="empty">圖表載入中…</div>'; }, 200);
+   s.addEventListener('load', () => { clearTimeout(t); if (box.isConnected) { box.innerHTML = ''; draw(); } });
+   s.addEventListener('error', () => { clearTimeout(t); bad(); });
+@@ -124,7 +124,7 @@
+   window.disposeStockCharts?.();
+   disposeFuturesChart();
+   clearTimeout(App.slow);
+-  App.slow = setTimeout(() => { view.innerHTML = '<div class="loading">載入中…</div>'; }, 200);   // F109-2（R519）：200 毫秒內畫好就不顯示
++  App.slow = setTimeout(() => { view.innerHTML = '<div class="loading" role="status">載入中…</div>'; }, 200);   // F109-2（R519）：200 毫秒內畫好就不顯示
+   try {
+     await (routes[page] || renderToday)(arg, sub);
+   } catch (e) {
+@@ -2316,8 +2316,10 @@
+     setupTheme();
+     setupSearch();
+     document.addEventListener('click', e => { if (e.target.closest('[data-retry]')) App.latest ? route() : init(true); });
++    // QA109-2：換頁還沒畫好時，舊畫面的切換按鈕與選單不作用（不然會把網址改回舊的那一頁）
++    ['click', 'change'].forEach(t => document.addEventListener(t, e => { if (App.slow && e.target.closest('#view .seg, #view select')) { e.preventDefault(); e.stopPropagation(); } }, true));
+   }
+-  $('#view').innerHTML = '<div class="loading">載入中…</div>';
++  $('#view').innerHTML = '<div class="loading" role="status">載入中…</div>';
+   try {
+     App.latest = await getJSON('data/latest.json');
+   } catch (e) {
+--- a/site/index.html	2026-12-23 03:25:14
++++ b/site/index.html	2026-12-23 03:25:14
+@@ -8,9 +8,9 @@
+ <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='11' cy='19' r='8' fill='%23d64545'/><circle cx='22' cy='12' r='6' fill='%23e8a33d'/><circle cx='23' cy='24' r='4' fill='%2330a46c'/></svg>">
+ <script>try{var t=localStorage.getItem('tw.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+ <link rel="stylesheet" href="app.css?v=2a06002f">
+-<script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onerror="this.dataset.bad=1" async></script>
+-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=07805b9a" defer></script>
++<script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
++<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
++<script src="app.js?v=f53a7a44" defer></script>
+ <script src="stock.js?v=40a365bb" defer></script>
+ <script src="tools.js?v=c90c4acb" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+--- a/tests/test_iter109.py	2026-12-23 03:25:14
++++ b/tests/test_iter109.py	2026-12-23 03:27:08
+@@ -70,7 +70,7 @@
+   App.stockCache = {}; RULE = { 'data/stocks/B.json': [60] }; window.scrollY = 700; go('#/stock/B'); await W(10); await redrawKeepScroll(); out.y2 = [view.innerHTML, window.scrollY];""")
+     if o is None:
+         return True
+-    L = '<div class="loading">載入中…</div>'
++    L = '<div class="loading" role="status">載入中…</div>'
+     return o != "ERR" and [o[k] for k in "abcd"] == ["舊", L, "A", "A"] and o["key"] is None and o["fast"] == "B" and o["left"] == "自選" and o["y"] == 700 and o["y2"] == ["B", 0]
+ 
+ 
+@@ -87,7 +87,7 @@
+   RULE = {}; await go('#/rank/x'); out.s2 = view.innerHTML; out.slow = App.slow === undefined;""")
+     if o is None:
+         return True
+-    box = lambda s: f'<div class="empty">{s}　{RETRY}</div>'
++    box = lambda s: f'<div class="empty" role="alert">{s}　{RETRY}</div>'
+     return o != "ERR" and o["net"] == [box("連線失敗，請檢查網路")] * 4 and o["miss"] == [box("資料暫時讀不到，可能正在更新")] * 2 and o["bug"] == box("載入失敗：&lt;x&gt;") \
+         and o["ok"] == "A" and o["s1"] == ["x無", None, True] and o["once"] == 0 and o["s2"] == "x有" and o["slow"]
+ 
+@@ -101,7 +101,8 @@
+             and "${!S ? failHTML(App.screenErr)" in _grab(app, "renderHl") and "${failHTML(App.screenErr)}</section>" in _grab(app, "renderScreen")
+             and "if (!H && App.err?.net) { box.innerHTML = failHTML(App.err); return; }" in _grab(app, "sxDraw") and "data-retry" in _grab(app, "renderWatch")
+             and "closest('[data-retry]')) App.latest ? route() : init(true);" in init and "e.net ? failHTML(e) : '<div class=\"empty\">找不到 data/latest.json" in init
+-            and "getJSON('data/latest.json', true)" in _grab(app, "recheckLatest") and "if (e.net) throw e; return null;" in cmp and "window.redrawKeepScroll?.();" in cmp and "'#/compare//' + v" in cmp
++            and "['click', 'change'].forEach(t => document.addEventListener(t, e => { if (App.slow && e.target.closest('#view .seg, #view select')) { e.preventDefault(); e.stopPropagation(); } }, true));" in init
++            and "  if (again !== true) {" in init and "getJSON('data/latest.json', true)" in _grab(app, "recheckLatest") and "if (e.net) throw e; return null;" in cmp and "window.redrawKeepScroll?.();" in cmp and "'#/compare//' + v" in cmp
+             and order(tl, "TL.code = TL.info = null;", "if (e.net || e.miss) throw e;", "TL.code = code;"))
+ 
+ 
+@@ -118,7 +119,7 @@
+ (async () => {
+   reset(); w(); out.a = box.innerHTML; await W(230); out.b = box.innerHTML; s.fire('load'); out.c = [box.innerHTML, n];
+   reset(); w(); s.fire('load'); await W(230); out.d = box.innerHTML;
+-  reset(); w(); s.fire('error'); await W(230); out.e = [box.innerHTML, n]; reset(); s.dataset.bad = '1'; w(); await W(230); out.f = box.innerHTML;
++  reset(); w(); s.fire('error'); await W(230); out.e = [box.innerHTML, n]; reset(); s.dataset.bad = '1'; w(); await W(230); out.f = box.innerHTML; reset(); s.dataset.ran = '1'; w(); await W(230); out.h = box.innerHTML;
+   reset(); w(); box.isConnected = false; s.fire('load'); out.g = n; libWait('lib', '#none', w); console.log(JSON.stringify(out)); process.exit(0);
+ })().catch(() => { console.log('"ERR"'); process.exit(0); });"""
+     try:
+@@ -128,7 +129,7 @@
+     if o is None:
+         return True
+     bad = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'
+-    return o != "ERR" and o["a"] == "" and "圖表載入中…" in o["b"] and o["c"] == ["圖", 1] and o["d"] == "圖" and o["e"] == [bad, 0] and o["f"] == bad and o["g"] == 0
++    return o != "ERR" and o["a"] == "" and "圖表載入中…" in o["b"] and o["c"] == ["圖", 1] and o["d"] == "圖" and o["e"] == [bad, 0] and o["f"] == o["h"] == bad and o["g"] == 0
+ 
+ 
+ def check_wire(app=APP, stk=STK, cmp=CMP, html=HTML):
+@@ -138,7 +139,7 @@
+              (stk, "renderRevenueYoY", "'libPlotly', '#revC'"), (stk, "drawRevenue", "'libPlotly', '#revC'")]
+     tag = re.findall(r'<script src="(https://[^"]+)"([^>]*)>', html)
+     return (all(_grab(s, f).count(x) == 1 for s, f, x in calls) and cmp.count("'libLC', '#cmpC', redrawKeepScroll") == 1
+-            and [(("plotly" in u), a) for u, a in tag] == [(True, ' id="libPlotly" onerror="this.dataset.bad=1" async'), (False, ' id="libLC" onerror="this.dataset.bad=1" async')]
++            and [(("plotly" in u), a) for u, a in tag] == [(True, ' id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async'), (False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')]
+             and len(re.findall(r'<script src="\w+\.js\?v=\w{8}" defer>', html)) == 5)
+ 
+ 
+@@ -161,20 +162,22 @@
+     rows = [
+         ("舊頁面蓋掉新頁面", check_order, APP, "if (!bg && nav !== App.nav)", "if (false)"), ("換頁沒加序號", check_order, APP, "  App.nav++;", "  "), ("背景讀取也停住", check_order, APP, "!bg && nav", "nav"),
+         ("重複讀同一個檔", check_order, APP, "files[url] = files[url] || readJSON(url)", "readJSON(url)"), ("持股檔沒留著", check_order, APP, "keep = url.startsWith('data/etfs/');", ""),
+-        ("沒有載入中", check_loading, APP, "view.innerHTML = '<div class=\"loading\">載入中…</div>'; }, 200)", "}, 200)"), ("立刻顯示載入中", check_loading, APP, "</div>'; }, 200);   // F109-2", "</div>'; }, 0);   // F109-2"),
++        ("沒有載入中", check_loading, APP, "view.innerHTML = '<div class=\"loading\" role=\"status\">載入中…</div>'; }, 200)", "}, 200)"), ("立刻顯示載入中", check_loading, APP, "</div>'; }, 200);   // F109-2", "</div>'; }, 0);   // F109-2"),
+         ("畫好後又蓋掉", check_loading, APP, "App.slow = clearTimeout(App.slow);", ""), ("換頁沒清計時", check_loading, APP, "  clearTimeout(App.slow);\n", ""), ("位置用到舊頁面的", check_loading, APP, "App.slow ? null : window.scrollY", "window.scrollY"),
+         ("5xx 當作沒有檔", check_fail, APP, "net = r.status >= 500;", "net = false;"), ("內容中斷當作沒有檔", check_fail, APP, "    net = true;\n    const d", "    const d"), ("首頁 HTML 當作連線失敗", check_fail, APP, " || /html/.test(r.headers.get('content-type'))", ""),
+         ("失敗後一直沒有排行", check_fail, APP, "if (App.screen === null) App.screen = undefined;", ""), ("同一頁一直重讀", check_fail, APP, "App.screen = null; App.screenErr", "App.screenErr"), ("沒有按鈕", check_fail, APP, " data-retry>", ">"),
+         ("沒有跳脫", check_fail, APP, "'載入失敗：' + esc(e?.message)", "'載入失敗：' + e?.message"), ("失敗沒處理", check_fail, APP, "view.innerHTML = failHTML(e);", ""),
+         ("排行換成別的", check_pages, APP, "const avail = RANKS; ", "const avail = RANKS.filter(r => !r[4] || S); "), ("latest 不能重試", check_pages, APP, " : init(true);", " : 0;"),
+         ("程式庫載完沒畫", check_lib, APP, "box.innerHTML = ''; draw();", "box.innerHTML = '';"), ("載入中的字還在", check_lib, APP, "box.innerHTML = ''; draw();", "draw();"), ("已換頁還畫", check_lib, APP, "if (box.isConnected) { box", "{ box"),
+-        ("先失敗的沒說明", check_lib, APP, "if (s.dataset.bad) return bad();", ""), ("失敗沒說明", check_lib, APP, "clearTimeout(t); bad(); });", "clearTimeout(t); });"), ("期貨圖不等", check_wire, APP, "'libLC', '#fC'", "'', ''"),
++        ("先失敗的沒說明", check_lib, APP, "s.dataset.bad || s.dataset.ran", "s.dataset.ran"), ("載完卻不能用沒說明", check_lib, APP, " || s.dataset.ran", ""),
++        ("重試時重複註冊", check_pages, APP, "if (again !== true) {", "{"),
++        ("舊畫面的切換按鈕還會改網址", check_pages, APP, "'click', 'change'].forEach", "'x'].forEach"), ("失敗沒說明", check_lib, APP, "clearTimeout(t); bad(); });", "clearTimeout(t); });"), ("期貨圖不等", check_wire, APP, "'libLC', '#fC'", "'', ''"),
+     ]
+     miss = [name for name, f, s, a, b in rows if f(_mut(s, a, b))]
+     assert not miss, miss
+     kw = [("清單有卻寫找不到", check_pages, "stk", STK, "e.net || s || ", "e.net || "), ("比較頁連不上寫沒有檔", check_pages, "cmp", CMP, "if (e.net) throw e; ", ""), ("清空後期間不見", check_pages, "cmp", CMP, "'#/compare//' + v", "'#/compare'"),
+           ("工具頁重試不重讀", check_pages, "tools", TOOLS, "TL.code = TL.info = null;", "TL.code = code; TL.info = null;"), ("K 線不等", check_wire, "stk", STK, "'libLC', '#kC'", "'', ''"),
+-          ("比較圖不等", check_wire, "cmp", CMP, "'libLC', '#cmpC'", "'', ''"), ("程式庫擋住啟動", check_wire, "html", HTML, ' id="libLC" onerror="this.dataset.bad=1" async', " defer"),
++          ("比較圖不等", check_wire, "cmp", CMP, "'libLC', '#cmpC'", "'', ''"), ("程式庫擋住啟動", check_wire, "html", HTML, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async', " defer"),
+           ("版號不對", check_files, "html", HTML, "app.js?v=", "app.js?v=0"), ("README 沒寫", check_files, "readme", README, "- 第 109 輪", "- ")]
+     miss = [name for name, f, k, s, a, b in kw if f(**{k: _mut(s, a, b)})]
+     assert not miss, miss
+--- a/tests/test_iter57.py	2026-12-23 03:25:14
++++ b/tests/test_iter57.py	2026-12-23 03:25:15
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "07805b9a"), ("app.css", "2a06002f"), ("stock.js", "40a365bb"), ("tools.js", "c90c4acb"), ("compare.js", "8d611ea8"))
++OTHER_V = (("app.js", "f53a7a44"), ("app.css", "2a06002f"), ("stock.js", "40a365bb"), ("tools.js", "c90c4acb"), ("compare.js", "8d611ea8"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter61.py	2026-12-23 03:25:14
++++ b/tests/test_iter61.py	2026-12-23 03:25:14
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "07805b9a"), ("app.css", "2a06002f"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "8d611ea8"))))
++                    for n, h in (("app.js", "f53a7a44"), ("app.css", "2a06002f"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "8d611ea8"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py	2026-12-23 03:25:14
++++ b/tests/test_iter63.py	2026-12-23 03:25:15
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=07805b9a", "app.css?v=2a06002f", "tools.js?v=c90c4acb",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=f53a7a44", "app.css?v=2a06002f", "tools.js?v=c90c4acb",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=8d611ea8"))
+ 
+ 
+--- a/tests/test_iter65.py	2026-12-23 03:25:14
++++ b/tests/test_iter65.py	2026-12-23 03:25:14
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=07805b9a", "app.css?v=2a06002f", "stock.js?v=40a365bb", "tools.js?v=c90c4acb", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=f53a7a44", "app.css?v=2a06002f", "stock.js?v=40a365bb", "tools.js?v=c90c4acb", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter91.py	2026-12-23 03:25:14
++++ b/tests/test_iter91.py	2026-12-23 03:25:15
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=07805b9a" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=f53a7a44" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

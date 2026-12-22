@@ -110,14 +110,14 @@ window.renderCompare = async (arg, sub) => {
   disposeKCharts();
   const L = App.latest, R = L.etfs?.rows || {}, view = $('#view'), nm = c => (L.stocks[c] || R[c]).n;
   let { list, k, msg } = cmpNorm(arg, sub, L);
-  const ix = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(() => null));
+  const ix = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(e => { if (e.net) throw e; return null; }));
   const data = ix ? await Promise.all(list.map(c => loadStock(c, L.stocks[c] ? 'stocks' : 'etfp'))) : [];
   const no = list.filter((c, j) => ix && !L.stocks[c] && !data[j].epf);       // ETF 沒有 epf（第 46 輪 D138 防呆）不列入
   if (no.length) msg.push(`本站無法確認 ${no.join('、')} 的價格調整，暫不比較`);
   const S = list.map((c, j) => ({ c, x: data[j], d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [], dv: ix && cmpDiv(c, data[j], L) })).filter(s => !no.includes(s.c));
   list = S.map(s => s.c);
   if (location.hash !== cmpUrl(list, k)) history.replaceState(history.state, '', cmpUrl(list, k));
-  const go = (l, v) => { history.replaceState(null, '', cmpUrl(l, v)); window.renderCompare(l.join(','), v); };
+  const go = (l, v) => { history.replaceState(null, '', l.length ? cmpUrl(l, v) : '#/compare//' + v); window.redrawKeepScroll?.(); };   // 第 109 輪：和換頁同一個流程（載入中、失敗、以最後一次為準）
   const X = ix && S.length ? cmpCalc(ix, S, k) : null, col = j => `var(--cmp${j + 1})`, full = list.length >= CMP_MAX;
   // 第 51 輪 F51-4（D195、R84）：加權報酬指數（含息）點線。ixr.json 讀不到 → 不輸出任何新東西；長度或最後一天和 ix.json 不同、起點或終點沒有值 → 不畫，寫一行原因
   const ixr = X && (App.cmpIxr || (App.cmpIxr = await getJSON('data/ixr.json').catch(() => null)));
@@ -190,7 +190,7 @@ window.renderCompare = async (arg, sub) => {
     (XR ? `<span><i class="cmp-dot" style="${ring}"></i>含息 <b>${XR.line[i][2] ? '--' : pc(XR.line[i][1]) + '%'}</b></span>` : ''); };
   const LC = window.LightweightCharts, T = X.ix.line.length;
   show(T - 1);
-  if (!LC) return;
+  if (!LC) return window.libWait?.('libLC', '#cmpC', redrawKeepScroll);
   const dt = t => typeof t === 'string' ? t : [t.year, t.month, t.day].map(x => String(x).padStart(2, '0')).join('-');
   const c = LC.createChart($('#cmpC'), { autoSize: true, handleScroll: false, handleScale: false,
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
