@@ -490,7 +490,7 @@ def check_filter(stk=STK, app=APP):
     js = _js(stk, app, """const mk = (c, t) => ({ dataset: { c }, textContent: t, style: {} });
 const rows = [mk('2330', '台積電2330・上市14:35公告 KY 子公司'), mk('9999', '某公司9999・上市07:00董事會 Abc')], none = { style: {}, textContent: '' };
 const box = { querySelectorAll: () => rows }; const $ = s => s === '#view details.mn-box' ? box : s === '#mnNone' ? none : null;
-let App; const run = a => { App = Object.assign({ watch: new Set(), latest: { mn: { d: '2026-11-27' } } }, a); mnApply(); return [rows.map(r => r.style.display).join(','), none.style.display, none.textContent]; };
+let App; const run = a => { App = Object.assign({ watch: new Set(), norm: s => s.trim().toLowerCase(), latest: { mn: { d: '2026-11-27' } } }, a); mnApply(); return [rows.map(r => r.style.display).join(','), none.style.display, none.textContent]; };
 console.log(JSON.stringify([run({ mnQ: ' 2330 ' }), run({ mnQ: 'ky' }), run({ mnW: true, watch: new Set(['9999']) }), run({ mnW: true, watch: new Set(['1234']) }),
   run({ mnQ: 'zzz' }), run({ mnW: true }), run({}), run({ mnQ: 'aBC' })]));""")
     got = _node(js)
@@ -568,7 +568,7 @@ def test_contrast():
         ("顯示全部不還原", check_show_all, STK, "e.style.display = '';", "e.hidden = false;"),
         ("自選 0 檔仍顯示切換鈕", lambda a: check_board(app=a), APP, "${App.watch.size ? segHTML(", "${1 ? segHTML("),
         ("今日卡主旨不 esc", lambda a: check_board(app=a), APP, 'title="${esc(s)}">${esc(s)}</div>', 'title="${esc(s)}">${s}</div>'),
-        ("篩選不分大小寫拿掉", lambda a: check_filter(app=a), APP, "r.textContent.toUpperCase().includes(q)", "r.textContent.includes(q)"),
+        ("篩選不分大小寫拿掉", lambda a: check_filter(app=a), APP, "App.norm(r.textContent).includes(q)", "r.textContent.includes(q)"),
         ("用詞（清單中的任一詞）", check_words, STK, "只列官方主旨", f"{sorted(ADVICE)[0]}只列官方主旨"),
         ("node 14 不支援的寫法", lambda a: check_words(app=a), APP, "md(x[x.length - 1])", "md(x.at(-1))"),
     ]

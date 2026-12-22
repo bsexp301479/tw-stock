@@ -399,8 +399,8 @@ SEARCH_MUTANTS = [
     ("預設選第一筆", "    active = -1;                                                        // 第 39 輪", "    active = 0;                                                        // 第 39 輪"),
     ("選字中也送出", "    if (e.isComposing || e.keyCode === 229) return;", "    if (0) return;"),
     ("往上從未選取跳錯", "(active <= 0 ? n : active) - 1", "(active + n - 1) % n"),
-    ("完整代號不送出", "hits[active] || hits.filter(([c]) => c.toLowerCase() === q)[0]", "hits[active]"),
-    ("代號開頭也送出", "hits.filter(([c]) => c.toLowerCase() === q)[0]", "hits.filter(([c]) => c.toLowerCase().startsWith(q))[0]"),
+    ("完整代號不送出", "hits[active] || all.filter(([c]) => c.toLowerCase() === q)[0]", "hits[active]"),
+    ("代號開頭也送出", "all.filter(([c]) => c.toLowerCase() === q)[0]", "all.filter(([c]) => c.toLowerCase().startsWith(q))[0]"),
 ]
 
 # ─── 反證（驗收 17）：改壞後上面的檢查要失敗 ─────────────────────

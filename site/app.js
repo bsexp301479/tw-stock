@@ -124,26 +124,38 @@ function stickHeads() {
 function setupSearch() {
   const input = $('#q'), list = $('#qList');
   let hits = [], active = -1;
-  const go = code => { list.hidden = true; input.value = ''; input.blur(); location.hash = '#/stock/' + code; };
+  // 第 104 輪 F104-1（R503）：比對前統一寫法——全形轉半形、小寫、臺＝台、去空白與結尾 .TW／.TWO；ETF 與重大訊息的篩選框共用
+  const norm = App.norm = s => s.normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/\s+|\.two?\s*$/g, ''), nm = s => norm(s.n);
+  const go = (c, s) => {   // F104-3（R505）：c 是代號，或族群、名詞的網址；族群的做法同個股頁的族群標籤（F42-3）
+    list.hidden = true; input.value = ''; input.blur(); hits = []; active = -1;
+    if (s?.gk) { setGroup(s.gk); localStore('focus', null, s.n); Object.assign(App, { blOpen: s.n, blAll: false, blJump: 1 }); }
+    if (c[0] === '#' && location.hash === c) route();                   // 已在同一頁：網址不變，直接重畫
+    else location.hash = c[0] === '#' ? c : '#/stock/' + c;
+  };
   const draw = () => {
     const t = input.value.trim();   // 第 85 輪 F82-4
-    list.innerHTML = hits.map(([c, s], i) =>
+    list.innerHTML = hits.map(([c, s], i) => c[0] !== '#' ?
       `<a href="#/stock/${c}" class="${i === active ? 'on' : ''}"><span class="code">${c}</span><span class="qn">${esc(s.n)}</span><span class="muted small ind" style="margin-left:auto">${esc(s.i ?? 'ETF')}</span>` +
       (s.d ? `<span class="px muted small">最後成交 ${s.d}</span></a>` :   // 第 99 輪 F82-10：沒有最新行情（不加自選星號）
       `<span class="px num ${cls(s.p)}">${pfmt(s.c)}${s.p == null ? '' : ' ' + sgn(s.p) + '%'}</span>` +
-      `<span class="qstar${App.watch.has(c) ? ' on' : ''}" role="button" data-w="${c}" title="${App.watch.has(c) ? '從自選移除' : '加入自選'}">${App.watch.has(c) ? '★' : '☆'}</span></a>`)).join('') ||   // D27-09
-      (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內</div>` : '');   // 第 25 輪 D25-11；第 99 輪不給清單外代號的連結（R490）
+      `<span class="qstar${App.watch.has(c) ? ' on' : ''}" role="button" data-w="${c}" title="${App.watch.has(c) ? '從自選移除' : '加入自選'}">${App.watch.has(c) ? '★' : '☆'}</span></a>`) :   // D27-09
+      `<a href="${c}" data-x="${i}" class="${i === active ? 'on' : ''}"><span class="code"></span><span class="qn">${esc(s.n)}</span><span class="px muted small">${s.t}</span></a>`).join('') ||   // 第 104 輪 F104-3：族群、名詞
+      (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號、名稱、族群或名詞的一部分；本站沒有留存資料的代號不在清單內</div>` : '');   // 第 25 輪 D25-11；第 99 輪不給清單外代號的連結（R490）
     list.hidden = !list.innerHTML;
   };
   input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
+    const q = norm(input.value);
     if (!q || !App.latest) { hits = []; return draw(); }
     // 第 15 輪 F15-2：股票照舊在前（代號開頭 → 名稱包含），ETF（latest.json etfs.rows）同規則接在後面
     // 第 25 輪 D25-11：名稱開頭符合的排在名稱包含之前，兩組各依成交額由大到小
-    const byTv = (a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0), nm = s => s.n.toLowerCase();
+    const byTv = (a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0);
     const pick = all => { const rest = all.filter(([c]) => !c.toLowerCase().startsWith(q));   // 代號轉小寫：00981A
       return all.filter(([c]) => c.toLowerCase().startsWith(q)).concat(rest.filter(([, s]) => nm(s).startsWith(q)).sort(byTv), rest.filter(([, s]) => !nm(s).startsWith(q) && nm(s).includes(q)).sort(byTv)); };
     hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {}))).slice(0, 12);   // 第 99 輪 F82-10
+    // 第 104 輪 F104-3：後面接族群、名詞各最多 3 筆（只比對名稱；符合的位置越前、名稱越短越先）
+    const near = all => all.filter(([, s]) => nm(s).includes(q)).sort(([, a], [, b]) => nm(a).indexOf(q) - nm(b).indexOf(q) || a.n.length - b.n.length).slice(0, 3);
+    hits = hits.concat(near([['industry', '類股'], ['chain', '產業鏈'], ['concept', '概念股']].flatMap(([gk, t]) => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t }]))),
+      near((typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]))));
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
     draw();
   });
@@ -153,10 +165,12 @@ function setupSearch() {
       const n = hits.length;
       if (n) active = e.key === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n : active) - 1;
       draw(); e.preventDefault();
+      list.querySelector?.('a.on')?.scrollIntoView({ block: 'nearest' });   // 第 104 輪：清單變長，選到的列要看得到
     } else if (e.key === 'Enter') {                                   // 第 39 輪：選到候選，或輸入的就是某檔完整代號，才送出
       e.preventDefault();
-      const q = input.value.trim().toLowerCase(), h = hits[active] || hits.filter(([c]) => c.toLowerCase() === q)[0];
-      if (h) go(h[0]);
+      const q = norm(input.value), L = App.latest, all = Object.entries({ ...L?.stocks, ...L?.etfs?.rows, ...L?.gone }), same = all.filter(([, s]) => nm(s) === q);
+      const h = hits[active] || all.filter(([c]) => c.toLowerCase() === q)[0] || (same.length === 1 && same[0]);   // 第 104 輪 F104-2（R504）：或名稱完全相同且只有一檔
+      if (h) go(...h);
     }
     else if (e.key === 'Escape') { list.hidden = true; input.blur(); }
   });
@@ -169,7 +183,7 @@ function setupSearch() {
       if (location.hash.startsWith('#/watch')) renderWatch();
       const sb = $('#starBtn');   // QA27-01：正在看同一檔的個股頁時，頁首自選鈕跟著同步
       if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
-    } else if (a) { e.preventDefault(); go(a.getAttribute('href').split('/')[2]); }
+    } else if (a) { e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
   });
   document.addEventListener('click', e => { if (!e.target.closest('.search')) list.hidden = true; });
 }
@@ -529,10 +543,10 @@ function mnGap(x) {
 function mnApply() {
   const box = $('#view details.mn-box');
   if (!box) return;
-  const q = (App.mnQ || '').trim().toUpperCase(), w = App.mnW && App.watch.size;
+  const q = App.norm(App.mnQ || ''), w = App.mnW && App.watch.size;
   let n = 0;
   box.querySelectorAll('.mn-r').forEach(r => {
-    const on = (!w || App.watch.has(r.dataset.c)) && (!q || r.textContent.toUpperCase().includes(q));
+    const on = (!w || App.watch.has(r.dataset.c)) && (!q || App.norm(r.textContent).includes(q));
     r.style.display = on ? '' : 'none';
     n += on ? 1 : 0;
   });
@@ -1680,9 +1694,9 @@ function renderEtf() {
   $('#etfSel').addEventListener('change', e => { localStore('etfSort', null, e.target.value); renderEtf(); });
   onSeg('etfMktSeg', v => { localStore('etfMkt', null, v); renderEtf(); });
   if (hasPf) onSeg('etfColSeg', v => { App.etfCols = v; renderEtf(); });
-  const etfQ = () => { const q = (App.etfQ = $('#etfQ').value.trim()).toLowerCase();   // 第 25 輪 D25-15：只隱藏列，不重畫
+  const etfQ = () => { const q = App.norm(App.etfQ = $('#etfQ').value.trim());   // 第 25 輪 D25-15：只隱藏列，不重畫
     // 第 30 輪 D30-04：沒有篩選字時只顯示前 ETF_N 檔（「顯示全部」後全列）；有篩選字時在全部 ETF 中找
-    $('#view').querySelectorAll('tr[data-etf]').forEach((tr, i) => { tr.hidden = q ? !(tr.dataset.etf.toLowerCase() + tr.cells[0].textContent.toLowerCase()).includes(q) : !App.etfAll && i >= ETF_N; });
+    $('#view').querySelectorAll('tr[data-etf]').forEach((tr, i) => { tr.hidden = q ? !App.norm(tr.dataset.etf + tr.cells[0].textContent).includes(q) : !App.etfAll && i >= ETF_N; });
     if ($('#etfMore')) $('#etfMore').hidden = !!q; };
   $('#etfQ').addEventListener('input', etfQ); etfQ();
   $('#etfMore')?.addEventListener('click', () => { App.etfAll = !App.etfAll; $('#etfMore').textContent = App.etfAll ? `只顯示前 ${ETF_N} 檔` : `顯示全部 ${list.length} 檔`; etfQ(); });

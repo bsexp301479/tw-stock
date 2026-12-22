@@ -124,7 +124,7 @@ console.log(JSON.stringify(['2867', ' 5371 ', '00679b', '三商壽', '9999', '12
     o = _node(js)
     if o is None:
         return True
-    n = "，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內"
+    n = "，可輸入代號、名稱、族群或名詞的一部分；本站沒有留存資料的代號不在清單內"
     return o != "ERR" and o[:6] == [f'<div class="qnone">找不到「2867」{n}</div>', f'<div class="qnone">找不到「5371」{n}</div>',
                                     f'<div class="qnone">找不到「00679b」{n}</div>', f'<div class="qnone">找不到「三商壽」{n}</div>',
                                     f'<div class="qnone">找不到「9999」{n}</div>', f'<div class="qnone">找不到「12」{n}</div>'] and o[6].startswith('<a href="#/stock/2330"')

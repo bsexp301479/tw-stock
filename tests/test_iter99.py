@@ -26,7 +26,7 @@ _grab, _node, _mut = T56._grab, T56._node, T52._mut
 WORDS = T61.WORDS | T62.WORDS | T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 OLD_V = "26f05be8"
-NONE = "，可輸入代號或名稱的一部分；本站沒有留存資料的代號不在清單內"
+NONE = "，可輸入代號、名稱、族群或名詞的一部分；本站沒有留存資料的代號不在清單內"
 ROW = '<a href="#/stock/{0}" class=""><span class="code">{0}</span><span class="qn">{1}</span><span class="muted small ind" style="margin-left:auto">{2}</span><span class="px muted small">最後成交 {3}</span></a>'
 README_T = "python3 tests/test_iter99.py                     # 第 99 輪測試（搜尋找得到沒有最新行情的股票、找不到時不給連結）"
 
