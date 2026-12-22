@@ -300,7 +300,7 @@ def test_privacy():
     seg = "".join(T32._grab(APP, n) for n in HOLD[:-2])
     for w in ("fetch(", "XMLHttpRequest", "console.log", "location", "history", "sendBeacon", "localStorage"):
         assert w not in seg, w
-    assert set(re.findall(r"localStore\('(\w+)'", seg)) == {"hold", "fee"}
+    assert set(re.findall(r"localStore\('(\w+)'", seg)) == {"hold", "fee", "watch"}
     for f in (ROOT / "twstock").rglob("*.py"):
         assert "tw.hold" not in f.read_text(encoding="utf-8"), f                    # 匯出、收集不碰持股
     for n in ("renderWatch", "watchColTable", "watchAddList", "watchAddNote", "shareWatch"):   # 第 32 輪限制照舊

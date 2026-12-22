@@ -481,13 +481,10 @@ window.renderStock = async function (code, sub) {
   $('#tagMore')?.addEventListener('click', e => { const r = $('#view .tag-rest'), b = e.currentTarget; r.hidden = !r.hidden; b.textContent = r.hidden ? b.dataset.n : '收合'; });
   $('#view .tags').addEventListener('click', e => { const a = e.target.closest('a[data-gk]');   // 第 42 輪 F42-3：切到該分組、展開該族群，再由連結跳 #/bubble
     if (a) { setGroup(a.dataset.gk); localStore('focus', null, a.dataset.gn); Object.assign(App, { blOpen: a.dataset.gn, blAll: false, blJump: 1 }); } });
-  $('#starBtn')?.addEventListener('click', () => {
+  $('#starBtn')?.addEventListener('click', () => starAsk(code, $('#view .s-head'), () => {   // 第 114 輪 F114-2
     App.watch.has(code) ? App.watch.delete(code) : App.watch.add(code);
-    saveWatch();
-    const on = App.watch.has(code);
-    $('#starBtn').classList.toggle('on', on);
-    $('#starBtn').textContent = on ? '★ 已加入自選' : '☆ 加入自選';
-  });
+    saveWatch(); starShow();
+  }));
   if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）

@@ -144,7 +144,7 @@ def check_click(app=APP):
 const run = (f, hit, key) => { const ev = []; location = { hash: '#/watch' }; App = { watch: new Set(['1', '2']), watchUndo: hit === '#watchUndo' ? ['1'] : null }; DO = ev;
   const A = { hash: '#/stock/1216', closest: () => A }, EL = { '.w-ev .nw': { closest: s => s === 'a' ? A : null }, '[data-unwatch]': { dataset: { unwatch: '2' } }, '#watchUndo': {}, 'tr[data-code]': { dataset: { code: '2330' } }, '[data-group]': { dataset: { group: 'g' } } };
   f({ target: { closest: s => s === hit || s === 'a' && hit === '.al-row' ? EL[s] || A : null }, preventDefault: () => ev.push('pd'), stopImmediatePropagation: () => ev.push('stop'), [key]: true }); return [location.hash, ev, [...App.watch], App.watchUndo]; };
-let location, App, DO; const saveWatch = () => DO.push('save'), renderWatch = () => DO.push('draw'), localStore = (...a) => DO.push(a);
+let location, App, DO; const saveWatch = () => DO.push('save'), renderWatch = () => DO.push('draw'), localStore = (...a) => DO.push(a), holdLoad = () => ({});
 const N = (() => { %s
 return onRowClick; })(), W = (() => { %s
 return onRowClick; })();

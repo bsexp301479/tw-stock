@@ -6,7 +6,7 @@ const App = {
   nav: 0,          // 第 109 輪 F109-1：第幾次換頁
   stockCache: {},
   group: localStore('group', 'industry'),   // industry 類股 / chain 產業鏈 / concept 概念股
-  watch: new Set(JSON.parse(localStore('watch', '[]'))),
+  watch: new Set(watchArr(localStore('watch', null))),
 };
 
 // ─── 小工具 ─────────────────────────────────────────────
@@ -72,7 +72,64 @@ async function loadStock(code, dir = 'stocks') {     // 第 15 輪 F15-2：ETF �
   if (!App.stockCache[code]) App.stockCache[code] = await getJSON(`data/${dir}/${code}.json`);
   return App.stockCache[code];
 }
-function saveWatch() { localStore('watch', null, JSON.stringify([...App.watch])); }
+// 第 114 輪 F114-1（R543）：其他分頁也會改自選。watchRaw = 這個分頁上次讀到或存好的內容；瀏覽器裡的已經不同時以瀏覽器裡的為準，再套上這個分頁還沒存的加入與移除
+let watchRaw = localStore('watch', null);
+function watchArr(raw) { try { const a = JSON.parse(raw); return Array.isArray(a) ? a : null; } catch (e) { return null; } }   // QA114-2：壞掉的內容當作讀不到
+function syncWatch() {
+  const raw = localStore('watch', null), now = App.watch, list = watchArr(raw);
+  if (!list || raw === watchRaw) return;
+  const was = watchArr(watchRaw) || [];
+  App.watch = new Set([...list.filter(c => now.has(c) || !was.includes(c)), ...[...now].filter(c => !was.includes(c))]);
+  watchRaw = raw;
+}
+// 「復原」只還原最後按「✕」的那一檔：其他加入、移除、順序都照現在的名單（QA114-1：同一個分頁之後的改動也是）；已經加回就不再顯示
+function undoWatch() {
+  if (!App.watchUndo) return;
+  const c = App.holdUndo[0], U = [...App.watch];
+  U.splice(App.watchUndo.indexOf(c), 0, c);
+  App.watchUndo = App.watch.has(c) ? null : U;
+}
+function saveWatch() { syncWatch(); undoWatch(); localStore('watch', null, JSON.stringify([...App.watch])); watchRaw = localStore('watch', watchRaw); }
+// R544：其他分頁改了自選或持股。編輯、輸入中不重畫，只更新沒動過的持股輸入框；按「完成」或之後點一下再重畫
+function watchChanged() {
+  syncWatch(); undoWatch(); App.starShow(); starShow();
+  App.watchLate = true;
+  if (App.watchEdit) { const H = holdLoad(), t = document.createElement('div');
+    document.querySelectorAll('#view .h-in').forEach(el => { const k = el.dataset.hq ? 'q' : 'c', c = el.dataset['h' + k];
+      t.innerHTML = holdIn({ c, h: H[c], x: {} }, k);
+      if (el.value === el.defaultValue && !el.matches('[aria-invalid="true"]')) el.value = el.defaultValue = t.firstChild.value; }); }
+  watchDraw();
+}
+function watchDraw() {
+  if (!App.watchLate || App.watchEdit || document.activeElement?.matches('#view input') || $('#view [aria-invalid="true"]')) return;
+  App.watchLate = false;
+  const page = location.hash.split('/')[1] || 'today';
+  const op = $('.h-cap details')?.open;                                 // QA114-5：說明維持展開
+  if (page === 'watch') { renderWatch(); if (op && $('.h-cap details')) $('.h-cap details').open = true; } else if (page === 'today' && App.todayTab === 'ov') renderToday('ov');
+}
+// 個股頁頭的自選鈕
+function starShow() {
+  const b = $('#starBtn'), on = App.watch.has(location.hash.split('/')[2]);
+  if (b) { b.classList.toggle('on', on); b.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
+}
+// F114-2（R546）：按 ★ 移除有持股的股票先問（寫在 el 後面），按「移除」才執行 go；其他情況直接執行
+function starAsk(c, el, go) {
+  const had = App.watch.has(c);
+  $('.star-ask')?.remove();
+  syncWatch();
+  if (App.watch.has(c) !== had) return watchChanged();                  // QA114-7：其他分頁已經改成使用者要的樣子，只更新畫面，不再切換回去
+  const h = App.watch.has(c) && holdLoad()[c], L = App.latest;
+  if (!h) return go();
+  el.insertAdjacentHTML('afterend', `<div class="flow-note star-ask" role="alert">要從自選移除${esc((L.stocks[c] || L.etfs?.rows[c] || L.gone?.[c])?.n || c)}嗎？會一起刪除持股 ${fmt(h[0])} 股與平均成本。　<button class="chip" data-ok>移除</button> <button class="chip">取消</button></div>`);
+  $('.star-ask').addEventListener('click', e => {
+    e.stopPropagation();                                                // 搜尋清單不關
+    if (!e.target.closest('button')) return;
+    el.querySelector('#starBtn')?.focus({ preventScroll: true });       // QA114-6：焦點回到 ★
+    $('.star-ask').remove();
+    document.addEventListener('click', x => { if (x.detail > 1) { x.preventDefault(); x.stopPropagation(); } }, { capture: true, once: true });   // QA114-3：連按兩下時，第二下不點到移上來的內容
+    if (e.target.matches('[data-ok]') && App.watch.has(c)) { go(); holdLoad(); }
+  });
+}
 function setGroup(g) { App.group = g; localStore('group', null, g); }
 
 function segHTML(id, options, active) {
@@ -115,6 +172,7 @@ async function route() {
   App.nav++;                                                            // F109-1
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
+  App.watchLate = false;
   if (page !== 'watch') App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
   // 第 27 輪 D27-10：瀏覽器分頁標題帶頁面名稱（個股頁由 renderStock 換成「名稱 代號」）
   document.title = ({ today: '今日', bubble: '泡泡圖', rank: { hl: '新訊號', screen: '選股' }[String(arg).split('?')[0]] || '排行',
@@ -182,6 +240,7 @@ function setupSearch() {
       (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號、名稱、族群或名詞的一部分；本站沒有留存資料的代號不在清單內</div>` : '');   // 第 25 輪 D25-11；第 99 輪不給清單外代號的連結（R490）
     list.hidden = !list.innerHTML;
   };
+  App.starShow = () => { if (!list.hidden) draw(); };                    // 第 114 輪：其他分頁改了自選
   input.addEventListener('input', () => {
     const q = norm(input.value);
     if (!q || !App.latest) { hits = []; return draw(); }
@@ -217,11 +276,13 @@ function setupSearch() {
     const a = e.target.closest('a'), w = e.target.closest('[data-w]');
     if (w) {   // 第 27 輪 D27-09：☆ 直接加入／移除自選，不進個股頁、清單不關（stopPropagation：重畫後按鈕已不在 .search 裡）
       e.preventDefault(); e.stopPropagation();
-      App.watch.has(w.dataset.w) ? App.watch.delete(w.dataset.w) : App.watch.add(w.dataset.w);
-      saveWatch(); draw();
-      if (location.hash.startsWith('#/watch')) renderWatch();
-      const sb = $('#starBtn');   // QA27-01：正在看同一檔的個股頁時，頁首自選鈕跟著同步
-      if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
+      starAsk(w.dataset.w, a, () => {
+        App.watch.has(w.dataset.w) ? App.watch.delete(w.dataset.w) : App.watch.add(w.dataset.w);
+        saveWatch(); draw();
+        if (location.hash.startsWith('#/watch')) renderWatch();
+        const sb = $('#starBtn');   // QA27-01：正在看同一檔的個股頁時，頁首自選鈕跟著同步
+        if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
+      });
     } else if (a) { e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
   });
   document.addEventListener('click', e => { if (!e.target.closest('.search')) list.hidden = true; });
@@ -919,8 +980,12 @@ function drawOI(O) {
 function onRowClick(e) {
   const u = e.target.closest('[data-unwatch]'), r = e.target.closest('#watchUndo');   // 第 25 輪 D25-09：自選頁移除、復原
   if (u || r) { e.stopImmediatePropagation();   // QA25-01：#view 上累積的其他點擊監聽不再重複執行
-    if (u) { App.watchUndo = [...App.watch]; App.watch.delete(u.dataset.unwatch); } else if (App.watchUndo) { App.watch = new Set(App.watchUndo); App.watchUndo = null; }
-    saveWatch(); return renderWatch(); }
+    if (u) { const c = u.dataset.unwatch; if (App.watch.has(c)) { App.holdUndo = [c, holdLoad()[c]]; App.watchUndo = [...App.watch]; App.watch.delete(c); } }
+    else if (App.watchUndo) { App.watch = new Set([...App.watchUndo, ...App.watch]); App.watchUndo = null; }
+    saveWatch();
+    const [c, h] = App.holdUndo || [], H = holdLoad();                   // 第 114 輪（R545）：移除時持股一起刪，復原時一起放回；要在存好自選之後，不然又會被清掉
+    if (h && !App.watch.has(c)) { delete H[c]; holdSave(H); } else if (h && r && !H[c]) { H[c] = h; holdSave(H); }
+    return renderWatch(); }
   const m = e.target.closest('.w-ev .nw');
   if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
   const tr = e.target.closest('tr[data-code]');
@@ -1994,7 +2059,7 @@ async function shareWatch() {
 const wCtl = c => `<button class="wdel" data-unwatch="${c}" title="從自選移除" aria-label="從自選移除">✕</button><button class="wh" data-drag="${c}" title="拖曳調整順序（也可按上下鍵）" aria-label="調整順序">≡</button>`;
 // 依表格目前的列序存回自選順序：股票表的代號排在前，ETF 表的排在後（兩張表分開顯示，互不影響）
 function saveWatchOrder(tb) {
-  const codes = [...tb.rows].map(r => r.dataset.code || r.dataset.etf), rest = [...App.watch].filter(c => !codes.includes(c));
+  const codes = [...tb.rows].map(r => r.dataset.code || r.dataset.etf).filter(c => App.watch.has(c)), rest = [...App.watch].filter(c => !codes.includes(c));
   App.watch = new Set(tb.rows[0]?.dataset.code ? [...codes, ...rest] : [...rest, ...codes]);
   tb.closest?.('.watch')?.querySelector(tb.rows[0]?.dataset.code ? '#cmpS' : '#cmpE')?.setAttribute('href', '#/compare/' + codes.slice(0, 4).join(','));   // 第 107 輪：「比較 →」跟著新順序
   saveWatch();
@@ -2108,8 +2173,9 @@ function watchNx() {
 // 第 42 輪 F42-1：持股（tw.hold = {代號: [股數, 平均成本（分）]}）。只存在這個瀏覽器，不放進任何網址、不送出（R40）
 // 讀取時丟掉壞的筆；不在自選（也不在這次可復原的移除）裡的代號一併刪掉並寫回
 function holdLoad() {
-  const raw = localStore('hold', null), H = {}, keep = c => App.watch.has(c) || (App.watchUndo || []).includes(c);
-  let o = null;
+  const raw = localStore('hold', null), H = {}, keep = c => App.watch.has(c) || (App.watchUndo || []).includes(c) || !Array.isArray(W) || W.includes(c);   // 第 114 輪：其他分頁剛加入的不刪；自選讀不懂時都不刪（QA114-2）
+  let o = null, W = null;
+  try { W = JSON.parse(localStore('watch', '[]')); } catch (e) { /* 讀不懂 */ }
   try { o = JSON.parse(raw); } catch (e) { /* 壞值當作沒有存 */ }
   if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(c => { const v = o[c];
     if (/^[0-9A-Z]{4,6}$/.test(c) && keep(c) && Array.isArray(v) && v.length === 2 && v.every(Number.isSafeInteger) && v[0] >= 1 && v[0] < 1e12 && v[1] >= 1 && v[1] < 1e14) H[c] = v; });
@@ -2188,7 +2254,8 @@ function holdEdit(sec, c) {
   const bad = (el, on) => on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
   bad(qi, m && (!a || !(q > 0))); bad(ki, m && (!b || !(k > 0)));
   let ok = true;
-  if (!m) { const H = holdLoad(); if (a) H[c] = [q, k]; else delete H[c]; ok = holdSave(H); }
+  if (!m && a && !App.watch.has(c)) { App.watch.add(c); saveWatch(); }              // 第 114 輪（R544）：編輯中被其他分頁移除，填了持股就放回自選
+  if (!m) { const H = holdLoad(); if (a) H[c] = [q, k]; else delete H[c]; ok = holdSave(H); qi.defaultValue = qi.value; ki.defaultValue = ki.value; }
   const line = (id, t) => { const d = box.querySelector(`[data-m="${id}"]`); if (d) d.remove(); if (t) box.insertAdjacentHTML('beforeend', `<div data-m="${id}">${esc(t)}</div>`); };
   line(c, m); line('_', ok ? '' : '這個瀏覽器無法儲存持股（可能是私密視窗或封鎖網站資料），重新整理後會消失');
   const V = holdView();
@@ -2404,6 +2471,9 @@ async function init(again) {
   document.addEventListener('keydown', rowKey); ['mousedown', 'click', 'auxclick'].forEach(t => document.addEventListener(t, rowNewTab, true));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
   window.addEventListener('hashchange', route);
+  addEventListener('storage', e => { if (!e.key || e.key === 'tw.watch' || e.key === 'tw.hold') watchChanged(); });   // 第 114 輪 F114-1
+  addEventListener('pageshow', e => { if (e.persisted) watchChanged(); });   // 從瀏覽器的返回快取回來：離開期間收不到通知
+  document.addEventListener('click', watchDraw);
   route();
 }
 document.addEventListener('DOMContentLoaded', init);

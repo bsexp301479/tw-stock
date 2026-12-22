@@ -38,7 +38,7 @@ def test_unwatch_undo_once():
     js = _grab(APP, "onRowClick") + """
 const App = { watch: new Set(['2330', '2421', '0050']), watchUndo: null };
 let saved = [];
-const saveWatch = () => saved.push([...App.watch]), renderWatch = () => {};
+const saveWatch = () => saved.push([...App.watch]), renderWatch = () => {}, holdLoad = () => ({});
 const listeners = [onRowClick, e => onRowClick(e), e => onRowClick(e)];   // 對應 app.js 累積的監聽
 function fire(target) {
   const e = { target, stop: false, stopImmediatePropagation() { this.stop = true; } };

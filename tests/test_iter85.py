@@ -65,7 +65,7 @@ console.log(JSON.stringify(out));""" % (json.dumps(HOLD), T42.DATE))
     cap = h[h.index('<div class="muted small tbl-cap h-cap">'):h.index('data-h="s"')]
     ok = ok and cap.startswith('<div class="muted small tbl-cap h-cap"><div class="h-all" style="color:var(--text);font-size:14px;margin:0 0 4px">全部持股（股票＋ETF）　市值 ')
     ok = ok and "<br>另有 1 檔持股沒有最新行情，不在合計內（見下方「沒有最新行情」）</div>" in cap and h.count("全部持股") == 1 and "w-gone" in h
-    ok = ok and "已從自選移除 2867　<button" in o["rm"] and "2867" not in json.loads(o["w1"]) and "2867" in json.loads(o["h1"])      # 復原前持股還在
+    ok = ok and "已從自選移除 2867　<button" in o["rm"] and "2867" not in json.loads(o["w1"]) and "2867" not in json.loads(o["h1"])  # 持股一起刪（第 114 輪）
     ok = ok and json.loads(o["w2"]) == ["2330", "2867", "0056", "5371", "a<b"] and json.loads(o["h2"]) == HOLD                     # 復原後代號與持股都回來
     ok = ok and "<h2>自選</h2>" in only and "w-gone" in only and not any(k in only for k in ("還沒有自選股", "wcolSeg", "watchEdit", "watchShare", "當日行情"))
     ok = ok and "還沒有自選股" in o["empty"] and "w-gone" not in o["empty"]

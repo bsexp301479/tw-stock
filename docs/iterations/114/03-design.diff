@@ -1,0 +1,553 @@
+--- a/README.md
++++ b/README.md
+@@ -153,6 +153,7 @@
+ python3 tests/test_iter111.py                    # 第 111 輪測試（桌機泡泡圖「圖｜清單」、指定族群捲到成分股、類股指數最高最低各 5 個）
+ python3 tests/test_iter112.py                    # 第 112 輪測試（季報卡 EPS 柱圖切換毛利率、營益率、稅後淨利率）
+ python3 tests/test_iter113.py                    # 第 113 輪測試（表格列鍵盤操作與開新分頁、切換鈕選取狀態、比較頁與選股的焦點、泡泡與清單同一族群）
++python3 tests/test_iter114.py                    # 第 114 輪測試（兩個分頁互相改自選與持股、復原、編輯中不重畫、有持股時按 ★ 先確認）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -290,6 +291,7 @@
+ - 第 111 輪看族群：泡泡圖頁在桌機也有「圖｜清單」切換（桌機預設圖、手機預設清單，只在這次瀏覽記住）；從今日頁、個股頁、搜尋指定族群進來時捲到成分股。類股指數表收合時依目前排序列出最高 5 個與最低 5 個，中間寫另有幾個（沒有數字的不列入這 10 個；有數字的不到 11 個時照舊列前 10）。泡泡圖與清單寫明「漲跌 = 成分股依成交額加權」，和官方類股指數（市值加權、只含上市）算法不同。
+ - 第 112 輪獲利三率走勢：個股頁「季報」卡的近 8 季 EPS 柱圖加切換「EPS｜毛利率｜營益率｜稅後淨利率」，三率都是單季數字，和上方各格同一份資料；灰柱從 0 起算，負值往下畫，缺資料寫「--」，超過 ±999% 時柱上寫「>999」「<-999」。沒有任何數字的選項不列（證券、保險只有營益率；金控、銀行、其他業沒有切換）。選擇會記住，換到沒有該選項的股票先顯示 EPS。只改網站，不用重新匯出。
+ - 第 113 輪鍵盤操作與開新分頁：可點的股票、ETF、族群列可用鍵盤操作，每張表只佔一個 Tab 停靠點，進去後用上下鍵換列、Enter 開啟；按住 Cmd／Ctrl 點擊、Cmd／Ctrl＋Enter 或中鍵在新分頁開啟股票與 ETF（族群列沒有自己的網址，不開新分頁；自選編輯模式不作用）。切換鈕與主選單標示目前選取的項目給報讀器。比較頁按 Enter 加入後焦點回到輸入框（觸控裝置不聚焦），選股改條件後焦點留在原條件。泡泡圖點了泡泡再切清單，展開同一個族群。
++- 第 114 輪自選與持股不會默默不見：同時開兩個分頁時，加入、移除、拖曳、復原、填持股都以瀏覽器裡最新的內容為準，不會蓋掉另一個分頁剛改的；另一個分頁改了自選或持股，今日總覽與自選頁會自動更新，編輯或輸入中先不動，按「完成」後再更新。個股頁與搜尋清單按 ★ 移除時，這檔有填持股就先問「會一起刪除持股 N 股與平均成本」，按「移除」才刪；沒有持股的照舊。自選頁「✕」後的「復原」會把持股一起放回。儲存的格式不變，換裝置仍不會同步。只改網站，不用重新匯出。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+--- a/site/app.js
++++ b/site/app.js
+@@ -72,7 +72,55 @@
+   if (!App.stockCache[code]) App.stockCache[code] = await getJSON(`data/${dir}/${code}.json`);
+   return App.stockCache[code];
+ }
+-function saveWatch() { localStore('watch', null, JSON.stringify([...App.watch])); }
++// 第 114 輪 F114-1（R543）：其他分頁也會改自選。watchRaw = 這個分頁上次讀到或存好的內容；瀏覽器裡的已經不同時以瀏覽器裡的為準，再套上這個分頁還沒存的加入與移除
++let watchRaw = localStore('watch', null);
++function syncWatch() {
++  const raw = localStore('watch', null), now = App.watch;
++  if (!raw || raw === watchRaw) return;
++  const was = JSON.parse(watchRaw || '[]');
++  App.watch = new Set([...JSON.parse(raw).filter(c => now.has(c) || !was.includes(c)), ...[...now].filter(c => !was.includes(c))]);
++  watchRaw = raw;
++  if (!App.watchUndo) return;
++  const U = [...App.watch];                                             // 「復原」只還原這個分頁移除的那一檔
++  App.watchUndo.forEach((c, i) => { if (!now.has(c) && !App.watch.has(c)) U.splice(i, 0, c); });
++  App.watchUndo = U.length > App.watch.size ? U : null;
++}
++function saveWatch() { syncWatch(); localStore('watch', null, JSON.stringify([...App.watch])); watchRaw = localStore('watch', watchRaw); }
++// R544：其他分頁改了自選或持股。編輯、輸入中不重畫，只更新沒動過的持股輸入框；按「完成」或之後點一下再重畫
++function watchChanged() {
++  syncWatch(); App.starShow(); starShow();
++  App.watchLate = true;
++  if (App.watchEdit) { const H = holdLoad(), t = document.createElement('div');
++    document.querySelectorAll('#view .h-in').forEach(el => { const k = el.dataset.hq ? 'q' : 'c', c = el.dataset['h' + k];
++      t.innerHTML = holdIn({ c, h: H[c], x: {} }, k);
++      if (el.value === el.defaultValue) el.value = el.defaultValue = t.firstChild.value; }); }
++  watchDraw();
++}
++function watchDraw() {
++  if (!App.watchLate || App.watchEdit || document.activeElement?.matches('#view input') || $('#view [aria-invalid="true"]')) return;
++  App.watchLate = false;
++  const page = location.hash.split('/')[1] || 'today';
++  if (page === 'watch') renderWatch(); else if (page === 'today' && App.todayTab === 'ov') renderToday('ov');
++}
++// 個股頁頭的自選鈕
++function starShow() {
++  const b = $('#starBtn'), on = App.watch.has(location.hash.split('/')[2]);
++  if (b) { b.classList.toggle('on', on); b.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
++}
++// F114-2（R546）：按 ★ 移除有持股的股票先問（寫在 el 後面），按「移除」才執行 go；其他情況直接執行
++function starAsk(c, el, go) {
++  $('.star-ask')?.remove();
++  syncWatch();
++  const h = App.watch.has(c) && holdLoad()[c], L = App.latest;
++  if (!h) return go();
++  el.insertAdjacentHTML('afterend', `<div class="flow-note star-ask" role="alert">要從自選移除${esc((L.stocks[c] || L.etfs?.rows[c] || L.gone?.[c])?.n || c)}嗎？會一起刪除持股 ${fmt(h[0])} 股與平均成本。　<button class="chip" data-ok>移除</button> <button class="chip">取消</button></div>`);
++  $('.star-ask').addEventListener('click', e => {
++    e.stopPropagation();                                                // 搜尋清單不關
++    if (!e.target.closest('button')) return;
++    $('.star-ask').remove();
++    if (e.target.matches('[data-ok]') && App.watch.has(c)) { go(); holdLoad(); }
++  });
++}
+ function setGroup(g) { App.group = g; localStore('group', null, g); }
+ 
+ function segHTML(id, options, active) {
+@@ -115,6 +163,7 @@
+   App.nav++;                                                            // F109-1
+   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
+   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
++  App.watchLate = false;
+   if (page !== 'watch') App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
+   // 第 27 輪 D27-10：瀏覽器分頁標題帶頁面名稱（個股頁由 renderStock 換成「名稱 代號」）
+   document.title = ({ today: '今日', bubble: '泡泡圖', rank: { hl: '新訊號', screen: '選股' }[String(arg).split('?')[0]] || '排行',
+@@ -182,6 +231,7 @@
+       (t && App.latest ? `<div class="qnone">找不到「${esc(t)}」，可輸入代號、名稱、族群或名詞的一部分；本站沒有留存資料的代號不在清單內</div>` : '');   // 第 25 輪 D25-11；第 99 輪不給清單外代號的連結（R490）
+     list.hidden = !list.innerHTML;
+   };
++  App.starShow = () => { if (!list.hidden) draw(); };                    // 第 114 輪：其他分頁改了自選
+   input.addEventListener('input', () => {
+     const q = norm(input.value);
+     if (!q || !App.latest) { hits = []; return draw(); }
+@@ -217,11 +267,13 @@
+     const a = e.target.closest('a'), w = e.target.closest('[data-w]');
+     if (w) {   // 第 27 輪 D27-09：☆ 直接加入／移除自選，不進個股頁、清單不關（stopPropagation：重畫後按鈕已不在 .search 裡）
+       e.preventDefault(); e.stopPropagation();
+-      App.watch.has(w.dataset.w) ? App.watch.delete(w.dataset.w) : App.watch.add(w.dataset.w);
+-      saveWatch(); draw();
+-      if (location.hash.startsWith('#/watch')) renderWatch();
+-      const sb = $('#starBtn');   // QA27-01：正在看同一檔的個股頁時，頁首自選鈕跟著同步
+-      if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
++      starAsk(w.dataset.w, a, () => {
++        App.watch.has(w.dataset.w) ? App.watch.delete(w.dataset.w) : App.watch.add(w.dataset.w);
++        saveWatch(); draw();
++        if (location.hash.startsWith('#/watch')) renderWatch();
++        const sb = $('#starBtn');   // QA27-01：正在看同一檔的個股頁時，頁首自選鈕跟著同步
++        if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
++      });
+     } else if (a) { e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
+   });
+   document.addEventListener('click', e => { if (!e.target.closest('.search')) list.hidden = true; });
+@@ -919,8 +971,12 @@
+ function onRowClick(e) {
+   const u = e.target.closest('[data-unwatch]'), r = e.target.closest('#watchUndo');   // 第 25 輪 D25-09：自選頁移除、復原
+   if (u || r) { e.stopImmediatePropagation();   // QA25-01：#view 上累積的其他點擊監聽不再重複執行
+-    if (u) { App.watchUndo = [...App.watch]; App.watch.delete(u.dataset.unwatch); } else if (App.watchUndo) { App.watch = new Set(App.watchUndo); App.watchUndo = null; }
+-    saveWatch(); return renderWatch(); }
++    if (u) { const c = u.dataset.unwatch; if (App.watch.has(c)) { App.holdUndo = [c, holdLoad()[c]]; App.watchUndo = [...App.watch]; App.watch.delete(c); } }
++    else if (App.watchUndo) { App.watch = new Set([...App.watchUndo, ...App.watch]); App.watchUndo = null; }
++    saveWatch();
++    const [c, h] = r && App.holdUndo || [], H = holdLoad();              // 第 114 輪（R545）：持股可能已被其他分頁清掉，一起放回；要在存好自選之後，不然又會被清掉
++    if (h && !H[c]) { H[c] = h; holdSave(H); }
++    return renderWatch(); }
+   const m = e.target.closest('.w-ev .nw');
+   if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
+   const tr = e.target.closest('tr[data-code]');
+@@ -1994,7 +2050,7 @@
+ const wCtl = c => `<button class="wdel" data-unwatch="${c}" title="從自選移除" aria-label="從自選移除">✕</button><button class="wh" data-drag="${c}" title="拖曳調整順序（也可按上下鍵）" aria-label="調整順序">≡</button>`;
+ // 依表格目前的列序存回自選順序：股票表的代號排在前，ETF 表的排在後（兩張表分開顯示，互不影響）
+ function saveWatchOrder(tb) {
+-  const codes = [...tb.rows].map(r => r.dataset.code || r.dataset.etf), rest = [...App.watch].filter(c => !codes.includes(c));
++  const codes = [...tb.rows].map(r => r.dataset.code || r.dataset.etf).filter(c => App.watch.has(c)), rest = [...App.watch].filter(c => !codes.includes(c));
+   App.watch = new Set(tb.rows[0]?.dataset.code ? [...codes, ...rest] : [...rest, ...codes]);
+   tb.closest?.('.watch')?.querySelector(tb.rows[0]?.dataset.code ? '#cmpS' : '#cmpE')?.setAttribute('href', '#/compare/' + codes.slice(0, 4).join(','));   // 第 107 輪：「比較 →」跟著新順序
+   saveWatch();
+@@ -2108,7 +2164,7 @@
+ // 第 42 輪 F42-1：持股（tw.hold = {代號: [股數, 平均成本（分）]}）。只存在這個瀏覽器，不放進任何網址、不送出（R40）
+ // 讀取時丟掉壞的筆；不在自選（也不在這次可復原的移除）裡的代號一併刪掉並寫回
+ function holdLoad() {
+-  const raw = localStore('hold', null), H = {}, keep = c => App.watch.has(c) || (App.watchUndo || []).includes(c);
++  const raw = localStore('hold', null), H = {}, keep = c => App.watch.has(c) || (App.watchUndo || []).includes(c) || JSON.parse(localStore('watch', '[]')).includes(c);   // 第 114 輪：其他分頁剛加入的不刪
+   let o = null;
+   try { o = JSON.parse(raw); } catch (e) { /* 壞值當作沒有存 */ }
+   if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(c => { const v = o[c];
+@@ -2188,7 +2244,8 @@
+   const bad = (el, on) => on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
+   bad(qi, m && (!a || !(q > 0))); bad(ki, m && (!b || !(k > 0)));
+   let ok = true;
+-  if (!m) { const H = holdLoad(); if (a) H[c] = [q, k]; else delete H[c]; ok = holdSave(H); }
++  if (!m && a && !App.watch.has(c)) { App.watch.add(c); saveWatch(); }              // 第 114 輪（R544）：編輯中被其他分頁移除，填了持股就放回自選
++  if (!m) { const H = holdLoad(); if (a) H[c] = [q, k]; else delete H[c]; ok = holdSave(H); qi.defaultValue = qi.value; ki.defaultValue = ki.value; }
+   const line = (id, t) => { const d = box.querySelector(`[data-m="${id}"]`); if (d) d.remove(); if (t) box.insertAdjacentHTML('beforeend', `<div data-m="${id}">${esc(t)}</div>`); };
+   line(c, m); line('_', ok ? '' : '這個瀏覽器無法儲存持股（可能是私密視窗或封鎖網站資料），重新整理後會消失');
+   const V = holdView();
+@@ -2404,6 +2461,9 @@
+   document.addEventListener('keydown', rowKey); ['mousedown', 'click', 'auxclick'].forEach(t => document.addEventListener(t, rowNewTab, true));
+   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
+   window.addEventListener('hashchange', route);
++  addEventListener('storage', e => { if (!e.key || e.key === 'tw.watch' || e.key === 'tw.hold') watchChanged(); });   // 第 114 輪 F114-1
++  addEventListener('pageshow', e => { if (e.persisted) watchChanged(); });   // 從瀏覽器的返回快取回來：離開期間收不到通知
++  document.addEventListener('click', watchDraw);
+   route();
+ }
+ document.addEventListener('DOMContentLoaded', init);
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -481,13 +481,10 @@
+   $('#tagMore')?.addEventListener('click', e => { const r = $('#view .tag-rest'), b = e.currentTarget; r.hidden = !r.hidden; b.textContent = r.hidden ? b.dataset.n : '收合'; });
+   $('#view .tags').addEventListener('click', e => { const a = e.target.closest('a[data-gk]');   // 第 42 輪 F42-3：切到該分組、展開該族群，再由連結跳 #/bubble
+     if (a) { setGroup(a.dataset.gk); localStore('focus', null, a.dataset.gn); Object.assign(App, { blOpen: a.dataset.gn, blAll: false, blJump: 1 }); } });
+-  $('#starBtn')?.addEventListener('click', () => {
++  $('#starBtn')?.addEventListener('click', () => starAsk(code, $('#view .s-head'), () => {   // 第 114 輪 F114-2
+     App.watch.has(code) ? App.watch.delete(code) : App.watch.add(code);
+-    saveWatch();
+-    const on = App.watch.has(code);
+-    $('#starBtn').classList.toggle('on', on);
+-    $('#starBtn').textContent = on ? '★ 已加入自選' : '☆ 加入自選';
+-  });
++    saveWatch(); starShow();
++  }));
+   if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }
+   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
+   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,8 +10,8 @@
+ <link rel="stylesheet" href="app.css?v=9eca8809">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=6c6470eb" defer></script>
+-<script src="stock.js?v=ec6fd3f1" defer></script>
++<script src="app.js?v=6b74f3a4" defer></script>
++<script src="stock.js?v=3ca55ca7" defer></script>
+ <script src="tools.js?v=c90c4acb" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+ <script src="compare.js?v=0b37f06f" defer></script>
+--- /dev/null
++++ b/tests/test_iter114.py
+@@ -0,0 +1,166 @@
++"""第 114 輪（不連網、不連資料庫）：兩個分頁互相改自選與持股不會蓋掉（R543～R545）、有持股時按 ★ 先確認（R546）。
++在 node 開兩個各自獨立的執行環境（分頁 A、B），載入整份 app.js、tools.js，共用同一份假的 localStorage；寫入後的 storage 通知由測試決定何時送達。
++最後的 test_contrast 把原始碼改壞（反證），確認對應的情境會失敗。
++
++  python3 tests/test_iter114.py
++"""
++import hashlib
++import json
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "tests"))
++import test_iter52 as T52  # noqa: E402
++
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++APP, STK, TOOLS, HTML, README = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/tools.js", "site/index.html", "README.md"))
++_mut = T52._mut
++
++JS = r"""
++const vm = require('vm'), SRC = JSON.parse(require('fs').readFileSync(0, 'utf8')), cut = (s, a, b) => { const i = s.indexOf(a); return s.slice(i, s.indexOf(b, i)); };
++let store, mode, queue, tabs, keys;
++const flush = () => { while (queue.length) { const [from, key] = queue.shift(); tabs.forEach(t => t !== from && t.on.storage.forEach(f => f({ key }))); } };
++function tab(hash) {
++  const T = { on: { storage: [], pageshow: [], doc: [] }, draws: [], els: {}, active: null, inputs: [] };
++  const ls = { getItem: k => { if (mode === 'none') throw Error('x'); return store.has(k) ? store.get(k) : null; },
++    setItem: (k, v) => { if (mode) throw Error('x'); keys.add(k); if (store.get(k) !== String(v)) { store.set(k, String(v)); queue.push([T, k]); } } };
++  const document = { addEventListener: (t, f) => { if (t === 'click') T.on.doc.push(f); }, querySelector: s => T.els[s] || null, querySelectorAll: s => s === '#view .h-in' ? T.inputs : [], get activeElement() { return T.active; },
++    createElement: () => ({ set innerHTML(h) { this.firstChild = { value: /value="(.*?)"/.exec(h)[1] }; } }), documentElement: { dataset: {} } };
++  const c = vm.createContext({ document, localStorage: ls, location: { hash }, history: {}, console, matchMedia: () => ({ matches: false }), addEventListener: (t, f) => T.on[t] && T.on[t].push(f) });
++  c.window = c; T.run = s => vm.runInContext(s, c);
++  T.run(SRC.app); T.run(SRC.tools);
++  c.__draw = p => T.draws.push(p);
++  T.run(`App.latest = { date: '2026-12-22', stocks: { 2330: { n: '台積電', c: 100, ch: 1 }, 2317: { n: '鴻海', c: 200, ch: 1 }, 2409: { n: '友達', c: 20, ch: 1 }, 2412: { n: '中華電', c: 100, ch: 0 }, 1101: { n: '台泥', c: 30, ch: 0 } }, etfs: { rows: { '0050': { n: '元大台灣50', c: 90, ch: 0 } } } };
++    App.starShow = () => {}; App.todayTab = 'ov'; renderWatch = () => { __draw('watch'); holdLoad(); }; renderToday = t => { __draw('today' + t); holdLoad(); };`);
++  T.run(cut(SRC.app, "  addEventListener('storage'", "  route();\n}"));
++  Object.assign(T, { watch: () => T.run('[...App.watch].join()'), add: x => T.run(`App.watch.add('${x}'); saveWatch();`), del: x => T.run(`App.watch.delete('${x}'); saveWatch();`),
++    hold: (x, q, k) => T.run(`{ const H = holdLoad(); H['${x}'] = [${q}, ${k}]; holdSave(H); }`), click: () => T.on.doc.forEach(f => f({})) });
++  c.__ev = null;
++  T.row = x => { c.__ev = { stopImmediatePropagation() {}, target: { closest: s => s === '[data-unwatch]' && x ? { dataset: { unwatch: x } } : s === '#watchUndo' && !x ? {} : null } }; T.run('onRowClick(__ev)'); };
++  T.set = (k, v) => { c.__v = v; T.run(`${k} = __v`); };
++  return T;
++}
++const W = () => store.get('tw.watch') ?? null, H = () => store.get('tw.hold') ?? null;
++function open(m, w = '["2330","2317","0050"]', h = '{"2330":[1000,95000],"2317":[2000,20000]}') {
++  store = new Map(w ? [['tw.watch', w], ['tw.hold', h]] : []); mode = m; queue = []; tabs = []; keys = new Set();
++  tabs.push(tab('#/watch'), tab('#/watch')); return tabs;
++}
++const input = (t, k, c, v, d = v) => { const e = { dataset: { ['h' + k]: c }, value: v, defaultValue: d, matches: s => s === '#view input', setAttribute() {}, removeAttribute() {} }; t.inputs.push(e); return e; };
++function edit(t, c) {                       // 執行 holdEdit；q、k 為這一檔的兩個輸入框
++  const [q, k] = t.inputs, box = { querySelector: () => null, insertAdjacentHTML() {} }; q.closest = () => ({ nextElementSibling: box });
++  t.set('__sec', { querySelector: s => s.startsWith('[data-hq') ? q : s.startsWith('[data-hc') ? k : s === '.h-cap' ? {} : null }); t.run(`holdEdit(__sec, '${c}')`);
++}
++const S = {
++  // 通知還沒送到：分頁 A 用舊名單讀持股、加入、移除
++  late() { const [A, B] = open(); B.add('2409'); B.hold('2409', 3000, 1550); A.run('holdLoad()'); const h = H(); A.add('2412'); const w = W(); B.add('1101'); A.del('2317'); const x = W(); B.add('9999'); return [h, w, x, W(), A.watch() + '/' + B.watch()]; },
++  // 通知送到後畫面更新；不在今日總覽、自選頁不重畫；其他設定的通知不處理
++  draw() { const [A, B] = open(), o = []; for (const [h, t] of [['#/watch', 'ov'], ['', 'ov'], ['#/today/ov', 'ov'], ['#/today/flow', 'flow'], ['#/stock/2330', 'ov']]) { A.run(`location.hash = '${h}'; App.todayTab = '${t}'`); A.draws.length = 0; B.watch().includes('2409') ? B.del('2409') : B.add('2409'); flush(); o.push(A.draws.join()); }
++    A.run("location.hash = '#/watch'"); A.draws.length = 0; B.run("localStore('rspan', null, '5')"); flush(); o.push(A.draws.length); B.hold('2330', 5, 100); flush(); o.push(A.draws.join()); store.set('tw.watch', '["1101"]'); A.on.pageshow.forEach(f => f({ persisted: false })); o.push(A.watch()); A.on.pageshow.forEach(f => f({ persisted: true })); o.push(A.watch()); return o; },
++  // B 按「✕」後 A 重畫（清掉持股），B 按「復原」：自選與持股都回來，順序不變；通知全部送完後仍在
++  undo() { const [A, B] = open(); B.row('2317'); flush(); const a = [W(), H()]; A.add('2412'); flush(); B.row(null); flush(); return [...a, W(), H(), A.watch(), B.run('App.watchUndo')]; },
++  // A 按「✕」後 B 移除另一檔、改了順序：A 的「復原」只還原自己的那一檔；同一分頁之後加入的也留著；別的分頁已加回時不再顯示復原
++  undo2() { const [A, B] = open(); A.row('2317'); flush(); B.del('2330'); B.add('1101'); flush(); const u = A.run('App.watchUndo.join()'); A.add('2412'); A.row(null); const w = W(); A.row('1101'); flush(); B.add('1101'); flush(); return [u, w, A.run('App.watchUndo'), H()]; },
++  // 編輯中：列還在畫面上，但名單已被別的分頁改過
++  stale() { const [A, B] = open(); A.set('__tb', { rows: ['2317', '2330'].map(code => ({ dataset: { code } })) }); B.del('2330'); B.add('2409'); flush(); A.run('saveWatchOrder(__tb)'); const w = W(); A.row('2330'); return [w, W(), A.run('App.watchUndo')]; },
++  // 編輯中不重畫；沒動過的輸入框換成新的值，動過的與正在輸入的留著；按「完成」（點擊）後才重畫
++  edit() { const [A, B] = open(), q = input(A, 'q', '2330', '3000', '1000'), k = input(A, 'c', '2330', '950.00'), n = input(A, 'q', '2409', ''); A.set('App.watchEdit', true); A.active = q; A.draws.length = 0;
++    B.add('2409'); B.hold('2330', 1000, 90000); B.hold('2409', 5, 1550); flush(); const o = [q.value, k.value, n.value, A.draws.length, A.watch()]; edit(A, '2330'); o.push(H(), q.defaultValue); A.active = null; A.click(); A.active = q; o.push(A.draws.length); A.set('App.watchEdit', false); A.click(); o.push(A.draws.length); A.active = null; A.els['#view [aria-invalid="true"]'] = {}; A.click(); o.push(A.draws.length); delete A.els['#view [aria-invalid="true"]']; A.click(); A.click(); o.push(A.draws.length); return o; },
++  // 編輯中被別的分頁移除：填了持股就放回自選，不會存完又被清掉
++  back() { const [A, B] = open(); input(A, 'q', '2317', '700', ''); input(A, 'c', '2317', '210', ''); A.set('App.watchEdit', true); B.del('2317'); flush(); edit(A, '2317'); flush(); return [W(), H()]; },
++  // ★：有持股先問（A5、A7），取消不變；沒有持股直接執行（A6）；詢問中別的分頁已移除就不再切換
++  star() { const [A, B] = open(), o = []; let h; const mk = () => ({ insertAdjacentHTML: (p, s) => { o.push(p + s.replace(/<.*?>/g, '')); A.els['.star-ask'] = { addEventListener: (t, f) => { h = f; }, remove() { delete A.els['.star-ask']; } }; } });
++    const btn = ok => ({ stopPropagation() {}, target: { closest: () => ({}), matches: s => ok && s === '[data-ok]' } }); let go; const st = () => { const b = {}; A.set('__b', { addEventListener: (t, f) => { b.f = f; }, classList: { toggle() {} } }); A.els['#starBtn'] = A.run('__b'); A.els['#view .s-head'] = mk(); A.run(`{ const code = '${st.c}'; location.hash = '#/stock/' + code; ${cut(SRC.stk, "  $('#starBtn')?.addEventListener('click'", "  if (tab === 'fund') { renderRevenue")} }`); b.f(); };
++    st.c = '2317'; st(); o.push(W()); h(btn(false)); o.push(W(), H(), !!A.els['.star-ask']); st(); h(btn(true)); o.push(W(), H(), A.run('__b').textContent); st(); o.push(W(), A.run('__b').textContent); st(); o.push(W());
++    st.c = '2330'; st(); B.del('2330'); flush(); h(btn(true)); o.push(W()); return o; },
++  // 搜尋清單的 ★ 走同一個確認
++  search() { const [A] = open(), o = [], L = {}, el = { addEventListener: (t, f) => { L[t] = f; }, style: {} }; A.els['#q'] = { addEventListener() {}, value: '' }; A.els['#qList'] = el; A.run('setupSearch()');
++    const go = c => { const a = { insertAdjacentHTML: (p, s) => { o.push(s.replace(/<.*?>/g, '')); A.els['.star-ask'] = { addEventListener() {}, remove() {} }; } }; L.click({ preventDefault() {}, stopPropagation() {}, target: { closest: s => s === 'a' ? a : { dataset: { w: c } } } }); o.push(W()); }; go('2330'); go('0050'); go('2409'); return o; },
++  // localStorage 完全不能用、只能讀不能寫：照舊只記在這個分頁，不丟例外
++  none() { return ['none', 'full'].map(m => { const [A] = open(m); if (m === 'none') { A.add('2330'); A.add('2317'); } A.add('2412'); A.row('2317'); const a = A.watch(); A.row(null); A.run('watchChanged()'); return [a, A.watch(), A.run('holdSave({})')]; }); },
++  // 舊資料照讀、第一次使用；只寫 tw.watch、tw.hold，格式不變
++  fmt() { const [A] = open(null, null); const a = [A.watch(), W()]; A.add('2330'); A.hold('2330', 1, 100); return [...a, W(), H(), [...keys].join()]; },
++};
++const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } }
++console.log(JSON.stringify(out));
++"""
++H0 = '{"2317":[2000,20000],"2330":[1000,95000]}'
++ASK = lambda n, q: f"要從自選移除{n}嗎？會一起刪除持股 {q} 股與平均成本。　移除 取消"
++WANT = {
++    "late": ['{"2317":[2000,20000],"2330":[1000,95000],"2409":[3000,1550]}', '["2330","2317","0050","2409","2412"]', '["2330","0050","2409","2412","1101"]',
++             '["2330","0050","2409","2412","1101","9999"]', "2330,0050,2409,2412,1101/2330,0050,2409,2412,1101,9999"],
++    "draw": ["watch", "todayov", "todayov", "", "", 0, "watch", "2330,2317,0050,2409", "1101"],
++    "undo": ['["2330","0050"]', '{"2330":[1000,95000]}', '["2330","2317","0050","2412"]', H0, "2330,2317,0050,2412", None],
++    "undo2": ["0050,2317,1101", '["0050","2317","1101","2412"]', None, '{"2317":[2000,20000]}'],
++    "stale": ['["2317","0050","2409"]', '["2317","0050","2409"]', None],
++    "edit": ["3000", "900.00", "5", 0, "2330,2317,0050,2409", '{"2317":[2000,20000],"2330":[3000,90000],"2409":[5,1550]}', "3000", 0, 0, 0, 1],
++    "back": ['["2330","0050","2317"]', '{"2317":[700,21000],"2330":[1000,95000]}'],
++    "star": ["afterend" + ASK("鴻海", "2,000"), '["2330","2317","0050"]', '["2330","2317","0050"]', H0, False, "afterend" + ASK("鴻海", "2,000"), '["2330","0050"]', '{"2330":[1000,95000]}', "☆ 加入自選",
++             '["2330","0050","2317"]', "★ 已加入自選", '["2330","0050"]', "afterend" + ASK("台積電", "1,000"), '["0050"]'],
++    "search": [ASK("台積電", "1,000"), '["2330","2317","0050"]', '["2330","2317"]', '["2330","2317","2409"]'],
++    "none": [["2330,2412", "2330,2317,2412", False], ["2330,0050,2412", "2330,2317,0050,2412", False]],
++    "fmt": ["", None, '["2330"]', '{"2330":[1,100]}', "tw.watch,tw.hold"],
++}
++
++
++def run(app=APP, stk=STK, only=None):
++    node = shutil.which("node")
++    if not node:
++        return None
++    p = subprocess.run([node, "-e", JS], input=json.dumps({"app": app, "stk": stk, "tools": TOOLS, "only": only}), capture_output=True, text=True)
++    return json.loads(p.stdout) if p.returncode == 0 else {"ERR": p.stderr[-300:]}
++
++
++def test_tabs():
++    o = run()
++    if o is None:
++        print("  （沒有 node，略過執行）")
++        return
++    bad = {k: (o.get(k), v) for k, v in WANT.items() if o.get(k) != v}
++    assert not bad and "ERR" not in o, bad or o
++
++
++def test_entries():
++    """改自選的地方只有這幾個，都經過 saveWatch；移除用的 ★ 都經過 starAsk。"""
++    assert APP.count("localStore('watch', null, ") == 1 and APP.count("localStore('hold', null, ") == 1 and "localStore('watch'" not in STK + TOOLS
++    assert STK.count("App.watch.delete(") == 1 == STK.count("starAsk(") and APP.count("App.watch.delete(") == 2 and APP.count("starAsk(") == 2
++
++
++def test_files():
++    sha = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
++    assert f'app.js?v={sha(APP)}"' in HTML and f'stock.js?v={sha(STK)}"' in HTML
++    assert README.count("python3 tests/test_iter114.py ") == 1 and README.count("- 第 114 輪自選與持股不會默默不見：") == 1
++
++
++def test_contrast():
++    if run(only=[]) is None:
++        return
++    rows = [
++        ("存檔前沒有先讀", "late", "function saveWatch() { syncWatch(); ", "function saveWatch() { "), ("持股用舊名單清", "late", " || JSON.parse(localStore('watch', '[]')).includes(c)", ""),
++        ("移除的又回來", "late", "now.has(c) || !was.includes(c)", "true"), ("自己加的不見", "late", ", ...[...now].filter(c => !was.includes(c))]", "]"),
++        ("沒有監聽", "draw", "watchChanged(); });   // 第 114 輪 F114-1", "0; });"), ("其他設定也處理", "draw", "if (!e.key || e.key === 'tw.watch' || e.key === 'tw.hold') ", ""), ("別頁也重畫", "draw", " && App.todayTab === 'ov') renderToday", ") renderToday"),
++        ("返回快取沒更新", "draw", "if (e.persisted) ", "if (0) "), ("復原少了持股", "undo", "if (h && !H[c]) {", "if (0) {"),
++        ("先放持股才存自選", "undo", "    saveWatch();\n    const [c, h] = r && App.holdUndo || [], H = holdLoad();", "    const [c, h] = r && App.holdUndo || [], H = holdLoad(); setTimeout(saveWatch);"),
++        ("復原帶回別人移除的", "undo2", "App.watchUndo = U.length > App.watch.size ? U : null;", ""), ("復原丟掉剛加的", "undo2", "new Set([...App.watchUndo, ...App.watch])", "new Set(App.watchUndo)"),
++        ("拖曳帶回別人移除的", "stale", ".filter(c => App.watch.has(c)), rest", ", rest"), ("空的復原", "stale", "if (App.watch.has(c)) { App.holdUndo", "{ App.holdUndo"),
++        ("編輯中重畫", "edit", "!App.watchLate || App.watchEdit || ", "!App.watchLate || "), ("輸入中重畫", "edit", "document.activeElement?.matches('#view input') || ", ""), ("錯誤訊息被清", "edit", " || $('#view [aria-invalid=\"true\"]')", ""),
++        ("蓋掉輸入內容", "edit", "if (el.value === el.defaultValue) ", ""), ("舊成本蓋掉新成本", "edit", "el.value = el.defaultValue = t.firstChild.value;", ""), ("存過的不再更新", "edit", " qi.defaultValue = qi.value;", ""),
++        ("完成後沒更新", "edit", "  document.addEventListener('click', watchDraw);\n", ""), ("填好又被清掉", "back", "App.watch.add(c); saveWatch(); }              // 第 114 輪", "}  //"),
++        ("★ 不問", "star", "  if (!h) return go();", "  return go();"), ("沒有持股也問", "star", "holdLoad()[c], L = App.latest;", "(holdLoad()[c] || [0, 0]), L = App.latest;"), ("取消也刪", "star", "e.target.matches('[data-ok]') && ", ""),
++        ("詢問後又加回", "star", " && App.watch.has(c)) { go(); holdLoad(); }", ") { go(); holdLoad(); }"), ("確認後沒刪持股", "star", "{ go(); holdLoad(); }", "{ go(); }"), ("搜尋不問", "search", "starAsk(w.dataset.w, a, () => {", "(f => f())(() => {"),
++        ("不能存就清空", "none", "if (!raw || raw === watchRaw) return;", "if (raw && raw === watchRaw) return;"),
++    ]
++    miss = [n for n, k, a, b in rows if run(_mut(APP, a, b), only=[k]).get(k) == WANT[k]]
++    if run(stk=_mut(STK, "starAsk(code, $('#view .s-head'), () => {", "(f => f())(() => {"), only=["star"]).get("star") == WANT["star"]:
++        miss.append("個股頁不問")
++    assert not miss, miss
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            print("==", n)
++            f()
++    print("OK")
+--- a/tests/test_iter25.py
++++ b/tests/test_iter25.py
+@@ -38,7 +38,7 @@
+     js = _grab(APP, "onRowClick") + """
+ const App = { watch: new Set(['2330', '2421', '0050']), watchUndo: null };
+ let saved = [];
+-const saveWatch = () => saved.push([...App.watch]), renderWatch = () => {};
++const saveWatch = () => saved.push([...App.watch]), renderWatch = () => {}, holdLoad = () => ({});
+ const listeners = [onRowClick, e => onRowClick(e), e => onRowClick(e)];   // 對應 app.js 累積的監聽
+ function fire(target) {
+   const e = { target, stop: false, stopImmediatePropagation() { this.stop = true; } };
+--- a/tests/test_iter42.py
++++ b/tests/test_iter42.py
+@@ -300,7 +300,7 @@
+     seg = "".join(T32._grab(APP, n) for n in HOLD[:-2])
+     for w in ("fetch(", "XMLHttpRequest", "console.log", "location", "history", "sendBeacon", "localStorage"):
+         assert w not in seg, w
+-    assert set(re.findall(r"localStore\('(\w+)'", seg)) == {"hold", "fee"}
++    assert set(re.findall(r"localStore\('(\w+)'", seg)) == {"hold", "fee", "watch"}
+     for f in (ROOT / "twstock").rglob("*.py"):
+         assert "tw.hold" not in f.read_text(encoding="utf-8"), f                    # 匯出、收集不碰持股
+     for n in ("renderWatch", "watchColTable", "watchAddList", "watchAddNote", "shareWatch"):   # 第 32 輪限制照舊
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "9eca8809"), ("stock.js", "ec6fd3f1"), ("tools.js", "c90c4acb"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "9eca8809"), ("stock.js", "3ca55ca7"), ("tools.js", "c90c4acb"),
+                                                       ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+ 
+ 
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "6c6470eb"), ("app.css", "9eca8809"), ("stock.js", "ec6fd3f1"), ("tools.js", "c90c4acb"), ("compare.js", "0b37f06f"))
++OTHER_V = (("app.js", "6b74f3a4"), ("app.css", "9eca8809"), ("stock.js", "3ca55ca7"), ("tools.js", "c90c4acb"), ("compare.js", "0b37f06f"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "9eca8809"), ("stock.js", "ec6fd3f1"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
++                    for n, h in (("app.css", "9eca8809"), ("stock.js", "3ca55ca7"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "6c6470eb"), ("app.css", "9eca8809"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
++                    for n, h in (("app.js", "6b74f3a4"), ("app.css", "9eca8809"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=6c6470eb", "app.css?v=9eca8809", "tools.js?v=c90c4acb",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=6b74f3a4", "app.css?v=9eca8809", "tools.js?v=c90c4acb",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=0b37f06f"))
+ 
+ 
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=9eca8809", "stock.js?v=ec6fd3f1", "tools.js?v=c90c4acb", "help.js?v=c3a955f3", "compare.js?v=0b37f06f")))
++            and all(s in html for s in ("app.css?v=9eca8809", "stock.js?v=3ca55ca7", "tools.js?v=c90c4acb", "help.js?v=c3a955f3", "compare.js?v=0b37f06f")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=6c6470eb", "app.css?v=9eca8809", "stock.js?v=ec6fd3f1", "tools.js?v=c90c4acb", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=6b74f3a4", "app.css?v=9eca8809", "stock.js?v=3ca55ca7", "tools.js?v=c90c4acb", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "ec6fd3f1", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "ec6fd3f1", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "ec6fd3f1", "tools.js": "c90c4acb", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "ec6fd3f1", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "ec6fd3f1", "tools.js": "c90c4acb", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "ec6fd3f1", "tools.js": "c90c4acb", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+--- a/tests/test_iter79.py
++++ b/tests/test_iter79.py
+@@ -144,7 +144,7 @@
+ const run = (f, hit, key) => { const ev = []; location = { hash: '#/watch' }; App = { watch: new Set(['1', '2']), watchUndo: hit === '#watchUndo' ? ['1'] : null }; DO = ev;
+   const A = { hash: '#/stock/1216', closest: () => A }, EL = { '.w-ev .nw': { closest: s => s === 'a' ? A : null }, '[data-unwatch]': { dataset: { unwatch: '2' } }, '#watchUndo': {}, 'tr[data-code]': { dataset: { code: '2330' } }, '[data-group]': { dataset: { group: 'g' } } };
+   f({ target: { closest: s => s === hit || s === 'a' && hit === '.al-row' ? EL[s] || A : null }, preventDefault: () => ev.push('pd'), stopImmediatePropagation: () => ev.push('stop'), [key]: true }); return [location.hash, ev, [...App.watch], App.watchUndo]; };
+-let location, App, DO; const saveWatch = () => DO.push('save'), renderWatch = () => DO.push('draw'), localStore = (...a) => DO.push(a);
++let location, App, DO; const saveWatch = () => DO.push('save'), renderWatch = () => DO.push('draw'), localStore = (...a) => DO.push(a), holdLoad = () => ({});
+ const N = (() => { %s
+ return onRowClick; })(), W = (() => { %s
+ return onRowClick; })();
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=6c6470eb" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=6b74f3a4" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
