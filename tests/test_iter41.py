@@ -290,7 +290,7 @@ def test_tax_and_notes():
 HARNESS = """
 const view = { innerHTML: '' }, els = {}, saved = [];
 const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
-const history = { replaceState() {} }, localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; }, FIX = %s;
+const history = { replaceState() {} }, localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; }, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's', FIX = %s;
 const loadStock = async c => JSON.parse(JSON.stringify(FIX[c]));
 const clk = (g, v) => els['#tlForm'].click({ target: { closest: () => ({ dataset: { v: String(v) }, closest: () => ({ dataset: { g } }) }) } });
 const inp = (k, v) => els['#tlForm'].input({ target: { dataset: { k }, value: v } });
@@ -434,7 +434,7 @@ NEW = ("tlLot", "tlAvg", "tlSell", "tlAcBreak", "tlAcN", "tlAcV", "tlAcOut", "tl
 
 
 def test_unchanged_and_wiring():
-    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "81d223f49f68"   # 只呼叫、不修改
+    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "4a37765a0465"   # 只呼叫、不修改
     for f in ("tools.js", "app.js", "stock.js", "app.css"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f'{f}?v={v}"' in HTML, f"site/index.html 的 {f}?v= 請改成 {v}"
@@ -475,7 +475,7 @@ MUTANTS = [
     ("2,000 檔改 200 檔", "for (let k = 0; k < 2000; k++) {", "for (let k = 0; k < 200; k++) {", check_far),   # QA D102 = A
     ("證交稅合計後才捨去","x = a.map(v => Number(v * BigInt(o.r) / 1000000n))", "x = [Number(BigInt(p) * BigInt(N) * BigInt(o.r) / 1000000n)]", check_examples),
     ("換代號不清列", "  for (let i = 0; i < 10; i++) TL.ac['p' + i] = TL.ac['n' + i] = '';", "", check_load),
-    ("不帶入目前價格", "  Object.assign(TL.ac, { cur: c, k: E ? 'e' : 's' });", "", check_load),
+    ("不帶入目前價格", "  Object.assign(TL.ac, { cur: c, k });", "", check_load),
 ]
 
 

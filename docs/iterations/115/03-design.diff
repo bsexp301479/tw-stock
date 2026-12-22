@@ -1,0 +1,760 @@
+--- a/README.md
++++ b/README.md
+@@ -154,6 +154,7 @@
+ python3 tests/test_iter112.py                    # 第 112 輪測試（季報卡 EPS 柱圖切換毛利率、營益率、稅後淨利率）
+ python3 tests/test_iter113.py                    # 第 113 輪測試（表格列鍵盤操作與開新分頁、切換鈕選取狀態、比較頁與選股的焦點、泡泡與清單同一族群）
+ python3 tests/test_iter114.py                    # 第 114 輪測試（兩個分頁互相改自選與持股、復原、編輯中不重畫、有持股時按 ★ 先確認）
++python3 tests/test_iter115.py                    # 第 115 輪測試（試算的證交稅種類、個股頁首的持股、試算帶入持股、1 月累計）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -292,6 +293,7 @@
+ - 第 112 輪獲利三率走勢：個股頁「季報」卡的近 8 季 EPS 柱圖加切換「EPS｜毛利率｜營益率｜稅後淨利率」，三率都是單季數字，和上方各格同一份資料；灰柱從 0 起算，負值往下畫，缺資料寫「--」，超過 ±999% 時柱上寫「>999」「<-999」。沒有任何數字的選項不列（證券、保險只有營益率；金控、銀行、其他業沒有切換）。選擇會記住，換到沒有該選項的股票先顯示 EPS。只改網站，不用重新匯出。
+ - 第 113 輪鍵盤操作與開新分頁：可點的股票、ETF、族群列可用鍵盤操作，每張表只佔一個 Tab 停靠點，進去後用上下鍵換列、Enter 開啟；按住 Cmd／Ctrl 點擊、Cmd／Ctrl＋Enter 或中鍵在新分頁開啟股票與 ETF（族群列沒有自己的網址，不開新分頁；自選編輯模式不作用）。切換鈕與主選單標示目前選取的項目給報讀器。比較頁按 Enter 加入後焦點回到輸入框（觸控裝置不聚焦），選股改條件後焦點留在原條件。泡泡圖點了泡泡再切清單，展開同一個族群。
+ - 第 114 輪自選與持股不會默默不見：同時開兩個分頁時，加入、移除、拖曳、復原、填持股都以瀏覽器裡最新的內容為準，不會蓋掉另一個分頁剛改的；另一個分頁改了自選或持股，今日總覽與自選頁會自動更新，編輯或輸入中先不動，按「完成」後再更新。個股頁與搜尋清單按 ★ 移除時，這檔有填持股就先問「會一起刪除持股 N 股與平均成本」，按「移除」才刪；沒有持股的照舊。自選頁「✕」後的「復原」會把持股一起放回。儲存的格式不變，換裝置仍不會同步。只改網站，不用重新匯出。
++- 第 115 輪試算稅率與持股：從個股、ETF 頁或除權息清單按「試算」時，證交稅種類和自選頁持股表用同一個判斷（股票 0.3%、ETF 0.1%、代號 B 結尾的債券 ETF 停徵、名稱 -DR 結尾的存託憑證 0.1%，存託憑證的升降單位同股票）。填過持股的股票或 ETF，個股頁頁首多一行股數、平均成本與未實現損益（和持股表同一個數字）；除權息試算帶入股數與成本，平均成本第 1 筆帶入持股（成本已含買入手續費，不再加計）。沒有填持股的畫面不變；持股仍只存在瀏覽器，不進網址。月營收只有 1 月時寫「1 月累計」。只改網站，不用重新匯出。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+--- a/site/app.js
++++ b/site/app.js
+@@ -111,6 +111,7 @@
+ function starShow() {
+   const b = $('#starBtn'), on = App.watch.has(location.hash.split('/')[2]);
+   if (b) { b.classList.toggle('on', on); b.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
++  if ($('#sHold')) $('#sHold').innerHTML = holdHead(location.hash.split('/')[2]);
+ }
+ // F114-2（R546）：按 ★ 移除有持股的股票先問（寫在 el 後面），按「移除」才執行 go；其他情況直接執行
+ function starAsk(c, el, go) {
+@@ -282,6 +283,7 @@
+         if (location.hash.startsWith('#/watch')) renderWatch();
+         const sb = $('#starBtn');   // QA27-01：正在看同一檔的個股頁時，頁首自選鈕跟著同步
+         if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
++        starShow();   // 第 115 輪：頁首持股那一行也同步
+       });
+     } else if (a) { e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
+   });
+@@ -2185,7 +2187,7 @@
+ function holdSave(H) { const s = JSON.stringify(H); localStore('hold', null, s); return localStore('hold', null) === s; }   // 寫入後讀回比對（私密視窗會失敗）
+ // R41 以收盤全部出售試算：呼叫 tools.js 的 tlSell（整股、零股各自套最低手續費、各自捨去證交稅）；金額為分（BigInt），手續費與證交稅為元
+ // D110 = A：股票 0.3%、名稱 -DR 結尾的存託憑證 0.1%、ETF 0.1%、代號 B 結尾的債券 ETF 停徵（tlTax 的期限，過期只提醒）
+-const holdKind = (c, x, e) => e ? (/B$/.test(c) ? 'b' : 'e') : /-DR$/.test(x.n) ? 'e' : 's';
++const holdKind = (c, x, e) => e ? (/B$/.test(c) ? 'b' : 'e') : /-DR$/.test(x.n) ? 'd' : 's';
+ function holdCalc(L, codes, H, fee, today) {
+   const f = tlFeePref(fee), o = { dz: Math.round(f.d * 100), m: +f.m, mo: 1 }, R = (L.etfs && L.etfs.rows) || {};
+   const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100);
+@@ -2272,6 +2274,14 @@
+   if (op) sec.querySelector('.h-cap details').open = true;
+   const nx = sec.querySelector('.w-nx');                                           // 第 47 輪 F47-1c：估計可領跟著持股更新
+   if (nx) nx.outerHTML = watchNx();
++}
++// 第 115 輪 F114-5（R548）：個股、ETF 頁首的一行持股；沒填持股 = 空字串。數字和自選頁持股表同一個 holdCalc
++function holdHead(c) {
++  const L = App.latest, H = holdLoad(), h = H[c];
++  if (!h) return '';
++  const V = holdCalc(L, [c], H, localStore('fee', null), tlToday()), x = V.s.rows[0] || V.e.rows[0] || {};
++  return `我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? '--</span>' :
++    `<b class="${cls(Number(x.u))}">${holdY(x.u)} 元（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`);
+ }
+ const holdLine = (V, L) => !V.n ? '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元　` +
+   `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}</a>` +
+--- a/site/tools.js
++++ b/site/tools.js
+@@ -7,7 +7,7 @@
+ const TL_RULES = {
+   fee: 1425,                                                       // R1 手續費率 0.1425%（百萬分之 1425），元以下捨去
+   minFee: 20,                                                      // R2 每筆最低 20 元（各券商不同，可改）
+-  tax: { s: [30], dt: [15, '2027-12-31'], e: [10], b: [0, '2026-12-31'] },   // 萬分之：R3 股票 0.3%、R4 現股當沖 0.15%、R3／R5 ETF 0.1%、R6 債券 ETF 停徵
++  tax: { s: [30], dt: [15, '2027-12-31'], e: [10], b: [0, '2026-12-31'], d: [10] },   // 萬分之：R3 股票 0.3%、R4 現股當沖 0.15%、R3／R5 ETF 0.1%、R6 債券 ETF 停徵、d 存託憑證 0.1%
+   limit: 10,                                                       // R9 漲跌幅 10%
+   pl: { cap: 60, call: 130, back: 166, term: 183, max: 548 },      // P3 成數上限、P9 追繳 130%／補繳至 166%、P2 每次 6 個月（續借 2 次）
+ };
+@@ -29,7 +29,7 @@
+   const [r, until] = TL_RULES.tax[k === 's' && dt ? 'dt' : k];
+   return { r, until, over: !!until && today > until };
+ }
+-// 一筆交易：b 買價、s 賣價（分），n 股數，k 商品（s 股票、e ETF、b 債券 ETF），dt 現股當沖，min 最低手續費；net 淨損益（分）
++// 一筆交易：b 買價、s 賣價（分），n 股數，k 商品（s 股票、e ETF、b 債券 ETF、d 存託憑證），dt 現股當沖，min 最低手續費；net 淨損益（分）
+ function tlTrade(o) {
+   const ba = o.b * o.n, sa = o.s * o.n, bf = tlFee(ba, o.dz, o.min), sf = tlFee(sa, o.dz, o.min), t = tlTax(o.k, o.dt, o.today);
+   const tax = Number(BigInt(sa) * BigInt(t.r) / 1000000n);
+@@ -37,7 +37,7 @@
+ }
+ // 損益兩平（Q34-1）：先買後賣從買價逐檔往上、先賣後買（rev）從賣價逐檔往下，第一個淨損益 ≥ 0 的價位；最多 2,000 檔
+ function tlBreak(o) {
+-  const e = o.k !== 's', f = TL_RULES.fee * o.dz / 1e9, t = tlTax(o.k, o.dt, o.today).r / 1e4, p0 = o.rev ? o.s : o.b;
++  const e = 'eb'.includes(o.k), f = TL_RULES.fee * o.dz / 1e9, t = tlTax(o.k, o.dt, o.today).r / 1e4, p0 = o.rev ? o.s : o.b;
+   const th = o.rev ? p0 * (1 - f - t) / (1 + f) : p0 * (1 + f) / (1 - f - t);   // 理論值（不計最低手續費與捨去）
+   for (let i = 0, p = p0; i <= 2000 && p > 0; i++, p = o.rev ? tlPrev(p, e) : tlNext(p, e)) {
+     const net = tlTrade(Object.assign({}, o, o.rev ? { b: p } : { s: p })).net;
+@@ -106,15 +106,15 @@
+   dt: { mode: 'g', dir: 'b', k: 's', b: '', s: '', n: '1000', ref: '' },
+   cp: { P: '0', M: '5000', at: 'end', r: '', n: '10', dv: '0', y: '' },
+   pl: { p1: '', p2: '', q: '1', u: 'lot', cap: '60', loan: '', rate: '', days: '180', base: '365', fee: '0', call: '130' },
+-  dv: { mk: 'l', k: 's', p: '', c: '', s: '0', n: '1000', cost: '', y1: '' },   // 第 39 輪：持有成本不帶入（D83-1 = A）
++  dv: { mk: 'l', k: 's', p: '', c: '', s: '0', n: '1000', cost: '', y1: '' },   // 第 115 輪：填過持股時帶入股數與成本（tlHold）
+   ac: { k: 's', r: '3', p0: '', n0: '', p1: '', n1: '', p2: '', n2: '', mo: '1', cur: '' } };   // 第 41 輪：列內容不存（D98 = A）；d、m 第一次顯示時取交易成本頁的值（D97 = A）
+ 
+ function tlTaxTxt(k, dt, t) {
+-  const s = k === 'b' ? '債券 ETF 停徵（至 2026/12/31）' : k === 'e' ? 'ETF 0.1%（當沖不減半）' : dt ? '股票現股當沖 0.15%（至 2027/12/31）' : '股票 0.3%';
++  const s = k === 'b' ? '債券 ETF 停徵（至 2026/12/31）' : 'ed'.includes(k) ? (k === 'e' ? 'ETF' : '存託憑證') + ' 0.1%（當沖不減半）' : dt ? '股票現股當沖 0.15%（至 2027/12/31）' : '股票 0.3%';
+   return '證交稅：' + s + (t.over ? `；<b class="tl-warn">${k === 'b' ? '停徵' : '減半'}期限已過，請確認最新稅率</b>` : '');
+ }
+ function tlDtOut(st, I, today) {
+-  const e = st.k !== 's', dt = st.mode === 'dt', rev = dt && st.dir === 's', b = tlC(st.b), s = tlC(st.s), n = tlNum(st.n, 0), d = tlNum(st.d, 2), m = tlNum(st.m, 0);
++  const e = 'eb'.includes(st.k), dt = st.mode === 'dt', rev = dt && st.dir === 's', b = tlC(st.b), s = tlC(st.s), n = tlNum(st.n, 0), d = tlNum(st.d, 2), m = tlNum(st.m, 0);
+   const p0 = rev ? s : b, ref = tlC(st.ref), msg = [];
+   if (!(p0 > 0)) msg.push(`請輸入${rev ? '賣價' : '買價'}`);
+   if (!(n > 0)) msg.push('請輸入股數'); else if (dt && n % 1000) msg.push('現股當沖股數須為 1,000 的倍數（零股不能當沖）');
+@@ -223,7 +223,7 @@
+ function tlDtForm(st) {
+   const dt = st.mode === 'dt', rev = dt && st.dir === 's', bs = [tlIn('b', '買價（元）', st.b, rev ? '空白 = 只算兩平' : ''), tlIn('s', '賣價（元）', st.s, rev ? '' : '空白 = 只算兩平')];
+   return `<div class="tl-segs">${tlSeg('mode', [['dt', '現股當沖'], ['g', '非當沖']], st.mode)}${dt ? tlSeg('dir', [['b', '先買後賣'], ['s', '先賣後買']], st.dir) : ''}` +
+-    `${tlSeg('k', [['s', '股票'], ['e', 'ETF'], ['b', '債券 ETF']], st.k)}</div>` + (rev ? bs.reverse() : bs).join('') +
++    `${tlSeg('k', [['s', '股票'], ['e', 'ETF'], ['b', '債券 ETF'], ['d', '存託憑證']], st.k)}</div>` + (rev ? bs.reverse() : bs).join('') +
+     tlIn('n', '股數', st.n, dt ? '1,000 的倍數' : '零股可填') + tlIn('ref', '參考價（算漲跌停）', st.ref, '可空白') +
+     tlIn('d', '手續費折扣（折）', st.d, '不打折 = 10') + tlIn('m', '最低手續費（元）', st.m);
+ }
+@@ -311,8 +311,8 @@
+ // R35 買入合計：rows = [[筆, 價格（分）, 股數]]；avg、cost = 平均成交價、平均成本（分，整數四捨五入，D100 = A）
+ function tlAvg(rows, o) {
+   let A = 0n, F = 0, N = 0;
+-  const fee = rows.map(([, p, q]) => {
+-    const f = tlLot(q, o.m, o.mo).map(([k, mn]) => tlFee(BigInt(p) * BigInt(k), o.dz, mn));
++  const fee = rows.map(([, p, q, held]) => {                             // held：帶入的持股，價格已是含手續費的平均成本
++    const f = held ? [0] : tlLot(q, o.m, o.mo).map(([k, mn]) => tlFee(BigInt(p) * BigInt(k), o.dz, mn));
+     A += BigInt(p) * BigInt(q); N += q; F += f.reduce((a, b) => a + b, 0);
+     return f;
+   });
+@@ -349,7 +349,7 @@
+     any = true;
+     if (!ps) msg.push(`第 ${i + 1} 筆請填價格`); else if (!(p > 0)) msg.push(`第 ${i + 1} 筆價格請填大於 0 的數字，小數最多 2 位`);
+     if (!ns) msg.push(`第 ${i + 1} 筆請填股數`); else if (!(q > 0)) msg.push(`第 ${i + 1} 筆股數請填正整數`);
+-    if (p > 0 && q > 0) rows.push([i + 1, p, q]);
++    if (p > 0 && q > 0) rows.push([i + 1, p, q, !i && st.h === ps + '|' + ns]);
+   }
+   if (!any) msg.push('請至少填一筆價格與股數');
+   const d = tlNum(st.d, 2), m = tlNum(st.m, 0), mo = tlNum(st.mo, 0), hc = tlAcV(st, 'cur').trim() !== '', cur = tlC(st.cur), okd = d > 0 && d <= 10;
+@@ -357,20 +357,20 @@
+   if (!(m >= 0)) msg.push('整股最低手續費請輸入 0 以上的整數');
+   if (!(mo >= 0)) msg.push('零股最低手續費請輸入 0 以上的整數');
+   if (hc && !(cur > 0)) msg.push('目前價格請填大於 0 的數字（小數最多 2 位），或留空');
+-  const t = tlTax(st.k, false, today), note = tlNote([
++  const held = rows.some(x => x[3]), t = tlTax(st.k, false, today), note = tlNote([held ? '第 1 筆是你的持股，平均成本已含買入手續費，不再加計；改過第 1 筆就照一般買入計算。' : '',
+     `手續費：成交金額 × 0.1425% × ${okd ? pfmt(d) : '--'} 折${okd && d < 10 ? '（以退還後計）' : ''}，元以下捨去；整股每筆最低 ${m >= 0 ? fmt(m) : '--'} 元、零股每筆最低 ${mo >= 0 ? fmt(mo) : '--'} 元（各券商不同，零股多數 1 元、部分 20 元）。股數不是 1,000 的倍數時，拆成整股與零股兩筆計算。`,
+     tlTaxTxt(st.k, false, t), '平均成本含買入手續費，不含出售成本；兩平賣價與未實現損益已扣出售手續費與證交稅。',
+     '本頁以全部持股一次出售計算，不含部分出售、當沖與融資；除權息後的現金股利與配股不調整成本，可到「除權息」分頁試算。',
+     '各券商手續費計算方式不同（逐筆或合併計算），請以對帳單為準；交易成本分頁以一筆計算，和本頁拆成整股與零股的結果可能差幾元。',
+     I && I.ex ? `${md(I.ex)} 除權息，參考價另計` : '']);
+   if (msg.length) return tlMsg(msg) + note;
+-  const e = st.k !== 's', o = { dz: Math.round(d * 100), m, mo, r: t.r }, B = tlAvg(rows, o), be = tlAcBreak(B, o, e);
++  const e = 'eb'.includes(st.k), o = { dz: Math.round(d * 100), m, mo, r: t.r }, B = tlAvg(rows, o), be = tlAcBreak(B, o, e);
+   const yen = v => tlS(Number(v) / 100, v % 100n ? 2 : 0) + ' 元', sum = a => a.reduce((s, v) => s + v, 0);
+   const two = a => a.length > 1 ? `<br><span class="small">整股 ${fmt(a[0])}＋零股 ${fmt(a[1])}</span>` : '';
+   const lots = [B.N >= 1000 ? `整股 ${fmt(Math.floor(B.N / 1000))} 張` : '', B.N % 1000 ? `零股 ${fmt(B.N % 1000)} 股` : ''].filter(Boolean).join('＋');
+   let out = tlRow('總股數', `${fmt(B.N)} 股<br><span class="small">${lots}</span>`) + tlRow('成交金額合計', tlY(Number(B.A)) + ' 元') +
+     tlRow('買入手續費合計', fmt(B.F) + ' 元') + tlRow('總成本（含手續費）', tlY(Number(B.T)) + ' 元') +
+-    tlRow('平均成交價', fmt(B.avg / 100, 2) + '<br><span class="small">不含手續費</span>') + tlRow('平均成本（含手續費）', `<b class="tl-big">${fmt(B.cost / 100, 2)}</b>`) +
++    tlRow('平均成交價', fmt(B.avg / 100, 2) + `<br><span class="small">${held ? '持股以平均成本計，其他筆' : ''}不含手續費</span>`) + tlRow('平均成本（含手續費）', `<b class="tl-big">${fmt(B.cost / 100, 2)}</b>`) +
+     tlRow('損益兩平賣價（理論）', fmt(be.th / 100, 2));
+   out += be.p == null ? tlRow('損益兩平賣價（可成交）', '2,000 檔內仍未打平') :
+     tlRow('損益兩平賣價（可成交）', `<b class="tl-big">${tlPx(be.p, e)}</b><br><span class="small">平均成本進位到 ${tlPx(be.p0, e)}${be.k ? `，再上漲 ${be.k} 檔` : ' 即打平'}</span>`) +
+@@ -382,7 +382,7 @@
+       tlRow('未實現損益', yen(U), cls(Number(U))) + tlRow('報酬率（÷ 總成本）', tlS(Number(U) / Number(B.T) * 100, 2) + '%', cls(Number(U)));
+   }
+   return `<table class="tl-kv">${out}</table>` + tlNote(['每筆明細']) + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>筆</th><th>價格</th><th>股數</th><th>手續費</th></tr></thead><tbody>' +
+-    rows.map(([i, p, q], j) => `<tr><td>${i}</td><td class="num">${pfmt(p / 100)}</td><td class="num">${fmt(q)}</td><td class="num">${B.fee[j].map(v => fmt(v)).join('＋')}</td></tr>`).join('') +
++    rows.map(([i, p, q, x], j) => `<tr><td>${i}</td><td class="num">${pfmt(p / 100)}</td><td class="num">${fmt(q)}</td><td class="num">${x ? '已含' : B.fee[j].map(v => fmt(v)).join('＋')}</td></tr>`).join('') +
+     '</tbody></table></div>' + note;
+ }
+ // 增刪列（不改 tlDraw）：tlDraw 的模板先呼叫本函式、再呼叫 tlAcOut，所以在這裡處理刪除（st.x）後，結果區用的是移動後的資料
+@@ -403,7 +403,7 @@
+     g += `<span>${i + 1}</span><input data-k="p${i}" ${a}價格" value="${esc(st['p' + i])}"><input data-k="n${i}" ${a.replace('decimal', 'numeric')}股數" value="${esc(st['n' + i])}">` +
+       (r > 1 ? `<button class="chip" data-v="${i}" aria-label="刪除第 ${i + 1} 筆">刪除</button>` : '<span></span>');
+   }
+-  return `<div class="tl-segs">${tlSeg('k', [['s', '股票'], ['e', 'ETF'], ['b', '債券 ETF']], st.k)}</div><div class="tl-f tl-rows" data-g="x">${g}</div>` +
++  return `<div class="tl-segs">${tlSeg('k', [['s', '股票'], ['e', 'ETF'], ['b', '債券 ETF'], ['d', '存託憑證']], st.k)}</div><div class="tl-f tl-rows" data-g="x">${g}</div>` +
+     (r < 10 ? `<div class="tl-segs" data-g="r"><button class="chip" data-v="${r + 1}">＋ 新增一筆</button></div>` : '') +
+     tlIn('d', '手續費折扣（折）', st.d, '不打折 = 10') + tlIn('m', '整股最低手續費（元）', st.m) + tlIn('mo', '零股最低手續費（元）', st.mo) + tlIn('cur', '目前價格（元）', st.cur, '選填');
+ }
+@@ -414,7 +414,9 @@
+ async function tlLoad(code) {
+   TL.code = TL.info = null;                                                            // 第 109 輪 F109-3：讀到才記代號，沒讀完或失敗時下次再讀
+   for (let i = 0; i < 10; i++) TL.ac['p' + i] = TL.ac['n' + i] = '';                   // 第 41 輪 F41-2：換代號清空平均成本各列與目前價格（D98 = A）
+-  Object.assign(TL.ac, { r: '3', cur: '' });
++  Object.assign(TL.ac, { r: '3', cur: '', h: '' });
++  if (TL.hold) Object.assign(TL.dv, { n: '1000', cost: '' });                          // 第 115 輪：上一檔帶入的持股不留到下一檔
++  TL.hold = '';
+   if (!code) return;
+   const L = App.latest, E = !L.stocks[code] && L.etfs && L.etfs.rows && L.etfs.rows[code];
+   let d = null;
+@@ -422,16 +424,25 @@
+   TL.code = code;
+   const P = d && d.prices, i = P ? P.c.map(c => c != null).lastIndexOf(true) : -1;
+   if (i < 0) { TL.info = { miss: code }; return; }
+-  const c = String(P.c[i]), last = P.d[P.d.length - 1];
++  const c = String(P.c[i]), k = holdKind(code, L.stocks[code] || E, !!E), last = P.d[P.d.length - 1];
+   TL.info = { code, name: d.name, e: !!E, c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
+-  Object.assign(TL.dt, { b: c, s: '', ref: c, k: E ? 'e' : 's' });
++  Object.assign(TL.dt, { b: c, s: '', ref: c, k });   // 第 115 輪 F114-3：和持股表同一個判斷
+   Object.assign(TL.pl, { p1: c, p2: '' });
+-  Object.assign(TL.ac, { cur: c, k: E ? 'e' : 's' });                                // 第 41 輪：目前價格 = 最新收盤
++  Object.assign(TL.ac, { cur: c, k });   // 第 41 輪：目前價格 = 最新收盤
+   TL.cp.y = TL.info.dy != null ? String(TL.info.dy) : '';
+   const [o, h] = tlDvLoad(d, !!E);                                                     // 第 39 輪 F39-2；第 40 輪傳 ETF 旗標
+   TL.info.dvh = h;
+   Object.assign(TL.dv, o, { p: c, k: E ? 'e' : 's' });
+ }
++// 第 115 輪 F114-5（R549）：帶入這檔的持股（holdLoad，不進網址）。持股沒變就不動，保留使用者改過的數字；平均成本已填其他筆或改過第 1 筆時不動
++function tlHold() {
++  const A = TL.ac, c = TL.info && TL.info.code, h = c && holdLoad()[c], key = h ? h.join() : '';
++  if (key === (TL.hold || '')) return;
++  TL.hold = key;
++  const n = h ? String(h[0]) : '', p = h ? tlDec(BigInt(h[1]), 2) : '', now = A.p0 + '|' + A.n0;
++  Object.assign(TL.dv, { n: n || '1000', cost: p });
++  if ((now === '|' || now === A.h) && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i])) Object.assign(A, { p0: p, n0: n, h: p + '|' + n });
++}
+ function tlInfo(I) {
+   if (!I) return '';
+   if (I.miss) return `<span class="muted small">找不到 ${esc(I.miss)} 的資料，請自行輸入價格</span>`;
+@@ -462,5 +473,6 @@
+   const [t0, q = ''] = String(arg || '').split('?'), code = (q.match(/(?:^|&)c=([^&]*)/) || [])[1] || null;
+   if (TL.dt.d == null) Object.assign(TL.dt, tlFeePref(localStore('fee', null)));
+   if (code !== TL.code) await tlLoad(code);
++  tlHold();
+   tlDraw(TL_VIEW[t0] ? t0 : 'dt');
+ };
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -399,6 +399,7 @@
+           </div>
+           ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(e => hlTag(e, s)).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
+           <div class="s-ohlc small num muted"><span class="nw">開 <b>${pfmt(P.o[last])}</b></span>　<span class="nw">高 <b class="up">${pfmt(P.h[last])}</b></span>　<span class="nw">低 <b class="dn">${pfmt(P.l[last])}</b></span>　<span class="nw">昨收 <b>${pfmt(prev)}</b></span>　<span class="nw">量 <b>${fmt(P.v[last])}</b> 張</span>${nDay && nDay <= 5 ? `　<span class="nw">上市（櫃）第 ${nDay} 個交易日</span>　<span class="nw">前 5 個交易日沒有漲跌幅限制</span>` : ''}${limTxt ? '　' + limTxt : ''}</div>
++          <div class="small num" id="sHold" style="width:0;min-width:100%"></div>
+         </div>
+         ${gone && !watching ? '' : `<button class="star ${watching ? 'on' : ''}" id="starBtn">${watching ? '★ 已加入自選' : '☆ 加入自選'}</button>`}
+         <a class="tl-go" href="#/tools/dt?c=${code}">試算</a>
+@@ -456,6 +457,7 @@
+     ${E && data.epf ? perfHTML(data.epf, data.market, noTrade ? P.d[lt] : null, data.code) : ''}
+     ${E ? divHTML(data.dv || [], data.market, P, true) : '<section class="sec card"><div class="sec-h"><h2 id="sigTitle">技術面訊號</h2></div><div id="sigBox"></div></section>'}`}`;   // 第 36 輪 F36-2
+ 
++  starShow();                                                                          // 第 115 輪 F114-5：填入 #sHold
+   const ptab = $('#view .page-tabs'), topH = () => $('.top').offsetHeight;   // 第 30 輪 D30-01
+   ptab.classList.add('pt-stick');
+   ptab.insertAdjacentHTML('beforeend', `<span class="pt-nm">${esc(data.name)} <b class="num ${cls(change)}">${pfmt(close)}</b>${noTrade || pct == null ? '' : ` <span class="num ${cls(change)}">${sgn(pct)}%</span>`}</span>`);
+@@ -1171,7 +1173,7 @@
+   const mom = m => cur(m)?.[3] ?? null, mt = m => `<span class="rv-m">月增 ${mom(m) == null ? '--' : sgn(mom(m)) + '%'}</span></td>`;   // 第 87 輪 F87-2（R428）：月增是官方值，1024 一欄、手機在年增下方小字
+   const yoy = m => pc(cur(m)?.[4] ?? null).replace('</td>', (off(m) ? '<span class="sub2">官方</span>' : '') + mt(m));
+   const none = !both.length, offNote = both.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用今年、去年營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收；累計用本站的兩年營收計算。</div>' : '';
+-  const rng = both.length === M ? `1～${M} 月` : `${both.length} 個同期月份`;
++  const rng = both.length === M ? (M > 1 ? `1～${M} 月` : '1 月') : `${both.length} 個同期月份`;
+   const ext = Array.from({ length: 12 - M }, (_, i) => M + 1 + i).filter(prev), rg = (a, b) => a === b ? `${a} 月` : `${a}～${b} 月`;   // 第 86 輪 D573：依去年實際有資料的月份
+   const yr = M === 12 ? (months.some(prev) ? ' 全年對照' : '沒有資料') : ext.length ? ` ${rg(ext[0], ext[ext.length - 1])}只有去年，供參考` : ` ${rg(M + 1, 12)}沒有資料`;
+   $('#revBox').innerHTML = `<div class="s num" style="margin-bottom:4px">${none ? `${Y} 年沒有去年同期資料，不計算累計` : `${Y} 年 ${rng}累計 <b>${amt(sc)}</b> 億，去年同期 ${amt(sp)} 億，<span class="${cls(cy)}">${cy == null ? '--' : sgn(cy) + '%'}</span>`}</div>
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,9 +10,9 @@
+ <link rel="stylesheet" href="app.css?v=9eca8809">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=4169e2d5" defer></script>
+-<script src="stock.js?v=3ca55ca7" defer></script>
+-<script src="tools.js?v=c90c4acb" defer></script>
++<script src="app.js?v=ce783e97" defer></script>
++<script src="stock.js?v=0f384463" defer></script>
++<script src="tools.js?v=aec93686" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+ <script src="compare.js?v=0b37f06f" defer></script>
+ </head>
+--- a/tests/test_iter101.py
++++ b/tests/test_iter101.py
+@@ -27,7 +27,7 @@
+ WORDS = T61.WORDS | T62.WORDS | T75.WORDS
+ SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
+ OLD = {"app.js": "e97724c6", "stock.js": "3887b07a"}
+-KEEP = {"app.css": "9eca8809", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP = {"app.css": "9eca8809", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ README_T = "python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）"
+ HEAD = "- 第 101 輪自選與 ETF 舊檔："
+ 
+--- /dev/null
++++ b/tests/test_iter115.py
+@@ -0,0 +1,145 @@
++"""第 115 輪（不連網、不連資料庫）：試算的證交稅種類和持股表同一個判斷（R547）、個股頁首的持股（R548）、試算帶入持股（R549）、只有 1 月時寫「1 月累計」（R550）。
++在 node 載入整份 app.js、tools.js（假的 localStorage、固定日期），依序開試算頁；最後的 test_contrast 把原始碼改壞（反證），確認對應的情境會失敗。
++
++  python3 tests/test_iter115.py
++"""
++import hashlib
++import json
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "tests"))
++import test_iter52 as T52  # noqa: E402
++
++SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
++APP, STK, TOOLS, HTML, README = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/tools.js", "site/index.html", "README.md"))
++_mut = T52._mut
++
++JS = r"""
++const vm = require('vm'), SRC = JSON.parse(require('fs').readFileSync(0, 'utf8')), cut = (s, a, b) => { const i = s.indexOf(a); return s.slice(i, s.indexOf(b, i)); };
++const HOLD = { 2330: [1000, 95000], '0050': [1357, 8012], '00679B': [5000, 2700], 9105: [2500, 900], '00788B': [1000, 3000], 9999: [10, 100] };
++function open(hold = HOLD, today = '2026-12-23') {
++  const T = { urls: [], logs: [], els: {}, view: { innerHTML: '' } }, store = new Map([['tw.watch', JSON.stringify(['2330', '0050', '00679B', '9105', '00788B', '2317', '9999'])], ['tw.hold', JSON.stringify(hold)]]);
++  const log = (...a) => T.logs.push(a.join());
++  const el = s => T.els[s] || (s === '#view' ? T.view : s === '#sHold' || s === '.star-ask' ? null : { addEventListener() {}, set innerHTML(v) {}, dataset: {}, classList: { toggle() {} } });
++  const c = vm.createContext({ document: { addEventListener() {}, querySelector: el, querySelectorAll: () => [], documentElement: { dataset: {} } }, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
++    location: { hash: '' }, history: { replaceState: (a, b, u) => T.urls.push(u) }, console: { log, warn: log, error: log }, fetch: u => { T.urls.push(u); }, matchMedia: () => ({ matches: false }), addEventListener() {} });
++  c.window = c; T.run = s => vm.runInContext(s, c); T.store = store;
++  T.run(SRC.app); T.run(SRC.tools.replace('const tlToday =', 'let tlToday ='));
++  T.run(`App.latest = { date: '2026-12-22', stocks: { 2330: { n: '台積電', c: 2145, ch: -50 }, 2317: { n: '鴻海', c: 225.5, ch: 1 }, 9105: { n: '泰金寶-DR', c: 6.09, ch: 0.1 }, 9136: { n: '巨騰-DR', c: 12.3, ch: 0 }, '2882B': { n: '國泰特乙', c: 60, ch: 0 } },
++      etfs: { rows: { '0050': { n: '元大台灣50', c: 90.45, ch: -2.7 }, '00679B': { n: '元大美債20年', c: 26.35, ch: 0 }, '00788B': { n: '元大10年IG電能債', c: null }, '00631L': { n: '元大台灣50正2', c: 100, ch: 0 } } } };
++    tlToday = () => '${today}'; BAD = {};
++    loadStock = async (c, dir) => { if (BAD[c]) throw Object.assign(Error('x'), { net: true }); const x = App.latest.stocks[c] || App.latest.etfs.rows[c]; return { name: x.n, market: 'TWSE', prices: { d: ['2026-12-21', '2026-12-22'], c: [30, x.c] } }; };`);
++  T.go = (tab, code) => T.run(`renderTools('${tab}${code ? '?c=' + code : ''}')`);
++  T.ac = () => T.run("[TL.ac.p0, TL.ac.n0].join()"); T.dv = () => T.run("[TL.dv.n, TL.dv.cost].join()");
++  T.kv = l => { const m = new RegExp(`<th>${l}</th><td[^>]*>(.*?)</td>`).exec(T.view.innerHTML); return m && m[1].replace(/<br>/g, ' ').replace(/<.*?>/g, ''); };
++  T.tax = () => /證交稅：[^<]*/.exec(T.view.innerHTML)[0];
++  T.hold = (c, v) => { const H = JSON.parse(store.get('tw.hold')); if (v) H[c] = v; else delete H[c]; store.set('tw.hold', JSON.stringify(H)); };
++  T.head = c => T.run(`holdHead('${c}')`).replace(/<.*?>/g, '');
++  return T;
++}
++const S = {
++  // 種類、稅率說明、兩平價與檔數；存託憑證用股票的升降單位；特別股代號 B 結尾仍是股票
++  async kind() { const T = open(), o = []; for (const c of ['2330', '0050', '00679B', '9105', '9136', '2882B', '00631L']) { await T.go('dt', c); o.push([c, T.run('TL.dt.k + TL.ac.k + TL.dv.k'), T.tax(), T.kv('損益兩平價（可成交）'), T.kv('需上漲')]); } return o; },
++  // 同一檔：試算與持股表的稅率相同
++  async same() { const T = open(), o = []; for (const c of ['2330', '0050', '00679B', '9105']) { await T.go('ac', c); o.push(T.run(`(() => { const V = holdCalc(App.latest, ['${c}'], holdLoad(), null, tlToday()), x = V.s.rows[0] || V.e.rows[0]; return x.kd === TL.ac.k && holdY(x.u) + ' 元'; })()`) === T.kv('未實現損益') && T.kv('未實現損益')); } return o; },
++  // 存託憑證當沖不減半
++  async dr() { const T = open(); await T.go('dt', '9105'); T.run("TL.dt.mode = 'dt'"); await T.go('dt', '9105'); return [T.tax(), T.run("tlTax('d', true, '2026-12-23').r")]; },
++  // 頁首：有持股、沒有收盤、沒有行情、沒填持股、停徵過期
++  head() { const T = open(), L = open(HOLD, '2027-01-01'); return [...['2330', '00679B', '00788B', '9999', '2317'].map(T.head), L.head('00679B'), L.head('0050')]; },
++  // 自選鈕移除後那一行跟著消失
++  star() { const T = open(); T.els['#sHold'] = { innerHTML: '' }; T.run("location.hash = '#/stock/2330'; starShow()"); const a = T.els['#sHold'].innerHTML.length > 0; T.run("App.watch.delete('2330'); saveWatch(); starShow()"); return [a, T.els['#sHold'].innerHTML]; },
++  // 帶入；換到沒有持股的、沒有代號的，不留上一檔的持股；沒有持股時照舊（自己填的股數留著）
++  async fill() { const T = open(), o = []; for (const c of ['2330', '0050', '2317', '2330', '']) { await T.go('dv', c); o.push(T.dv(), T.ac()); } const N = open({}); await N.go('dv', '2330'); o.push(N.dv(), N.ac()); N.run("TL.dv.n = '3000'"); await N.go('dv', '2317'); o.push(N.dv()); return o; },
++  // 同一檔：改了持股再回來會更新；持股沒變時保留使用者改過的數字；平均成本已填其他筆或改過第 1 筆就不動；刪掉持股就清空
++  async back() { const T = open(), o = [], go = async () => { await T.go('ac', '2330'); o.push(T.dv(), T.ac()); }; await go(); T.run("TL.dv.n = '7'"); await go(); T.hold('2330', [2000, 97500]); await go();
++    T.run("TL.ac.p1 = '1000'"); T.hold('2330', [3000, 98000]); await go(); T.run("TL.ac.p1 = ''; TL.ac.p0 = '1'"); T.hold('2330', [1, 100]); await go(); T.run("TL.ac.p0 = TL.ac.n0 = ''"); T.hold('2330', [4, 400]); await go(); T.hold('2330', null); await go(); return o; },
++  // 讀取失敗後重試仍會帶入
++  async retry() { const T = open(); await T.go('ac', '2330'); T.run('BAD[2317] = 1'); await T.go('ac', '2317').catch(() => {}); const a = [T.dv(), T.ac()]; await T.go('ac', '2330'); return [...a, T.dv(), T.ac()]; },
++  // 平均成本：持股不再加手續費，第 2 筆照算；改過第 1 筆就照一般買入；換一檔後自己填同樣的數字不算持股
++  async cost() { const T = open(), o = [], r = async c => { await T.go('ac', c); o.push(T.kv('買入手續費合計'), T.kv('平均成本（含手續費）'), T.view.innerHTML.includes('第 1 筆是你的持股')); }; await r('2330'); T.run("TL.ac.p1 = '1000'; TL.ac.n1 = '1000'"); await r('2330'); T.run("TL.ac.n0 = '2000'"); await r('2330');
++    await T.go('ac', '2317'); T.run("TL.ac.p0 = '950'; TL.ac.n0 = '1000'"); await r('2317'); return o; },
++  // 不進網址、不送出、不印出；localStorage 的內容不變
++  async priv() { const T = open(), h = T.store.get('tw.hold'); for (const t of ['dt', 'ac', 'dv']) await T.go(t, '0050'); T.head('0050'); const s = JSON.stringify([T.urls, T.logs, T.run('location.hash')]); return [/1357|80\.?12/.test(s), T.logs.length, T.store.get('tw.hold') === h, [...T.store.keys()].join()]; },
++  // 月營收：1 月、2 月
++  jan() { const src = cut(SRC.stk, '  const rng = ', '\n') + '; return rng;'; return [[1, 1], [2, 2], [3, 2]].map(([M, n]) => Function('M', 'both', src)(M, Array(n))); },
++};
++(async () => { const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = await S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } } console.log(JSON.stringify(out)); })();
++"""
++WANT = {
++    "kind": [["2330", "sss", "證交稅：股票 0.3%", "2,160", "3 檔"], ["0050", "eee", "證交稅：ETF 0.1%（當沖不減半）", "90.80", "7 檔"], ["00679B", "bbe", "證交稅：債券 ETF 停徵（至 2026/12/31）", "26.43", "8 檔"],
++             ["9105", "dds", "證交稅：存託憑證 0.1%（當沖不減半）", "6.14", "5 檔"], ["9136", "dds", "證交稅：存託憑證 0.1%（當沖不減半）", "12.40", "2 檔"], ["2882B", "sss", "證交稅：股票 0.3%", "60.4", "4 檔"], ["00631L", "eee", "證交稅：ETF 0.1%（當沖不減半）", "100.40", "8 檔"]],
++    "same": ["+1,185,509 元", "+13,721.81 元", "-3,437 元", "-7,314 元"],
++    "dr": ["證交稅：存託憑證 0.1%（當沖不減半）", 10],
++    "head": ["我的持股 1,000 股　平均成本 950.00　未實現損益 +1,185,509 元（+124.79%）　12/22 收盤，已扣出售手續費與稅", "我的持股 5,000 股　平均成本 27.00　未實現損益 -3,437 元（-2.55%）　12/22 收盤，已扣出售手續費與稅",
++             "我的持股 1,000 股　平均成本 30.00　未實現損益 --", "我的持股 10 股　平均成本 1.00　未實現損益 --", "", "我的持股 5,000 股　平均成本 27.00　未實現損益 -3,437 元（-2.55%）　12/22 收盤，已扣出售手續費與稅；證交稅停徵期限已過，仍以 0 試算",
++             "我的持股 1,357 股　平均成本 80.12　未實現損益 +13,721.81 元（+12.62%）　12/22 收盤，已扣出售手續費與稅"],
++    "star": [True, ""],
++    "fill": ["1000,950", "950,1000", "1357,80.12", "80.12,1357", "1000,", ",", "1000,950", "950,1000", "1000,", ",", "1000,", ",", "3000,"],
++    "back": ["1000,950", "950,1000", "7,950", "950,1000", "2000,975", "975,2000", "3000,980", "975,2000", "1,1", "1,2000", "4,4", "4,4", "1000,", ","],
++    "retry": ["1000,", ",", "1000,950", "950,1000"],
++    "cost": ["0 元", "950.00", True, "1,425 元", "975.71", True, "4,132 元", "968.04", False, "1,353 元", "951.35", False],
++    "priv": [False, 0, True, "tw.watch,tw.hold"],
++    "jan": ["1 月", "1～2 月", "2 個同期月份"],
++}
++
++
++def run(app=APP, tools=TOOLS, stk=STK, only=None):
++    node = shutil.which("node")
++    if not node:
++        return None
++    p = subprocess.run([node, "-e", JS], input=json.dumps({"app": app, "tools": tools, "stk": stk, "only": only}), capture_output=True, text=True)
++    return json.loads(p.stdout) if p.returncode == 0 else {"ERR": p.stderr[-300:]}
++
++
++def test_scenarios():
++    o = run()
++    if o is None:
++        print("  （沒有 node，略過執行）")
++        return
++    bad = {k: (o.get(k), v) for k, v in WANT.items() if o.get(k) != v}
++    assert not bad and "ERR" not in o, "\n".join(map(str, bad.items())) or o
++
++
++def test_one_rule():
++    """種類只有 holdKind 一份；停徵期限的常數沒有改；頁首那一行由 starShow 填。"""
++    assert (APP + TOOLS + STK).count("/-DR$/") == 1 and APP.count("holdKind(") == 1 == TOOLS.count("holdKind(")
++    assert "b: [0, '2026-12-31']" in TOOLS and "dt: [15, '2027-12-31']" in TOOLS
++    assert STK.count('id="sHold"') == 1 and STK.count("  starShow();  ") == 1 and "hold" not in "".join(l for l in STK.splitlines() if "href=\"#/tools" in l and "#/etf/" not in l).replace("pill hold", "")
++
++
++def test_files():
++    sha = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
++    for f, s in (("app.js", APP), ("stock.js", STK), ("tools.js", TOOLS)):
++        assert f'{f}?v={sha(s)}"' in HTML, f
++    assert README.count("python3 tests/test_iter115.py ") == 1 and README.count("- 第 115 輪試算稅率與持股：") == 1
++
++
++def test_contrast():
++    if run(only=[]) is None:
++        return
++    rows = [
++        ("債券 ETF 當一般 ETF", "kind", "tools", "k = holdKind(code, L.stocks[code] || E, !!E)", "k = E ? 'e' : 's'"), ("平均成本沒跟著改", "same", "tools", "{ cur: c, k });", "{ cur: c, k: E ? 'e' : 's' });"),
++        ("存託憑證當股票", "same", "app", "/-DR$/.test(x.n) ? 'd' : 's'", "'s'"), ("特別股當債券 ETF", "kind", "app", "e ? (/B$/.test(c) ? 'b' : 'e') :", "/B$/.test(c) ? 'b' : e ? 'e' :"),
++        ("存託憑證用 ETF 升降單位", "kind", "tools", "const e = 'eb'.includes(o.k), f =", "const e = o.k !== 's', f ="), ("存託憑證當沖減半", "dr", "tools", "k === 's' && dt ? 'dt' : k", "'sd'.includes(k) && dt ? 'dt' : k"),
++        ("沒填也顯示", "head", "app", "  if (!h) return '';\n  const V", "  if (!h) return '我的持股';\n  const V"), ("過期沒提醒", "head", "app", "tlTax(x.kd, false, V.today).over ?", "0 ?"), ("移除後還在", "star", "app", "  if ($('#sHold')) $('#sHold').innerHTML = holdHead(location.hash.split('/')[2]);\n", ""),
++        ("上一檔的股數留著", "fill", "tools", "  if (TL.hold) Object.assign(TL.dv, { n: '1000', cost: '' });", ""), ("沒帶入", "fill", "tools", "  tlHold();\n", ""), ("沒有持股也改股數", "fill", "tools", "if (TL.hold) Object.assign(TL.dv, { n", "if (1) Object.assign(TL.dv, { n"),
++        ("每次都蓋掉", "back", "tools", "  if (key === (TL.hold || '')) return;\n", ""), ("第 2 筆已填仍蓋掉", "back", "tools", " && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i])", ""), ("改過第 1 筆仍蓋掉", "back", "tools", "(now === '|' || now === A.h) && ", ""),
++        ("失敗後不再帶入", "retry", "tools", "  TL.hold = '';\n", ""), ("手續費重複計", "cost", "tools", "held ? [0] : ", ""), ("改過仍當持股", "cost", "tools", "!i && st.h === ps + '|' + ns", "!i && !!st.h"), ("換一檔後誤認", "cost", "tools", "cur: '', h: '' }", "cur: '' }"),
++        ("印到主控台", "priv", "tools", "  TL.hold = key;\n", "  TL.hold = key; console.log(key);\n"), ("放進網址", "priv", "tools", "  TL.hold = key;\n", "  TL.hold = key; history.replaceState(null, '', key);\n"),
++        ("1～1 月", "jan", "stk", "(M > 1 ? `1～${M} 月` : '1 月')", "`1～${M} 月`"),
++    ]
++    src = {"app": APP, "tools": TOOLS, "stk": STK}
++    miss = [n for n, k, f, a, b in rows if run(**{f: _mut(src[f], a, b)}, only=[k]).get(k) == WANT[k]]
++    assert not miss, miss
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            print("==", n)
++            f()
++    print("OK")
+--- a/tests/test_iter34.py
++++ b/tests/test_iter34.py
+@@ -391,7 +391,7 @@
+ const view = { innerHTML: '' }, els = {}, loads = [], urls = [], saved = [];
+ const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
+ const history = { replaceState(s, t, u) { urls.push(u); } };
+-const localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; };
++const localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; }, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's';
+ const loadStock = async (c, dir) => { loads.push([c, dir]); if (c === '2330') return %s; if (c === '0050') return %s; throw new Error('404'); };
+ (async () => {
+   const r = {};
+@@ -508,7 +508,7 @@
+     js = """
+ const view = { innerHTML: '' }, els = {};
+ const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
+-const history = { replaceState() {} }, localStore = (k, f) => f;
++const history = { replaceState() {} }, localStore = (k, f) => f, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's';
+ let S = null;
+ const loadStock = async () => S;
+ (async () => {
+--- a/tests/test_iter38.py
++++ b/tests/test_iter38.py
+@@ -177,7 +177,7 @@
+     js = """
+ const view = { innerHTML: '' }, els = {};
+ const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
+-const history = { replaceState() {} }, localStore = (k, f) => f, loadStock = async () => (%s);
++const history = { replaceState() {} }, localStore = (k, f) => f, loadStock = async () => (%s), holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's';
+ (async () => {
+   const r = {};
+   TL.dt.mode = 'dt'; await window.renderTools('dt?c=2330'); r.dt = view.innerHTML;
+--- a/tests/test_iter39.py
++++ b/tests/test_iter39.py
+@@ -247,7 +247,7 @@
+     js = """
+ const view = { innerHTML: '' }, els = {};
+ const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
+-const history = { replaceState() {} }, localStore = (k, f) => f, FIX = %s;
++const history = { replaceState() {} }, localStore = (k, f) => f, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's', FIX = %s;
+ const loadStock = async c => JSON.parse(JSON.stringify(FIX[c]));
+ (async () => {
+   const r = {};
+@@ -329,7 +329,7 @@
+         assert o == 'afterend<span class="sp"></span><a class="small dv-go" href="#/tools/dv?c=2330">試算 →</a>', o
+ 
+ 
+-LOCK = {"tlInfo": "360bb4f2bff7", "tlDtOut": "cc4e8edb6ce4", "tlCpOut": "c6db343e01c3", "tlPlOut": "33b2e3009b0c", "tlDtForm": "d267f7c32afa",
++LOCK = {"tlInfo": "360bb4f2bff7", "tlDtOut": "d1851f312cf6", "tlCpOut": "c6db343e01c3", "tlPlOut": "33b2e3009b0c", "tlDtForm": "e984af3f3302",
+         "tlCpForm": "5826c3388754", "tlPlForm": "bfdf0335b02c", "tlLimit": "8e0b8894bb56", "tlDraw": "2d66549599d4", "tlTrade": "a1601f39951f", "tlPledge": "08b656bbdbf8"}
+ 
+ 
+--- a/tests/test_iter40.py
++++ b/tests/test_iter40.py
+@@ -411,7 +411,7 @@
+     js = """
+ const view = { innerHTML: '' }, els = {};
+ const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
+-const history = { replaceState() {} }, localStore = (k, f) => f, FIX = %s;
++const history = { replaceState() {} }, localStore = (k, f) => f, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's', FIX = %s;
+ const loadStock = async c => JSON.parse(JSON.stringify(FIX[c]));
+ (async () => {
+   const r = {};
+--- a/tests/test_iter41.py
++++ b/tests/test_iter41.py
+@@ -290,7 +290,7 @@
+ HARNESS = """
+ const view = { innerHTML: '' }, els = {}, saved = [];
+ const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
+-const history = { replaceState() {} }, localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; }, FIX = %s;
++const history = { replaceState() {} }, localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; }, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's', FIX = %s;
+ const loadStock = async c => JSON.parse(JSON.stringify(FIX[c]));
+ const clk = (g, v) => els['#tlForm'].click({ target: { closest: () => ({ dataset: { v: String(v) }, closest: () => ({ dataset: { g } }) }) } });
+ const inp = (k, v) => els['#tlForm'].input({ target: { dataset: { k }, value: v } });
+@@ -434,7 +434,7 @@
+ 
+ 
+ def test_unchanged_and_wiring():
+-    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "81d223f49f68"   # 只呼叫、不修改
++    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "4a37765a0465"   # 只呼叫、不修改
+     for f in ("tools.js", "app.js", "stock.js", "app.css"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f'{f}?v={v}"' in HTML, f"site/index.html 的 {f}?v= 請改成 {v}"
+@@ -475,7 +475,7 @@
+     ("2,000 檔改 200 檔", "for (let k = 0; k < 2000; k++) {", "for (let k = 0; k < 200; k++) {", check_far),   # QA D102 = A
+     ("證交稅合計後才捨去","x = a.map(v => Number(v * BigInt(o.r) / 1000000n))", "x = [Number(BigInt(p) * BigInt(N) * BigInt(o.r) / 1000000n)]", check_examples),
+     ("換代號不清列", "  for (let i = 0; i < 10; i++) TL.ac['p' + i] = TL.ac['n' + i] = '';", "", check_load),
+-    ("不帶入目前價格", "  Object.assign(TL.ac, { cur: c, k: E ? 'e' : 's' });", "", check_load),
++    ("不帶入目前價格", "  Object.assign(TL.ac, { cur: c, k });", "", check_load),
+ ]
+ 
+ 
+--- a/tests/test_iter42.py
++++ b/tests/test_iter42.py
+@@ -169,7 +169,7 @@
+         return
+     assert o["good"] == [{"d": "6", "m": "30"}, [1710]]                                # 2,000,000 × 0.1425% × 0.6
+     assert all(b == [{"d": "10", "m": "20"}, [2850]] for b in o["bad"]), o["bad"]      # 壞值回 10 折、20 元
+-    assert o["kd"] == [["2330", "s", [6000]], ["9105", "e", [10]], ["0056", "e", [44]], ["00679B", "b", [0]]], o["kd"]
++    assert o["kd"] == [["2330", "s", [6000]], ["9105", "d", [10]], ["0056", "e", [44]], ["00679B", "b", [0]]], o["kd"]
+     c = o["cap"]
+     assert "手續費 10 折、整股最低 20 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」" in c and "手續費 6 折、整股最低 30 元" in o["cap6"]
+     assert "<div>證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 2026/12/31）。</div>" in c and "期限已過" not in c
+--- a/tests/test_iter50.py
++++ b/tests/test_iter50.py
+@@ -373,7 +373,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=c90c4acb", "help.js?v=c3a955f3"):
++    for s in ("tools.js?v=aec93686", "help.js?v=c3a955f3"):
+         assert s in HTML, s
+     assert "app.js?v=54952a23" not in HTML and "stock.js?v=28633954" not in HTML
+     assert HTML.count("https://") == 2
+--- a/tests/test_iter51.py
++++ b/tests/test_iter51.py
+@@ -498,7 +498,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=c90c4acb", "help.js?v=c3a955f3"):
++    for s in ("tools.js?v=aec93686", "help.js?v=c3a955f3"):
+         assert s in HTML, s
+     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+--- a/tests/test_iter52.py
++++ b/tests/test_iter52.py
+@@ -506,7 +506,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=9eca8809", "tools.js?v=c90c4acb", "help.js?v=c3a955f3", "compare.js?v=0b37f06f"):
++    for s in ("app.css?v=9eca8809", "tools.js?v=aec93686", "help.js?v=c3a955f3", "compare.js?v=0b37f06f"):
+         assert s in HTML, s
+     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+--- a/tests/test_iter53.py
++++ b/tests/test_iter53.py
+@@ -528,7 +528,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=9eca8809", "tools.js?v=c90c4acb", "help.js?v=c3a955f3", "compare.js?v=0b37f06f"):
++    for s in ("app.css?v=9eca8809", "tools.js?v=aec93686", "help.js?v=c3a955f3", "compare.js?v=0b37f06f"):
+         assert s in HTML, s
+     assert "app.js?v=6cde9106" not in HTML and "stock.js?v=7c592b0f" not in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter53.py" in README and "第 53 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+--- a/tests/test_iter54.py
++++ b/tests/test_iter54.py
+@@ -405,7 +405,7 @@
+     for f in ("app.js", "stock.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=9eca8809", "tools.js?v=c90c4acb", "help.js?v=c3a955f3", "compare.js?v=0b37f06f"):
++    for s in ("app.css?v=9eca8809", "tools.js?v=aec93686", "help.js?v=c3a955f3", "compare.js?v=0b37f06f"):
+         assert s in HTML, s
+     assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
+     r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))
+--- a/tests/test_iter55.py
++++ b/tests/test_iter55.py
+@@ -482,7 +482,7 @@
+     import hashlib
+     for f in ("app.js", "stock.js", "help.js"):
+         assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
+-    assert all(s in HTML for s in ("app.css?v=9eca8809", "tools.js?v=c90c4acb", "compare.js?v=0b37f06f")) and HTML.count("https://") == 2
++    assert all(s in HTML for s in ("app.css?v=9eca8809", "tools.js?v=aec93686", "compare.js?v=0b37f06f")) and HTML.count("https://") == 2
+     assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
+             "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
+     line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "9eca8809"), ("stock.js", "3ca55ca7"), ("tools.js", "c90c4acb"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "9eca8809"), ("stock.js", "0f384463"), ("tools.js", "aec93686"),
+                                                       ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+ 
+ 
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "4169e2d5"), ("app.css", "9eca8809"), ("stock.js", "3ca55ca7"), ("tools.js", "c90c4acb"), ("compare.js", "0b37f06f"))
++OTHER_V = (("app.js", "ce783e97"), ("app.css", "9eca8809"), ("stock.js", "0f384463"), ("tools.js", "aec93686"), ("compare.js", "0b37f06f"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "9eca8809"), ("stock.js", "3ca55ca7"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
++                    for n, h in (("app.css", "9eca8809"), ("stock.js", "0f384463"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "4169e2d5"), ("app.css", "9eca8809"), ("tools.js", "c90c4acb"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
++                    for n, h in (("app.js", "ce783e97"), ("app.css", "9eca8809"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=4169e2d5", "app.css?v=9eca8809", "tools.js?v=c90c4acb",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=ce783e97", "app.css?v=9eca8809", "tools.js?v=aec93686",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=0b37f06f"))
+ 
+ 
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=9eca8809", "stock.js?v=3ca55ca7", "tools.js?v=c90c4acb", "help.js?v=c3a955f3", "compare.js?v=0b37f06f")))
++            and all(s in html for s in ("app.css?v=9eca8809", "stock.js?v=0f384463", "tools.js?v=aec93686", "help.js?v=c3a955f3", "compare.js?v=0b37f06f")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=4169e2d5", "app.css?v=9eca8809", "stock.js?v=3ca55ca7", "tools.js?v=c90c4acb", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=ce783e97", "app.css?v=9eca8809", "stock.js?v=0f384463", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter66.py
++++ b/tests/test_iter66.py
+@@ -18,7 +18,7 @@
+ _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
+ OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
+ NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
+-KEEP_V = {"app.css": "9eca8809", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ A_PAIRS = [   # (改前, 改後)，site/app.js
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "0f384463", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "0f384463", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "0f384463", "tools.js": "aec93686", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "0f384463", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "0f384463", "tools.js": "aec93686", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "9eca8809", "stock.js": "3ca55ca7", "tools.js": "c90c4acb", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "9eca8809", "stock.js": "0f384463", "tools.js": "aec93686", "compare.js": "0b37f06f", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=4169e2d5" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=ce783e97" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

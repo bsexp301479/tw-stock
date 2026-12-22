@@ -111,6 +111,7 @@ function watchDraw() {
 function starShow() {
   const b = $('#starBtn'), on = App.watch.has(location.hash.split('/')[2]);
   if (b) { b.classList.toggle('on', on); b.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
+  if ($('#sHold')) $('#sHold').innerHTML = holdHead(location.hash.split('/')[2]);
 }
 // F114-2（R546）：按 ★ 移除有持股的股票先問（寫在 el 後面），按「移除」才執行 go；其他情況直接執行
 function starAsk(c, el, go) {
@@ -282,6 +283,7 @@ function setupSearch() {
         if (location.hash.startsWith('#/watch')) renderWatch();
         const sb = $('#starBtn');   // QA27-01：正在看同一檔的個股頁時，頁首自選鈕跟著同步
         if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
+        starShow();   // 第 115 輪：頁首持股那一行也同步
       });
     } else if (a) { e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
   });
@@ -2185,7 +2187,7 @@ function holdLoad() {
 function holdSave(H) { const s = JSON.stringify(H); localStore('hold', null, s); return localStore('hold', null) === s; }   // 寫入後讀回比對（私密視窗會失敗）
 // R41 以收盤全部出售試算：呼叫 tools.js 的 tlSell（整股、零股各自套最低手續費、各自捨去證交稅）；金額為分（BigInt），手續費與證交稅為元
 // D110 = A：股票 0.3%、名稱 -DR 結尾的存託憑證 0.1%、ETF 0.1%、代號 B 結尾的債券 ETF 停徵（tlTax 的期限，過期只提醒）
-const holdKind = (c, x, e) => e ? (/B$/.test(c) ? 'b' : 'e') : /-DR$/.test(x.n) ? 'e' : 's';
+const holdKind = (c, x, e) => e ? (/B$/.test(c) ? 'b' : 'e') : /-DR$/.test(x.n) ? 'd' : 's';
 function holdCalc(L, codes, H, fee, today) {
   const f = tlFeePref(fee), o = { dz: Math.round(f.d * 100), m: +f.m, mo: 1 }, R = (L.etfs && L.etfs.rows) || {};
   const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100);
@@ -2272,6 +2274,14 @@ function holdEdit(sec, c) {
   if (op) sec.querySelector('.h-cap details').open = true;
   const nx = sec.querySelector('.w-nx');                                           // 第 47 輪 F47-1c：估計可領跟著持股更新
   if (nx) nx.outerHTML = watchNx();
+}
+// 第 115 輪 F114-5（R548）：個股、ETF 頁首的一行持股；沒填持股 = 空字串。數字和自選頁持股表同一個 holdCalc
+function holdHead(c) {
+  const L = App.latest, H = holdLoad(), h = H[c];
+  if (!h) return '';
+  const V = holdCalc(L, [c], H, localStore('fee', null), tlToday()), x = V.s.rows[0] || V.e.rows[0] || {};
+  return `<div style="overflow-x:auto">我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? '--</span>' :
+    `<b class="${cls(Number(x.u))}">${holdY(x.u)} 元（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>';   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
 }
 const holdLine = (V, L) => !V.n ? '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元　` +
   `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}</a>` +

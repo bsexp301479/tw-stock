@@ -391,7 +391,7 @@ def test_render_tools():
 const view = { innerHTML: '' }, els = {}, loads = [], urls = [], saved = [];
 const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
 const history = { replaceState(s, t, u) { urls.push(u); } };
-const localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; };
+const localStore = (k, f, v) => { if (v !== undefined) saved.push([k, v]); return f; }, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's';
 const loadStock = async (c, dir) => { loads.push([c, dir]); if (c === '2330') return %s; if (c === '0050') return %s; throw new Error('404'); };
 (async () => {
   const r = {};
@@ -508,7 +508,7 @@ def test_qa_ex_dividend_date():
     js = """
 const view = { innerHTML: '' }, els = {};
 const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
-const history = { replaceState() {} }, localStore = (k, f) => f;
+const history = { replaceState() {} }, localStore = (k, f) => f, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's';
 let S = null;
 const loadStock = async () => S;
 (async () => {

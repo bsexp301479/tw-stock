@@ -18,7 +18,7 @@ APP, STK, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js",
 _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
 OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
 NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
-KEEP_V = {"app.css": "9eca8809", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+KEEP_V = {"app.css": "9eca8809", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 A_PAIRS = [   # (改前, 改後)，site/app.js

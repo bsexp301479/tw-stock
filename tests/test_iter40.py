@@ -411,7 +411,7 @@ def check_load(src=TOOLS):
     js = """
 const view = { innerHTML: '' }, els = {};
 const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
-const history = { replaceState() {} }, localStore = (k, f) => f, FIX = %s;
+const history = { replaceState() {} }, localStore = (k, f) => f, holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's', FIX = %s;
 const loadStock = async c => JSON.parse(JSON.stringify(FIX[c]));
 (async () => {
   const r = {};

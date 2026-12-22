@@ -1,0 +1,105 @@
+diff --git a/site/app.js b/site/app.js
+index db17bf0..0b6e949 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -2280,8 +2280,8 @@ function holdHead(c) {
+   const L = App.latest, H = holdLoad(), h = H[c];
+   if (!h) return '';
+   const V = holdCalc(L, [c], H, localStore('fee', null), tlToday()), x = V.s.rows[0] || V.e.rows[0] || {};
+-  return `我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? '--</span>' :
+-    `<b class="${cls(Number(x.u))}">${holdY(x.u)} 元（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`);
++  return `<div style="overflow-x:auto">我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? '--</span>' :
++    `<b class="${cls(Number(x.u))}">${holdY(x.u)} 元（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>';   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
+ }
+ const holdLine = (V, L) => !V.n ? '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元　` +
+   `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}</a>` +
+diff --git a/site/index.html b/site/index.html
+index b4eecb5..a128512 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=9eca8809">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=ce783e97" defer></script>
++<script src="app.js?v=5185f9c0" defer></script>
+ <script src="stock.js?v=0f384463" defer></script>
+ <script src="tools.js?v=aec93686" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+diff --git a/tests/test_iter115.py b/tests/test_iter115.py
+index 904cff8..9ee9761 100644
+--- a/tests/test_iter115.py
++++ b/tests/test_iter115.py
+@@ -108,6 +108,7 @@ def test_one_rule():
+     """種類只有 holdKind 一份；停徵期限的常數沒有改；頁首那一行由 starShow 填。"""
+     assert (APP + TOOLS + STK).count("/-DR$/") == 1 and APP.count("holdKind(") == 1 == TOOLS.count("holdKind(")
+     assert "b: [0, '2026-12-31']" in TOOLS and "dt: [15, '2027-12-31']" in TOOLS
++    assert APP.count('<div style="overflow-x:auto">我的持股 ') == 1                      # QA115-1：金額太長時手機頁面不撐寬
+     assert STK.count('id="sHold"') == 1 and STK.count("  starShow();  ") == 1 and "hold" not in "".join(l for l in STK.splitlines() if "href=\"#/tools" in l and "#/etf/" not in l).replace("pill hold", "")
+ 
+ 
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index 9643824..1593b3d 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "ce783e97"), ("app.css", "9eca8809"), ("stock.js", "0f384463"), ("tools.js", "aec93686"), ("compare.js", "0b37f06f"))
++OTHER_V = (("app.js", "5185f9c0"), ("app.css", "9eca8809"), ("stock.js", "0f384463"), ("tools.js", "aec93686"), ("compare.js", "0b37f06f"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+index aef5a1f..04c13f8 100644
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "ce783e97"), ("app.css", "9eca8809"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
++                    for n, h in (("app.js", "5185f9c0"), ("app.css", "9eca8809"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+index b1deb81..d7338a3 100644
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@ def test_page():
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=ce783e97", "app.css?v=9eca8809", "tools.js?v=aec93686",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=5185f9c0", "app.css?v=9eca8809", "tools.js?v=aec93686",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=0b37f06f"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index caecfb9..84c170a 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=ce783e97", "app.css?v=9eca8809", "stock.js?v=0f384463", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=5185f9c0", "app.css?v=9eca8809", "stock.js?v=0f384463", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+index 40fd1ad..18c6f93 100644
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@ def check_card(stk=STK):
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=ce783e97" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=5185f9c0" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

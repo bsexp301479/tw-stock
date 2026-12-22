@@ -177,7 +177,7 @@ def test_disclaimers_kept():
     js = """
 const view = { innerHTML: '' }, els = {};
 const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });
-const history = { replaceState() {} }, localStore = (k, f) => f, loadStock = async () => (%s);
+const history = { replaceState() {} }, localStore = (k, f) => f, loadStock = async () => (%s), holdLoad = () => ({}), holdKind = (c, x, e) => e ? 'e' : 's';
 (async () => {
   const r = {};
   TL.dt.mode = 'dt'; await window.renderTools('dt?c=2330'); r.dt = view.innerHTML;

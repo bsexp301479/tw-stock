@@ -27,7 +27,7 @@ _grab, _node, _mut = T56._grab, T56._node, T52._mut
 WORDS = T61.WORDS | T62.WORDS | T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 OLD = {"app.js": "e97724c6", "stock.js": "3887b07a"}
-KEEP = {"app.css": "9eca8809", "tools.js": "c90c4acb", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
+KEEP = {"app.css": "9eca8809", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "0b37f06f"}
 README_T = "python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）"
 HEAD = "- 第 101 輪自選與 ETF 舊檔："
 
