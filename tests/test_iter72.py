@@ -26,7 +26,7 @@ APP, STK, HLP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/s
 SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
 _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
 OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
-KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
+KEEP_V = {"app.css": "0a9730e8", "stock.js": "cfb7d17e", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
 
 # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
 RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
@@ -48,12 +48,12 @@ OLD = [[RK_L + " };", "Object.assign(RANK_HELP, { tv: 'tv' });" + " " * 44 + "//
 ADDS = ("Object.assign(RANK_HELP", "Object.assign(SCR_HELP", "Object.assign(HELP_H2", "HELP_L.push(", "HELP_P.push(")
 HL8 = [["52週", "w52"], ["區間高", "w52"], ["區間低", "w52"], ["本益比", "pe"], ["股價淨值比", "pb"], ["殖利率", "dy"], ["市值", "mc"], ["週轉率", "to"]]
 HL = T68.HL[:5] + [["外資持股比率", "fh"]] + HL8
-W52_D = re.search(r"^\| w52 \| 52 週高低 \| (.+?) \| \|$", PM, re.M).group(1)                   # 二之一 B 表
+W52_D = re.search(r"^\| w52 \| 52 週高低 \| (.+?) \| \|$", (ROOT / "docs" / "iterations" / "124" / "02-pm.md").read_text(encoding="utf-8"), re.M).group(1)   # 第 124 輪改用 124/02-pm.md
 W52 = f"    ['w52', '52 週高低', '{W52_D}'],"
 W52_OLD = "    ['w52', '52 週高低', '資料日往前一年內的最高與最低價（還原價）。距 52 週高 = (52 週高 − 收盤) ÷ 52 週高。'],"
 CNT = {"'52週高'": 1, "'52週低'": 1, "'區間高'": 1, "'區間低'": 1, "'本益比'": 4, "'股價淨值比'": 1, "'殖利率'": 2, "'市值'": 1, "'週轉率'": 1, "'法人5日'": 2}
 APP_CNT = {"'本益比'": 2, "'殖利率'": 3, "'市值'": 1, "'週轉率'": 2, "'法人5日'": 1}         # 對照表本身不算（PM 唯讀核對表）
-BIND = [("E ? '原始價' : '還原權值'", 2), ("(E ? '，原始價' : '，還原')", 2), ("ETF 的 52 週高低由原始價計算", 1)]
+BIND = [("(hlFrom ? hlSub + '，還原' : '還原權值') + spSub", 2), ("一律用還原價，事件與係數同比較頁", 1)]
 README_T, README_R = (next(l for l in PM.splitlines() if l.startswith(f"   `{k}")).strip()[1:-1] for k in ("python3 tests/test_iter72.py", "- 第 72 輪前端小項："))
 ITER_H = "- 第 72 輪（2026-12-09 使用者選頁頭小卡連結 Q70-3＋合併對照表 F71-延伸a，五角色）。"
 KEEP_R = {"- 第 68 輪前端小項：": "8d107a9b", "- 第 70 輪前端小項：": "9e4ffcdc", "- 第 71 輪前端小項：": "3f2958fe"}   # README 這三行不改
@@ -112,7 +112,7 @@ def check_count(site=None):
 # ─── w52（驗收 11～13；R298）────────────────────────────────────────────
 def check_help(hlp=HLP, stk=STK, strict=None):
     strict = SHA(hlp) == NEW_H if strict is None else strict
-    return (hlp.splitlines().count(W52) == 1 and "股票用還原價" in W52_D and "ETF 個股頁的 52 週高低用原始價" in W52_D and "（還原價）" not in W52_D
+    return (hlp.splitlines().count(W52) == 1 and "股票與 ETF 都用還原價" in W52_D and "（還原價）" not in W52_D
             and "ETF 個股頁用原始價" not in hlp and sum(l.startswith("| w52 |") for l in PM.splitlines()) == 1
             and T45.check_data(hlp) == [] and T47.check_help(hlp) and all(stk.count(s) == n for s, n in BIND)
             and (not strict or SHA(hlp.replace(W52, W52_OLD)) == OLD_H))
@@ -221,10 +221,10 @@ def test_contrast():
         ("stock.js 52週高改字", check_count, "stock.js", [("'52週高'", "'52 週高'")]),
         ("stock.js 多一張本益比小卡", check_count, "stock.js", [("['股價淨值比', ", "['本益比', '--'], ['股價淨值比', ")]),
         ("tools.js 出現小卡開頭", check_count, "tools.js", [("\n", "\nconst x = ['市值'];\n")]),
-        ("stock.js 原始價字樣拿掉", lambda stk: check_help(stk=stk), "stk", [("E ? '原始價' : '還原權值'", "E ? '' : '還原權值'")]),
+        ("stock.js 還原字樣拿掉", lambda stk: check_help(stk=stk), "stk", [("'，還原' : '還原權值'", "'' : '還原權值'")]),
         ("w52 改回（還原價）", check_help, "hlp", [(W52_D, W52_OLD[23:-3])]),
-        ("w52 寫成 test_iter47 禁句", check_help, "hlp", [("ETF 個股頁的 52 週高低用原始價", "ETF 個股頁用原始價")]),
-        ("w52 和 PM 不一致", check_help, "hlp", [("（和 K 線相同）", "（和 K 線一樣）")]),
+        ("w52 寫成 test_iter47 禁句", check_help, "hlp", [("股票與 ETF 都用還原價", "ETF 個股頁用原始價")]),
+        ("w52 和 PM 不一致", check_help, "hlp", [("股票與 ETF 都用還原價", "股票、ETF 都用還原價")]),
         ("help.js 另一行改字", lambda hlp: check_help(hlp, strict=True), "hlp", [("'週轉率', '今日", "'週轉率', ' 今日")]),
         ("?v= 沒更新", check_files, "html", [(f"app.js?v={SHA(APP)}", f"app.js?v={OLD_A}")]),
         ("help.js ?v= 沒更新", check_files, "html", [(f"help.js?v={KEEP_V['help.js']}", f"help.js?v={OLD_H}")]),

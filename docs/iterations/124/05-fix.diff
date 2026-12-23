@@ -1,0 +1,237 @@
+diff --git a/site/index.html b/site/index.html
+index e07c542..3e66d30 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -11,7 +11,7 @@
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="app.js?v=e927c78d" defer></script>
+-<script src="stock.js?v=d8228376" defer></script>
++<script src="stock.js?v=cfb7d17e" defer></script>
+ <script src="tools.js?v=82960bd4" defer></script>
+ <script src="help.js?v=c6678b8f" defer></script>
+ <script src="compare.js?v=f1c3da20" defer></script>
+diff --git a/site/stock.js b/site/stock.js
+index 082cb61..afc344e 100644
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -215,10 +215,11 @@ function renderBand(data, k) {
+ 
+ const STOCK_TABS = [['k', '走勢'], ['chip', '籌碼'], ['fund', '基本面']];
+ const ETF_TABS = STOCK_TABS.slice(0, 2);       // 第 15 輪 F15-2：ETF 個股頁沒有基本面
+-// 第 15 輪 F15-2：ETF 個股頁的價格說明。第 124 輪 F124-1（R594）：跟著「還原／原始」切換；sp = 最近一次推測的分割、合併 [日期, 名稱, 前收, 換算後]。短句一定可見，完整說明收合（短句用變數：test_iter13 數 noteHTML 字面呼叫）
++// 第 15 輪 F15-2：ETF 個股頁的價格說明。第 124 輪 F124-1（R594）：跟著「還原／原始」切換；sp = 最近一次推測的分割、合併 [日期, 名稱, 前收, 換算後]；ev = 有沒有要換算的事件。短句一定可見，完整說明收合（短句用變數：test_iter13 數 noteHTML 字面呼叫）
+ // 第 36 輪 F36-4：除息日改用官方除息表（「息」），上櫃也標；「息?」「調?」只留給除息表沒有的推測調整
+-const ETF_NOTE = (m, adj, sp) => { const short = adj ? `還原價：以前的價格已依除息${m === 'TWSE' ? '、分割' : ''}換算成現在的單位，和當時的成交價不同；最新收盤不變${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前一次收盤 ${pfmt(sp[2])} 換算後是 ${pfmt(sp[3])}` : ''}`
+-  : `價格未還原除息：配息 ETF 在除息日會向下跳空，不是當天下跌；圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}；頁首 52 週高低仍用還原價`;
++const ETF_NOTE = (m, adj, sp, ev = true) => { const short = adj ? !ev ? `還原價：這段期間沒有要換算的除息${m === 'TWSE' ? '、分割' : ''}，和原始成交價相同`
++  : `還原價：以前的價格已依除息${m === 'TWSE' ? '、分割' : ''}換算成現在的單位，和當時的成交價不同；最新收盤不變${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前一次收盤 ${pfmt(sp[2])} 換算後是 ${pfmt(sp[3])}` : ''}`
++  : `價格未還原除息：配息 ETF 在除息日會向下跳空，不是當天下跌；圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}；頁首 52 週高低仍用還原價${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前後的價格單位不同` : ''}`;
+   return noteHTML(short, (adj ? '每次除息或推測的價格調整，都把之前的開高低收乘上「參考價 ÷ 前收」，均線、MACD、週 K、月 K 與頁首 52 週高低都用換算後的價格，算法和「近期表現（含息）」、報酬率比較頁相同；要看當時的成交價請切到「原始」。'
+     : '目前是證交所、櫃買中心公布的原始成交價，沒有依除息、分割調整。配息 ETF 除息日的開盤參考價會扣掉配息，K 線會向下跳空；均線、MACD 也用原始價計算，除息日、分割日前後會失真。') +
+   '成交量、融資融券、借券的張數不換算，分割前後不能直接比較。本頁不提供 ETF 的技術面訊號。' +
+@@ -528,14 +529,15 @@ window.renderStock = async function (code, sub) {
+   // 日／週／月與還原／原始切換都重畫；技術面訊號一律用還原價（P13）
+   const draw = () => {
+     const m = localStore('kmode', '日'), adj = localStore('kadj', '還原') === '還原';   // 第 124 輪 F124-1（R590）：ETF 也可切換，沒有技術面訊號
+-    if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp);
++    if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp, eEv.length > 0);
++    document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '還原') === adj));   // QA124-1：鈕和畫面一致（別的分頁改過、存的值不認得）
+     buildCharts(aggregate(data, m, adj), m, data.mg, adj, E ? 'MACD' : localStore('osc', 'MACD'), E);   // 第 18 輪 F18-1：子圖 MACD／KD／RSI
+     if (!E) renderSignals(aggregate(data, m, true), m, gone && P.d[lt]);
+   };
+   onSeg('kSeg', m => { localStore('kmode', null, m); document.querySelectorAll('#kSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === m)); draw(); });
+   if (data.mg) onSeg('mgSeg', v => { localStore('mgv', null, v); document.querySelectorAll('#mgSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
+   if (!E) onSeg('oscSeg', v => { localStore('osc', null, v); document.querySelectorAll('#oscSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
+-  onSeg('adjSeg', v => { localStore('kadj', null, v); document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
++  onSeg('adjSeg', v => { localStore('kadj', null, v); draw(); });
+   $('#latestBtn').addEventListener('click', () => { syncLeader = charts[0]; charts[0]?.timeScale().scrollToRealTime(); });
+   CHART_IDS.filter(id => $('#' + id)).forEach((id, idx) => ['mouseenter', 'pointerdown', 'touchstart', 'wheel'].forEach(t =>
+     $('#' + id).addEventListener(t, () => { syncLeader = charts[idx]; }, { passive: true })));
+diff --git a/tests/test_iter124.py b/tests/test_iter124.py
+index b01484f..a23c022 100644
+--- a/tests/test_iter124.py
++++ b/tests/test_iter124.py
+@@ -51,7 +51,7 @@ def check_calc(stk=STK):
+     o = _node(_js(stk) + "const D = " + json.dumps([SPLIT, MERGE, HOLE, NONE, STOCK, OLDSP], ensure_ascii=False) + """;
+ const c = (d, m, a) => aggregate(d, m, a).map(r => r.c), bar = (d, m, a) => { const r = aggregate(d, m, a); return r.map((_, i) => barChange(r, i, m, a)[1]); };
+ console.log(JSON.stringify({ adj: D.map(d => c(d, '日', true)), raw: D.map(d => c(d, '日', false)), wk: bar(D[0], '週', true), wr: bar(D[0], '週', false), v: aggregate(D[0], '日', true).map(r => r.v),
+-  head: D.slice(0, 4).concat(D[5]).map(head), on: ETF_NOTE('TWSE', true, head(D[0]).eSp), off: ETF_NOTE('TWSE', false, null), otc: ETF_NOTE('TPEx', true, null) }));""")
++  head: D.slice(0, 4).concat(D[5]).map(head), on: ETF_NOTE('TWSE', true, head(D[0]).eSp), off: ETF_NOTE('TWSE', false, null), otc: ETF_NOTE('TPEx', true, null), none: ['TWSE', 'TPEx'].map(m => ETF_NOTE(m, true, undefined, false)), offsp: ETF_NOTE('TWSE', false, head(D[0]).eSp) }));""")
+     if o is None:
+         return True
+     if o == "ERR":
+@@ -69,7 +69,9 @@ console.log(JSON.stringify({ adj: D.map(d => c(d, '日', true)), raw: D.map(d =>
+             and h[1]["spSub"] == "<br>04/22 推測合併" and near(h[1]["eHL"][0], 30) and not h[2].get("eSp") and not h[3].get("eSp") and h[3]["spSub"] == ""
+             and h[4]["spSub"] == "" and h[4]["eSp"][0] == "2025-06-02" and h[4]["eHL"] == [111, 109]
+             and "以前的價格已依除息、分割換算成現在的單位，和當時的成交價不同；最新收盤不變。2026/12/08 推測分割，前一次收盤 210 換算後是 26.25<" in o["on"] and "向下跳空" not in o["on"]
+-            and "張數不換算" in o["on"] and "配息 ETF 在除息日會向下跳空" in o["off"] and "頁首 52 週高低仍用還原價" in o["off"] and "已依除息換算" in o["otc"])
++            and "張數不換算" in o["on"] and "配息 ETF 在除息日會向下跳空" in o["off"] and "頁首 52 週高低仍用還原價" in o["off"] and "已依除息換算" in o["otc"]
++            and "沒有要換算的除息、分割，和原始成交價相同" in o["none"][0] and "沒有要換算的除息，和原始成交價相同" in o["none"][1] and "以前的價格已" not in "".join(o["none"])
++            and "2026/12/08 推測分割，前後的價格單位不同" in o["offsp"] and "推測分割" not in o["off"])   # QA124-2、QA124-3
+ 
+ 
+ def _want(d):
+@@ -115,7 +117,8 @@ fs.writeSync(1, JSON.stringify(o));""")
+ 
+ def check_src(stk=STK, hlp=HLP):
+     return ("\n        ${segHTML('adjSeg', [['還原', '還原'], ['原始', '原始']], adjMode)}" in stk and "\n  onSeg('adjSeg', v => { localStore('kadj', null, v);" in stk
+-            and "adj = localStore('kadj', '還原') === '還原';" in stk and "if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp);" in stk
++            and "adj = localStore('kadj', '還原') === '還原';" in stk and "if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp, eEv.length > 0);" in stk
++            and "b.classList.toggle('on', (b.dataset.v === '還原') === adj));" in stk
+             and "if (!E) renderSignals(" in stk and "textContent = adj && !E ? '餘額（張）' : '餘額（張，官方原始）'" in stk and "${E && !adj ? '，原始價' : ''}" in stk
+             and "52 週高低仍是原始價" not in stk and "股票與 ETF 都用還原價" in hlp and "ETF 依官方除息與推測的分割、合併調整" in hlp)
+ 
+@@ -151,6 +154,9 @@ def test_contrast():
+         ("全部 ETF：係數差一天", check_all, "eAf[i]", "eAf[Math.max(i - 1, 0)]"),
+         ("切換鈕只給股票", check_src, "${segHTML('adjSeg'", "${E ? '' : segHTML('adjSeg'"),
+         ("說明不更新", check_src, "if (E) $('#etfNote').innerHTML", "if (!E) $('#etfNote').innerHTML"),
++        ("沒有事件也寫已換算", check_calc, "adj ? !ev ?", "adj ? false ?"),
++        ("原始不寫分割日", check_calc, "，前後的價格單位不同", ""),
++        ("切換鈕不跟著存的值", check_src, "(b.dataset.v === '還原') === adj", "b.dataset.v === '還原'"),
+         ("融資標題寫成已換算", check_src, "textContent = adj && !E", "textContent = adj"),
+     ]
+     for name, check, a, b in muts:
+diff --git a/tests/test_iter56.py b/tests/test_iter56.py
+index dc7ef46..c574738 100644
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@ def test_data():
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "d8228376"), ("tools.js", "82960bd4"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "cfb7d17e"), ("tools.js", "82960bd4"),
+                                                       ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
+ 
+ 
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index 45e73e4..dfb92a7 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "d8228376"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "cfb7d17e"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter60.py b/tests/test_iter60.py
+index 1836cc1..9221bb0 100644
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "d8228376"), ("tools.js", "82960bd4"), ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "cfb7d17e"), ("tools.js", "82960bd4"), ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+diff --git a/tests/test_iter64.py b/tests/test_iter64.py
+index 923fd55..e1d6919 100644
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@ def test_cols_dataline_same():
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=d8228376", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20")))
++            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=cfb7d17e", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index b9657b7..5423478 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=d8228376", "tools.js?v=82960bd4", "help.js?v=c6678b8f")))
++            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=cfb7d17e", "tools.js?v=82960bd4", "help.js?v=c6678b8f")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter67.py b/tests/test_iter67.py
+index 6d1dad4..bc3c5ec 100644
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "cfb7d17e", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+diff --git a/tests/test_iter68.py b/tests/test_iter68.py
+index 816a4e0..486d75f 100644
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "cfb7d17e", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+diff --git a/tests/test_iter70.py b/tests/test_iter70.py
+index 63631c7..cb3e93c 100644
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@ APP, STK, HLP, HTML, README, ITER, EXP, FC, PM = (SRC(p) for p in (
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "cfb7d17e", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+diff --git a/tests/test_iter71.py b/tests/test_iter71.py
+index 4ca89b0..bdbf7cb 100644
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@ APP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/index.html"
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "cfb7d17e", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+diff --git a/tests/test_iter72.py b/tests/test_iter72.py
+index 6411827..de64bbf 100644
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@ APP, STK, HLP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/s
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "cfb7d17e", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+diff --git a/tests/test_iter73.py b/tests/test_iter73.py
+index a52b03a..500a59c 100644
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "cfb7d17e", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}

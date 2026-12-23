@@ -204,8 +204,8 @@ def test_bubble_source():
 def test_k_tab_layout():
     assert "else $('#vC').after($('#view .metrics.kv'));" in STK and "$('#kC').after(" not in STK
     assert "#vC+.kv .card:last-child:nth-child(3n+1){grid-column:span 3}" in CSS
-    assert "$('#gUnit').textContent = adj ? '餘額（張）' : '餘額（張，官方原始）';" in STK
-    assert "$('#gUnit').title = adj ? '面額變更、減資前的餘額依官方換算' : '';" in STK
+    assert "$('#gUnit').textContent = adj && !E ? '餘額（張）' : '餘額（張，官方原始）';" in STK
+    assert "$('#gUnit').title = adj && !E ? '面額變更、減資前的餘額依官方換算' : '';" in STK
     assert "mgView(data.mg))}<span id=\"gUnit\"></span>" in STK and "（張；面額變更、減資前的餘額依官方換算）" not in STK
     assert ".ch-label{row-gap:2px}.mg-l{align-items:center}" in CSS
     assert "autoscaleInfoProvider: symScale" in STK and "entireTextOnly: true" in STK

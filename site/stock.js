@@ -37,7 +37,7 @@ function perfHTML(pf, mkt, nt, etf = false) {
   const ix = mkt === 'TWSE' || etf ? '加權指數' : '櫃買指數', ls = mkt === 'TWSE' ? '上市以來' : '上櫃以來', at = k => pf.find(r => r[0] === k)?.[1];
   const td = (v, u) => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v) + u}</td>`;
   const short = etf ? '含息報酬（配息在除息日再投入）；加權指數不含股息，長區間的差距會偏向 ETF' : '還原價（含股息）；指數不含股息，長區間的差距會偏向個股';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
-  const full = etf ? `差距 = 本檔 − 加權指數（百分點）。本檔用含息還原收盤：除息日依證交所、櫃買中心除息表的參考價 ÷ 除息前收盤，調整之前的價格，等於把配息在除息日以參考價再投入同一檔；上市 ETF 推測的其他價格調整（多為分割、合併）也一起調整，上櫃 ETF 的分割、合併本站無法辨識。K 線、52 週高低仍是原始價。不含手續費、稅與二代健保補充保費。今天無成交時用最後成交的收盤。加權指數是價格指數，不含股息，所以區間越長，差距越偏向 ETF；ETF 追蹤的指數和加權指數不同，債券、海外、槓桿／反向、期貨 ETF 的差距只能當參考。N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}。`
+  const full = etf ? `差距 = 本檔 − 加權指數（百分點）。本檔用含息還原收盤：除息日依證交所、櫃買中心除息表的參考價 ÷ 除息前收盤，調整之前的價格，等於把配息在除息日以參考價再投入同一檔；上市 ETF 推測的其他價格調整（多為分割、合併）也一起調整，上櫃 ETF 的分割、合併本站無法辨識。K 線選「還原」時和頁首 52 週高低都用同一種調整。不含手續費、稅與二代健保補充保費。今天無成交時用最後成交的收盤。加權指數是價格指數，不含股息，所以區間越長，差距越偏向 ETF；ETF 追蹤的指數和加權指數不同，債券、海外、槓桿／反向、期貨 ETF 的差距只能當參考。N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}。`
     : `差距 = 本股 − ${ix}（百分點）。本股用還原收盤（除權息、減資、現金增資依官方參考價調整，和 K 線、52 週高低、選股相同），今天無成交時用最後成交的收盤；${ix}是價格指數，不含股息，所以區間越長，差距越偏向本股（大約是期間的殖利率）。` +
     `N 日 = 從往前第 N 個交易日的收盤起算，5、20、60 日和選股的 5／20／60 日報酬、20／60 日相對強度相同；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。` +
     `「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是承銷價（本站日線從 2025-10-30 起，復牌或轉換為控股公司的股票也從第一個成交日起算）` : ''}` +
@@ -215,13 +215,17 @@ function renderBand(data, k) {
 
 const STOCK_TABS = [['k', '走勢'], ['chip', '籌碼'], ['fund', '基本面']];
 const ETF_TABS = STOCK_TABS.slice(0, 2);       // 第 15 輪 F15-2：ETF 個股頁沒有基本面
-// 第 15 輪 F15-2：ETF 個股頁的價格說明（原始價）。短句一定可見，完整說明收合（短句用變數：test_iter13 數 noteHTML 字面呼叫）
+// 第 15 輪 F15-2：ETF 個股頁的價格說明。第 124 輪 F124-1（R594）：跟著「還原／原始」切換；sp = 最近一次推測的分割、合併 [日期, 名稱, 前收, 換算後]；ev = 有沒有要換算的事件。短句一定可見，完整說明收合（短句用變數：test_iter13 數 noteHTML 字面呼叫）
 // 第 36 輪 F36-4：除息日改用官方除息表（「息」），上櫃也標；「息?」「調?」只留給除息表沒有的推測調整
-const ETF_NOTE = m => { const short = `價格未還原除息：配息 ETF 在除息日會向下跳空，不是當天下跌；圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}`;
-  return noteHTML(short, '本頁價格是證交所、櫃買中心公布的原始成交價，沒有依除息調整。配息 ETF 除息日的開盤參考價會扣掉配息，K 線會向下跳空；均線、MACD 與 52 週高低也用原始價計算，除息日前後會失真，所以本頁不提供技術面訊號。' +
+const ETF_NOTE = (m, adj, sp, ev = true) => { const short = adj ? !ev ? `還原價：這段期間沒有要換算的除息${m === 'TWSE' ? '、分割' : ''}，和原始成交價相同`
+  : `還原價：以前的價格已依除息${m === 'TWSE' ? '、分割' : ''}換算成現在的單位，和當時的成交價不同；最新收盤不變${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前一次收盤 ${pfmt(sp[2])} 換算後是 ${pfmt(sp[3])}` : ''}`
+  : `價格未還原除息：配息 ETF 在除息日會向下跳空，不是當天下跌；圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}；頁首 52 週高低仍用還原價${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前後的價格單位不同` : ''}`;
+  return noteHTML(short, (adj ? '每次除息或推測的價格調整，都把之前的開高低收乘上「參考價 ÷ 前收」，均線、MACD、週 K、月 K 與頁首 52 週高低都用換算後的價格，算法和「近期表現（含息）」、報酬率比較頁相同；要看當時的成交價請切到「原始」。'
+    : '目前是證交所、櫃買中心公布的原始成交價，沒有依除息、分割調整。配息 ETF 除息日的開盤參考價會扣掉配息，K 線會向下跳空；均線、MACD 也用原始價計算，除息日、分割日前後會失真。') +
+  '成交量、融資融券、借券的張數不換算，分割前後不能直接比較。本頁不提供 ETF 的技術面訊號。' +
   '除息日來自證交所、櫃買中心的除息表，標成「息」，十字線列出前收與參考價；除息日的漲跌顯示「不比價」，週、月 K 用參考價 ÷ 前收換算。' +
   '上市 ETF：除息表沒有的價格調整日（「收盤 − 官方漲跌」和前一日收盤不同），本站標成「息?」（官方漲跌 0）或「調?」（漲跌不是 0，多為分割），只是推測，也可能是合併或資料更正。' +
-  '上櫃 ETF：除息表以外的價格調整（如分割）本站無法辨識，不標示。'); };
+  '上櫃 ETF：除息表以外的價格調整（如分割）本站無法辨識，不標示也不換算。'); };
 
 // 第 25 輪 D25-05：產業鏈、概念股標籤只顯示前 2 個，其餘收在「+N」（點了展開，展開後按「收合」收回）
 // 第 27 輪 D27-07：融資融券子圖一次只畫一條線（右側刻度就是這條線）；借券只在有資料時可選
@@ -304,9 +308,12 @@ window.renderStock = async function (code, sub) {
   const nDay = data.co?.l && P.d[0] >= data.co.l && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5 ? P.d.length : 0, ND = App.latest.nd;
   const limTxt = E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
     : (L => `<span title="參考價 = ${md(P.d[last])} 收盤 ${pfmt(close)}；漲跌停 = 參考價 ±10%，依升降單位取到可成交價"><span class="nw">下一交易日 ${md(ND)} 漲停 <b class="up">${tlPx(L[0])}</b></span>　<span class="nw">跌停 <b class="dn">${tlPx(L[1])}</b></span></span>`)(tlLimit(Math.round(close * 100)));
-  // 第 15 輪：ETF 的 52 週高低由原始價計算（和匯出端 h52 同樣取資料日往前 365 天）
+  // 第 15 輪：ETF 的 52 週高低在這裡算（和匯出端 h52 同樣取資料日往前 365 天）；第 124 輪 F124-1（R592、R593）：一律用還原價，事件與係數同比較頁
   const w0 = new Date(Date.parse(P.d[last]) - 365 * 864e5).toISOString().slice(0, 10), inW = (x, i) => x != null && P.d[i] >= w0;
-  const eHL = E && P.h.some(inW) ? [Math.max(...P.h.filter(inW)), Math.min(...P.l.filter(inW))] : [];
+  const eEv = E ? cmpEvents(data) : [], eAf = adjFactors(P.d, eEv), adjW = a => a.flatMap((x, i) => inW(x, i) ? [x * eAf[i]] : []);
+  const eHL = E && P.h.some(inW) ? [Math.max(...adjW(P.h)), Math.min(...adjW(P.l))] : [];
+  const spE = eEv.filter(e => e.r / e.p < 0.7 || e.r / e.p > 1.4).pop(), eSp = spE && [spE.d, spE.r < spE.p ? '分割' : '合併', spE.p, spE.p * eAf[P.d.indexOf(spE.d) - 1]];
+  const spSub = eSp && eSp[0] > w0 ? `<br>${md(eSp[0])} 推測${eSp[1]}` : '';
   const hlFrom = E ? (P.d[0] > w0 ? P.d[0] : null) : s?.hf ?? App.latest.hl_from;          // null → 已滿 52 週
   const hlSub = hlFrom ? '自 ' + hlFrom.replaceAll('-', '/') : '';
   // B2：融資融券指標卡。margin 不存在 = 尚無融資融券資料（不顯示）；null = 不在信用交易清單
@@ -330,8 +337,8 @@ window.renderStock = async function (code, sub) {
     : `${md(NV.d)} 收盤 ${fmt(NV.pc, 2)}，${NV.pm > 0 ? '溢價' : NV.pm < 0 ? '折價' : '折溢價'} ${fmt(Math.abs(NV.pm), 2)}%`]);
   // 頁首關鍵數字列：寬螢幕每個分頁都併進頁首卡，切換分頁時頁首不變（手機只在走勢分頁、放 K 線卡下方）
   const kvCards = [
-         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],   // 第 88 輪 F87-9
-         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],
+         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
+         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],
          ...E ? [] : [['本益比', fmt(fund.pe, 2), '', fundSub(fund.pe)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy)], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
   const slCards = !SL ? [] : [['借券賣出餘額', fmt(SL.lb) + ' 張', '', subs(`1日 ${sgn(SL.l1, 0)}　5日 ${SL.l5 == null ? '--' : sgn(SL.l5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'lb', SL.d), '增', '減'))],
     ...E ? [] : [['借券占股本', SL.lp == null ? '--' : fmt(SL.lp, 2) + '%', '', SL.lx == null ? '' : `融券的 ${fmt(SL.lx, 1)} 倍`]]];
@@ -437,11 +444,11 @@ window.renderStock = async function (code, sub) {
     <section class="sec card">
       <div class="sec-h">
         ${segHTML('kSeg', [['日', '日'], ['週', '週'], ['月', '月']], mode)}
-        ${E ? '' : segHTML('adjSeg', [['還原', '還原'], ['原始', '原始']], adjMode)}
+        ${segHTML('adjSeg', [['還原', '還原'], ['原始', '原始']], adjMode)}
         <button class="seg" id="latestBtn" style="padding:4px 12px;font-size:12px">回到最新</button>
         <span class="sp"></span><span class="muted small hint">拖曳平移、滾輪縮放</span>
       </div>
-      ${E ? `<div class="muted small val-note">${ETF_NOTE(E.m)}</div>` : ''}
+      ${E ? `<div class="muted small val-note" id="etfNote"></div>` : ''}
       <div class="kleg" id="kLegend"></div>
       <div id="kC" class="chart-box" style="height:320px"></div>
       <div class="ch-label">成交量（張，未還原）</div>
@@ -518,17 +525,19 @@ window.renderStock = async function (code, sub) {
   if (mnGo) requestAnimationFrame(() => $('#view .card.mn')?.scrollIntoView());   // 第 79 輪 F79-3：route() 捲到頂端之後
   // 第 25 輪 D25-05：關鍵數字列在寬螢幕併進頁首卡、手機放到 K 線卡下方，主圖進第一屏
   if (matchMedia('(min-width:721px)').matches) $('#view .s-head').after($('#view .metrics.kv')); else $('#vC').after($('#view .metrics.kv'));   // 第 27 輪 D27-06：手機放在主圖下方；第 28 輪 D28-05：改到成交量之後，K 線和成交量相鄰、十字線不斷開
-  if (!E) $('#adjSeg').title = '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';
+  $('#adjSeg').title = E ? '還原：依官方除息與推測的分割、合併調整歷史價格，最新收盤不變。頁首 52 週高低一律用還原價' : '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';
   // 日／週／月與還原／原始切換都重畫；技術面訊號一律用還原價（P13）
   const draw = () => {
-    const m = localStore('kmode', '日'), adj = !E && localStore('kadj', '還原') === '還原';   // ETF 一律原始價、沒有技術面訊號
+    const m = localStore('kmode', '日'), adj = localStore('kadj', '還原') === '還原';   // 第 124 輪 F124-1（R590）：ETF 也可切換，沒有技術面訊號
+    if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp, eEv.length > 0);
+    document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '還原') === adj));   // QA124-1：鈕和畫面一致（別的分頁改過、存的值不認得）
     buildCharts(aggregate(data, m, adj), m, data.mg, adj, E ? 'MACD' : localStore('osc', 'MACD'), E);   // 第 18 輪 F18-1：子圖 MACD／KD／RSI
     if (!E) renderSignals(aggregate(data, m, true), m, gone && P.d[lt]);
   };
   onSeg('kSeg', m => { localStore('kmode', null, m); document.querySelectorAll('#kSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === m)); draw(); });
   if (data.mg) onSeg('mgSeg', v => { localStore('mgv', null, v); document.querySelectorAll('#mgSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
   if (!E) onSeg('oscSeg', v => { localStore('osc', null, v); document.querySelectorAll('#oscSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
-  if (!E) onSeg('adjSeg', v => { localStore('kadj', null, v); document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
+  onSeg('adjSeg', v => { localStore('kadj', null, v); draw(); });
   $('#latestBtn').addEventListener('click', () => { syncLeader = charts[0]; charts[0]?.timeScale().scrollToRealTime(); });
   CHART_IDS.filter(id => $('#' + id)).forEach((id, idx) => ['mouseenter', 'pointerdown', 'touchstart', 'wheel'].forEach(t =>
     $('#' + id).addEventListener(t, () => { syncLeader = charts[idx]; }, { passive: true })));
@@ -557,7 +566,7 @@ const CASH_INC_TIP = '現金增資除權：股東可依持股比例出錢認購�
 function aggregate(data, mode, adj) {
   const P = data.prices, I = data.insti, G = data.mg;
   const ev = data.ev || (data.dv || []).map(r => ({ d: r.d, t: r.t, p: r.p, r: r.r }));   // 第 36 輪 F36-4：ETF 沒有 ev，官方除息（dv）當成「息」事件
-  const af = adj ? adjFactors(P.d, ev) : P.d.map(() => 1);
+  const af = adj ? adjFactors(P.d, data.ev ? ev : cmpEvents(data)) : P.d.map(() => 1);   // 第 124 輪 F124-1（R591）：ETF 用比較頁的事件（官方除息＋推測的價格調整）
   // F8-3：融資融券餘額；還原時乘上該日之後所有官方換算的 k（面額變更、減資），原始為官方原值
   const gk = d => adj && G?.k ? G.k.reduce((a, x) => x.d > d ? a * x.k : a, 1) : 1;
   const sc = (a, i) => a?.[i] == null ? null : Math.round(a[i] * gk(P.d[i]));
@@ -607,11 +616,11 @@ function aggregate(data, mode, adj) {
   return [...out.values()];
 }
 
-// 第 19 輪 F19-2（Q19-3）：K 棒的 [漲跌, 漲跌幅 %, 係數]。日線用匯出值；週／月線含推測調整（gx）不比價；
+// 第 19 輪 F19-2（Q19-3）：K 棒的 [漲跌, 漲跌幅 %, 係數]。日線用匯出值；原始價的週／月線含推測調整（gx）不比價；
 // 原始價的週／月線含官方事件時，前一根收盤先乘上每筆（參考價 ÷ 前收）再相減，漲跌幅與還原價相同
 function barChange(raw, i, mode, adj) {
   if (mode === '日') return [raw[i].ch, raw[i].pc, 1];
-  if (raw[i].gx) return [null, null, 1];
+  if (raw[i].gx && !adj) return [null, null, 1];
   if (!i) return [0, 0, 1];
   const f = adj ? 1 : raw[i].ev.reduce((a, e) => a * e.r / e.p, 1), base = raw[i - 1].c * f;
   return [raw[i].c - base, (raw[i].c - base) / base * 100, f];
@@ -778,8 +787,8 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     // 換算事件標在包含該日期的那一根（T 中 ≤ 事件日的最後一根）
     mbSer.setMarkers((G.k || []).map(x => { let j = -1; T.forEach((t, i) => { if (t <= x.d) j = i; }); return [j, x]; }).filter(([j]) => j >= 0)
       .sort((a, b) => a[0] - b[0]).map(([j, x]) => ({ time: T[j], position: 'aboveBar', shape: 'circle', color: css('--blue'), text: EV_LABEL[x.t] + (adj ? ' 已換算' : '') })));
-    $('#gUnit').textContent = adj ? '餘額（張）' : '餘額（張，官方原始）';     // 第 12 輪 P26；D27-07 刻度即所選的線；第 28 輪 D28-06：換算說明移到 title
-    $('#gUnit').title = adj ? '面額變更、減資前的餘額依官方換算' : '';
+    $('#gUnit').textContent = adj && !E ? '餘額（張）' : '餘額（張，官方原始）';     // 第 12 輪 P26；D27-07 刻度即所選的線；第 28 輪 D28-06：換算說明移到 title
+    $('#gUnit').title = adj && !E ? '面額變更、減資前的餘額依官方換算' : '';
   }
 
   const mc = mk('mC', true);
@@ -802,7 +811,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     oSer = line(mc, dif, '#378ADD', macdFmt);
     line(mc, dea, '#EF9F27', macdFmt);
     oVal = i => dif[i];
-    $('#oscLeg').innerHTML = `MACD (12, 26, 9)${E ? '，原始價' : ''}${lg('#378ADD', 'DIF')}${lg('#EF9F27', 'DEA')}`;
+    $('#oscLeg').innerHTML = `MACD (12, 26, 9)${E && !adj ? '，原始價' : ''}${lg('#378ADD', 'DIF')}${lg('#EF9F27', 'DEA')}`;
   }
 
   charts = [kc, vc, ...(ic ? [ic] : []), ...(gc ? [gc] : []), mc];   // 順序與 CHART_IDS 中存在的圖一致

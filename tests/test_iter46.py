@@ -183,7 +183,7 @@ def _pm_cell(label):
     return m.group(1)
 
 
-PM_FULL = PM[PM.index("完整說明（"):].split("```\n")[1].split("```")[0].strip()
+PM_FULL = PM[PM.index("完整說明（"):].split("```\n")[1].split("```")[0].strip().replace("K 線、52 週高低仍是原始價。", "K 線選「還原」時和頁首 52 週高低都用同一種調整。")   # 第 124 輪 R590
 S_EXPR = "${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}"
 assert PM_FULL.count(S_EXPR) == 1
 PM_SHORT = _pm_cell("短句")

@@ -1,0 +1,739 @@
+--- a/README.md
++++ b/README.md
+@@ -163,6 +163,7 @@
+ python3 tests/test_iter121.py                    # 第 121 輪測試（族群成分股的表現／基本面欄位、從選股／排行／新訊號／族群看上一檔／下一檔、選取狀態）
+ python3 tests/test_iter122.py                    # 第 122 輪測試（搜尋的同義詞、補 3 條名詞、最近看過 8 檔）
+ python3 tests/test_iter123.py                    # 第 123 輪測試（債券 ETF 證交稅停徵到 2036/12/31、主動式自 2027/1/1 起、加掛外幣的債券 ETF）
++python3 tests/test_iter124.py                    # 第 124 輪測試（ETF 走勢分頁的還原價、頁首 52 週高低、分割與合併、全部 ETF 獨立重算）
+ python3 tests/test_iter126.py                    # 第 126 輪測試（月營收表固定最近 12 個月、營收月份跨年的寫法）
+ ```
+ 
+@@ -311,6 +312,7 @@
+ - 第 121 輪同族群比較與逐檔看：泡泡圖頁的成分股表（圖與清單都有）可切換「資金｜表現｜基本面」，欄位、說明與自選頁相同，另列成交額；表現、基本面預設依成交額排序，點欄名換欄、再點換方向，排序的欄移到名稱後面；欄位與排序只在這次瀏覽記住。從個股頁進來或返回時標示剛看的那一檔。從選股、排行、新訊號、族群成分股點進個股頁時，最上面也有「‹ 上一檔　排行 3／50　下一檔 ›」，順序與檔數就是離開時畫面上列出的（選股最多 100 檔、排行 50 檔，收合的列不算），返回一次回到原頁，位置、排序、篩選都在；重新整理後不顯示。常用排行、選股預設、「加入自選」標示目前是否選取給報讀器。只改網站，不用重新匯出。
+ - 第 122 輪搜尋框：常見的說法也找得到名詞或工具頁（例如「配息率」列出「殖利率」、「證交稅」列出「交易成本」），排在名稱符合的後面，名詞與工具合計最多 3 筆，股票、ETF、族群的結果與順序不變。名詞說明加「新訊號與面向」「市場寬度」「最大跌幅、年化波動」，共 60 條；今日頁市場寬度卡的「名詞說明 →」改連到新的那一條。搜尋框空白時點一下（或按 ↓）列出最近看過的 8 檔，可按「清除」；只存在這個瀏覽器（`tw.seen`），不會送出、不放進網址，也不在自選的備份文字裡。平板的搜尋清單至少 360px 寬，看得到名稱。畫面還在捲動時就點股票或返回，新的一頁不會再停在上一頁的位置，上一檔／下一檔也會出現。不改匯出。
+ - 第 123 輪債券 ETF 證交稅：立法院 2026/12/22 三讀，停徵由 2026/12/31 延到 2036/12/31；主動式債券 ETF（代號 D 結尾）在 2026/12/31 以前照 0.1%，2027/1/1 起停徵；代號 C 結尾（債券 ETF 加掛外幣，00687C）同債券 ETF。試算、自選頁持股表、個股頁首同一個判斷（`holdKind`），日期到了自己換
++- 第 124 輪 ETF 還原價：ETF 個股頁「走勢」分頁加「還原／原始」（和股票共用同一個選擇，預設還原），K 線、均線、MACD、週 K、月 K 跟著切換，頁首 52 週高低一律用還原價。還原 = 官方除息＋推測的價格調整，和報酬率比較頁同一套算法；分割、合併過的寫出日期與換算前後的收盤。成交量、融資融券、借券的張數不換算；上櫃 ETF 的分割無法辨識。本檔其他段落寫 ETF 的 K 線、52 週高低用原始價的地方，以這一行為準。
+ - 第 126 輪月營收跨年：個股頁月營收「今年 vs 去年」的表格全年都列最近 12 個月（年月、營收、去年同期、月增、年增；第一筆資料之前的月份不列，中間缺的月份寫「--」），最後一列「N 年累計」只算最新資料那一年，並寫出月份範圍；圖不變。選股、排行、自選的營收月份和資料日不同年時寫「2026/11」，同年仍寫「11 月」；新訊號標籤的營收月份和旁邊的日期不同年時也這樣寫。只改網站，不改匯出。
+ - 第 128 輪重大訊息回看 14 天：`collect --catch-up` 依日期補抓的範圍由近 7 天改為近 14 個日曆日，農曆年這類長假後再收集也補得到假期前後的公告；平常每晚的請求數不變，隔越多天沒收集就多幾個請求（每次最多 14 個）。畫面說明與 `check` 的文字一起改
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -37,7 +37,7 @@
+   const ix = mkt === 'TWSE' || etf ? '加權指數' : '櫃買指數', ls = mkt === 'TWSE' ? '上市以來' : '上櫃以來', at = k => pf.find(r => r[0] === k)?.[1];
+   const td = (v, u) => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v) + u}</td>`;
+   const short = etf ? '含息報酬（配息在除息日再投入）；加權指數不含股息，長區間的差距會偏向 ETF' : '還原價（含股息）；指數不含股息，長區間的差距會偏向個股';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
+-  const full = etf ? `差距 = 本檔 − 加權指數（百分點）。本檔用含息還原收盤：除息日依證交所、櫃買中心除息表的參考價 ÷ 除息前收盤，調整之前的價格，等於把配息在除息日以參考價再投入同一檔；上市 ETF 推測的其他價格調整（多為分割、合併）也一起調整，上櫃 ETF 的分割、合併本站無法辨識。K 線、52 週高低仍是原始價。不含手續費、稅與二代健保補充保費。今天無成交時用最後成交的收盤。加權指數是價格指數，不含股息，所以區間越長，差距越偏向 ETF；ETF 追蹤的指數和加權指數不同，債券、海外、槓桿／反向、期貨 ETF 的差距只能當參考。N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}。`
++  const full = etf ? `差距 = 本檔 − 加權指數（百分點）。本檔用含息還原收盤：除息日依證交所、櫃買中心除息表的參考價 ÷ 除息前收盤，調整之前的價格，等於把配息在除息日以參考價再投入同一檔；上市 ETF 推測的其他價格調整（多為分割、合併）也一起調整，上櫃 ETF 的分割、合併本站無法辨識。K 線選「還原」時和頁首 52 週高低都用同一種調整。不含手續費、稅與二代健保補充保費。今天無成交時用最後成交的收盤。加權指數是價格指數，不含股息，所以區間越長，差距越偏向 ETF；ETF 追蹤的指數和加權指數不同，債券、海外、槓桿／反向、期貨 ETF 的差距只能當參考。N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}。`
+     : `差距 = 本股 − ${ix}（百分點）。本股用還原收盤（除權息、減資、現金增資依官方參考價調整，和 K 線、52 週高低、選股相同），今天無成交時用最後成交的收盤；${ix}是價格指數，不含股息，所以區間越長，差距越偏向本股（大約是期間的殖利率）。` +
+     `N 日 = 從往前第 N 個交易日的收盤起算，5、20、60 日和選股的 5／20／60 日報酬、20／60 日相對強度相同；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。` +
+     `「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是承銷價（本站日線從 2025-10-30 起，復牌或轉換為控股公司的股票也從第一個成交日起算）` : ''}` +
+@@ -215,13 +215,16 @@
+ 
+ const STOCK_TABS = [['k', '走勢'], ['chip', '籌碼'], ['fund', '基本面']];
+ const ETF_TABS = STOCK_TABS.slice(0, 2);       // 第 15 輪 F15-2：ETF 個股頁沒有基本面
+-// 第 15 輪 F15-2：ETF 個股頁的價格說明（原始價）。短句一定可見，完整說明收合（短句用變數：test_iter13 數 noteHTML 字面呼叫）
++// 第 15 輪 F15-2：ETF 個股頁的價格說明。第 124 輪 F124-1（R594）：跟著「還原／原始」切換；sp = 最近一次推測的分割、合併 [日期, 名稱, 前收, 換算後]。短句一定可見，完整說明收合（短句用變數：test_iter13 數 noteHTML 字面呼叫）
+ // 第 36 輪 F36-4：除息日改用官方除息表（「息」），上櫃也標；「息?」「調?」只留給除息表沒有的推測調整
+-const ETF_NOTE = m => { const short = `價格未還原除息：配息 ETF 在除息日會向下跳空，不是當天下跌；圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}`;
+-  return noteHTML(short, '本頁價格是證交所、櫃買中心公布的原始成交價，沒有依除息調整。配息 ETF 除息日的開盤參考價會扣掉配息，K 線會向下跳空；均線、MACD 與 52 週高低也用原始價計算，除息日前後會失真，所以本頁不提供技術面訊號。' +
++const ETF_NOTE = (m, adj, sp) => { const short = adj ? `還原價：以前的價格已依除息${m === 'TWSE' ? '、分割' : ''}換算成現在的單位，和當時的成交價不同；最新收盤不變${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前一次收盤 ${pfmt(sp[2])} 換算後是 ${pfmt(sp[3])}` : ''}`
++  : `價格未還原除息：配息 ETF 在除息日會向下跳空，不是當天下跌；圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}；頁首 52 週高低仍用還原價`;
++  return noteHTML(short, (adj ? '每次除息或推測的價格調整，都把之前的開高低收乘上「參考價 ÷ 前收」，均線、MACD、週 K、月 K 與頁首 52 週高低都用換算後的價格，算法和「近期表現（含息）」、報酬率比較頁相同；要看當時的成交價請切到「原始」。'
++    : '目前是證交所、櫃買中心公布的原始成交價，沒有依除息、分割調整。配息 ETF 除息日的開盤參考價會扣掉配息，K 線會向下跳空；均線、MACD 也用原始價計算，除息日、分割日前後會失真。') +
++  '成交量、融資融券、借券的張數不換算，分割前後不能直接比較。本頁不提供 ETF 的技術面訊號。' +
+   '除息日來自證交所、櫃買中心的除息表，標成「息」，十字線列出前收與參考價；除息日的漲跌顯示「不比價」，週、月 K 用參考價 ÷ 前收換算。' +
+   '上市 ETF：除息表沒有的價格調整日（「收盤 − 官方漲跌」和前一日收盤不同），本站標成「息?」（官方漲跌 0）或「調?」（漲跌不是 0，多為分割），只是推測，也可能是合併或資料更正。' +
+-  '上櫃 ETF：除息表以外的價格調整（如分割）本站無法辨識，不標示。'); };
++  '上櫃 ETF：除息表以外的價格調整（如分割）本站無法辨識，不標示也不換算。'); };
+ 
+ // 第 25 輪 D25-05：產業鏈、概念股標籤只顯示前 2 個，其餘收在「+N」（點了展開，展開後按「收合」收回）
+ // 第 27 輪 D27-07：融資融券子圖一次只畫一條線（右側刻度就是這條線）；借券只在有資料時可選
+@@ -304,9 +307,12 @@
+   const nDay = data.co?.l && P.d[0] >= data.co.l && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5 ? P.d.length : 0, ND = App.latest.nd;
+   const limTxt = E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
+     : (L => `<span title="參考價 = ${md(P.d[last])} 收盤 ${pfmt(close)}；漲跌停 = 參考價 ±10%，依升降單位取到可成交價"><span class="nw">下一交易日 ${md(ND)} 漲停 <b class="up">${tlPx(L[0])}</b></span>　<span class="nw">跌停 <b class="dn">${tlPx(L[1])}</b></span></span>`)(tlLimit(Math.round(close * 100)));
+-  // 第 15 輪：ETF 的 52 週高低由原始價計算（和匯出端 h52 同樣取資料日往前 365 天）
++  // 第 15 輪：ETF 的 52 週高低在這裡算（和匯出端 h52 同樣取資料日往前 365 天）；第 124 輪 F124-1（R592、R593）：一律用還原價，事件與係數同比較頁
+   const w0 = new Date(Date.parse(P.d[last]) - 365 * 864e5).toISOString().slice(0, 10), inW = (x, i) => x != null && P.d[i] >= w0;
+-  const eHL = E && P.h.some(inW) ? [Math.max(...P.h.filter(inW)), Math.min(...P.l.filter(inW))] : [];
++  const eEv = E ? cmpEvents(data) : [], eAf = adjFactors(P.d, eEv), adjW = a => a.flatMap((x, i) => inW(x, i) ? [x * eAf[i]] : []);
++  const eHL = E && P.h.some(inW) ? [Math.max(...adjW(P.h)), Math.min(...adjW(P.l))] : [];
++  const spE = eEv.filter(e => e.r / e.p < 0.7 || e.r / e.p > 1.4).pop(), eSp = spE && [spE.d, spE.r < spE.p ? '分割' : '合併', spE.p, spE.p * eAf[P.d.indexOf(spE.d) - 1]];
++  const spSub = eSp && eSp[0] > w0 ? `<br>${md(eSp[0])} 推測${eSp[1]}` : '';
+   const hlFrom = E ? (P.d[0] > w0 ? P.d[0] : null) : s?.hf ?? App.latest.hl_from;          // null → 已滿 52 週
+   const hlSub = hlFrom ? '自 ' + hlFrom.replaceAll('-', '/') : '';
+   // B2：融資融券指標卡。margin 不存在 = 尚無融資融券資料（不顯示）；null = 不在信用交易清單
+@@ -330,8 +336,8 @@
+     : `${md(NV.d)} 收盤 ${fmt(NV.pc, 2)}，${NV.pm > 0 ? '溢價' : NV.pm < 0 ? '折價' : '折溢價'} ${fmt(Math.abs(NV.pm), 2)}%`]);
+   // 頁首關鍵數字列：寬螢幕每個分頁都併進頁首卡，切換分頁時頁首不變（手機只在走勢分頁、放 K 線卡下方）
+   const kvCards = [
+-         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],   // 第 88 輪 F87-9
+-         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : hlFrom ? hlSub + (E ? '，原始價' : '，還原') : E ? '原始價' : '還原權值'],
++         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
++         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],
+          ...E ? [] : [['本益比', fmt(fund.pe, 2), '', fundSub(fund.pe)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy)], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
+   const slCards = !SL ? [] : [['借券賣出餘額', fmt(SL.lb) + ' 張', '', subs(`1日 ${sgn(SL.l1, 0)}　5日 ${SL.l5 == null ? '--' : sgn(SL.l5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'lb', SL.d), '增', '減'))],
+     ...E ? [] : [['借券占股本', SL.lp == null ? '--' : fmt(SL.lp, 2) + '%', '', SL.lx == null ? '' : `融券的 ${fmt(SL.lx, 1)} 倍`]]];
+@@ -437,11 +443,11 @@
+     <section class="sec card">
+       <div class="sec-h">
+         ${segHTML('kSeg', [['日', '日'], ['週', '週'], ['月', '月']], mode)}
+-        ${E ? '' : segHTML('adjSeg', [['還原', '還原'], ['原始', '原始']], adjMode)}
++        ${segHTML('adjSeg', [['還原', '還原'], ['原始', '原始']], adjMode)}
+         <button class="seg" id="latestBtn" style="padding:4px 12px;font-size:12px">回到最新</button>
+         <span class="sp"></span><span class="muted small hint">拖曳平移、滾輪縮放</span>
+       </div>
+-      ${E ? `<div class="muted small val-note">${ETF_NOTE(E.m)}</div>` : ''}
++      ${E ? `<div class="muted small val-note" id="etfNote"></div>` : ''}
+       <div class="kleg" id="kLegend"></div>
+       <div id="kC" class="chart-box" style="height:320px"></div>
+       <div class="ch-label">成交量（張，未還原）</div>
+@@ -518,17 +524,18 @@
+   if (mnGo) requestAnimationFrame(() => $('#view .card.mn')?.scrollIntoView());   // 第 79 輪 F79-3：route() 捲到頂端之後
+   // 第 25 輪 D25-05：關鍵數字列在寬螢幕併進頁首卡、手機放到 K 線卡下方，主圖進第一屏
+   if (matchMedia('(min-width:721px)').matches) $('#view .s-head').after($('#view .metrics.kv')); else $('#vC').after($('#view .metrics.kv'));   // 第 27 輪 D27-06：手機放在主圖下方；第 28 輪 D28-05：改到成交量之後，K 線和成交量相鄰、十字線不斷開
+-  if (!E) $('#adjSeg').title = '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';
++  $('#adjSeg').title = E ? '還原：依官方除息與推測的分割、合併調整歷史價格，最新收盤不變。頁首 52 週高低一律用還原價' : '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';
+   // 日／週／月與還原／原始切換都重畫；技術面訊號一律用還原價（P13）
+   const draw = () => {
+-    const m = localStore('kmode', '日'), adj = !E && localStore('kadj', '還原') === '還原';   // ETF 一律原始價、沒有技術面訊號
++    const m = localStore('kmode', '日'), adj = localStore('kadj', '還原') === '還原';   // 第 124 輪 F124-1（R590）：ETF 也可切換，沒有技術面訊號
++    if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp);
+     buildCharts(aggregate(data, m, adj), m, data.mg, adj, E ? 'MACD' : localStore('osc', 'MACD'), E);   // 第 18 輪 F18-1：子圖 MACD／KD／RSI
+     if (!E) renderSignals(aggregate(data, m, true), m, gone && P.d[lt]);
+   };
+   onSeg('kSeg', m => { localStore('kmode', null, m); document.querySelectorAll('#kSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === m)); draw(); });
+   if (data.mg) onSeg('mgSeg', v => { localStore('mgv', null, v); document.querySelectorAll('#mgSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
+   if (!E) onSeg('oscSeg', v => { localStore('osc', null, v); document.querySelectorAll('#oscSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
+-  if (!E) onSeg('adjSeg', v => { localStore('kadj', null, v); document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
++  onSeg('adjSeg', v => { localStore('kadj', null, v); document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
+   $('#latestBtn').addEventListener('click', () => { syncLeader = charts[0]; charts[0]?.timeScale().scrollToRealTime(); });
+   CHART_IDS.filter(id => $('#' + id)).forEach((id, idx) => ['mouseenter', 'pointerdown', 'touchstart', 'wheel'].forEach(t =>
+     $('#' + id).addEventListener(t, () => { syncLeader = charts[idx]; }, { passive: true })));
+@@ -557,7 +564,7 @@
+ function aggregate(data, mode, adj) {
+   const P = data.prices, I = data.insti, G = data.mg;
+   const ev = data.ev || (data.dv || []).map(r => ({ d: r.d, t: r.t, p: r.p, r: r.r }));   // 第 36 輪 F36-4：ETF 沒有 ev，官方除息（dv）當成「息」事件
+-  const af = adj ? adjFactors(P.d, ev) : P.d.map(() => 1);
++  const af = adj ? adjFactors(P.d, data.ev ? ev : cmpEvents(data)) : P.d.map(() => 1);   // 第 124 輪 F124-1（R591）：ETF 用比較頁的事件（官方除息＋推測的價格調整）
+   // F8-3：融資融券餘額；還原時乘上該日之後所有官方換算的 k（面額變更、減資），原始為官方原值
+   const gk = d => adj && G?.k ? G.k.reduce((a, x) => x.d > d ? a * x.k : a, 1) : 1;
+   const sc = (a, i) => a?.[i] == null ? null : Math.round(a[i] * gk(P.d[i]));
+@@ -607,11 +614,11 @@
+   return [...out.values()];
+ }
+ 
+-// 第 19 輪 F19-2（Q19-3）：K 棒的 [漲跌, 漲跌幅 %, 係數]。日線用匯出值；週／月線含推測調整（gx）不比價；
++// 第 19 輪 F19-2（Q19-3）：K 棒的 [漲跌, 漲跌幅 %, 係數]。日線用匯出值；原始價的週／月線含推測調整（gx）不比價；
+ // 原始價的週／月線含官方事件時，前一根收盤先乘上每筆（參考價 ÷ 前收）再相減，漲跌幅與還原價相同
+ function barChange(raw, i, mode, adj) {
+   if (mode === '日') return [raw[i].ch, raw[i].pc, 1];
+-  if (raw[i].gx) return [null, null, 1];
++  if (raw[i].gx && !adj) return [null, null, 1];
+   if (!i) return [0, 0, 1];
+   const f = adj ? 1 : raw[i].ev.reduce((a, e) => a * e.r / e.p, 1), base = raw[i - 1].c * f;
+   return [raw[i].c - base, (raw[i].c - base) / base * 100, f];
+@@ -778,8 +785,8 @@
+     // 換算事件標在包含該日期的那一根（T 中 ≤ 事件日的最後一根）
+     mbSer.setMarkers((G.k || []).map(x => { let j = -1; T.forEach((t, i) => { if (t <= x.d) j = i; }); return [j, x]; }).filter(([j]) => j >= 0)
+       .sort((a, b) => a[0] - b[0]).map(([j, x]) => ({ time: T[j], position: 'aboveBar', shape: 'circle', color: css('--blue'), text: EV_LABEL[x.t] + (adj ? ' 已換算' : '') })));
+-    $('#gUnit').textContent = adj ? '餘額（張）' : '餘額（張，官方原始）';     // 第 12 輪 P26；D27-07 刻度即所選的線；第 28 輪 D28-06：換算說明移到 title
+-    $('#gUnit').title = adj ? '面額變更、減資前的餘額依官方換算' : '';
++    $('#gUnit').textContent = adj && !E ? '餘額（張）' : '餘額（張，官方原始）';     // 第 12 輪 P26；D27-07 刻度即所選的線；第 28 輪 D28-06：換算說明移到 title
++    $('#gUnit').title = adj && !E ? '面額變更、減資前的餘額依官方換算' : '';
+   }
+ 
+   const mc = mk('mC', true);
+@@ -802,7 +809,7 @@
+     oSer = line(mc, dif, '#378ADD', macdFmt);
+     line(mc, dea, '#EF9F27', macdFmt);
+     oVal = i => dif[i];
+-    $('#oscLeg').innerHTML = `MACD (12, 26, 9)${E ? '，原始價' : ''}${lg('#378ADD', 'DIF')}${lg('#EF9F27', 'DEA')}`;
++    $('#oscLeg').innerHTML = `MACD (12, 26, 9)${E && !adj ? '，原始價' : ''}${lg('#378ADD', 'DIF')}${lg('#EF9F27', 'DEA')}`;
+   }
+ 
+   charts = [kc, vc, ...(ic ? [ic] : []), ...(gc ? [gc] : []), mc];   // 順序與 CHART_IDS 中存在的圖一致
+--- a/site/help.js
++++ b/site/help.js
+@@ -9,7 +9,7 @@
+     ['aetf', '主動 ETF 與投信買超', '主動 ETF 由經理人選股，持股會隨時調整。投資人申購的資金要拿去買股票，所以投信買超會受主動 ETF 申購影響；個股頁「主動 ETF 持有」卡列出已收錄的部分。', '看主動 ETF 彙總', '#/etf/active'],
+   ]],
+   ['px', '價量與技術', [
+-    ['adj', '還原價', '除權息、減資、面額變更時，用官方參考價把之前的價格等比例調整，最新收盤不變。報酬、乖離、均線、新高新低、KD、RSI 都用還原價；個股 K 線可切換「原始」。ETF 個股頁的 K 線、52 週高低用原始價，近期表現用含息報酬。'],
++    ['adj', '還原價', '除權息、減資、面額變更時，用官方參考價把之前的價格等比例調整，最新收盤不變。報酬、乖離、均線、新高新低、KD、RSI 都用還原價；個股 K 線可切換「原始」。ETF 依官方除息與推測的分割、合併調整（上櫃 ETF 的分割無法辨識），張數不換算。'],
+     ['vr', '量比', '今日成交額 ÷ 前 20 個交易日平均成交額（無成交日以 0 計）。大於 1 代表今天成交比平常多。', '看量比排行', '#/rank/vr'],
+     ['bias', '均線、乖離', 'MA20 = 近 20 個交易日收盤平均；MA20 乖離 = 收盤 ÷ MA20 − 1（%）。MA60 同理。', '看條件選股', '#/rank/screen'],
+     ['brd', '市場寬度', '今日總覽的市場寬度卡，本站用還原價自算，只含股票、不含 ETF。站上 MA20 = 收盤高於 MA20 的檔數 ÷ 當天有收盤、且已有 20 個以上收盤的檔數；MA60 同理，要有 60 個以上收盤。20 日新高、新低 = 收盤高於、低於前 20 個收盤的檔數。量能 = 當日成交額 ÷ 前 20 個交易日平均。', '看今日總覽', '#/today/ov'],
+@@ -17,7 +17,7 @@
+     ['mdd', '最大跌幅、年化波動', '報酬率比較頁的數字，跟所選期間切換，用還原價（ETF 含息）的收盤計算。最大跌幅 = 期間內從之前的最高點往下跌最多的幅度（含起點）。年化波動 = 相鄰兩個成交日漲跌幅的標準差 × √250，數字越大代表每天起伏越大；起點之後有成交的日子少於 20 天時不計算。兩者都是過去的數字，不代表之後的走勢。', '看報酬率比較', '#/compare'],
+     ['nh', '創新高（N 日）', '今天收盤高於前 N 個交易日的最高收盤（還原價）；創新低同理。', '看創新高排行', '#/rank/nh'],
+     ['hl', '新訊號與面向', '「排行 › 新訊號」列出最近 5 個交易日（營收、EPS 為最近 20 個交易日）新出現的事件，分成價量、法人、基本面（營收、EPS）、主動 ETF 四個面向；同一面向有多個事件只算 1 個面向。價量與法人的新出現 = 當天符合、前一個交易日不符合。法人連買、投信連買 = 連續幾個交易日買超，達 3 日的那天列為事件。這一頁只列面向 3 個以上（可改成 2 個以上）、20 日均成交額 0.5 億以上的股票，不含處置股與今日無成交。只描述發生了什麼，不代表之後的走勢。', '看新訊號', '#/rank/hl'],
+-    ['w52', '52 週高低', '資料日往前一年內的最高與最低價；股票用還原價，ETF 個股頁的 52 週高低用原始價（和 K 線相同）。距 52 週高 = (52 週高 − 收盤) ÷ 52 週高。'],
++    ['w52', '52 週高低', '資料日往前一年內的最高與最低價，股票與 ETF 都用還原價。距 52 週高 = (52 週高 − 收盤) ÷ 52 週高。'],
+     ['to', '週轉率', '今日成交股數 ÷ 目前發行股數。增資、減資前後可能失真。', '看週轉率排行', '#/rank/to'],
+     ['tv', '成交額、20 日均成交額', '成交額 = 當天成交的金額（億元），用證交所、櫃買中心公布的值。20 日均成交額 = 含今天在內近 20 個交易日成交額的平均，無成交日以 0 計。成交額排行不含 ETF。', '看成交額排行', '#/rank/tv'],
+     ['mc', '市值', '收盤 × 目前發行股數（億元），今天沒有成交時用最後一個收盤。本站只有目前的發行股數、沒有歷史，增資、減資前後可能失真；沒有股數資料的股票不計算。'],
+--- a/site/index.html
++++ b/site/index.html
+@@ -11,9 +11,9 @@
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="app.js?v=e927c78d" defer></script>
+-<script src="stock.js?v=4bc9219a" defer></script>
++<script src="stock.js?v=d8228376" defer></script>
+ <script src="tools.js?v=82960bd4" defer></script>
+-<script src="help.js?v=ac832756" defer></script>
++<script src="help.js?v=c6678b8f" defer></script>
+ <script src="compare.js?v=f1c3da20" defer></script>
+ </head>
+ <body>
+--- a/tests/test_iter101.py
++++ b/tests/test_iter101.py
+@@ -27,7 +27,7 @@
+ WORDS = T61.WORDS | T62.WORDS | T75.WORDS
+ SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
+ OLD = {"app.js": "e97724c6", "stock.js": "3887b07a"}
+-KEEP = {"app.css": "0a9730e8", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP = {"app.css": "0a9730e8", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ README_T = "python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）"
+ HEAD = "- 第 101 輪自選與 ETF 舊檔："
+ 
+--- /dev/null
++++ b/tests/test_iter124.py
+@@ -0,0 +1,168 @@
++"""第 124 輪（不連網、不連資料庫）：ETF 走勢分頁的還原價（F124-1，R590～R596）。
++自造資料執行 aggregate、barChange、ETF_NOTE 與頁首 52 週高低那幾行；全部 etfp/*.json 用 python 獨立重算後逐日核對。
++直接執行：python3 -u tests/test_iter124.py"""
++import hashlib
++import json
++import re
++import sys
++from datetime import date, timedelta
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "tests"))
++import test_iter68 as T68  # noqa: E402
++import test_iter70 as T70  # noqa: E402
++
++_grab, _node, _mut = T68._grab, T68._node, T68._mut
++STK, CMP, APP, HLP, HTML = ((ROOT / "site" / n).read_text(encoding="utf-8") for n in ("stock.js", "compare.js", "app.js", "help.js", "index.html"))
++README = (ROOT / "README.md").read_text(encoding="utf-8")
++OLD_V = {"stock.js": "00fab21c", "help.js": "ac832756"}
++near = lambda a, b: a == b or None not in (a, b) and abs(a - b) <= 1e-9 * max(1, abs(a))
++
++
++_note = lambda stk: stk[stk.index("const ETF_NOTE = "):stk.index("\n\n", stk.index("const ETF_NOTE = "))]
++
++
++def _js(stk):
++    """頁首那幾行（w0～spSub）包成函式 head(data)，其餘取原本的函式"""
++    a = stk.index("  const w0 = new Date(")
++    b = stk.index("\n", stk.index("  const spSub = ", a))
++    return "\n".join([_grab(APP, n) for n in ("pfmt", "md", "noteHTML")] + [_grab(CMP, "cmpEvents")] + [_grab(stk, n) for n in ("adjFactors", "aggregate", "barChange")] + [_note(stk)]) + \
++        "\nfunction head(data) { const E = !data.ev, P = data.prices, last = P.d.length - 1;\n" + stk[a:b] + "\n  return { eHL, eSp, spSub }; }\n"
++
++
++def P(rows):
++    """rows = [(日期, 收盤, 官方漲跌)]；開 = 收、高 = 收 + 1、低 = 收 − 1；收盤 None = 無成交"""
++    f = lambda k: [None if c is None else c + k for _, c, _ in rows]
++    return {"d": [r[0] for r in rows], "o": f(0), "h": f(1), "l": f(-1), "c": f(0), "v": [10] * len(rows), "ch": [r[2] for r in rows]}
++
++
++dv = lambda d, p, r: {"d": d, "t": "息", "c": p - r, "p": p, "r": r}
++SPLIT = {"market": "TWSE", "prices": P([("2026-11-26", 200, 0), ("2026-11-27", 198, None), ("2026-12-01", 210, 12), ("2026-12-08", 25, -1.25), ("2026-12-09", 26, 1)]),
++         "gx": ["2026-11-27", "2026-12-08"], "dv": [dv("2026-11-27", 200, 196)]}                # 除息（同日也在 gx）＋ 1 拆 8（210 → 26.25）
++MERGE = {"market": "TWSE", "prices": P([("2026-04-21", 5, 0), ("2026-04-22", 25, None), ("2026-04-23", 26, 1)]), "gx": ["2026-04-22"]}
++HOLE = {"market": "TPEx", "prices": P([("2026-11-26", 100, 0), ("2026-11-27", None, None), ("2026-11-30", 90, None)]), "dv": [dv("2026-11-27", 100, 95)]}
++NONE = {"market": "TWSE", "prices": P([("2026-11-26", 10, 0), ("2026-11-27", 11, 1)])}
++STOCK = {"market": "TWSE", "prices": SPLIT["prices"], "ev": [dv("2026-12-01", 200, 190)]}
++OLDSP = {"market": "TWSE", "prices": P([("2025-06-01", 400, 0), ("2025-06-02", 100, 0), ("2026-12-09", 110, 10)]), "gx": ["2025-06-02"]}
++
++
++def check_calc(stk=STK):
++    o = _node(_js(stk) + "const D = " + json.dumps([SPLIT, MERGE, HOLE, NONE, STOCK, OLDSP], ensure_ascii=False) + """;
++const c = (d, m, a) => aggregate(d, m, a).map(r => r.c), bar = (d, m, a) => { const r = aggregate(d, m, a); return r.map((_, i) => barChange(r, i, m, a)[1]); };
++console.log(JSON.stringify({ adj: D.map(d => c(d, '日', true)), raw: D.map(d => c(d, '日', false)), wk: bar(D[0], '週', true), wr: bar(D[0], '週', false), v: aggregate(D[0], '日', true).map(r => r.v),
++  head: D.slice(0, 4).concat(D[5]).map(head), on: ETF_NOTE('TWSE', true, head(D[0]).eSp), off: ETF_NOTE('TWSE', false, null), otc: ETF_NOTE('TPEx', true, null) }));""")
++    if o is None:
++        return True
++    if o == "ERR":
++        return False
++    s, k = 26.25 / 210, 196 / 200
++    want = [[200 * k * s, 198 * s, 210 * s, 25, 26], [25, 25, 26], [95, 95, 90], [10, 11], [190, 198 * .95, 210, 25, 26], [100, 100, 110]]
++    if not all(len(a) == len(b) and all(map(near, a, b)) for a, b in zip(o["adj"], want)):
++        return False
++    if o["raw"] != [[200, 198, 210, 25, 26], [5, 25, 26], [100, 100, 90], [10, 11], [200, 198, 210, 25, 26], [400, 100, 110]] or o["v"] != [10] * 5:
++        return False
++    wk = (26 / (210 * s) - 1) * 100                                                     # 12/07 當週對上一週收盤，跨過分割日
++    h = o["head"]
++    return (near(o["wk"][-1], wk) and o["wr"][-1] is None
++            and near(h[0]["eHL"][0], 27) and near(h[0]["eHL"][1], 24) and h[0]["spSub"] == "<br>12/08 推測分割" and near(h[0]["eSp"][3], 26.25)
++            and h[1]["spSub"] == "<br>04/22 推測合併" and near(h[1]["eHL"][0], 30) and not h[2].get("eSp") and not h[3].get("eSp") and h[3]["spSub"] == ""
++            and h[4]["spSub"] == "" and h[4]["eSp"][0] == "2025-06-02" and h[4]["eHL"] == [111, 109]
++            and "以前的價格已依除息、分割換算成現在的單位，和當時的成交價不同；最新收盤不變。2026/12/08 推測分割，前一次收盤 210 換算後是 26.25<" in o["on"] and "向下跳空" not in o["on"]
++            and "張數不換算" in o["on"] and "配息 ETF 在除息日會向下跳空" in o["off"] and "頁首 52 週高低仍用還原價" in o["off"] and "已依除息換算" in o["otc"])
++
++
++def _want(d):
++    """獨立重算：每日 [日期, 高, 低, 收]（無成交沿用前收）與 52 週高低"""
++    p, n = d["prices"], len(d["prices"]["d"])
++    e, off = {}, {x["d"] for x in d.get("dv") or []}
++    for x in d.get("dv") or []:
++        i = next((i for i, t in enumerate(p["d"]) if t >= x["d"]), 0)
++        if i:
++            e.setdefault(i, x["r"] / x["p"])
++    for t in set(d.get("gx") or []) - off:
++        i = p["d"].index(t)
++        e.setdefault(i, (p["c"][i] if p["ch"][i] is None else round(p["c"][i] - p["ch"][i], 2)) / p["c"][i - 1])
++    f = [1.0] * n
++    for i, q in e.items():
++        if .02 <= q <= 20:
++            f[:i] = [x * q for x in f[:i]]
++    out, c = [], None
++    for i in range(n):
++        if p["c"][i] is not None and p["o"][i] is not None:
++            c = p["c"][i] * f[i]
++            out.append([p["d"][i], p["h"][i] * f[i], p["l"][i] * f[i], c])
++        elif c is not None:
++            out.append([p["d"][i], c, c, c])
++    w0 = str(date.fromisoformat(p["d"][-1]) - timedelta(365))
++    w = [i for i in range(n) if p["d"][i] >= w0 and p["h"][i] is not None]
++    return out, [max(p["h"][i] * f[i] for i in w), min(p["l"][i] * f[i] for i in w)] if w else []
++
++
++def check_all(stk=STK):
++    fs = sorted((ROOT / "site" / "data" / "etfp").glob("*.json"))
++    o = fs and _node(_js(stk) + "const fs = require('fs'), D = " + json.dumps([str(f) for f in fs]) + """, o = [];
++for (const f of D) { const d = JSON.parse(fs.readFileSync(f)); o.push([aggregate(d, '日', true).map(r => [r.d, r.h, r.l, r.c]), head(d).eHL]); }
++fs.writeSync(1, JSON.stringify(o));""")
++    if not o or o == "ERR":
++        return not o
++    for f, (rows, hl) in zip(fs, o):
++        w, whl = _want(json.loads(f.read_text(encoding="utf-8")))
++        if len(rows) != len(w) or any(a[0] != b[0] or not all(map(near, a[1:], b[1:])) for a, b in zip(rows, w)) or len(hl) != len(whl) or not all(map(near, hl, whl)):
++            return False
++    return True
++
++
++def check_src(stk=STK, hlp=HLP):
++    return ("\n        ${segHTML('adjSeg', [['還原', '還原'], ['原始', '原始']], adjMode)}" in stk and "\n  onSeg('adjSeg', v => { localStore('kadj', null, v);" in stk
++            and "adj = localStore('kadj', '還原') === '還原';" in stk and "if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp);" in stk
++            and "if (!E) renderSignals(" in stk and "textContent = adj && !E ? '餘額（張）' : '餘額（張，官方原始）'" in stk and "${E && !adj ? '，原始價' : ''}" in stk
++            and "52 週高低仍是原始價" not in stk and "股票與 ETF 都用還原價" in hlp and "ETF 依官方除息與推測的分割、合併調整" in hlp)
++
++
++def check_files(html=HTML, readme=README):
++    v = dict(re.findall(r'(\w+\.js)\?v=(\w+)"', html))
++    return (all(v[n] == hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] != o for n, o in OLD_V.items())
++            and readme.count("python3 tests/test_iter124.py ") == 1 and readme.count("- 第 124 輪 ETF 還原價：") == 1)
++
++
++def check_words(txt=None):
++    txt = txt or "\n".join([_note(STK)] + [x for x in README.splitlines() if "第 124 輪" in x] + [x for x in HLP.splitlines() if "['adj'" in x or "['w52'" in x])
++    return not [w for w in T70.WORDS if w in txt]
++
++
++def test_all():
++    for f in (check_calc, check_all, check_src, check_files, check_words):
++        assert f(), f.__name__
++
++
++def test_contrast():
++    muts = [
++        ("還原只看官方除息", check_calc, "data.ev ? ev : cmpEvents(data)", "ev"),
++        ("股票也用推測事件", check_calc, "data.ev ? ev : cmpEvents(data)", "cmpEvents({ ...data, ev: undefined })"),
++        ("ETF 不還原", check_calc, "const af = adj ?", "const af = adj && data.ev ?"),
++        ("還原的週 K 仍寫不比價", check_calc, "raw[i].gx && !adj", "raw[i].gx"),
++        ("原始的週 K 也比價", check_calc, "if (raw[i].gx && !adj) return [null, null, 1];", ""),
++        ("頁首用原始價", check_calc, "[x * eAf[i]]", "[x]"),
++        ("合併寫成分割", check_calc, "spE.r < spE.p ? '分割' : '合併'", "'分割'"),
++        ("一般除息也寫分割", check_calc, "e.r / e.p < 0.7", "e.r / e.p < 1"),
++        ("52 週外的分割也標在頁首", check_calc, "eSp && eSp[0] > w0", "eSp"),
++        ("說明不分切換", check_calc, "const short = adj ?", "const short = false ?"),
++        ("全部 ETF：係數差一天", check_all, "eAf[i]", "eAf[Math.max(i - 1, 0)]"),
++        ("切換鈕只給股票", check_src, "${segHTML('adjSeg'", "${E ? '' : segHTML('adjSeg'"),
++        ("說明不更新", check_src, "if (E) $('#etfNote').innerHTML", "if (!E) $('#etfNote').innerHTML"),
++        ("融資標題寫成已換算", check_src, "textContent = adj && !E", "textContent = adj"),
++    ]
++    for name, check, a, b in muts:
++        if _node("console.log(1)") is not None or check is check_src:
++            assert not check(_mut(STK, a, b)), name
++    assert not check_files(HTML.replace("stock.js?v=", "stock.js?v=0")) and not check_files(readme="") and not check_words(sorted(T70.WORDS)[0])
++    assert not check_src(hlp=HLP.replace("股票與 ETF 都用還原價", "")), "名詞說明照舊"
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            print("==", n)
++            f()
++    print("OK")
+--- a/tests/test_iter15.py
++++ b/tests/test_iter15.py
+@@ -95,7 +95,7 @@
+     assert "pick(Object.entries(App.latest.etfs?.rows || {}))" in APP and "esc(s.i ?? 'ETF')" in APP
+     assert "location.hash = '#/stock/' + tr.dataset.etf" in APP and "location.replace('#/stock/' + code)" in APP
+     assert 'href="#/stock/${code}">行情 →</a>' in APP and 'href="#/etf/${code}">持股 →</a>' in STK
+-    assert "${E ? '' : segHTML('adjSeg'" in STK and "const ic = $('#iC') ? mk('iC', false) : null;" in STK
++    assert "${segHTML('adjSeg'" in STK and "const ic = $('#iC') ? mk('iC', false) : null;" in STK
+     assert "if (!E) renderSignals(" in STK and "const ETF_TABS = STOCK_TABS.slice(0, 2);" in STK
+     assert ".tbl tr[data-etf]{cursor:pointer}" in CSS
+     # F15-3
+--- a/tests/test_iter28.py
++++ b/tests/test_iter28.py
+@@ -204,8 +204,8 @@
+ def test_k_tab_layout():
+     assert "else $('#vC').after($('#view .metrics.kv'));" in STK and "$('#kC').after(" not in STK
+     assert "#vC+.kv .card:last-child:nth-child(3n+1){grid-column:span 3}" in CSS
+-    assert "$('#gUnit').textContent = adj ? '餘額（張）' : '餘額（張，官方原始）';" in STK
+-    assert "$('#gUnit').title = adj ? '面額變更、減資前的餘額依官方換算' : '';" in STK
++    assert "$('#gUnit').textContent = adj && !E ? '餘額（張）' : '餘額（張，官方原始）';" in STK
++    assert "$('#gUnit').title = adj && !E ? '面額變更、減資前的餘額依官方換算' : '';" in STK
+     assert "mgView(data.mg))}<span id=\"gUnit\"></span>" in STK and "（張；面額變更、減資前的餘額依官方換算）" not in STK
+     assert ".ch-label{row-gap:2px}.mg-l{align-items:center}" in CSS
+     assert "autoscaleInfoProvider: symScale" in STK and "entireTextOnly: true" in STK
+--- a/tests/test_iter45.py
++++ b/tests/test_iter45.py
+@@ -27,7 +27,7 @@
+ 
+ def _want():
+     """02-pm.md 二之一的 8 張表 → [[組代號, 組名, [[代號, 名詞, 定義(, 連結文字, 網址)]]]]"""
+-    sec = re.sub(r"^\| (adj|w52|dy|issuer|dt|grp|bias|rs|nh|rsi|rev|units|to|eps|near|sbl|band|nhi) \|.*\|$", lambda m, n={k: r for i, w in ((47, "adj|tr"), (55, "dtr"), (57, "sx|lm|mn|pm|ixr"), (70, "tv|mc|ld|oi|ixr"), (72, "w52"), (73, "mstop|cchg"), (77, "roe"), (94, "ip|dvs"), (98, "dy|rev"), (103, "pm"), (122, "hl|brd|mdd")) for r, k in re.findall(rf"^(\| ({w}) \|.*\|)$", (ROOT / "docs" / "iterations" / str(i) / "02-pm.md").read_text(encoding="utf-8"), re.M)}: n[m.group(1)] if m.group(1) in ("adj", "w52", "dy") else "\n".join([n.get(m.group(1), m.group(0))] + [n[k] for k in {"issuer": ["tr", "ixr"], "dt": ["dtr"], "grp": ["sx"], "bias": ["brd"], "rs": ["mdd"], "nh": ["hl"], "rsi": ["lm"], "rev": ["roe", "mn"], "units": ["pm"], "to": ["tv", "mc"], "eps": ["ld", "ip"], "near": ["oi"], "sbl": ["mstop"], "band": ["cchg"], "nhi": ["dvs"]}[m.group(1)]]), PM[PM.index("## 二之一"):PM.index("## 二之二")], flags=re.M)   # 第 47 輪 D153：adj 改用 47/02-pm.md、etf 組加 tr；第 55 輪 D270：chip 組 dt 之後加 dtr；第 57 輪 D297：6 個名詞（57/02-pm.md 二之一）；第 70 輪 D457：4 個名詞與 ixr 補句（70/02-pm.md 二之一）；第 94 輪 D722：ip、dvs 與 pm 補句（94/02-pm.md 二之一）；第 98 輪 D771：dy、rev 改句（98/02-pm.md 二之一）
++    sec = re.sub(r"^\| (adj|w52|dy|issuer|dt|grp|bias|rs|nh|rsi|rev|units|to|eps|near|sbl|band|nhi) \|.*\|$", lambda m, n={k: r for i, w in ((47, "adj|tr"), (55, "dtr"), (57, "sx|lm|mn|pm|ixr"), (70, "tv|mc|ld|oi|ixr"), (72, "w52"), (73, "mstop|cchg"), (77, "roe"), (94, "ip|dvs"), (98, "dy|rev"), (103, "pm"), (122, "hl|brd|mdd"), (124, "adj|w52")) for r, k in re.findall(rf"^(\| ({w}) \|.*\|)$", (ROOT / "docs" / "iterations" / str(i) / "02-pm.md").read_text(encoding="utf-8"), re.M)}: n[m.group(1)] if m.group(1) in ("adj", "w52", "dy") else "\n".join([n.get(m.group(1), m.group(0))] + [n[k] for k in {"issuer": ["tr", "ixr"], "dt": ["dtr"], "grp": ["sx"], "bias": ["brd"], "rs": ["mdd"], "nh": ["hl"], "rsi": ["lm"], "rev": ["roe", "mn"], "units": ["pm"], "to": ["tv", "mc"], "eps": ["ld", "ip"], "near": ["oi"], "sbl": ["mstop"], "band": ["cchg"], "nhi": ["dvs"]}[m.group(1)]]), PM[PM.index("## 二之一"):PM.index("## 二之二")], flags=re.M)   # 第 47 輪 D153：adj 改用 47/02-pm.md、etf 組加 tr；第 55 輪 D270：chip 組 dt 之後加 dtr；第 57 輪 D297：6 個名詞（57/02-pm.md 二之一）；第 70 輪 D457：4 個名詞與 ixr 補句（70/02-pm.md 二之一）；第 94 輪 D722：ip、dvs 與 pm 補句（94/02-pm.md 二之一）；第 98 輪 D771：dy、rev 改句（98/02-pm.md 二之一）
+     parts, out = re.split(r"\n### (.+?)（`(\w+)`）\n", sec)[1:], []
+     for i in range(0, len(parts), 3):
+         rows = []
+--- a/tests/test_iter46.py
++++ b/tests/test_iter46.py
+@@ -183,7 +183,7 @@
+     return m.group(1)
+ 
+ 
+-PM_FULL = PM[PM.index("完整說明（"):].split("```\n")[1].split("```")[0].strip()
++PM_FULL = PM[PM.index("完整說明（"):].split("```\n")[1].split("```")[0].strip().replace("K 線、52 週高低仍是原始價。", "K 線選「還原」時和頁首 52 週高低都用同一種調整。")   # 第 124 輪 R590
+ S_EXPR = "${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}"
+ assert PM_FULL.count(S_EXPR) == 1
+ PM_SHORT = _pm_cell("短句")
+--- a/tests/test_iter47.py
++++ b/tests/test_iter47.py
+@@ -432,7 +432,7 @@
+     ("夜盤結束日用歸屬日", "app", "${md(to)} 05:00）", "${md(N.date)} 05:00）"),
+     ("法人卡沒有自營", "stk", "`自營 ${yi(s?.d5)}`]", "'']"),
+     ("名詞 tr 加連結", "help", "和指數的差距越偏向 ETF。'],", "和指數的差距越偏向 ETF。', '看 ETF 列表', '#/etf'],"),
+-    ("名詞 adj 改回原文", "help", "個股 K 線可切換「原始」。ETF 個股頁的 K 線、52 週高低用原始價，近期表現用含息報酬。", "個股 K 線可切換「原始」，ETF 個股頁用原始價。"),
++    ("名詞 adj 改回原文", "help", "個股 K 線可切換「原始」。ETF 依官方除息與推測的分割、合併調整（上櫃 ETF 的分割無法辨識），張數不換算。", "個股 K 線可切換「原始」，ETF 個股頁用原始價。"),
+     ("用詞", "app", "以實際入帳為準。", "以實際入帳為準，不是建議。"),
+ ]
+ CHECKS = {"fn": lambda f: not check_nx(f), "src": check_wiring,
+--- a/tests/test_iter48.py
++++ b/tests/test_iter48.py
+@@ -298,7 +298,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    assert "help.js?v=ac832756" in HTML and HTML.count("https://") == 2
++    assert "help.js?v=c6678b8f" in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter48.py" in README and "第 48 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+     r = next(l for l in README.splitlines() if l.startswith("- 多檔報酬率比較（第 48 輪"))
+     for s in ("ix.json", "#/compare/", "R62", "R64", "R67", "R68", "√250", "二代健保"):
+@@ -356,7 +356,7 @@
+     ("用詞", "cmp", "不代表之後的走勢。", "不代表之後的走勢，不是建議。"),
+     ("入口加在卡片外", "stk", "pfh.parentElement.insertAdjacentHTML('beforeend'", "pfh.parentElement.insertAdjacentHTML('afterend'"),
+     ("路由沒有標題", "app", ", compare: '報酬率比較' }[page]", " }[page]"),
+-    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=ac832756" defer></script>\n<script src="compare.js', '<script src="compare.js'),
++    ("compare.js 放在 help.js 之前", "html", '<script src="help.js?v=c6678b8f" defer></script>\n<script src="compare.js', '<script src="compare.js'),
+ ]
+ CHECKS = {"fn": lambda f: check_ix(f), "src": check_wiring, "stk": check_entry, "app": lambda a: check_route(app=a), "html": lambda h: check_route(html=h),
+           "cmp": lambda c: check_unit(c) and check_full(c) and check_examples(c) and check_norm(c) and check_dom(c) and check_words(cmp=c)}
+--- a/tests/test_iter49.py
++++ b/tests/test_iter49.py
+@@ -258,7 +258,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("help.js?v=ac832756",):
++    for s in ("help.js?v=c6678b8f",):
+         assert s in HTML, s
+     assert HTML.count("https://") == 2
+     assert "python3 tests/test_iter49.py" in README
+--- a/tests/test_iter50.py
++++ b/tests/test_iter50.py
+@@ -373,7 +373,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=82960bd4", "help.js?v=ac832756"):
++    for s in ("tools.js?v=82960bd4", "help.js?v=c6678b8f"):
+         assert s in HTML, s
+     assert "app.js?v=54952a23" not in HTML and "stock.js?v=28633954" not in HTML
+     assert HTML.count("https://") == 2
+--- a/tests/test_iter51.py
++++ b/tests/test_iter51.py
+@@ -498,7 +498,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("tools.js?v=82960bd4", "help.js?v=ac832756"):
++    for s in ("tools.js?v=82960bd4", "help.js?v=c6678b8f"):
+         assert s in HTML, s
+     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+--- a/tests/test_iter52.py
++++ b/tests/test_iter52.py
+@@ -506,7 +506,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=0a9730e8", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20"):
++    for s in ("app.css?v=0a9730e8", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20"):
+         assert s in HTML, s
+     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
+     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
+--- a/tests/test_iter53.py
++++ b/tests/test_iter53.py
+@@ -528,7 +528,7 @@
+     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=0a9730e8", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20"):
++    for s in ("app.css?v=0a9730e8", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20"):
+         assert s in HTML, s
+     assert "app.js?v=6cde9106" not in HTML and "stock.js?v=7c592b0f" not in HTML and HTML.count("https://") == 2
+     assert "python3 tests/test_iter53.py" in README and "第 53 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")
+--- a/tests/test_iter54.py
++++ b/tests/test_iter54.py
+@@ -405,7 +405,7 @@
+     for f in ("app.js", "stock.js"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
+-    for s in ("app.css?v=0a9730e8", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20"):
++    for s in ("app.css?v=0a9730e8", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20"):
+         assert s in HTML, s
+     assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
+     r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,8 +258,8 @@
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "4bc9219a"), ("tools.js", "82960bd4"),
+-                                                      ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "d8228376"), ("tools.js", "82960bd4"),
++                                                      ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ def _new_lines(exp=EXP, app=APP):
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "4bc9219a"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "d8228376"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "4bc9219a"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "d8228376"), ("tools.js", "82960bd4"), ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("tools.js", "82960bd4"), ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -237,7 +237,7 @@
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+     return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "tools.js?v=82960bd4",
+-                                                                                                         "help.js?v=ac832756", "compare.js?v=f1c3da20"))
++                                                                                                         "help.js?v=c6678b8f", "compare.js?v=f1c3da20"))
+ 
+ 
+ def _segs(exp=EXP, stk=STK, readme=README, it=ITER, dbl=DBL):
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=4bc9219a", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20")))
++            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=d8228376", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=4bc9219a", "tools.js?v=82960bd4", "help.js?v=ac832756")))
++            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=d8228376", "tools.js?v=82960bd4", "help.js?v=c6678b8f")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter66.py
++++ b/tests/test_iter66.py
+@@ -18,7 +18,7 @@
+ _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
+ OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
+ NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
+-KEEP_V = {"app.css": "0a9730e8", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ A_PAIRS = [   # (改前, 改後)，site/app.js
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+@@ -48,12 +48,12 @@
+ ADDS = ("Object.assign(RANK_HELP", "Object.assign(SCR_HELP", "Object.assign(HELP_H2", "HELP_L.push(", "HELP_P.push(")
+ HL8 = [["52週", "w52"], ["區間高", "w52"], ["區間低", "w52"], ["本益比", "pe"], ["股價淨值比", "pb"], ["殖利率", "dy"], ["市值", "mc"], ["週轉率", "to"]]
+ HL = T68.HL[:5] + [["外資持股比率", "fh"]] + HL8
+-W52_D = re.search(r"^\| w52 \| 52 週高低 \| (.+?) \| \|$", PM, re.M).group(1)                   # 二之一 B 表
++W52_D = re.search(r"^\| w52 \| 52 週高低 \| (.+?) \| \|$", (ROOT / "docs" / "iterations" / "124" / "02-pm.md").read_text(encoding="utf-8"), re.M).group(1)   # 第 124 輪改用 124/02-pm.md
+ W52 = f"    ['w52', '52 週高低', '{W52_D}'],"
+ W52_OLD = "    ['w52', '52 週高低', '資料日往前一年內的最高與最低價（還原價）。距 52 週高 = (52 週高 − 收盤) ÷ 52 週高。'],"
+ CNT = {"'52週高'": 1, "'52週低'": 1, "'區間高'": 1, "'區間低'": 1, "'本益比'": 4, "'股價淨值比'": 1, "'殖利率'": 2, "'市值'": 1, "'週轉率'": 1, "'法人5日'": 2}
+ APP_CNT = {"'本益比'": 2, "'殖利率'": 3, "'市值'": 1, "'週轉率'": 2, "'法人5日'": 1}         # 對照表本身不算（PM 唯讀核對表）
+-BIND = [("E ? '原始價' : '還原權值'", 2), ("(E ? '，原始價' : '，還原')", 2), ("ETF 的 52 週高低由原始價計算", 1)]
++BIND = [("(hlFrom ? hlSub + '，還原' : '還原權值') + spSub", 2), ("一律用還原價，事件與係數同比較頁", 1)]
+ README_T, README_R = (next(l for l in PM.splitlines() if l.startswith(f"   `{k}")).strip()[1:-1] for k in ("python3 tests/test_iter72.py", "- 第 72 輪前端小項："))
+ ITER_H = "- 第 72 輪（2026-12-09 使用者選頁頭小卡連結 Q70-3＋合併對照表 F71-延伸a，五角色）。"
+ KEEP_R = {"- 第 68 輪前端小項：": "8d107a9b", "- 第 70 輪前端小項：": "9e4ffcdc", "- 第 71 輪前端小項：": "3f2958fe"}   # README 這三行不改
+@@ -112,7 +112,7 @@
+ # ─── w52（驗收 11～13；R298）────────────────────────────────────────────
+ def check_help(hlp=HLP, stk=STK, strict=None):
+     strict = SHA(hlp) == NEW_H if strict is None else strict
+-    return (hlp.splitlines().count(W52) == 1 and "股票用還原價" in W52_D and "ETF 個股頁的 52 週高低用原始價" in W52_D and "（還原價）" not in W52_D
++    return (hlp.splitlines().count(W52) == 1 and "股票與 ETF 都用還原價" in W52_D and "（還原價）" not in W52_D
+             and "ETF 個股頁用原始價" not in hlp and sum(l.startswith("| w52 |") for l in PM.splitlines()) == 1
+             and T45.check_data(hlp) == [] and T47.check_help(hlp) and all(stk.count(s) == n for s, n in BIND)
+             and (not strict or SHA(hlp.replace(W52, W52_OLD)) == OLD_H))
+@@ -221,10 +221,10 @@
+         ("stock.js 52週高改字", check_count, "stock.js", [("'52週高'", "'52 週高'")]),
+         ("stock.js 多一張本益比小卡", check_count, "stock.js", [("['股價淨值比', ", "['本益比', '--'], ['股價淨值比', ")]),
+         ("tools.js 出現小卡開頭", check_count, "tools.js", [("\n", "\nconst x = ['市值'];\n")]),
+-        ("stock.js 原始價字樣拿掉", lambda stk: check_help(stk=stk), "stk", [("E ? '原始價' : '還原權值'", "E ? '' : '還原權值'")]),
++        ("stock.js 還原字樣拿掉", lambda stk: check_help(stk=stk), "stk", [("'，還原' : '還原權值'", "'' : '還原權值'")]),
+         ("w52 改回（還原價）", check_help, "hlp", [(W52_D, W52_OLD[23:-3])]),
+-        ("w52 寫成 test_iter47 禁句", check_help, "hlp", [("ETF 個股頁的 52 週高低用原始價", "ETF 個股頁用原始價")]),
+-        ("w52 和 PM 不一致", check_help, "hlp", [("（和 K 線相同）", "（和 K 線一樣）")]),
++        ("w52 寫成 test_iter47 禁句", check_help, "hlp", [("股票與 ETF 都用還原價", "ETF 個股頁用原始價")]),
++        ("w52 和 PM 不一致", check_help, "hlp", [("股票與 ETF 都用還原價", "股票、ETF 都用還原價")]),
+         ("help.js 另一行改字", lambda hlp: check_help(hlp, strict=True), "hlp", [("'週轉率', '今日", "'週轉率', ' 今日")]),
+         ("?v= 沒更新", check_files, "html", [(f"app.js?v={SHA(APP)}", f"app.js?v={OLD_A}")]),
+         ("help.js ?v= 沒更新", check_files, "html", [(f"help.js?v={KEEP_V['help.js']}", f"help.js?v={OLD_H}")]),
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "d8228376", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+--- a/tests/test_iter88.py
++++ b/tests/test_iter88.py
+@@ -192,7 +192,7 @@
+ # ─── 停止買賣小卡、河流圖句子（F87-9）─────────────────────────────────────
+ def check_cards(stk=STK):
+     js = T37.HELPERS + r"""
+-const run = (gone, E) => { const hlFrom = '', hlSub = '', eHL = [], s = undefined, fund = {}, fundSub = () => '', yi = v => v == null ? '--' : String(v), cls = () => '', fd = '12/16', mtCards = [];
++const run = (gone, E) => { const hlFrom = '', hlSub = '', eHL = [], spSub = '', s = undefined, fund = {}, fundSub = () => '', yi = v => v == null ? '--' : String(v), cls = () => '', fd = '12/16', mtCards = [];
+ """ + _inner(stk, "  const kvCards = [") + r"""
+   return kvCards.map(x => x[3]); };
+ console.log(JSON.stringify([run(true, false), run(false, false), run(true, { c: 1 })]));"""
+@@ -298,7 +298,7 @@
+         ("參考價用昨收", check_head, (_mut(STK, "tlLimit(Math.round(close * 100))", "tlLimit(Math.round(prev * 100))"),)),
+         ("轉換市場算新上市", check_head, (_mut(STK, "P.d[0] >= data.co.l &&", ""),)),
+         ("恢復交易算新上市", check_head, (_mut(STK, " && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5", ""),)),
+-        ("小卡照舊寫還原權值", check_cards, (_mut(STK, "'', gone ? '沒有最新行情' : hlFrom", "'', hlFrom"),)),
++        ("小卡照舊寫還原權值", check_cards, (_mut(STK, "'', gone ? '沒有最新行情' : (hlFrom", "'', (hlFrom"),)),
+         ("法人5日照舊", check_cards, (_mut(STK, "gone ? '沒有最新行情' : '至 ' + fd", "'至 ' + fd"),)),
+         ("河流圖照舊收盤除倍數", check_band, (_mut(STK, "E[E.length - 1] != null ? E[E.length - 1] : close / f[k]", "close / f[k]"),)),
+         ("河流圖用等號", check_band, (_mut(STK, "元 ≈ ${base}", "元 = ${base}"),)),
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=e927c78d" in html and "help.js?v=ac832756" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=e927c78d" in html and "help.js?v=c6678b8f" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

@@ -192,7 +192,7 @@ def test_head():
 # ─── 停止買賣小卡、河流圖句子（F87-9）─────────────────────────────────────
 def check_cards(stk=STK):
     js = T37.HELPERS + r"""
-const run = (gone, E) => { const hlFrom = '', hlSub = '', eHL = [], s = undefined, fund = {}, fundSub = () => '', yi = v => v == null ? '--' : String(v), cls = () => '', fd = '12/16', mtCards = [];
+const run = (gone, E) => { const hlFrom = '', hlSub = '', eHL = [], spSub = '', s = undefined, fund = {}, fundSub = () => '', yi = v => v == null ? '--' : String(v), cls = () => '', fd = '12/16', mtCards = [];
 """ + _inner(stk, "  const kvCards = [") + r"""
   return kvCards.map(x => x[3]); };
 console.log(JSON.stringify([run(true, false), run(false, false), run(true, { c: 1 })]));"""
@@ -298,7 +298,7 @@ def test_contrast():
         ("參考價用昨收", check_head, (_mut(STK, "tlLimit(Math.round(close * 100))", "tlLimit(Math.round(prev * 100))"),)),
         ("轉換市場算新上市", check_head, (_mut(STK, "P.d[0] >= data.co.l &&", ""),)),
         ("恢復交易算新上市", check_head, (_mut(STK, " && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5", ""),)),
-        ("小卡照舊寫還原權值", check_cards, (_mut(STK, "'', gone ? '沒有最新行情' : hlFrom", "'', hlFrom"),)),
+        ("小卡照舊寫還原權值", check_cards, (_mut(STK, "'', gone ? '沒有最新行情' : (hlFrom", "'', (hlFrom"),)),
         ("法人5日照舊", check_cards, (_mut(STK, "gone ? '沒有最新行情' : '至 ' + fd", "'至 ' + fd"),)),
         ("河流圖照舊收盤除倍數", check_band, (_mut(STK, "E[E.length - 1] != null ? E[E.length - 1] : close / f[k]", "close / f[k]"),)),
         ("河流圖用等號", check_band, (_mut(STK, "元 ≈ ${base}", "元 = ${base}"),)),
