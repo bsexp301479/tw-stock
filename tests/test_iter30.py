@@ -118,7 +118,7 @@ console.log(JSON.stringify(alertBoard({json.dumps(W, ensure_ascii=False)})));"""
 
 def test_bubble_list_node():
     S = {str(1100 + i): {"n": f"股{i}", "c": 10, "p": 1, "n1": 0.01 * i, "n5": i} for i in range(12)}
-    js = AT + t28.HELPERS + "\n" + G("pctCell", "groupMeta", "groupRows", "bubbleList") + f"""
+    js = AT + t28.HELPERS + "\n" + G("pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "bubbleList") + f"""
 const App = {{ group: 'industry', blOpen: 'A', blHit: '觀望', latest: {{ dates: ['2026-11-13', '2026-11-16'], flow_date: '2026-11-16', stocks: {json.dumps(S)} }} }};
 const G = [{{ name: 'A', quadrant: '漲潮', frames: [null, [5, 1, 1.5, 100]], codes: {json.dumps(list(S))}, net_5d: 5, streak: 2 }},
   {{ name: 'B', quadrant: '觀望', frames: [null, [-3, 1, -0.5, 20]], codes: [], net_5d: -3, streak: -1 }}];

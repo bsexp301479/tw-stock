@@ -27,7 +27,7 @@ const fetch = async u => { reqs.push(u); const [ms = 0, s = 200, t = 'applicatio
   return { ok: s === 200 || s === 'cut', status: s === 'cut' ? 200 : s, headers: { get: () => t }, body: new Response(s === 'cut' ? '{' : JSON.stringify({ u, codes: [], prices: {} })).body }; };
 const location = { get hash() { return hash; } }, history = { state: null, replaceState(s, t, u) { this.state = s; if (u) hash = u; } };
 const window = { scrollY: 0, scrollTo: (x, y) => { window.scrollY = y; scrolls.push(y); } }, document = { title: '', querySelectorAll: () => [] }, console_ = console;
-const App = { nav: 0, stockCache: {}, latest: { stocks: { A: 1, B: 1 }, gone: {} } }, disposeFuturesChart = () => {}, $ = s => s === '#view' ? view : null;
+const App = { nav: 0, stockCache: {}, latest: { stocks: { A: 1, B: 1 }, gone: {} } }, listNow = () => null, disposeFuturesChart = () => {}, $ = s => s === '#view' ? view : null;
 console.error = () => {};
 const put = async (p, name) => { const d = await p; view.innerHTML = name; return d; };
 const routes = { stock: c => put(loadStock(c), c), etf: c => put(getJSON(`data/etfs/${c}.json`), c), watch: () => { view.innerHTML = '自選'; }, bad: () => { throw new Error('<x>'); },

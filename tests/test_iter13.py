@@ -12,7 +12,7 @@ CSS = (ROOT / "site" / "app.css").read_text(encoding="utf-8")
 
 def test_f13_1_sticky_and_key_column():
     assert ".tbl th:first-child,.tbl td:first-child{position:sticky;left:0;" in CSS
-    assert "function keyCol(i)" in APP and "tr.insertBefore(tr.cells[i], tr.cells[1])" in APP
+    assert "function keyCol(i, t = $('#view table.tbl'))" in APP and "tr.insertBefore(tr.cells[i], tr.cells[1])" in APP
     assert "keyCol(rankKeyCol(by, field, src, byAmt));" in APP
     assert "keyCol($(`#view th.sort[data-k=\"${o}\"]`)?.cellIndex);" in APP
     assert "keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);" in APP and 'class="tbl etf-tbl"' in APP

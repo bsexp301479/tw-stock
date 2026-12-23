@@ -119,7 +119,7 @@ let hash = '', during = [];
 const location = { get hash() { return hash; } };
 const history = { state: null, replaceState(s, t, u) { this.state = s; if (u) hash = u; } };
 const scrolls = [], window = { scrollTo: (x, y) => scrolls.push(y) };
-const document = { title: '', querySelectorAll: () => [] }, $ = () => null, App = {};
+const document = { title: '', querySelectorAll: () => [] }, $ = () => null, App = {}, listNow = () => null;
 const disposeFuturesChart = () => {}, renderToday = async () => {};
 const page = async () => { during.push(scrollKey); };
 const routes = { rank: page, stock: page, watch: page, bubble: page };
@@ -168,7 +168,7 @@ def test_bubble_list_mobile_fit():
 
 # ─── D28-04、07：泡泡圖手機清單、提示框格式 ─────────────────
 def test_bubble_list_node():
-    js = HELPERS + "\n" + _grab(APP, "pctCell") + "\n" + "\n".join(_grab(APP, n) for n in ("groupMeta", "groupRows", "bubbleList")) + r"""
+    js = HELPERS + "\n" + _grab(APP, "pctCell") + "\n" + "\n".join(_grab(APP, n) for n in ("segHTML", "groupMeta", "groupRows", "gCap", "bubbleList")) + r"""
 const App = { group: 'industry', blOpen: 'B', latest: { dates: ['2026-11-12', '2026-11-13'], flow_date: '2026-11-13',
   stocks: { 1101: { n: '台泥', c: 30, p: 1.2, n1: 0.5, n5: 2 } } } };
 const G = [{ name: 'B', quadrant: '退潮', frames: [null, [-3, -1, -0.5, 2000]], codes: [], net_5d: -3, streak: -2 },

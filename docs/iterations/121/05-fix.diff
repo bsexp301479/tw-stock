@@ -1,0 +1,166 @@
+diff --git a/site/app.js b/site/app.js
+index 451c6d9..5feac33 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -189,7 +189,7 @@ async function route() {
+   const k = history.state?.k;
+   // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從自選、選股、排行、新訊號、族群進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
+   const w = App.wOn = page !== 'stock' ? null : k ? scrollAt['w' + k] : App.wOn && (App.wStep || App.stockCode === arg) ? App.wOn : listNow();
+-  App.gHit = App.page === 'stock' ? App.stockCode : null;               // 第 121 輪（R577）：從個股頁到泡泡圖時標示那一檔
++  App.gHit = App.page === 'stock' ? App.gCode : App.page === page ? App.gHit : null; App.gCode = arg;   // 第 121 輪（R577）：從個股頁到泡泡圖時標示那一檔；QA121-1：用網址的代號（沒讀到檔案的也算），原頁重畫（換色調、重新載入）時留著
+   App.page = page;
+   scrollKey = null;                                                     // 換頁中（內容長度改變）的捲動不記
+   App.nav++;                                                            // F109-1
+@@ -1719,7 +1719,7 @@ async function renderScreen(q) {
+   if (q.startsWith('?')) st = scrParse(q.slice(1));                  // 網址有條件：只用網址的條件（不和預設合併）
+   else { try { st = JSON.parse(localStore('screen', 'null')); } catch (e) { st = null; } }
+   if (!st || typeof st !== 'object') st = { ...SCREEN_DEFAULT };
+-  let open = matchMedia('(min-width:721px)').matches;                 // 桌面預設展開、手機收合
++  let open = App.scrOpen ?? matchMedia('(min-width:721px)').matches;  // 桌面預設展開、手機收合；QA121-2：這次瀏覽記住，返回時版面高度相同，捲動位置才對得上
+   let fq = '', fOn = false;                                            // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）
+   const X = screenRows(), M = revMonth();
+   const mon = k => k.slice(0, 4) === S.d.slice(0, 4) ? `${Number(k.slice(4))} 月` : `${k.slice(0, 4)}/${k.slice(4)} 月`;
+@@ -1787,7 +1787,7 @@ async function renderScreen(q) {
+     onModeSeg();
+     $('#view').querySelectorAll('[data-ps]').forEach(b => b.addEventListener('click', () => {
+       st = { ...scrParse(SCREEN_PRESETS.find(p => p[0] === b.dataset.ps)[2]), xd: 1, xn: 1, xc: 1, o: 'tv', ps: b.dataset.ps };
+-      open = false; save(); draw();                                        // 第 25 輪 D25-14：收合條件，結果緊接在預設鈕下方
++      open = App.scrOpen = false; save(); draw();                                        // 第 25 輪 D25-14：收合條件，結果緊接在預設鈕下方
+     }));
+     $('#view').querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => {
+       const c = SCREEN_CONDS.find(x => x.id === el.dataset.c);
+@@ -1807,7 +1807,7 @@ async function renderScreen(q) {
+       save(); draw();
+     }));
+     const det = $('#view details.scr-panel');
+-    det.addEventListener('toggle', () => { open = det.open; });
++    det.addEventListener('toggle', () => { open = App.scrOpen = det.open; });
+     const filt = () => {
+       const grps = [...det.querySelectorAll('.scr-grp')];
+       det.querySelectorAll('[data-c]').forEach(el => { el.closest('.scr-c').hidden = (fOn && !el.checked) || !scrFind(SCREEN_CONDS.find(c => c.id === el.dataset.c), fq); });
+diff --git a/site/index.html b/site/index.html
+index 75b42d2..6cd4aa1 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=238238c8">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=f000a567" defer></script>
++<script src="app.js?v=cb5e39d6" defer></script>
+ <script src="stock.js?v=00fab21c" defer></script>
+ <script src="tools.js?v=aec93686" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+diff --git a/tests/test_iter121.py b/tests/test_iter121.py
+index 212bf28..4c57ea8 100644
+--- a/tests/test_iter121.py
++++ b/tests/test_iter121.py
+@@ -46,7 +46,7 @@ const S = {
+   cols() { const T = cols(), o = [T.ord(), T.th()]; T.click('fund'); o.push(T.ord(), T.th()); T.click(0, 'pe'); o.push(T.ord()); T.click(0, 'pe'); o.push(T.ord()); T.click(0, 'p'); o.push(T.ord()); T.click('perf'); o.push(T.ord(), T.th()); T.click(0, 'r5'); o.push(T.ord()); T.click(0, 0); o.push(T.ord()); T.click('flow'); o.push(T.ord(), T.run('[App.gCols, App.gSort].join()')); return o; },
+   // 標示剛看的那一檔：收起來的列也顯示；兩種欄位都有；股本變動只在基本面標
+   hit() { const T = cols(), f = () => [...T.html().matchAll(/<tr data-code="(\w)" (.*?)>/g)].map(m => m[1] + m[2]).join(); T.run("App.gHit = 'B'"); const o = [f()]; T.click('fund'); o.push(f(), T.html().includes('股本變動')); T.click('perf'); o.push(T.html().includes('股本變動')); return o; },
+-  async mark() { const T = lists(), o = [], g = () => o.push(T.run('App.gHit')); await T.go('#/stock/2330'); await T.go('#/bubble'); g(); await T.go('#/today/ov'); g(); await T.go('#/bubble'); g(); return o; },
++  async mark() { const T = lists(), o = [], g = () => o.push(T.run('App.gHit')); await T.go('#/stock/2330'); await T.go('#/bubble'); g(); await T.run('route()'); g(); await T.go('#/today/ov'); g(); await T.go('#/bubble'); g(); await T.go('#/stock/1'); T.run("App.stockCode = '9'"); await T.go('#/bubble'); g(); return o; },   // QA121-1：原頁重畫時留著；沒讀到檔案的那一檔也算
+   // 選股資料：還沒讀到、讀不到、讀到後重畫（已離開就不畫）
+   async load() { const T = cols(), o = [], txt = s => s.replace(/<.*?>/g, ''); T.c.__r = () => o.push('draw'); T.run("App.gCols = 'fund'; gDraw = __r; App.page = 'bubble'; const __s = App.screen; App.screen = undefined; loadScreen = async () => {}"); o.push(txt(T.html())); await 0; await 0; T.run("App.page = 'stock'"); T.html(); await 0; await 0; o.push(T.run('gCap()')); T.run("App.screen = null; App.screenErr = { net: 1 }"); o.push(txt(T.html())); T.run('App.screen = __s'); o.push(txt(T.run('gCap()')).slice(0, 11)); T.run("App.gCols = 'perf'"); o.push(txt(T.run('gCap()')).slice(0, 12)); T.run('App.gCols = null'); o.push(T.run('gCap()')); return o; },
+   // 切換鈕在圖與清單都有；重畫後焦點留在切換鈕；圖模式占滿整列、清單模式重畫清單
+@@ -67,7 +67,7 @@ WANT = {
+     "cols": ["CDAB", "股票,收盤,漲跌,法人1日,法人5日", "BDAC 3", f"股票,收盤,漲跌,成交額,{_F}", "CDAB 6", "ADCB 6", "DCBA 2",
+              "BDAC 3", "股票,收盤,漲跌,成交額,5日報酬,20日報酬,60日報酬,距52週高,MA20乖離,重大訊息", "BACD 4", "BACD 4", "CDAB", ","],
+     "hit": [f"B{_H}", f"B{_H}", True, False],
+-    "mark": ["2330", None, None],
++    "mark": ["2330", "2330", None, None, "1"],
+     "load": ["載入中…", "draw", "", "連線失敗，請檢查網路　重新載入", "營收、EPS 為各股最", "報酬、乖離為 12/22", ""],
+     "draw": ['data-v="flow" class="on",data-v="perf" class="",data-v="fund" class=""', "focustrue", "1/-1", True, "", "L2"],
+     "aria": [".seg button, [data-rk], [data-ps], #starBtn", "aria-pressedtrue", "aria-pressedfalse"],
+@@ -106,6 +106,16 @@ def test_files():
+     assert README.count("python3 tests/test_iter121.py ") == 1 and README.count("- 第 121 輪同族群比較與逐檔看：") == 1
+ 
+ 
++def check_open(app=APP):
++    """QA121-2：選股的條件收合狀態在這次瀏覽記住（按預設、手動開關都記），返回時版面高度相同。"""
++    return ("let open = App.scrOpen ?? matchMedia('(min-width:721px)').matches;" in app and "open = App.scrOpen = false; save(); draw();" in app
++            and "det.addEventListener('toggle', () => { open = App.scrOpen = det.open; });" in app)
++
++
++def test_open():
++    assert check_open() and not any(check_open(_mut(APP, a, b)) for a, b in (("App.scrOpen ?? ", ""), ("open = App.scrOpen = false", "open = false"), ("open = App.scrOpen = det.open", "open = det.open")))
++
++
+ def test_contrast():
+     assert not check_wire(APP.replace("'#gMeta', ", "")) and not check_wire(APP.replace("hit.offsetTop - 150", "0")) and not check_wire(APP.replace("'') + gCap() + '</td>", "'') + '</td>"))
+     if run(only=[]) is None:
+@@ -120,7 +130,7 @@ def test_contrast():
+         ("方向不換", "cols", "app", "k === k0 ? -d :", "k === k0 ? d :"), ("本益比由大到小", "cols", "app", "SCR_COLS[k]?.[3] || -1]; else return;", "-1]; else return;"), ("換欄位組沿用排序", "cols", "app", " App.gSort = null; } else if (k)", " } else if (k)"),
+         ("排序欄沒移", "cols", "app", "  keyCol(t.querySelector(`[data-k=\"${k}\"]`).cellIndex, t);\n", ""), ("欄位組錯", "cols", "app", "screenTable(X, WATCH_COLS[App.gCols]", "screenTable(X, WATCH_COLS.perf"), ("沒有行情的也列", "cols", "app", "groupCols(g.codes.filter(c => S[c]))", "groupCols(g.codes)"),
+         ("資金沒標示", "hit", "app", "c === App.gHit ? G_HIT : ", ""), ("基本面沒標示", "hit", "app", ".replace(`<tr data-code=\"${App.gHit}\"`, '$&' + G_HIT)", ""), ("收起來的不顯示", "hit", "app", " style=\"display:table-row\"';", "';"), ("表現也標股本變動", "hit", "app", "cap: App.gCols === 'fund'", "cap: true"),
+-        ("從哪裡來都標示", "mark", "app", "App.gHit = App.page === 'stock' ? App.stockCode : null;", "App.gHit = App.stockCode;"),
++        ("從哪裡來都標示", "mark", "app", "App.gHit = App.page === 'stock' ? App.gCode : App.page === page ? App.gHit : null;", "App.gHit = App.gCode;"), ("重畫後不見", "mark", "app", "App.page === page ? App.gHit : null", "null"), ("標成上一檔", "mark", "app", "? App.gCode : App.page", "? App.stockCode : App.page"),
+         ("沒去讀選股資料", "load", "app", "  if (S === undefined) loadScreen()", "  if (0) loadScreen()"), ("離開後還重畫", "load", "app", "App.page === 'bubble' && gDraw()", "gDraw()"), ("讀不到沒說明", "load", "app", "S === null ? failHTML(App.screenErr)", "0 ? ''"), ("資金也寫說明", "load", "app", "App.gCols && App.screen ? watchColTable([], App.gCols)", "App.screen ? watchColTable([], App.gCols || 'perf')"),
+         ("沒有切換鈕", "draw", "app", "], App.gCols || 'flow')}`;", "], 'x')}`;"), ("焦點不見", "draw", "app", "  if (f) $('#gColSeg .on')", "  if (0) $('#gColSeg .on')"), ("沒占滿整列", "draw", "app", "App.gCols ? '1/-1' : ''", "''"), ("換成別的族群", "draw", "app", "g.name === $('#gTitle').textContent", "1"),
+         ("沒標選取", "aria", "app", ", [data-rk], [data-ps], #starBtn", ""),
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index 015734f..b25891b 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "f000a567"), ("app.css", "238238c8"), ("stock.js", "00fab21c"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "cb5e39d6"), ("app.css", "238238c8"), ("stock.js", "00fab21c"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+index 5710886..5a02535 100644
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "f000a567"), ("app.css", "238238c8"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.js", "cb5e39d6"), ("app.css", "238238c8"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+index bdda95c..e45634d 100644
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@ def test_page():
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=f000a567", "app.css?v=238238c8", "tools.js?v=aec93686",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=cb5e39d6", "app.css?v=238238c8", "tools.js?v=aec93686",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=f1c3da20"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index b650580..5795fc8 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=f000a567", "app.css?v=238238c8", "stock.js?v=00fab21c", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=cb5e39d6", "app.css?v=238238c8", "stock.js?v=00fab21c", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+index 5280026..a58df7c 100644
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@ def check_card(stk=STK):
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=f000a567" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=cb5e39d6" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

@@ -1,0 +1,640 @@
+--- a/README.md
++++ b/README.md
+@@ -160,6 +160,7 @@
+ python3 tests/test_iter118.py                    # 第 118 輪測試（自選與持股的備份文字、貼上後先列出再匯入、看不懂的行、另一個分頁剛改過）
+ python3 tests/test_iter119.py                    # 第 119 輪測試（個股頁首的處置／注意文字、觸控看說明、平板三處改一欄、確認列按 Esc）
+ python3 tests/test_iter120.py                    # 第 120 輪測試（主動 ETF 持股的 20 日增減與近 60 日小圖、從個股頁捲到那一檔）
++python3 tests/test_iter121.py                    # 第 121 輪測試（族群成分股的表現／基本面欄位、從選股／排行／新訊號／族群看上一檔／下一檔、選取狀態）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -304,6 +305,7 @@
+ - 第 118 輪自選與持股的備份／匯入：自選頁按「備份／匯入」，複製一段文字（代號、名稱、股數、平均成本，中間是 Tab），到另一台裝置或另一個網址的自選頁貼上；也可以貼試算表的這四欄。貼上後先列出會加入、會更新（舊值 → 新值）與看不懂的行，按「匯入」才寫入。只加入與更新，不會刪除原有的自選與持股；內容相同的不算更新。這段文字含有持股，不進網址、不送出；「分享清單」的連結仍只有代號。只改網站，不用重新匯出。
+ - 第 119 輪手機、平板看說明：個股頁首的標籤下方直接寫處置的期間、措施、原因，以及注意的公布日與原因（官方原文），超過兩行先收合，按「展開」看完整內容；沒有處置、注意的股票頁首不變。用手指點有滑鼠提示的文字（例如表格裡的「注」「股本變動」「未滿一年」、比較頁的最大跌幅），旁邊會顯示同一段說明，再點一下、捲動或換頁就收起；點在表格列裡的這些字不會進個股頁，點列的其他地方照舊，滑鼠操作不變。寬 721～1020 時，泡泡圖成分股、期貨法人未平倉、月營收與季報改成一欄，最後一欄不再被切掉。移除有持股的自選時，確認列可以按 Esc 取消。只改網站，不用重新匯出。
+ - 第 120 輪主動 ETF 持股變化：持股頁的表加「20 日增減」（和 1 日、5 日同一個算法：數持股日，基準日沒有持有以 0 計，不夠 20 個持股日寫「--」）與近 60 個持股日的持有數量小圖（由 0 畫起，沒有持有畫在 0，滑過或用手指點可看起訖、最多、最少），也可以依 20 日增減排序；手機不顯示「1 日權重變化」，依它排序時才出現。數量沒有還原股票分割、配股。從個股頁「主動 ETF 持有」點 ETF，會捲到那一檔並標示。
++- 第 121 輪同族群比較與逐檔看：泡泡圖頁的成分股表（圖與清單都有）可切換「資金｜表現｜基本面」，欄位、說明與自選頁相同，另列成交額；表現、基本面預設依成交額排序，點欄名換欄、再點換方向，排序的欄移到名稱後面；欄位與排序只在這次瀏覽記住。從個股頁進來或返回時標示剛看的那一檔。從選股、排行、新訊號、族群成分股點進個股頁時，最上面也有「‹ 上一檔　排行 3／50　下一檔 ›」，順序與檔數就是離開時畫面上列出的（選股最多 100 檔、排行 50 檔，收合的列不算），返回一次回到原頁，位置、排序、篩選都在；重新整理後不顯示。常用排行、選股預設、「加入自選」標示目前是否選取給報讀器。只改網站，不用重新匯出。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+--- a/site/app.js
++++ b/site/app.js
+@@ -173,6 +173,13 @@
+ // 每一筆瀏覽紀錄在 history.state.k 有自己的鍵（新紀錄的 state 是 null），捲動時記下位置
+ const scrollAt = {};
+ let scrollKey = null;
++// 第 121 輪 F119-7（R578）：上一檔／下一檔的那一列 = 離開清單頁時畫面上的順序。n = 頁名或族群名，c = 代號；null = 這一頁沒有清單，或還沒畫好
++function listNow() {
++  const S = App.latest.stocks, A = [...App.watch], n = document.title.split('｜')[0];
++  if (App.page === 'watch') return { n, c: A.filter(c => S[c]).concat(A.filter(c => !S[c] && App.latest.etfs?.rows[c])) };   // 股票在前、ETF 在後，沒有最新行情的不算
++  if (App.slow || App.page !== 'rank' && App.page !== 'bubble') return null;
++  return { n: $('#gTitle, #blBox tr.on b')?.textContent || n, c: [...$('#view').querySelectorAll('tr[data-code]:not(.hl-sub)')].filter(r => r.offsetParent).map(r => r.dataset.code) };
++}
+ async function route() {
+   const share = location.hash.match(/^#\/watch\?add=([^&#]*)/);   // 第 32 輪 F32-2：分享連結先記下代號、網址換回 #/watch（重新整理不會再問）
+   if (share) { App.watchAdd = share[1].split(','); history.replaceState(history.state, '', '#/watch'); }
+@@ -180,8 +187,9 @@
+   if (tl && !['dt', 'ac', 'cp', 'pl', 'dv'].includes(tl[1])) history.replaceState(history.state, '', '#/tools/dt' + (tl[2] || ''));
+   const [, page = 'today', arg, sub] = location.hash.split('/');
+   const k = history.state?.k;
+-  // 第 117 輪 F114-8（R556）：從自選頁進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
+-  const w = App.wOn = page === 'stock' && !!(k ? scrollAt['w' + k] : App.page === 'watch' || App.wStep || App.wOn && App.stockCode === arg);
++  // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從自選、選股、排行、新訊號、族群進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
++  const w = App.wOn = page !== 'stock' ? null : k ? scrollAt['w' + k] : App.wOn && (App.wStep || App.stockCode === arg) ? App.wOn : listNow();
++  App.gHit = App.page === 'stock' ? App.stockCode : null;               // 第 121 輪（R577）：從個股頁到泡泡圖時標示那一檔
+   App.page = page;
+   scrollKey = null;                                                     // 換頁中（內容長度改變）的捲動不記
+   App.nav++;                                                            // F109-1
+@@ -1029,7 +1037,7 @@
+       return `<tr data-bl="${esc(g.name)}"${g.name === open || g.quadrant === App.blHit ? ` class="${[g.name === open && 'on', g.quadrant === App.blHit && 'q-hit'].filter(Boolean).join(' ')}"` : ''}><td class="nm"><b>${esc(g.name)}</b><span><i style="color:${QC[g.quadrant]}">${g.quadrant}</i></span></td>
+         <td class="num ${ycls(n5)}">${yi(n5)}</td><td class="num ${cls(d1)}">${sgn(d1, 1)}</td><td class="num ${cls(ch)}">${sgn(ch)}%</td><td class="num">${fmt(tv)}</td></tr>` +
+         (g.name === open ? `<tr class="bl-x"><td colspan="5"><div class="muted small">${groupMeta(g)}</div><div class="tbl-wrap panel-list"><table class="tbl">${groupRows(g)}</table></div>` +
+-          (g.codes.filter(c => L.stocks[c]).length > 10 ? `<button class="chip" data-blall="${App.blAll ? 1 : 0}">${App.blAll ? '只顯示前 10 檔' : `顯示全部 ${g.codes.filter(c => L.stocks[c]).length} 檔`}</button>` : '') + '</td></tr>' : ''); }).join('') +
++          (g.codes.filter(c => L.stocks[c]).length > 10 ? `<button class="chip" data-blall="${App.blAll ? 1 : 0}">${App.blAll ? '只顯示前 10 檔' : `顯示全部 ${g.codes.filter(c => L.stocks[c]).length} 檔`}</button>` : '') + gCap() + '</td></tr>' : ''); }).join('') +
+     '</tbody></table></div>';
+ }
+ 
+@@ -1058,6 +1066,7 @@
+     </section>`;
+   onSeg('grpSeg', v => { setGroup(v); renderBubble(); });
+   $('#view').addEventListener('click', onRowClick);
++  ['#blBox', '#gMeta', '#gTable'].forEach(s => $(s)?.addEventListener('click', gClick));   // 第 121 輪
+   onSeg('bvSeg', v => { App.bubbleView = v; if (window.Plotly && $('#bubble')) Plotly.purge('bubble'); renderBubble(); $('#bvSeg .on').focus(); });   // 重畫後焦點留在切換鈕
+   if (list) {
+     $('#blBox').addEventListener('click', e => {
+@@ -1078,6 +1087,8 @@
+   $('#gZ').addEventListener('click', e => { if (e.target.closest('[data-gz]')) { App.gzAll = !App.gzAll; gzFoot(); } });   // 第 49 輪 F47-10
+   drawBubble(groups, L.dates);
+   showGroup(groups.find(g => g.name === focus) || groups[0]);
++  const hit = $('#gTable tr.q-hit');
++  if (hit) $('#gTable').parentNode.scrollTop = hit.offsetTop - 150;      // 第 121 輪（R577）：表格自己捲動，剛看的那一檔要看得到
+   if (App.blJump) { App.blJump = 0; requestAnimationFrame(() => $('#gTitle')?.closest('.card').scrollIntoView()); }   // 第 111 輪 F109-7（R528）：從別頁指定族群進來，捲到成分股
+ }
+ 
+@@ -1198,27 +1209,53 @@
+   });
+ }
+ 
+-const groupMeta = g => `<span class="pill">${g.quadrant}</span>　5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>　連${g.streak >= 0 ? '買' : '賣'} ${Math.abs(g.streak)} 天　法人 ${md(App.latest.flow_date)}`;
++const groupMeta = g => `<span class="pill">${g.quadrant}</span>　5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>　連${g.streak >= 0 ? '買' : '賣'} ${Math.abs(g.streak)} 天　法人 ${md(App.latest.flow_date)}　${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面']], App.gCols || 'flow')}`;
+ function groupRows(g) {   // D28-04：泡泡明細卡與手機清單展開共用
+   const S = App.latest.stocks;
++  if (App.gCols) return groupCols(g.codes.filter(c => S[c]));
+   const rows = g.codes.filter(c => S[c]).sort((a, b) => (S[b].n5 ?? 0) - (S[a].n5 ?? 0));
+   return `<thead><tr><th>股票</th><th>收盤</th><th>漲跌</th><th>法人1日</th><th>法人5日</th></tr></thead><tbody>` +
+-    rows.map(c => { const s = S[c]; return `<tr data-code="${c}"${yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class="z"' : ''}><td class="nm"><b>${esc(s.n)}</b><span>${c}</span></td>
++    rows.map(c => { const s = S[c]; return `<tr data-code="${c}"${c === App.gHit ? G_HIT : yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class="z"' : ''}><td class="nm"><b>${esc(s.n)}</b><span>${c}</span></td>
+       <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}
+       <td class="num ${ycls(s.n1)}">${yi(s.n1)}</td><td class="num ${ycls(s.n5)}">${yi(s.n5)}</td></tr>`; }).join('') + '</tbody>';
++}
++// 第 121 輪 F119-6（R574～R576）：成分股的「表現」「基本面」，欄位與說明同自選頁，排序同選股（預設成交額，點欄名換欄、再點換方向，排序欄移到名稱後面）；只在這次瀏覽記住
++const G_HIT = ' class="q-hit" style="display:table-row"';                // 收起來的列也要顯示
++function groupCols(codes) {
++  const S = App.screen, [k, d] = App.gSort || ['tv', -1], box = document.createElement('div');
++  if (S === undefined) loadScreen().then(() => App.page === 'bubble' && gDraw());
++  if (!S) return `<tbody><tr><td>${S === null ? failHTML(App.screenErr) : '<div class="empty">載入中…</div>'}</td></tr></tbody>`;
++  const get = SCR_COLS[k]?.[1] || (x => x[k]);
++  const X = codes.map(c => screenRow(c, App.latest.stocks[c], S)).sort((a, b) => { const x = get(a), y = get(b); return !isNum(x) - !isNum(y) || (isNum(x) && isNum(y) ? d * (x - y) : 0) || (b.tv ?? 0) - (a.tv ?? 0); });
++  box.innerHTML = screenTable(X, WATCH_COLS[App.gCols], { sort: k, cap: App.gCols === 'fund' }).replace(`<tr data-code="${App.gHit}"`, '$&' + G_HIT);
++  const t = box.querySelector('table');
++  keyCol(t.querySelector(`[data-k="${k}"]`).cellIndex, t);
++  return t.innerHTML;
++}
++const gCap = () => App.gCols && App.screen ? watchColTable([], App.gCols).split('</div>')[0] + '</div>' : '';
++function gDraw() {
++  const G = App.latest.groups[App.group], f = document.activeElement.closest('#gColSeg');
++  if ($('#blBox')) $('#blBox').innerHTML = bubbleList(G); else showGroup(G.find(g => g.name === $('#gTitle').textContent));
++  if (f) $('#gColSeg .on').focus({ preventScroll: true });                // 重畫後焦點留在切換鈕
++}
++function gClick(e) {
++  const b = e.target.closest('#gColSeg button'), k = e.target.closest('th.sort')?.dataset.k, [k0, d] = App.gSort || ['tv', -1];
++  if (b) { App.gCols = b.dataset.v === 'flow' ? null : b.dataset.v; App.gSort = null; } else if (k) App.gSort = [k, k === k0 ? -d : SCR_COLS[k]?.[3] || -1]; else return;
++  gDraw();
+ }
+ function showGroup(g) {
+   if (!g) return;
+   $('#gTitle').textContent = g.name;
+   $('#gMeta').innerHTML = groupMeta(g);
+   $('#gTable').innerHTML = groupRows(g);
++  $('#gTable').closest('.card').style.gridColumn = App.gCols ? '1/-1' : '';   // 第 121 輪：欄位多，占滿整列
+   gzFoot();
+ }
+ // 第 49 輪 F47-10（R72）：點泡泡看成分股卡，法人 1 日、5 日都顯示 0億 的列（tr.z）預設收起，表尾可展開；只在這次瀏覽記住
+ function gzFoot() {
+   const t = $('#gTable'), z = t.querySelectorAll('tr.z').length, n = t.querySelectorAll('tbody tr').length;
+   t.classList.toggle('gz', !App.gzAll);
+-  $('#gZ').innerHTML = z ? `${App.gzAll ? '含 ' : z < n ? '另有 ' : ''}${z} 檔法人 1 日、5 日都是 0億　<button type="button" class="chip" data-gz>${App.gzAll ? '收合' : '顯示'}</button>` : '';
++  $('#gZ').innerHTML = z ? `${App.gzAll ? '含 ' : z < n ? '另有 ' : ''}${z} 檔法人 1 日、5 日都是 0億　<button type="button" class="chip" data-gz>${App.gzAll ? '收合' : '顯示'}</button>` : gCap();
+ }
+ 
+ // 第 55 輪 F55-7：今日頁的當沖占市場成交量（官方比重，含 ETF）
+@@ -1520,8 +1557,7 @@
+ };
+ const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整">股本變動</i>';
+ // 第 13 輪 F13-1：把第 i 欄（排序欄）移到第 2 欄（名稱之後），手機不用橫向捲動就看得到；整欄移動，th 的 data-k 跟著走
+-function keyCol(i) {
+-  const t = $('#view table.tbl');
++function keyCol(i, t = $('#view table.tbl')) {
+   if (t && i > 1) for (const tr of t.rows) if (tr.cells.length > i) tr.insertBefore(tr.cells[i], tr.cells[1]);
+ }
+ // 各排行表的排序欄位置（stockTable、marginTable、sblTable 的欄序；screenTable 的排序欄固定在第 5 欄 = 4）
+@@ -2534,7 +2570,7 @@
+ const rowsOf = p => [...p.children].filter(r => r.matches(ROW) && r.offsetParent);   // 沒有顯示的列不算
+ function rowTabs() {                                                    // 畫面更新後補；F109-9（R539）：切換鈕與主選單的選取狀態也在這裡補
+   new Set([...$('#view').querySelectorAll(ROW)].map(r => r.parentNode)).forEach(p => { const R = rowsOf(p), s = R.find(r => r.tabIndex === 0) || R[0]; if (s) { [...p.children].forEach(r => { if (r !== s && r.tabIndex === 0) r.tabIndex = -1; }); s.tabIndex = 0; } });   // QA113-1：篩選時藏起來的舊停靠點也要取消
+-  $('#view').querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
++  $('#view').querySelectorAll('.seg button, [data-rk], [data-ps], #starBtn').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
+   document.querySelectorAll('[data-tab]').forEach(a => a.setAttribute('aria-current', a.classList.contains('on') ? 'page' : 'false'));
+ }
+ function rowKey(e) {
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -465,11 +465,11 @@
+     fit(); new ResizeObserver(fit).observe(t);
+     b.addEventListener('click', () => { const on = d.classList.toggle('open'); b.textContent = on ? '收合' : '展開'; b.setAttribute('aria-expanded', on); });
+   });
+-  // 第 117 輪 F114-8（R556）：從自選頁進來時，最上面一列「上一檔／下一檔」（順序同自選頁：股票在前、ETF 在後，沒有最新行情的不算）。用 replace 換頁：返回一次就回到自選頁
+-  const S = App.latest.stocks, wl = App.wOn ? [...App.watch].filter(c => S[c]).concat([...App.watch].filter(c => !S[c] && App.latest.etfs?.rows[c])) : [], wi = wl.indexOf(code);
++  // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從清單頁進來時，最上面一列「上一檔／下一檔」（順序由 app.js 的 listNow 記下）。用 replace 換頁：返回一次就回到原頁
++  const S = App.latest.stocks, { n: wn, c: wl } = App.wOn || { c: [] }, wi = wl.indexOf(code);
+   if (wi > -1 && wl[1]) {
+     const b = (d, t) => { const c = wl[wi + d]; return `<button class="chip" type="button" data-go="${d}"${c ? ` aria-label="${t}：${esc((S[c] || App.latest.etfs.rows[c]).n)}"` : ' disabled'}>${d < 0 ? '‹ ' + t : t + ' ›'}</button>`; };
+-    $('#view').insertAdjacentHTML('afterbegin', `<nav class="w-nav" aria-label="自選">${b(-1, '上一檔')}<span class="muted small num">自選 ${wi + 1}／${wl.length}</span>${b(1, '下一檔')}</nav>`);
++    $('#view').insertAdjacentHTML('afterbegin', `<nav class="w-nav" aria-label="${esc(wn)}">${b(-1, '上一檔')}<span class="muted small num">${esc(wn)} ${wi + 1}／${wl.length}</span>${b(1, '下一檔')}</nav>`);
+     $('#view .w-nav').addEventListener('click', e => { const d = e.target.dataset.go, c = wl[wi + Number(d)];
+       if (c) { App.wStep = d; location.replace(`#/stock/${c}/${tab0}`); } });
+     if (App.wStep) ($(`#view .w-nav [data-go="${App.wStep}"]:enabled`) || $('#view .w-nav :enabled')).focus({ preventScroll: true });   // 換頁後焦點留在同一顆鈕
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,8 +10,8 @@
+ <link rel="stylesheet" href="app.css?v=238238c8">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=cadd485f" defer></script>
+-<script src="stock.js?v=880d0b4e" defer></script>
++<script src="app.js?v=f000a567" defer></script>
++<script src="stock.js?v=00fab21c" defer></script>
+ <script src="tools.js?v=aec93686" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+ <script src="compare.js?v=f1c3da20" defer></script>
+--- a/tests/test_iter109.py
++++ b/tests/test_iter109.py
+@@ -27,7 +27,7 @@
+   return { ok: s === 200 || s === 'cut', status: s === 'cut' ? 200 : s, headers: { get: () => t }, body: new Response(s === 'cut' ? '{' : JSON.stringify({ u, codes: [], prices: {} })).body }; };
+ const location = { get hash() { return hash; } }, history = { state: null, replaceState(s, t, u) { this.state = s; if (u) hash = u; } };
+ const window = { scrollY: 0, scrollTo: (x, y) => { window.scrollY = y; scrolls.push(y); } }, document = { title: '', querySelectorAll: () => [] }, console_ = console;
+-const App = { nav: 0, stockCache: {}, latest: { stocks: { A: 1, B: 1 }, gone: {} } }, disposeFuturesChart = () => {}, $ = s => s === '#view' ? view : null;
++const App = { nav: 0, stockCache: {}, latest: { stocks: { A: 1, B: 1 }, gone: {} } }, listNow = () => null, disposeFuturesChart = () => {}, $ = s => s === '#view' ? view : null;
+ console.error = () => {};
+ const put = async (p, name) => { const d = await p; view.innerHTML = name; return d; };
+ const routes = { stock: c => put(loadStock(c), c), etf: c => put(getJSON(`data/etfs/${c}.json`), c), watch: () => { view.innerHTML = '自選'; }, bad: () => { throw new Error('<x>'); },
+--- a/tests/test_iter111.py
++++ b/tests/test_iter111.py
+@@ -54,7 +54,7 @@
+ 
+ BUB = r"""
+ let raf = [], mob, purged = 0; const out = [], hit = [], seg = {}, ls = { focus: 'B' };
+-const requestAnimationFrame = f => raf.push(f), matchMedia = () => ({ matches: mob }), esc = x => x, setGroup = () => {}, onRowClick = () => {}, gzFoot = () => {}, groupSeg = () => '<G>';
++const requestAnimationFrame = f => raf.push(f), matchMedia = () => ({ matches: mob }), esc = x => x, setGroup = () => {}, onRowClick = () => {}, gClick = () => {}, gzFoot = () => {}, groupSeg = () => '<G>';
+ const window = { Plotly: 1 }, Plotly = { purge() { purged++; } }, localStore = (k, d) => ls[k] ?? d, md = x => x, bubbleList = () => 'LIST', drawBubble = () => out.push('draw'), showGroup = g => out.push('show ' + g.name);
+ const onSeg = (id, f) => { seg[id] = f; }, view = { innerHTML: '', addEventListener() {} };
+ const el = (n, on) => on ? { addEventListener() {}, scrollIntoView: () => hit.push(n), focus: () => hit.push('focus ' + n), closest: s => ({ scrollIntoView: () => hit.push(n + ' ' + s) }) } : null;
+--- a/tests/test_iter113.py
++++ b/tests/test_iter113.py
+@@ -35,7 +35,7 @@
+ const btn = on => ({ classList: { contains: () => on }, attr: {}, setAttribute(k, v) { this.attr[k] = String(v); } });
+ const T = group([mk('code', '1101', { offsetParent: null }), mk('code', '2330'), mk('code', '2330', { sub: true }), mk('code', '2317'), mk('code', '2454')]);
+ const B = group([mk('bl', '甲'), mk('bl', '乙')]), F = group([mk('group', '丙')]), E = group([mk('etf', '0050')]), seg = [btn(true), btn(false)], nav = [btn(false), btn(true)];
+-const view = { querySelectorAll: s => s === '.seg button' ? seg : [...T, ...B, ...F, ...E].filter(r => r.matches(s)) }, $ = () => view, document = { querySelectorAll: () => nav };
++const view = { querySelectorAll: s => s.startsWith('.seg button') ? seg : [...T, ...B, ...F, ...E].filter(r => r.matches(s)) }, $ = () => view, document = { querySelectorAll: () => nav };
+ const ev = (t, o) => { const e = { target: t, button: 0, type: 'click', p: 0, s: 0, preventDefault() { this.p++; }, stopPropagation() { this.s++; }, ...o }; return e; };
+ const key = (t, k, o) => { const e = ev(t, { key: k, ...o }); rowKey(e); return e.p; }, ti = rs => rs.map(r => r.tabIndex).join();
+ const inner = tr => ({ matches: () => false, closest: s => s.startsWith('a,') ? {} : tr.closest(s) }), cell = tr => ({ closest: s => s.startsWith('a,') ? null : tr.closest(s) });
+--- a/tests/test_iter117.py
++++ b/tests/test_iter117.py
+@@ -25,16 +25,16 @@
+   const view = { innerHTML: '', addEventListener() {}, querySelectorAll: () => [] };
+   const history = { get state() { return H[at].state; }, replaceState(s, t, u) { H[at].state = s; if (u) H[at].url = u; } };
+   const location = { get hash() { return H[at].url; }, replace(u) { H[at] = { url: u, state: null }; T.rep = (T.rep || 0) + 1; } };
+-  const c = vm.createContext({ document: { addEventListener() {}, querySelector: s => T.els[s] || (s === '#view' ? view : null), querySelectorAll: () => [], documentElement: { dataset: {} } }, localStorage: { getItem: k => k === 'tw.watch' ? '["0050","2330","9999","2317","00878"]' : null, setItem() {} },
++  const c = vm.createContext({ document: { title: '', addEventListener() {}, querySelector: s => T.els[s] || (s === '#view' ? view : null), querySelectorAll: () => [], documentElement: { dataset: {} } }, localStorage: { getItem: k => k === 'tw.watch' ? '["0050","2330","9999","2317","00878"]' : null, setItem() {} },
+     location, history, console, matchMedia: () => ({ matches: false }), addEventListener() {}, requestAnimationFrame: f => T.raf.push(f), setTimeout: () => 1, clearTimeout() {}, scrollTo: (x, y) => { T.y = y; }, scrollY: 0 });
+   c.window = c; T.run = s => vm.runInContext(s, c); T.view = view; T.c = c; T.H = H;
+   T.run(SRC.app); T.run(SRC.tools);
+   T.run(`App.latest = { date: '2026-12-22', flow_date: '2026-12-22', nx: { '0050': ['2027-01-04', '息', null] }, stocks: { 2330: { n: '台積電', c: 100, ch: 1, mnr: ['2026-12-20', 2] }, 2317: { n: '鴻海', c: 200, ch: 1, dsp: ['a', 'b'] } }, etfs: { rows: { '0050': { n: '元大台灣50', c: 90, ch: 0 }, '00878': { n: '國泰永續高股息', c: 20, ch: 0 } } } }`);
+   c.__d = s => T.draws.push(s);
+   T.run("disposeFuturesChart = () => {}; renderWatch = () => __d('watch'); routes.today = routes.tools = () => {}; window.renderStock = code => { if (window.FAIL) throw Error('x'); App.stockCode = code; __d(code + App.wOn); };");
+-  T.go = async u => { H.splice(at + 1, 9, { url: u, state: null }); at++; await T.run('route()'); return T.run('App.wOn'); };
+-  T.move = async n => { at += n; await T.run('route()'); return location.hash + T.run('App.wOn'); };
+-  T.step = async (u, d) => { T.run(`App.wStep = '${d}'`); location.replace(u); await T.run('route()'); return T.run('App.wOn'); };
++  T.go = async u => { H.splice(at + 1, 9, { url: u, state: null }); at++; await T.run('route()'); return T.run('!!App.wOn'); };
++  T.move = async n => { at += n; await T.run('route()'); return location.hash + T.run('!!App.wOn'); };
++  T.step = async (u, d) => { T.run(`App.wStep = '${d}'`); location.replace(u); await T.run('route()'); return T.run('!!App.wOn'); };
+   return T;
+ }
+ // 假的持股表：每格只有字和 class
+@@ -57,12 +57,12 @@
+   // 從自選進來才有；換檔、同一檔換分頁、返回與前進都記得；今日、搜尋、工具進來的沒有
+   async from() { const T = open(), o = []; o.push(await T.go('#/stock/2330')); await T.go('#/watch'); o.push(await T.go('#/stock/2330'), await T.step('#/stock/2317/chip', 1), await T.go('#/stock/2317/mn'), await T.go('#/stock/2330'), T.run('App.wStep'), await T.move(-1), await T.go('#/tools/dt'), await T.move(-1), await T.move(-3), await T.move(2)); return o; },
+   // 讀取失敗後重新載入仍在；換檔失敗不影響之後從別處進來的
+-  async fail() { const T = open(); T.run('console.error = () => {}'); await T.go('#/watch'); await T.go('#/stock/2330'); T.c.FAIL = 1; await T.step('#/stock/2317/k', 1); T.c.FAIL = 0; await T.run('route()'); return [T.run('App.wOn'), await T.go('#/stock/2330')]; },
++  async fail() { const T = open(); T.run('console.error = () => {}'); await T.go('#/watch'); await T.go('#/stock/2330'); T.c.FAIL = 1; await T.step('#/stock/2317/k', 1); T.c.FAIL = 0; await T.run('route()'); return [T.run('!!App.wOn'), await T.go('#/stock/2330')]; },
+   // 個股頁那一列：順序、頭尾停用、名稱、換頁用 replace、焦點
+-  nav() { const T = open(), src = cut(SRC.stk, '  const S = App.latest.stocks, wl', '  const ptab = '), o = [];
++  nav() { const T = open(), src = cut(SRC.stk, '  const S = App.latest.stocks, { n: wn', '  const ptab = '), o = [];
+     const draw = (code, step, dead) => { let h = '', f, foc = ''; T.view.insertAdjacentHTML = (p, s) => { h = p + s; }; const el = k => ({ focus: x => { foc = `${k}${x.preventScroll}`; } }); T.els['#view .w-nav'] = { addEventListener: (t, g) => { f = g; } }; T.els['#view .w-nav :enabled'] = el('first'); [-1, 1].forEach(d => { T.els[`#view .w-nav [data-go="${d}"]:enabled`] = d === dead ? null : el(d); });
+       T.c.__x = [code, 'chip']; T.run(`App.wStep = ${step ? `'${step}'` : null}; { const [code, tab0] = __x; ${src} }`); return { t: h.replace(/<.*?>/g, ' ').trim(), l: [...h.matchAll(/aria-label="(.*?)"/g)].map(m => m[1]).join(), x: [...h.matchAll(/data-go="(-?1)" disabled/g)].map(m => m[1]).join(), foc, click: d => { f({ target: { dataset: d ? { go: d } : {} } }); return T.run('location.hash + App.wStep'); } }; };
+-    const p = r => o.push([r.t, r.l, r.x, r.foc].join(' / ')); T.run('App.wOn = true'); const a = draw('2330'); p(a); o.push(a.click('-1'), a.click(''), a.click('1')); const b = draw('0050', '1'); p(b); o.push(b.click('-1')); p(draw('00878', '1', 1)); p(draw('9999')); p(draw('1101')); T.run('App.wOn = false'); p(draw('2330')); T.run("App.wOn = true; App.watch = new Set(['2330', '9999'])"); p(draw('2330')); o.push(T.rep); return o; },
++    const p = r => o.push([r.t, r.l, r.x, r.foc].join(' / ')); const W = T.run("document.title = '自選｜x'; App.page = 'watch'; App.wOn = listNow()"); const a = draw('2330'); p(a); o.push(a.click('-1'), a.click(''), a.click('1')); const b = draw('0050', '1'); p(b); o.push(b.click('-1')); p(draw('00878', '1', 1)); p(draw('9999')); p(draw('1101')); T.run('App.wOn = null'); p(draw('2330')); T.run("App.watch = new Set(['2330', '9999']); App.wOn = listNow()"); p(draw('2330')); o.push(T.rep); return o; },
+ };
+ (async () => { const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = await S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } } console.log(JSON.stringify(out)); })();
+ """
+@@ -122,9 +122,9 @@
+         ("畫好時沒排", "wire", "app", "  holdMob(sec);\n}", "}"), ("重算前沒還原", "wire", "app", "holdMob(sec, true); ", ""), ("重算後沒排回", "wire", "app", "holdEdit(sec, c); holdMob(sec);", "holdEdit(sec, c);"), ("按完成沒排", "wire", "app", "  $('#watchEdit').addEventListener('click', () => holdMob(sec));\n", ""), ("按填入沒還原", "wire", "app", "= '完成'; holdMob(sec);", "= '完成';"),
+         ("除權息指到事件卡", "today", "app", "檔`, 'nx')", "檔`, 'ev')"), ("沒有除權息也列", "today", "app", "go(x && `", "go(`"),
+         ("沒捲到卡片", "jump", "app", "if (to) requestAnimationFrame", "if (0) requestAnimationFrame"), ("捲錯卡片", "jump", "app", "to === 'nx' ?", "to !== 'nx' ?"), ("每次都捲", "jump", "app", "if (to) requestAnimationFrame", "requestAnimationFrame"),
+-        ("從哪裡來都有", "from", "app", "App.page === 'watch' || App.wStep", "true || App.wStep"), ("換檔後不見", "from", "app", " || App.wStep || ", " || "), ("換分頁後不見", "from", "app", " || App.wOn && App.stockCode === arg", ""), ("搜尋別檔也有", "from", "app", "App.wOn && App.stockCode === arg", "App.wOn"),
+-        ("返回後不見", "from", "app", "k ? scrollAt['w' + k] : ", ""), ("沒記住", "fail", "app", "  scrollAt['w' + scrollKey] = w;", " "), ("換檔記號沒清掉", "fail", "app", " App.wStep = null;", ""),
+-        ("照加入順序", "nav", "stk", ".filter(c => S[c]).concat(", ".filter(c => S[c] || App.latest.etfs.rows[c]).concat("), ("含沒有行情的", "nav", "stk", "!S[c] && App.latest.etfs?.rows[c]", "!S[c]"), ("只有 1 檔也列", "nav", "stk", "wi > -1 && wl[1]", "wi > -1"), ("不在自選也列", "nav", "stk", "wi > -1 && wl[1]", "wl[1]"), ("不是從自選來也列", "nav", "stk", "App.wOn ? [", "1 ? ["),
++        ("從哪裡來都有", "from", "app", "if (App.page === 'watch') return", "return"), ("換檔後不見", "from", "app", "(App.wStep || App.stockCode === arg)", "App.stockCode === arg"), ("換分頁後不見", "from", "app", "(App.wStep || App.stockCode === arg)", "App.wStep"), ("搜尋別檔也有", "from", "app", "App.wOn && (App.wStep || App.stockCode === arg)", "App.wOn"),
++        ("返回後不見", "from", "app", "k ? scrollAt['w' + k] : ", "k ? null : "), ("沒記住", "fail", "app", "  scrollAt['w' + scrollKey] = w;", " "), ("換檔記號沒清掉", "fail", "app", " App.wStep = null;", ""),
++        ("照加入順序", "nav", "app", ".filter(c => S[c]).concat(", ".filter(c => S[c] || App.latest.etfs.rows[c]).concat("), ("含沒有行情的", "nav", "app", "!S[c] && App.latest.etfs?.rows[c]", "!S[c]"), ("只有 1 檔也列", "nav", "stk", "wi > -1 && wl[1]", "wi > -1"), ("不在自選也列", "nav", "stk", "wi > -1 && wl[1]", "wl[1]"), ("不是從自選來也列", "nav", "stk", "= App.wOn || { c: [] }", "= App.wOn || listNow()"),
+         ("每換一檔多一筆紀錄", "nav", "stk", "location.replace(`#/stock/${c}/${tab0}`)", "(location.hash = `#/stock/${c}/${tab0}`)"), ("沒保留分頁", "nav", "stk", "${c}/${tab0}", "${c}"), ("焦點不見", "nav", "stk", "    if (App.wStep) (", "    if (0) ("), ("頭尾沒停用", "nav", "stk", "' disabled'", "''"),
+     ]
+     src = {"app": APP, "stk": STK}
+--- /dev/null
++++ b/tests/test_iter121.py
+@@ -0,0 +1,139 @@
++"""第 121 輪（不連網、不連資料庫）：族群成分股的「表現」「基本面」欄位（R574～R576）、標示剛看的那一檔（R577）、從選股、排行、新訊號、族群看上一檔／下一檔（R578、R579）、選取狀態（R580）。
++在 node 載入整份 app.js（假的瀏覽紀錄與表格，沿用第 117 輪的 open()）；最後的 test_contrast 把原始碼改壞（反證），確認對應的情境會失敗。
++
++  python3 tests/test_iter121.py
++"""
++import hashlib
++import json
++import re
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "tests"))
++import test_iter117 as T117  # noqa: E402
++
++APP, STK, TOOLS, HTML, README = T117.APP, T117.STK, T117.TOOLS, T117.HTML, T117.README
++_mut = T117._mut
++
++JS = T117.JS[:T117.JS.index("// 假的持股表")] + r"""
++const tr = (c, hid) => ({ dataset: { code: c }, offsetParent: hid ? null : {} });
++// 清單頁：T.rows = 畫面上的列
++function lists() { const T = open(); T.rows = []; T.sel = []; T.view.querySelectorAll = s => { T.sel.push(s); return s === 'tr[data-code]:not(.hl-sub)' ? T.rows : []; };
++  T.run('routes.rank = routes.bubble = () => {}'); T.on = () => T.run("App.wOn && App.wOn.n + ' ' + App.wOn.c.join()"); return T; }
++// 成分股表：box 只認得「哪一欄排序」與整張表
++function cols() { const T = open(); T.key = []; T.c.document.createElement = () => { const b = { innerHTML: '', querySelector: () => t }, t = { get innerHTML() { return b.innerHTML.replace(/^.*?<table.*?>|<\/table>.*$/gs, ''); }, querySelector: q => { const k = q.match(/data-k="(\w+)"/)[1]; return { cellIndex: [...b.innerHTML.matchAll(/<th[ >]/g)].findIndex(m => b.innerHTML.slice(m.index).split('>')[0].includes(`data-k="${k}"`)) }; } }; return b; };
++  T.c.__k = i => T.key.push(i); T.run('keyCol = __k');
++  T.run(`App.screen = { d: '2026-12-22', rmd: { 202611: 9 }, fqd: { 202603: 9 }, rows: { A: { pe: 30, r5: 1, cap: 1 }, B: { pe: null, r5: 9 }, C: { pe: 10, r5: -2 }, D: { pe: 20, r5: null } } };
++    App.latest.stocks = { A: { n: '甲', c: 10, p: 1, tv: 5, n1: 1, n5: 1 }, B: { n: '乙', c: 10, p: 2, tv: 9, n1: 0, n5: 0 }, C: { n: '丙', c: 10, p: 3, tv: 1, n1: 1, n5: 3 }, D: { n: '丁', c: 10, p: 4, tv: 7, n1: 1, n5: 2 } };`);
++  T.g = "{ name: '族', codes: ['A', 'B', 'C', 'D', 'X'], quadrant: '漲潮', net_5d: 1, streak: 1 }"; T.html = () => T.run(`groupRows(${T.g})`);
++  T.ord = () => (T.key.length = 0, [...T.html().matchAll(/<tr data-code="(\w)"/g)].map(m => m[1]).join('') + (T.key.length ? ' ' + T.key.pop() : '')); T.th = () => [...T.html().matchAll(/<th(?: .*?)?>(.*?)<\/th>/g)].map(m => m[1]).join();
++  T.click = (v, k) => { T.c.__e = { target: { closest: s => s.startsWith('#gColSeg') ? (v ? { dataset: { v } } : null) : k ? { dataset: { k } } : null } }; T.run('gDraw = () => {}; gClick(__e)'); }; return T; }
++const S = {
++  // 離開時畫面上的順序；收起來的列不算；頁名、族群名；今日、換頁中沒有
++  async from() { const T = lists(), o = []; T.rows = [tr('9'), tr('2317', 1), tr('2330'), tr('1')]; for (const u of ['#/rank/p+', '#/rank/screen?tv=1', '#/rank/hl', '#/bubble', '#/today/ov', '#/etf/active']) { await T.go(u); await T.go('#/stock/2330'); o.push(T.on()); }
++    T.els['#gTitle, #blBox tr.on b'] = { textContent: '半導體' }; await T.go('#/bubble'); await T.go('#/stock/2330'); o.push(T.on()); await T.go('#/rank/p+'); T.run('App.slow = 1'); await T.go('#/stock/2330'); o.push(T.on()); return o; },
++  // 換檔、換分頁、返回、前進都是同一份；清單頁之後重排不影響已記下的
++  async keep() { const T = lists(), o = []; T.rows = [tr('1'), tr('2')]; await T.go('#/rank/p+'); await T.go('#/stock/1'); T.rows = [tr('2'), tr('1')]; await T.step('#/stock/2/chip', 1); o.push(T.on()); await T.go('#/stock/2/k'); o.push(T.on()); await T.go('#/tools/dt'); o.push(T.on()); await T.move(-1); o.push(T.on()); await T.move(-2); await T.go('#/stock/1'); o.push(T.on()); return o; },
++  // 自選照舊由自選清單算；另一個分頁移除下一檔後仍在這份清單裡（QA117-1）
++  async watch() { const T = lists(); await T.go('#/watch'); await T.go('#/stock/2330'); const a = T.on(); T.run("App.watch.delete('2317')"); await T.step('#/stock/2317', 1); return [a, T.on()]; },
++  // 個股頁那一列：清單的名稱與位置
++  nav() { const T = open(), src = cut(SRC.stk, '  const S = App.latest.stocks, { n: wn', '  const ptab = '); let h = ''; T.view.insertAdjacentHTML = (p, s) => { h = s; }; T.els['#view .w-nav'] = { addEventListener() {} };
++    const d = w => { h = ''; T.c.__w = w; T.run(`App.wOn = __w; { const code = '2330', tab0 = 'k'; ${src} }`); return h.replace(/<.*?>/g, ' ').trim() + '|' + (h.match(/nav class="w-nav" aria-label="(.*?)"/) || [])[1]; }; return [d({ n: 'A&B', c: ['2317', '2330', '0050'] }), d({ n: '選股', c: ['2317'] }), d({ n: '選股', c: ['2330'] }), d(null), d(undefined)]; },
++  // 欄位、預設排序、點欄名、沒有數字排最後、換欄位組回預設
++  cols() { const T = cols(), o = [T.ord(), T.th()]; T.click('fund'); o.push(T.ord(), T.th()); T.click(0, 'pe'); o.push(T.ord()); T.click(0, 'pe'); o.push(T.ord()); T.click(0, 'p'); o.push(T.ord()); T.click('perf'); o.push(T.ord(), T.th()); T.click(0, 'r5'); o.push(T.ord()); T.click(0, 0); o.push(T.ord()); T.click('flow'); o.push(T.ord(), T.run('[App.gCols, App.gSort].join()')); return o; },
++  // 標示剛看的那一檔：收起來的列也顯示；兩種欄位都有；股本變動只在基本面標
++  hit() { const T = cols(), f = () => [...T.html().matchAll(/<tr data-code="(\w)" (.*?)>/g)].map(m => m[1] + m[2]).join(); T.run("App.gHit = 'B'"); const o = [f()]; T.click('fund'); o.push(f(), T.html().includes('股本變動')); T.click('perf'); o.push(T.html().includes('股本變動')); return o; },
++  async mark() { const T = lists(), o = [], g = () => o.push(T.run('App.gHit')); await T.go('#/stock/2330'); await T.go('#/bubble'); g(); await T.go('#/today/ov'); g(); await T.go('#/bubble'); g(); return o; },
++  // 選股資料：還沒讀到、讀不到、讀到後重畫（已離開就不畫）
++  async load() { const T = cols(), o = [], txt = s => s.replace(/<.*?>/g, ''); T.c.__r = () => o.push('draw'); T.run("App.gCols = 'fund'; gDraw = __r; App.page = 'bubble'; const __s = App.screen; App.screen = undefined; loadScreen = async () => {}"); o.push(txt(T.html())); await 0; await 0; T.run("App.page = 'stock'"); T.html(); await 0; await 0; o.push(T.run('gCap()')); T.run("App.screen = null; App.screenErr = { net: 1 }"); o.push(txt(T.html())); T.run('App.screen = __s'); o.push(txt(T.run('gCap()')).slice(0, 11)); T.run("App.gCols = 'perf'"); o.push(txt(T.run('gCap()')).slice(0, 12)); T.run('App.gCols = null'); o.push(T.run('gCap()')); return o; },
++  // 切換鈕在圖與清單都有；重畫後焦點留在切換鈕；圖模式占滿整列、清單模式重畫清單
++  draw() { const T = cols(), o = [T.run(`segHTML ? (groupMeta(${T.g}).match(/data-v="\\w+" class="\\w*"/g) || []).join() : 0`)], card = { style: {} }, gt = { innerHTML: '', closest: () => card, querySelectorAll: () => [], classList: { toggle() {} } }; let foc = 1; T.c.document.activeElement = { closest: () => foc };
++    Object.assign(T.els, { '#gTable': gt, '#gTitle': { textContent: '族' }, '#gMeta': {}, '#gZ': {}, '#gColSeg .on': { focus: x => o.push('focus' + x.preventScroll) } }); T.run(`App.group = 'x'; App.latest.groups = { x: [{ name: '別' }, ${T.g}] }; App.gCols = 'fund'; gDraw()`); o.push(card.style.gridColumn, T.els['#gZ'].innerHTML.includes('營收、EPS')); foc = 0; T.run('App.gCols = null; gDraw()'); o.push(card.style.gridColumn); T.els['#blBox'] = {}; T.run("bubbleList = g => 'L' + g.length; gDraw()"); o.push(T.els['#blBox'].innerHTML); return o; },
++  aria() { const T = lists(), b = on => ({ classList: { contains: () => on }, setAttribute(k, v) { this.v = k + v; } }), B = [b(true), b(false)]; let s; T.view.querySelectorAll = q => q.startsWith('.seg') ? (s = q, B) : []; T.run('rowTabs()'); return [s, ...B.map(x => x.v)]; },
++};
++(async () => { const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = await S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } } console.log(JSON.stringify(out)); })();
++"""
++_L = "9,2330,1"
++_F = "營收年增（11 月）,EPS年增（Q3）,本益比,殖利率,淨值比位置,上市櫃日期,重大訊息"
++_H = 'class="q-hit" style="display:table-row"'
++WANT = {
++    "from": [f"排行 {_L}", f"選股 {_L}", f"新訊號 {_L}", f"泡泡圖 {_L}", None, None, f"半導體 {_L}", None],
++    "keep": ["排行 1,2", "排行 1,2", None, "排行 1,2", "排行 2,1"],
++    "watch": ["自選 2330,2317,0050,00878"] * 2,
++    "nav": ["‹ 上一檔  A&amp;B 2／3  下一檔 ›|A&amp;B"] + ["|undefined"] * 4,
++    "cols": ["CDAB", "股票,收盤,漲跌,法人1日,法人5日", "BDAC 3", f"股票,收盤,漲跌,成交額,{_F}", "CDAB 6", "ADCB 6", "DCBA 2",
++             "BDAC 3", "股票,收盤,漲跌,成交額,5日報酬,20日報酬,60日報酬,距52週高,MA20乖離,重大訊息", "BACD 4", "BACD 4", "CDAB", ","],
++    "hit": [f"B{_H}", f"B{_H}", True, False],
++    "mark": ["2330", None, None],
++    "load": ["載入中…", "draw", "", "連線失敗，請檢查網路　重新載入", "營收、EPS 為各股最", "報酬、乖離為 12/22", ""],
++    "draw": ['data-v="flow" class="on",data-v="perf" class="",data-v="fund" class=""', "focustrue", "1/-1", True, "", "L2"],
++    "aria": [".seg button, [data-rk], [data-ps], #starBtn", "aria-pressedtrue", "aria-pressedfalse"],
++}
++
++
++def run(app=APP, stk=STK, only=None):
++    node = shutil.which("node")
++    if not node:
++        return None
++    p = subprocess.run([node, "-e", JS], input=json.dumps({"app": app, "tools": TOOLS, "stk": stk, "only": only}), capture_output=True, text=True)
++    return json.loads(p.stdout) if p.returncode == 0 else {"ERR": p.stderr[-300:]}
++
++
++def test_scenarios():
++    o = run()
++    if o is None:
++        print("  （沒有 node，略過執行）")
++        return
++    bad = {k: (o.get(k), v) for k, v in WANT.items() if o.get(k) != v}
++    assert not bad and "ERR" not in o, "\n".join(map(str, bad.items())) or o
++
++
++def check_wire(app=APP):
++    """接在每次重畫的元素上（#view 會累積監聽）；剛看的那一檔捲進表格可見範圍；清單模式說明在按鈕後面。"""
++    b = app[app.index("function renderBubble()"):app.index("function drawBubble(")]
++    return ("['#blBox', '#gMeta', '#gTable'].forEach(s => $(s)?.addEventListener('click', gClick));" in b
++            and re.search(r"showGroup\(groups\.find.*\n  const hit = \$\('#gTable tr\.q-hit'\);\n  if \(hit\) \$\('#gTable'\)\.parentNode\.scrollTop = hit\.offsetTop - 150;", b) is not None
++            and "'') + gCap() + '</td></tr>'" in app and app.count("class=\"w-nav\"") == 0 and STK.count("class=\"w-nav\"") == 1)
++
++
++def test_files():
++    sha = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
++    assert f'app.js?v={sha(APP)}"' in HTML and f'stock.js?v={sha(STK)}"' in HTML
++    assert check_wire() and "localStore" not in "".join(l for l in APP.splitlines() if "gCols" in l or "gSort" in l)   # 只在這次瀏覽記住
++    assert README.count("python3 tests/test_iter121.py ") == 1 and README.count("- 第 121 輪同族群比較與逐檔看：") == 1
++
++
++def test_contrast():
++    assert not check_wire(APP.replace("'#gMeta', ", "")) and not check_wire(APP.replace("hit.offsetTop - 150", "0")) and not check_wire(APP.replace("'') + gCap() + '</td>", "'') + '</td>"))
++    if run(only=[]) is None:
++        return
++    rows = [
++        ("收起來的列也算", "from", "app", ".filter(r => r.offsetParent).map(r => r.dataset.code)", ".map(r => r.dataset.code)"), ("今日頁也有", "from", "app", "App.slow || App.page !== 'rank' && App.page !== 'bubble'", "App.slow"), ("換頁中也記", "from", "app", "App.slow || App.page", "App.page"),
++        ("泡泡圖沒有", "from", "app", "App.page !== 'rank' && App.page !== 'bubble'", "App.page !== 'rank'"), ("沒寫族群名", "from", "app", "$('#gTitle, #blBox tr.on b')?.textContent || n", "n"), ("新訊號重複列", "from", "app", "querySelectorAll('tr[data-code]:not(.hl-sub)')].filter", "querySelectorAll('tr[data-code]')].filter"),
++        ("換檔後不見", "keep", "app", "(App.wStep || App.stockCode === arg)", "App.stockCode === arg"), ("返回後不見", "keep", "app", "k ? scrollAt['w' + k] : ", "k ? null : "), ("返回後重算", "keep", "app", "k ? scrollAt['w' + k] : ", ""),
++        ("自選用畫面的列", "watch", "app", "if (App.page === 'watch') return", "if (0) return"), ("每次照目前自選", "watch", "app", "App.wOn && (App.wStep || App.stockCode === arg) ? App.wOn", "App.wOn && (App.wStep || App.stockCode === arg) ? { n: '自選', c: [...App.watch] }"),
++        ("名稱寫死", "nav", "stk", "num\">${esc(wn)} ${wi", "num\">自選 ${wi"), ("名稱沒跳脫", "nav", "stk", "aria-label=\"${esc(wn)}\"", "aria-label=\"${wn}\""), ("只有 1 檔也列", "nav", "stk", "wi > -1 && wl[1]", "wi > -1"), ("沒有清單時出錯", "nav", "stk", "App.wOn || { c: [] }", "App.wOn"),
++        ("預設不是成交額", "cols", "app", "box = document.createElement('div');\n", "box = document.createElement('div'); if (!App.gSort) return groupCols.call(App.gSort = ['p', -1], codes);\n"), ("空值排前面", "cols", "app", "return !isNum(x) - !isNum(y) ||", "return !isNum(y) - !isNum(x) ||"),
++        ("方向不換", "cols", "app", "k === k0 ? -d :", "k === k0 ? d :"), ("本益比由大到小", "cols", "app", "SCR_COLS[k]?.[3] || -1]; else return;", "-1]; else return;"), ("換欄位組沿用排序", "cols", "app", " App.gSort = null; } else if (k)", " } else if (k)"),
++        ("排序欄沒移", "cols", "app", "  keyCol(t.querySelector(`[data-k=\"${k}\"]`).cellIndex, t);\n", ""), ("欄位組錯", "cols", "app", "screenTable(X, WATCH_COLS[App.gCols]", "screenTable(X, WATCH_COLS.perf"), ("沒有行情的也列", "cols", "app", "groupCols(g.codes.filter(c => S[c]))", "groupCols(g.codes)"),
++        ("資金沒標示", "hit", "app", "c === App.gHit ? G_HIT : ", ""), ("基本面沒標示", "hit", "app", ".replace(`<tr data-code=\"${App.gHit}\"`, '$&' + G_HIT)", ""), ("收起來的不顯示", "hit", "app", " style=\"display:table-row\"';", "';"), ("表現也標股本變動", "hit", "app", "cap: App.gCols === 'fund'", "cap: true"),
++        ("從哪裡來都標示", "mark", "app", "App.gHit = App.page === 'stock' ? App.stockCode : null;", "App.gHit = App.stockCode;"),
++        ("沒去讀選股資料", "load", "app", "  if (S === undefined) loadScreen()", "  if (0) loadScreen()"), ("離開後還重畫", "load", "app", "App.page === 'bubble' && gDraw()", "gDraw()"), ("讀不到沒說明", "load", "app", "S === null ? failHTML(App.screenErr)", "0 ? ''"), ("資金也寫說明", "load", "app", "App.gCols && App.screen ? watchColTable([], App.gCols)", "App.screen ? watchColTable([], App.gCols || 'perf')"),
++        ("沒有切換鈕", "draw", "app", "], App.gCols || 'flow')}`;", "], 'x')}`;"), ("焦點不見", "draw", "app", "  if (f) $('#gColSeg .on')", "  if (0) $('#gColSeg .on')"), ("沒占滿整列", "draw", "app", "App.gCols ? '1/-1' : ''", "''"), ("換成別的族群", "draw", "app", "g.name === $('#gTitle').textContent", "1"),
++        ("沒標選取", "aria", "app", ", [data-rk], [data-ps], #starBtn", ""),
++    ]
++    src = {"app": APP, "stk": STK}
++    miss = [n for n, k, f, a, b in rows if run(**{f: _mut(src[f], a, b)}, only=[k]).get(k) == WANT[k]]
++    assert not miss, miss
++    print(f"  反證 {len(rows) + 3} 項都被擋下")
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            print("==", n)
++            f()
++    print("OK")
+--- a/tests/test_iter13.py
++++ b/tests/test_iter13.py
+@@ -12,7 +12,7 @@
+ 
+ def test_f13_1_sticky_and_key_column():
+     assert ".tbl th:first-child,.tbl td:first-child{position:sticky;left:0;" in CSS
+-    assert "function keyCol(i)" in APP and "tr.insertBefore(tr.cells[i], tr.cells[1])" in APP
++    assert "function keyCol(i, t = $('#view table.tbl'))" in APP and "tr.insertBefore(tr.cells[i], tr.cells[1])" in APP
+     assert "keyCol(rankKeyCol(by, field, src, byAmt));" in APP
+     assert "keyCol($(`#view th.sort[data-k=\"${o}\"]`)?.cellIndex);" in APP
+     assert "keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);" in APP and 'class="tbl etf-tbl"' in APP
+--- a/tests/test_iter28.py
++++ b/tests/test_iter28.py
+@@ -119,7 +119,7 @@
+ const location = { get hash() { return hash; } };
+ const history = { state: null, replaceState(s, t, u) { this.state = s; if (u) hash = u; } };
+ const scrolls = [], window = { scrollTo: (x, y) => scrolls.push(y) };
+-const document = { title: '', querySelectorAll: () => [] }, $ = () => null, App = {};
++const document = { title: '', querySelectorAll: () => [] }, $ = () => null, App = {}, listNow = () => null;
+ const disposeFuturesChart = () => {}, renderToday = async () => {};
+ const page = async () => { during.push(scrollKey); };
+ const routes = { rank: page, stock: page, watch: page, bubble: page };
+@@ -168,7 +168,7 @@
+ 
+ # ─── D28-04、07：泡泡圖手機清單、提示框格式 ─────────────────
+ def test_bubble_list_node():
+-    js = HELPERS + "\n" + _grab(APP, "pctCell") + "\n" + "\n".join(_grab(APP, n) for n in ("groupMeta", "groupRows", "bubbleList")) + r"""
++    js = HELPERS + "\n" + _grab(APP, "pctCell") + "\n" + "\n".join(_grab(APP, n) for n in ("segHTML", "groupMeta", "groupRows", "gCap", "bubbleList")) + r"""
+ const App = { group: 'industry', blOpen: 'B', latest: { dates: ['2026-11-12', '2026-11-13'], flow_date: '2026-11-13',
+   stocks: { 1101: { n: '台泥', c: 30, p: 1.2, n1: 0.5, n5: 2 } } } };
+ const G = [{ name: 'B', quadrant: '退潮', frames: [null, [-3, -1, -0.5, 2000]], codes: [], net_5d: -3, streak: -2 },
+--- a/tests/test_iter30.py
++++ b/tests/test_iter30.py
+@@ -118,7 +118,7 @@
+ 
+ def test_bubble_list_node():
+     S = {str(1100 + i): {"n": f"股{i}", "c": 10, "p": 1, "n1": 0.01 * i, "n5": i} for i in range(12)}
+-    js = AT + t28.HELPERS + "\n" + G("pctCell", "groupMeta", "groupRows", "bubbleList") + f"""
++    js = AT + t28.HELPERS + "\n" + G("pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "bubbleList") + f"""
+ const App = {{ group: 'industry', blOpen: 'A', blHit: '觀望', latest: {{ dates: ['2026-11-13', '2026-11-16'], flow_date: '2026-11-16', stocks: {json.dumps(S)} }} }};
+ const G = [{{ name: 'A', quadrant: '漲潮', frames: [null, [5, 1, 1.5, 100]], codes: {json.dumps(list(S))}, net_5d: 5, streak: 2 }},
+   {{ name: 'B', quadrant: '觀望', frames: [null, [-3, 1, -0.5, 20]], codes: [], net_5d: -3, streak: -1 }}];
+--- a/tests/test_iter49.py
++++ b/tests/test_iter49.py
+@@ -76,11 +76,11 @@
+ G0 = {"name": "沒有", "codes": ["E", "B"], "quadrant": "觀望", "net_5d": 0, "streak": 1, "frames": [[0, 0, 0, 1]]}
+ FAKE = r"""
+ const els = {}, $ = s => els[s] || (els[s] = { innerHTML: '', textContent: '', cls: [],
+-  classList: { toggle(c, on) { const L = els[s].cls.filter(x => x !== c); els[s].cls = on ? L.concat(c) : L; } },
++  closest: () => ({ style: {} }), classList: { toggle(c, on) { const L = els[s].cls.filter(x => x !== c); els[s].cls = on ? L.concat(c) : L; } },
+   querySelectorAll(q) { const h = els[s].innerHTML; return { length: (h.match(q === 'tr.z' ? /<tr [^>]*class="z"/g : q === 'tbody tr' ? /<tr data-code=/g : /<tr[ >]/g) || []).length }; } });   // 其他選擇器（例如 'tr'）連表頭一起算
+ const txt = s => s.replace(/<[^>]+>/g, '');
+ """
+-FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "groupMeta", "groupRows", "showGroup", "gzFoot", "bubbleList"]
++FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "showGroup", "gzFoot", "bubbleList"]
+ 
+ 
+ def _latest():
+@@ -125,7 +125,7 @@
+ 
+ 
+ def check_mobile(app=APP):
+-    old = app.replace("${yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''}", "", 1)
++    old = app.replace("yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''", "''", 1)
+     assert old != app
+     js = "const G = %s, r = [];\nfor (const a of [false, true]) { App.blAll = a; App.blOpen = '測試'; r.push(bubbleList(G)); }\nconsole.log(JSON.stringify(r));" % json.dumps([G5, G4], ensure_ascii=False)
+     o, w = T._node(_app_js(app, js)), T._node(_app_js(old, js))
+@@ -273,11 +273,11 @@
+     def sub(src, a, b):
+         assert a in src, a
+         return src.replace(a, b)
+-    Z = "${yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''}"
++    Z = "yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''}"
+     bad = [
+         (check_dv, sub(TOOLS, FROM, "${md(from)}")),                                                   # 起日沒有年份
+         (check_dv, sub(TOOLS, "v.d > from", "v.d >= from")),                                           # 含起日當天
+-        (check_rows, sub(APP, Z, "${Math.abs(s.n1) < 0.1 && Math.abs(s.n5) < 0.1 ? ' class=\"z\"' : ''}")),   # 數值門檻
++        (check_rows, sub(APP, Z, "Math.abs(s.n1) < 0.1 && Math.abs(s.n5) < 0.1 ? ' class=\"z\"' : ''}")),   # 數值門檻
+         (check_rows, sub(APP, Z, Z.replace("yi(s.n1)", "yi(s.n1 ?? 0)").replace("yi(s.n5)", "yi(s.n5 ?? 0)"))),   # null 當 0
+         (check_rows, sub(APP, "(S[b].n5 ?? 0) - (S[a].n5 ?? 0)", "(S[a].n5 ?? 0) - (S[b].n5 ?? 0)")),          # 重排
+         (check_css, sub(CSS, "#gTable.gz tr.z{display:none}", "tr.z{display:none}")),                    # 不分桌面手機
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "238238c8"), ("stock.js", "880d0b4e"), ("tools.js", "aec93686"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "238238c8"), ("stock.js", "00fab21c"), ("tools.js", "aec93686"),
+                                                       ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
+ 
+ 
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "cadd485f"), ("app.css", "238238c8"), ("stock.js", "880d0b4e"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "f000a567"), ("app.css", "238238c8"), ("stock.js", "00fab21c"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "238238c8"), ("stock.js", "880d0b4e"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.css", "238238c8"), ("stock.js", "00fab21c"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "cadd485f"), ("app.css", "238238c8"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.js", "f000a567"), ("app.css", "238238c8"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=cadd485f", "app.css?v=238238c8", "tools.js?v=aec93686",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=f000a567", "app.css?v=238238c8", "tools.js?v=aec93686",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=f1c3da20"))
+ 
+ 
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=238238c8", "stock.js?v=880d0b4e", "tools.js?v=aec93686", "help.js?v=c3a955f3", "compare.js?v=f1c3da20")))
++            and all(s in html for s in ("app.css?v=238238c8", "stock.js?v=00fab21c", "tools.js?v=aec93686", "help.js?v=c3a955f3", "compare.js?v=f1c3da20")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=cadd485f", "app.css?v=238238c8", "stock.js?v=880d0b4e", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=f000a567", "app.css?v=238238c8", "stock.js?v=00fab21c", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "238238c8", "stock.js": "880d0b4e", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "238238c8", "stock.js": "00fab21c", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "238238c8", "stock.js": "880d0b4e", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "238238c8", "stock.js": "00fab21c", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "238238c8", "stock.js": "880d0b4e", "tools.js": "aec93686", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "238238c8", "stock.js": "00fab21c", "tools.js": "aec93686", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "238238c8", "stock.js": "880d0b4e", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "238238c8", "stock.js": "00fab21c", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "238238c8", "stock.js": "880d0b4e", "tools.js": "aec93686", "compare.js": "f1c3da20", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "238238c8", "stock.js": "00fab21c", "tools.js": "aec93686", "compare.js": "f1c3da20", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "238238c8", "stock.js": "880d0b4e", "tools.js": "aec93686", "compare.js": "f1c3da20", "help.js": "c3a955f3"}
++KEEP_V = {"app.css": "238238c8", "stock.js": "00fab21c", "tools.js": "aec93686", "compare.js": "f1c3da20", "help.js": "c3a955f3"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=cadd485f" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=f000a567" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

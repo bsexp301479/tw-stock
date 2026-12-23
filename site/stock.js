@@ -465,11 +465,11 @@ window.renderStock = async function (code, sub) {
     fit(); new ResizeObserver(fit).observe(t);
     b.addEventListener('click', () => { const on = d.classList.toggle('open'); b.textContent = on ? '收合' : '展開'; b.setAttribute('aria-expanded', on); });
   });
-  // 第 117 輪 F114-8（R556）：從自選頁進來時，最上面一列「上一檔／下一檔」（順序同自選頁：股票在前、ETF 在後，沒有最新行情的不算）。用 replace 換頁：返回一次就回到自選頁
-  const S = App.latest.stocks, wl = App.wOn ? [...App.watch].filter(c => S[c]).concat([...App.watch].filter(c => !S[c] && App.latest.etfs?.rows[c])) : [], wi = wl.indexOf(code);
+  // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從清單頁進來時，最上面一列「上一檔／下一檔」（順序由 app.js 的 listNow 記下）。用 replace 換頁：返回一次就回到原頁
+  const S = App.latest.stocks, { n: wn, c: wl } = App.wOn || { c: [] }, wi = wl.indexOf(code);
   if (wi > -1 && wl[1]) {
     const b = (d, t) => { const c = wl[wi + d]; return `<button class="chip" type="button" data-go="${d}"${c ? ` aria-label="${t}：${esc((S[c] || App.latest.etfs.rows[c]).n)}"` : ' disabled'}>${d < 0 ? '‹ ' + t : t + ' ›'}</button>`; };
-    $('#view').insertAdjacentHTML('afterbegin', `<nav class="w-nav" aria-label="自選">${b(-1, '上一檔')}<span class="muted small num">自選 ${wi + 1}／${wl.length}</span>${b(1, '下一檔')}</nav>`);
+    $('#view').insertAdjacentHTML('afterbegin', `<nav class="w-nav" aria-label="${esc(wn)}">${b(-1, '上一檔')}<span class="muted small num">${esc(wn)} ${wi + 1}／${wl.length}</span>${b(1, '下一檔')}</nav>`);
     $('#view .w-nav').addEventListener('click', e => { const d = e.target.dataset.go, c = wl[wi + Number(d)];
       if (c) { App.wStep = d; location.replace(`#/stock/${c}/${tab0}`); } });
     if (App.wStep) ($(`#view .w-nav [data-go="${App.wStep}"]:enabled`) || $('#view .w-nav :enabled')).focus({ preventScroll: true });   // 換頁後焦點留在同一顆鈕

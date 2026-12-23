@@ -76,11 +76,11 @@ G4 = {"name": "全零", "codes": ["A", "F"], "quadrant": "退潮", "net_5d": 0, 
 G0 = {"name": "沒有", "codes": ["E", "B"], "quadrant": "觀望", "net_5d": 0, "streak": 1, "frames": [[0, 0, 0, 1]]}
 FAKE = r"""
 const els = {}, $ = s => els[s] || (els[s] = { innerHTML: '', textContent: '', cls: [],
-  classList: { toggle(c, on) { const L = els[s].cls.filter(x => x !== c); els[s].cls = on ? L.concat(c) : L; } },
+  closest: () => ({ style: {} }), classList: { toggle(c, on) { const L = els[s].cls.filter(x => x !== c); els[s].cls = on ? L.concat(c) : L; } },
   querySelectorAll(q) { const h = els[s].innerHTML; return { length: (h.match(q === 'tr.z' ? /<tr [^>]*class="z"/g : q === 'tbody tr' ? /<tr data-code=/g : /<tr[ >]/g) || []).length }; } });   // 其他選擇器（例如 'tr'）連表頭一起算
 const txt = s => s.replace(/<[^>]+>/g, '');
 """
-FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "groupMeta", "groupRows", "showGroup", "gzFoot", "bubbleList"]
+FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "showGroup", "gzFoot", "bubbleList"]
 
 
 def _latest():
@@ -125,7 +125,7 @@ def check_wire(app=APP):
 
 
 def check_mobile(app=APP):
-    old = app.replace("${yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''}", "", 1)
+    old = app.replace("yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''", "''", 1)
     assert old != app
     js = "const G = %s, r = [];\nfor (const a of [false, true]) { App.blAll = a; App.blOpen = '測試'; r.push(bubbleList(G)); }\nconsole.log(JSON.stringify(r));" % json.dumps([G5, G4], ensure_ascii=False)
     o, w = T._node(_app_js(app, js)), T._node(_app_js(old, js))
@@ -273,11 +273,11 @@ def test_contrast():
     def sub(src, a, b):
         assert a in src, a
         return src.replace(a, b)
-    Z = "${yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''}"
+    Z = "yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class=\"z\"' : ''}"
     bad = [
         (check_dv, sub(TOOLS, FROM, "${md(from)}")),                                                   # 起日沒有年份
         (check_dv, sub(TOOLS, "v.d > from", "v.d >= from")),                                           # 含起日當天
-        (check_rows, sub(APP, Z, "${Math.abs(s.n1) < 0.1 && Math.abs(s.n5) < 0.1 ? ' class=\"z\"' : ''}")),   # 數值門檻
+        (check_rows, sub(APP, Z, "Math.abs(s.n1) < 0.1 && Math.abs(s.n5) < 0.1 ? ' class=\"z\"' : ''}")),   # 數值門檻
         (check_rows, sub(APP, Z, Z.replace("yi(s.n1)", "yi(s.n1 ?? 0)").replace("yi(s.n5)", "yi(s.n5 ?? 0)"))),   # null 當 0
         (check_rows, sub(APP, "(S[b].n5 ?? 0) - (S[a].n5 ?? 0)", "(S[a].n5 ?? 0) - (S[b].n5 ?? 0)")),          # 重排
         (check_css, sub(CSS, "#gTable.gz tr.z{display:none}", "tr.z{display:none}")),                    # 不分桌面手機

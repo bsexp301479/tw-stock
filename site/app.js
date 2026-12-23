@@ -173,6 +173,13 @@ const routes = {
 // 每一筆瀏覽紀錄在 history.state.k 有自己的鍵（新紀錄的 state 是 null），捲動時記下位置
 const scrollAt = {};
 let scrollKey = null;
+// 第 121 輪 F119-7（R578）：上一檔／下一檔的那一列 = 離開清單頁時畫面上的順序。n = 頁名或族群名，c = 代號；null = 這一頁沒有清單，或還沒畫好
+function listNow() {
+  const S = App.latest.stocks, A = [...App.watch], n = document.title.split('｜')[0];
+  if (App.page === 'watch') return { n, c: A.filter(c => S[c]).concat(A.filter(c => !S[c] && App.latest.etfs?.rows[c])) };   // 股票在前、ETF 在後，沒有最新行情的不算
+  if (App.slow || App.page !== 'rank' && App.page !== 'bubble') return null;
+  return { n: $('#gTitle, #blBox tr.on b')?.textContent || n, c: [...$('#view').querySelectorAll('tr[data-code]:not(.hl-sub)')].filter(r => r.offsetParent).map(r => r.dataset.code) };
+}
 async function route() {
   const share = location.hash.match(/^#\/watch\?add=([^&#]*)/);   // 第 32 輪 F32-2：分享連結先記下代號、網址換回 #/watch（重新整理不會再問）
   if (share) { App.watchAdd = share[1].split(','); history.replaceState(history.state, '', '#/watch'); }
@@ -180,8 +187,9 @@ async function route() {
   if (tl && !['dt', 'ac', 'cp', 'pl', 'dv'].includes(tl[1])) history.replaceState(history.state, '', '#/tools/dt' + (tl[2] || ''));
   const [, page = 'today', arg, sub] = location.hash.split('/');
   const k = history.state?.k;
-  // 第 117 輪 F114-8（R556）：從自選頁進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
-  const w = App.wOn = page === 'stock' && !!(k ? scrollAt['w' + k] : App.page === 'watch' || App.wStep || App.wOn && App.stockCode === arg);
+  // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從自選、選股、排行、新訊號、族群進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
+  const w = App.wOn = page !== 'stock' ? null : k ? scrollAt['w' + k] : App.wOn && (App.wStep || App.stockCode === arg) ? App.wOn : listNow();
+  App.gHit = App.page === 'stock' ? App.gCode : App.page === page ? App.gHit : null; App.gCode = arg;   // 第 121 輪（R577）：從個股頁到泡泡圖時標示那一檔；QA121-1：用網址的代號（沒讀到檔案的也算），原頁重畫（換色調、重新載入）時留著
   App.page = page;
   scrollKey = null;                                                     // 換頁中（內容長度改變）的捲動不記
   App.nav++;                                                            // F109-1
@@ -1029,7 +1037,7 @@ function bubbleList(groups) {
       return `<tr data-bl="${esc(g.name)}"${g.name === open || g.quadrant === App.blHit ? ` class="${[g.name === open && 'on', g.quadrant === App.blHit && 'q-hit'].filter(Boolean).join(' ')}"` : ''}><td class="nm"><b>${esc(g.name)}</b><span><i style="color:${QC[g.quadrant]}">${g.quadrant}</i></span></td>
         <td class="num ${ycls(n5)}">${yi(n5)}</td><td class="num ${cls(d1)}">${sgn(d1, 1)}</td><td class="num ${cls(ch)}">${sgn(ch)}%</td><td class="num">${fmt(tv)}</td></tr>` +
         (g.name === open ? `<tr class="bl-x"><td colspan="5"><div class="muted small">${groupMeta(g)}</div><div class="tbl-wrap panel-list"><table class="tbl">${groupRows(g)}</table></div>` +
-          (g.codes.filter(c => L.stocks[c]).length > 10 ? `<button class="chip" data-blall="${App.blAll ? 1 : 0}">${App.blAll ? '只顯示前 10 檔' : `顯示全部 ${g.codes.filter(c => L.stocks[c]).length} 檔`}</button>` : '') + '</td></tr>' : ''); }).join('') +
+          (g.codes.filter(c => L.stocks[c]).length > 10 ? `<button class="chip" data-blall="${App.blAll ? 1 : 0}">${App.blAll ? '只顯示前 10 檔' : `顯示全部 ${g.codes.filter(c => L.stocks[c]).length} 檔`}</button>` : '') + gCap() + '</td></tr>' : ''); }).join('') +
     '</tbody></table></div>';
 }
 
@@ -1058,6 +1066,7 @@ function renderBubble() {
     </section>`;
   onSeg('grpSeg', v => { setGroup(v); renderBubble(); });
   $('#view').addEventListener('click', onRowClick);
+  ['#blBox', '#gMeta', '#gTable'].forEach(s => $(s)?.addEventListener('click', gClick));   // 第 121 輪
   onSeg('bvSeg', v => { App.bubbleView = v; if (window.Plotly && $('#bubble')) Plotly.purge('bubble'); renderBubble(); $('#bvSeg .on').focus(); });   // 重畫後焦點留在切換鈕
   if (list) {
     $('#blBox').addEventListener('click', e => {
@@ -1078,6 +1087,8 @@ function renderBubble() {
   $('#gZ').addEventListener('click', e => { if (e.target.closest('[data-gz]')) { App.gzAll = !App.gzAll; gzFoot(); } });   // 第 49 輪 F47-10
   drawBubble(groups, L.dates);
   showGroup(groups.find(g => g.name === focus) || groups[0]);
+  const hit = $('#gTable tr.q-hit');
+  if (hit) $('#gTable').parentNode.scrollTop = hit.offsetTop - 150;      // 第 121 輪（R577）：表格自己捲動，剛看的那一檔要看得到
   if (App.blJump) { App.blJump = 0; requestAnimationFrame(() => $('#gTitle')?.closest('.card').scrollIntoView()); }   // 第 111 輪 F109-7（R528）：從別頁指定族群進來，捲到成分股
 }
 
@@ -1198,27 +1209,53 @@ function drawBubble(groups, dates) {
   });
 }
 
-const groupMeta = g => `<span class="pill">${g.quadrant}</span>　5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>　連${g.streak >= 0 ? '買' : '賣'} ${Math.abs(g.streak)} 天　法人 ${md(App.latest.flow_date)}`;
+const groupMeta = g => `<span class="pill">${g.quadrant}</span>　5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>　連${g.streak >= 0 ? '買' : '賣'} ${Math.abs(g.streak)} 天　法人 ${md(App.latest.flow_date)}　${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面']], App.gCols || 'flow')}`;
 function groupRows(g) {   // D28-04：泡泡明細卡與手機清單展開共用
   const S = App.latest.stocks;
+  if (App.gCols) return groupCols(g.codes.filter(c => S[c]));
   const rows = g.codes.filter(c => S[c]).sort((a, b) => (S[b].n5 ?? 0) - (S[a].n5 ?? 0));
   return `<thead><tr><th>股票</th><th>收盤</th><th>漲跌</th><th>法人1日</th><th>法人5日</th></tr></thead><tbody>` +
-    rows.map(c => { const s = S[c]; return `<tr data-code="${c}"${yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class="z"' : ''}><td class="nm"><b>${esc(s.n)}</b><span>${c}</span></td>
+    rows.map(c => { const s = S[c]; return `<tr data-code="${c}"${c === App.gHit ? G_HIT : yi(s.n1) === '0億' && yi(s.n5) === '0億' ? ' class="z"' : ''}><td class="nm"><b>${esc(s.n)}</b><span>${c}</span></td>
       <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}
       <td class="num ${ycls(s.n1)}">${yi(s.n1)}</td><td class="num ${ycls(s.n5)}">${yi(s.n5)}</td></tr>`; }).join('') + '</tbody>';
+}
+// 第 121 輪 F119-6（R574～R576）：成分股的「表現」「基本面」，欄位與說明同自選頁，排序同選股（預設成交額，點欄名換欄、再點換方向，排序欄移到名稱後面）；只在這次瀏覽記住
+const G_HIT = ' class="q-hit" style="display:table-row"';                // 收起來的列也要顯示
+function groupCols(codes) {
+  const S = App.screen, [k, d] = App.gSort || ['tv', -1], box = document.createElement('div');
+  if (S === undefined) loadScreen().then(() => App.page === 'bubble' && gDraw());
+  if (!S) return `<tbody><tr><td>${S === null ? failHTML(App.screenErr) : '<div class="empty">載入中…</div>'}</td></tr></tbody>`;
+  const get = SCR_COLS[k]?.[1] || (x => x[k]);
+  const X = codes.map(c => screenRow(c, App.latest.stocks[c], S)).sort((a, b) => { const x = get(a), y = get(b); return !isNum(x) - !isNum(y) || (isNum(x) && isNum(y) ? d * (x - y) : 0) || (b.tv ?? 0) - (a.tv ?? 0); });
+  box.innerHTML = screenTable(X, WATCH_COLS[App.gCols], { sort: k, cap: App.gCols === 'fund' }).replace(`<tr data-code="${App.gHit}"`, '$&' + G_HIT);
+  const t = box.querySelector('table');
+  keyCol(t.querySelector(`[data-k="${k}"]`).cellIndex, t);
+  return t.innerHTML;
+}
+const gCap = () => App.gCols && App.screen ? watchColTable([], App.gCols).split('</div>')[0] + '</div>' : '';
+function gDraw() {
+  const G = App.latest.groups[App.group], f = document.activeElement.closest('#gColSeg');
+  if ($('#blBox')) $('#blBox').innerHTML = bubbleList(G); else showGroup(G.find(g => g.name === $('#gTitle').textContent));
+  if (f) $('#gColSeg .on').focus({ preventScroll: true });                // 重畫後焦點留在切換鈕
+}
+function gClick(e) {
+  const b = e.target.closest('#gColSeg button'), k = e.target.closest('th.sort')?.dataset.k, [k0, d] = App.gSort || ['tv', -1];
+  if (b) { App.gCols = b.dataset.v === 'flow' ? null : b.dataset.v; App.gSort = null; } else if (k) App.gSort = [k, k === k0 ? -d : SCR_COLS[k]?.[3] || -1]; else return;
+  gDraw();
 }
 function showGroup(g) {
   if (!g) return;
   $('#gTitle').textContent = g.name;
   $('#gMeta').innerHTML = groupMeta(g);
   $('#gTable').innerHTML = groupRows(g);
+  $('#gTable').closest('.card').style.gridColumn = App.gCols ? '1/-1' : '';   // 第 121 輪：欄位多，占滿整列
   gzFoot();
 }
 // 第 49 輪 F47-10（R72）：點泡泡看成分股卡，法人 1 日、5 日都顯示 0億 的列（tr.z）預設收起，表尾可展開；只在這次瀏覽記住
 function gzFoot() {
   const t = $('#gTable'), z = t.querySelectorAll('tr.z').length, n = t.querySelectorAll('tbody tr').length;
   t.classList.toggle('gz', !App.gzAll);
-  $('#gZ').innerHTML = z ? `${App.gzAll ? '含 ' : z < n ? '另有 ' : ''}${z} 檔法人 1 日、5 日都是 0億　<button type="button" class="chip" data-gz>${App.gzAll ? '收合' : '顯示'}</button>` : '';
+  $('#gZ').innerHTML = z ? `${App.gzAll ? '含 ' : z < n ? '另有 ' : ''}${z} 檔法人 1 日、5 日都是 0億　<button type="button" class="chip" data-gz>${App.gzAll ? '收合' : '顯示'}</button>` : gCap();
 }
 
 // 第 55 輪 F55-7：今日頁的當沖占市場成交量（官方比重，含 ETF）
@@ -1520,8 +1557,7 @@ const SCR_COLS = {
 };
 const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整">股本變動</i>';
 // 第 13 輪 F13-1：把第 i 欄（排序欄）移到第 2 欄（名稱之後），手機不用橫向捲動就看得到；整欄移動，th 的 data-k 跟著走
-function keyCol(i) {
-  const t = $('#view table.tbl');
+function keyCol(i, t = $('#view table.tbl')) {
   if (t && i > 1) for (const tr of t.rows) if (tr.cells.length > i) tr.insertBefore(tr.cells[i], tr.cells[1]);
 }
 // 各排行表的排序欄位置（stockTable、marginTable、sblTable 的欄序；screenTable 的排序欄固定在第 5 欄 = 4）
@@ -1683,7 +1719,7 @@ async function renderScreen(q) {
   if (q.startsWith('?')) st = scrParse(q.slice(1));                  // 網址有條件：只用網址的條件（不和預設合併）
   else { try { st = JSON.parse(localStore('screen', 'null')); } catch (e) { st = null; } }
   if (!st || typeof st !== 'object') st = { ...SCREEN_DEFAULT };
-  let open = matchMedia('(min-width:721px)').matches;                 // 桌面預設展開、手機收合
+  let open = App.scrOpen ?? matchMedia('(min-width:721px)').matches;  // 桌面預設展開、手機收合；QA121-2：這次瀏覽記住，返回時版面高度相同，捲動位置才對得上
   let fq = '', fOn = false;                                            // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）
   const X = screenRows(), M = revMonth();
   const mon = k => k.slice(0, 4) === S.d.slice(0, 4) ? `${Number(k.slice(4))} 月` : `${k.slice(0, 4)}/${k.slice(4)} 月`;
@@ -1751,7 +1787,7 @@ async function renderScreen(q) {
     onModeSeg();
     $('#view').querySelectorAll('[data-ps]').forEach(b => b.addEventListener('click', () => {
       st = { ...scrParse(SCREEN_PRESETS.find(p => p[0] === b.dataset.ps)[2]), xd: 1, xn: 1, xc: 1, o: 'tv', ps: b.dataset.ps };
-      open = false; save(); draw();                                        // 第 25 輪 D25-14：收合條件，結果緊接在預設鈕下方
+      open = App.scrOpen = false; save(); draw();                                        // 第 25 輪 D25-14：收合條件，結果緊接在預設鈕下方
     }));
     $('#view').querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => {
       const c = SCREEN_CONDS.find(x => x.id === el.dataset.c);
@@ -1771,7 +1807,7 @@ async function renderScreen(q) {
       save(); draw();
     }));
     const det = $('#view details.scr-panel');
-    det.addEventListener('toggle', () => { open = det.open; });
+    det.addEventListener('toggle', () => { open = App.scrOpen = det.open; });
     const filt = () => {
       const grps = [...det.querySelectorAll('.scr-grp')];
       det.querySelectorAll('[data-c]').forEach(el => { el.closest('.scr-c').hidden = (fOn && !el.checked) || !scrFind(SCREEN_CONDS.find(c => c.id === el.dataset.c), fq); });
@@ -2534,7 +2570,7 @@ const ROW = 'tr[data-code]:not(.hl-sub), tr[data-etf], tr[data-bl], .bar-row[dat
 const rowsOf = p => [...p.children].filter(r => r.matches(ROW) && r.offsetParent);   // 沒有顯示的列不算
 function rowTabs() {                                                    // 畫面更新後補；F109-9（R539）：切換鈕與主選單的選取狀態也在這裡補
   new Set([...$('#view').querySelectorAll(ROW)].map(r => r.parentNode)).forEach(p => { const R = rowsOf(p), s = R.find(r => r.tabIndex === 0) || R[0]; if (s) { [...p.children].forEach(r => { if (r !== s && r.tabIndex === 0) r.tabIndex = -1; }); s.tabIndex = 0; } });   // QA113-1：篩選時藏起來的舊停靠點也要取消
-  $('#view').querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
+  $('#view').querySelectorAll('.seg button, [data-rk], [data-ps], #starBtn').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
   document.querySelectorAll('[data-tab]').forEach(a => a.setAttribute('aria-current', a.classList.contains('on') ? 'page' : 'false'));
 }
 function rowKey(e) {

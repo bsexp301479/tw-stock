@@ -35,7 +35,7 @@ const group = rs => { const p = { children: rs }; rs.forEach(r => { r.parentNode
 const btn = on => ({ classList: { contains: () => on }, attr: {}, setAttribute(k, v) { this.attr[k] = String(v); } });
 const T = group([mk('code', '1101', { offsetParent: null }), mk('code', '2330'), mk('code', '2330', { sub: true }), mk('code', '2317'), mk('code', '2454')]);
 const B = group([mk('bl', '甲'), mk('bl', '乙')]), F = group([mk('group', '丙')]), E = group([mk('etf', '0050')]), seg = [btn(true), btn(false)], nav = [btn(false), btn(true)];
-const view = { querySelectorAll: s => s === '.seg button' ? seg : [...T, ...B, ...F, ...E].filter(r => r.matches(s)) }, $ = () => view, document = { querySelectorAll: () => nav };
+const view = { querySelectorAll: s => s.startsWith('.seg button') ? seg : [...T, ...B, ...F, ...E].filter(r => r.matches(s)) }, $ = () => view, document = { querySelectorAll: () => nav };
 const ev = (t, o) => { const e = { target: t, button: 0, type: 'click', p: 0, s: 0, preventDefault() { this.p++; }, stopPropagation() { this.s++; }, ...o }; return e; };
 const key = (t, k, o) => { const e = ev(t, { key: k, ...o }); rowKey(e); return e.p; }, ti = rs => rs.map(r => r.tabIndex).join();
 const inner = tr => ({ matches: () => false, closest: s => s.startsWith('a,') ? {} : tr.closest(s) }), cell = tr => ({ closest: s => s.startsWith('a,') ? null : tr.closest(s) });

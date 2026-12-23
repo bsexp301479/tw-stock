@@ -25,16 +25,16 @@ function open() {
   const view = { innerHTML: '', addEventListener() {}, querySelectorAll: () => [] };
   const history = { get state() { return H[at].state; }, replaceState(s, t, u) { H[at].state = s; if (u) H[at].url = u; } };
   const location = { get hash() { return H[at].url; }, replace(u) { H[at] = { url: u, state: null }; T.rep = (T.rep || 0) + 1; } };
-  const c = vm.createContext({ document: { addEventListener() {}, querySelector: s => T.els[s] || (s === '#view' ? view : null), querySelectorAll: () => [], documentElement: { dataset: {} } }, localStorage: { getItem: k => k === 'tw.watch' ? '["0050","2330","9999","2317","00878"]' : null, setItem() {} },
+  const c = vm.createContext({ document: { title: '', addEventListener() {}, querySelector: s => T.els[s] || (s === '#view' ? view : null), querySelectorAll: () => [], documentElement: { dataset: {} } }, localStorage: { getItem: k => k === 'tw.watch' ? '["0050","2330","9999","2317","00878"]' : null, setItem() {} },
     location, history, console, matchMedia: () => ({ matches: false }), addEventListener() {}, requestAnimationFrame: f => T.raf.push(f), setTimeout: () => 1, clearTimeout() {}, scrollTo: (x, y) => { T.y = y; }, scrollY: 0 });
   c.window = c; T.run = s => vm.runInContext(s, c); T.view = view; T.c = c; T.H = H;
   T.run(SRC.app); T.run(SRC.tools);
   T.run(`App.latest = { date: '2026-12-22', flow_date: '2026-12-22', nx: { '0050': ['2027-01-04', '息', null] }, stocks: { 2330: { n: '台積電', c: 100, ch: 1, mnr: ['2026-12-20', 2] }, 2317: { n: '鴻海', c: 200, ch: 1, dsp: ['a', 'b'] } }, etfs: { rows: { '0050': { n: '元大台灣50', c: 90, ch: 0 }, '00878': { n: '國泰永續高股息', c: 20, ch: 0 } } } }`);
   c.__d = s => T.draws.push(s);
   T.run("disposeFuturesChart = () => {}; renderWatch = () => __d('watch'); routes.today = routes.tools = () => {}; window.renderStock = code => { if (window.FAIL) throw Error('x'); App.stockCode = code; __d(code + App.wOn); };");
-  T.go = async u => { H.splice(at + 1, 9, { url: u, state: null }); at++; await T.run('route()'); return T.run('App.wOn'); };
-  T.move = async n => { at += n; await T.run('route()'); return location.hash + T.run('App.wOn'); };
-  T.step = async (u, d) => { T.run(`App.wStep = '${d}'`); location.replace(u); await T.run('route()'); return T.run('App.wOn'); };
+  T.go = async u => { H.splice(at + 1, 9, { url: u, state: null }); at++; await T.run('route()'); return T.run('!!App.wOn'); };
+  T.move = async n => { at += n; await T.run('route()'); return location.hash + T.run('!!App.wOn'); };
+  T.step = async (u, d) => { T.run(`App.wStep = '${d}'`); location.replace(u); await T.run('route()'); return T.run('!!App.wOn'); };
   return T;
 }
 // 假的持股表：每格只有字和 class
@@ -57,12 +57,12 @@ const S = {
   // 從自選進來才有；換檔、同一檔換分頁、返回與前進都記得；今日、搜尋、工具進來的沒有
   async from() { const T = open(), o = []; o.push(await T.go('#/stock/2330')); await T.go('#/watch'); o.push(await T.go('#/stock/2330'), await T.step('#/stock/2317/chip', 1), await T.go('#/stock/2317/mn'), await T.go('#/stock/2330'), T.run('App.wStep'), await T.move(-1), await T.go('#/tools/dt'), await T.move(-1), await T.move(-3), await T.move(2)); return o; },
   // 讀取失敗後重新載入仍在；換檔失敗不影響之後從別處進來的
-  async fail() { const T = open(); T.run('console.error = () => {}'); await T.go('#/watch'); await T.go('#/stock/2330'); T.c.FAIL = 1; await T.step('#/stock/2317/k', 1); T.c.FAIL = 0; await T.run('route()'); return [T.run('App.wOn'), await T.go('#/stock/2330')]; },
+  async fail() { const T = open(); T.run('console.error = () => {}'); await T.go('#/watch'); await T.go('#/stock/2330'); T.c.FAIL = 1; await T.step('#/stock/2317/k', 1); T.c.FAIL = 0; await T.run('route()'); return [T.run('!!App.wOn'), await T.go('#/stock/2330')]; },
   // 個股頁那一列：順序、頭尾停用、名稱、換頁用 replace、焦點
-  nav() { const T = open(), src = cut(SRC.stk, '  const S = App.latest.stocks, wl', '  const ptab = '), o = [];
+  nav() { const T = open(), src = cut(SRC.stk, '  const S = App.latest.stocks, { n: wn', '  const ptab = '), o = [];
     const draw = (code, step, dead) => { let h = '', f, foc = ''; T.view.insertAdjacentHTML = (p, s) => { h = p + s; }; const el = k => ({ focus: x => { foc = `${k}${x.preventScroll}`; } }); T.els['#view .w-nav'] = { addEventListener: (t, g) => { f = g; } }; T.els['#view .w-nav :enabled'] = el('first'); [-1, 1].forEach(d => { T.els[`#view .w-nav [data-go="${d}"]:enabled`] = d === dead ? null : el(d); });
       T.c.__x = [code, 'chip']; T.run(`App.wStep = ${step ? `'${step}'` : null}; { const [code, tab0] = __x; ${src} }`); return { t: h.replace(/<.*?>/g, ' ').trim(), l: [...h.matchAll(/aria-label="(.*?)"/g)].map(m => m[1]).join(), x: [...h.matchAll(/data-go="(-?1)" disabled/g)].map(m => m[1]).join(), foc, click: d => { f({ target: { dataset: d ? { go: d } : {} } }); return T.run('location.hash + App.wStep'); } }; };
-    const p = r => o.push([r.t, r.l, r.x, r.foc].join(' / ')); T.run('App.wOn = true'); const a = draw('2330'); p(a); o.push(a.click('-1'), a.click(''), a.click('1')); const b = draw('0050', '1'); p(b); o.push(b.click('-1')); p(draw('00878', '1', 1)); p(draw('9999')); p(draw('1101')); T.run('App.wOn = false'); p(draw('2330')); T.run("App.wOn = true; App.watch = new Set(['2330', '9999'])"); p(draw('2330')); o.push(T.rep); return o; },
+    const p = r => o.push([r.t, r.l, r.x, r.foc].join(' / ')); const W = T.run("document.title = '自選｜x'; App.page = 'watch'; App.wOn = listNow()"); const a = draw('2330'); p(a); o.push(a.click('-1'), a.click(''), a.click('1')); const b = draw('0050', '1'); p(b); o.push(b.click('-1')); p(draw('00878', '1', 1)); p(draw('9999')); p(draw('1101')); T.run('App.wOn = null'); p(draw('2330')); T.run("App.watch = new Set(['2330', '9999']); App.wOn = listNow()"); p(draw('2330')); o.push(T.rep); return o; },
 };
 (async () => { const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = await S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } } console.log(JSON.stringify(out)); })();
 """
@@ -122,9 +122,9 @@ def test_contrast():
         ("畫好時沒排", "wire", "app", "  holdMob(sec);\n}", "}"), ("重算前沒還原", "wire", "app", "holdMob(sec, true); ", ""), ("重算後沒排回", "wire", "app", "holdEdit(sec, c); holdMob(sec);", "holdEdit(sec, c);"), ("按完成沒排", "wire", "app", "  $('#watchEdit').addEventListener('click', () => holdMob(sec));\n", ""), ("按填入沒還原", "wire", "app", "= '完成'; holdMob(sec);", "= '完成';"),
         ("除權息指到事件卡", "today", "app", "檔`, 'nx')", "檔`, 'ev')"), ("沒有除權息也列", "today", "app", "go(x && `", "go(`"),
         ("沒捲到卡片", "jump", "app", "if (to) requestAnimationFrame", "if (0) requestAnimationFrame"), ("捲錯卡片", "jump", "app", "to === 'nx' ?", "to !== 'nx' ?"), ("每次都捲", "jump", "app", "if (to) requestAnimationFrame", "requestAnimationFrame"),
-        ("從哪裡來都有", "from", "app", "App.page === 'watch' || App.wStep", "true || App.wStep"), ("換檔後不見", "from", "app", " || App.wStep || ", " || "), ("換分頁後不見", "from", "app", " || App.wOn && App.stockCode === arg", ""), ("搜尋別檔也有", "from", "app", "App.wOn && App.stockCode === arg", "App.wOn"),
-        ("返回後不見", "from", "app", "k ? scrollAt['w' + k] : ", ""), ("沒記住", "fail", "app", "  scrollAt['w' + scrollKey] = w;", " "), ("換檔記號沒清掉", "fail", "app", " App.wStep = null;", ""),
-        ("照加入順序", "nav", "stk", ".filter(c => S[c]).concat(", ".filter(c => S[c] || App.latest.etfs.rows[c]).concat("), ("含沒有行情的", "nav", "stk", "!S[c] && App.latest.etfs?.rows[c]", "!S[c]"), ("只有 1 檔也列", "nav", "stk", "wi > -1 && wl[1]", "wi > -1"), ("不在自選也列", "nav", "stk", "wi > -1 && wl[1]", "wl[1]"), ("不是從自選來也列", "nav", "stk", "App.wOn ? [", "1 ? ["),
+        ("從哪裡來都有", "from", "app", "if (App.page === 'watch') return", "return"), ("換檔後不見", "from", "app", "(App.wStep || App.stockCode === arg)", "App.stockCode === arg"), ("換分頁後不見", "from", "app", "(App.wStep || App.stockCode === arg)", "App.wStep"), ("搜尋別檔也有", "from", "app", "App.wOn && (App.wStep || App.stockCode === arg)", "App.wOn"),
+        ("返回後不見", "from", "app", "k ? scrollAt['w' + k] : ", "k ? null : "), ("沒記住", "fail", "app", "  scrollAt['w' + scrollKey] = w;", " "), ("換檔記號沒清掉", "fail", "app", " App.wStep = null;", ""),
+        ("照加入順序", "nav", "app", ".filter(c => S[c]).concat(", ".filter(c => S[c] || App.latest.etfs.rows[c]).concat("), ("含沒有行情的", "nav", "app", "!S[c] && App.latest.etfs?.rows[c]", "!S[c]"), ("只有 1 檔也列", "nav", "stk", "wi > -1 && wl[1]", "wi > -1"), ("不在自選也列", "nav", "stk", "wi > -1 && wl[1]", "wl[1]"), ("不是從自選來也列", "nav", "stk", "= App.wOn || { c: [] }", "= App.wOn || listNow()"),
         ("每換一檔多一筆紀錄", "nav", "stk", "location.replace(`#/stock/${c}/${tab0}`)", "(location.hash = `#/stock/${c}/${tab0}`)"), ("沒保留分頁", "nav", "stk", "${c}/${tab0}", "${c}"), ("焦點不見", "nav", "stk", "    if (App.wStep) (", "    if (0) ("), ("頭尾沒停用", "nav", "stk", "' disabled'", "''"),
     ]
     src = {"app": APP, "stk": STK}
