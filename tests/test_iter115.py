@@ -49,7 +49,7 @@ const S = {
   // 存託憑證當沖不減半
   async dr() { const T = open(); await T.go('dt', '9105'); T.run("TL.dt.mode = 'dt'"); await T.go('dt', '9105'); return [T.tax(), T.run("tlTax('d', true, '2026-12-23').r")]; },
   // 頁首：有持股、沒有收盤、沒有行情、沒填持股、停徵過期
-  head() { const T = open(), L = open(HOLD, '2027-01-01'); return [...['2330', '00679B', '00788B', '9999', '2317'].map(T.head), L.head('00679B'), L.head('0050')]; },
+  head() { const T = open(), L = open(HOLD, '2037-01-01'); return [...['2330', '00679B', '00788B', '9999', '2317'].map(T.head), L.head('00679B'), L.head('0050')]; },
   // 自選鈕移除後那一行跟著消失
   star() { const T = open(); T.els['#sHold'] = { innerHTML: '' }; T.run("location.hash = '#/stock/2330'; starShow()"); const a = T.els['#sHold'].innerHTML.length > 0; T.run("App.watch.delete('2330'); saveWatch(); starShow()"); return [a, T.els['#sHold'].innerHTML]; },
   // 帶入；換到沒有持股的、沒有代號的，不留上一檔的持股；沒有持股時照舊（自己填的股數留著）
@@ -70,7 +70,7 @@ const S = {
 (async () => { const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = await S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } } console.log(JSON.stringify(out)); })();
 """
 WANT = {
-    "kind": [["2330", "sss", "證交稅：股票 0.3%", "2,160", "3 檔"], ["0050", "eee", "證交稅：ETF 0.1%（當沖不減半）", "90.80", "7 檔"], ["00679B", "bbe", "證交稅：債券 ETF 停徵（至 2026/12/31）", "26.43", "8 檔"],
+    "kind": [["2330", "sss", "證交稅：股票 0.3%", "2,160", "3 檔"], ["0050", "eee", "證交稅：ETF 0.1%（當沖不減半）", "90.80", "7 檔"], ["00679B", "bbe", "證交稅：債券 ETF 停徵（至 2036/12/31；主動式自 2027/1/1 起）", "26.43", "8 檔"],
              ["9105", "dds", "證交稅：存託憑證 0.1%（當沖不減半）", "6.14", "5 檔"], ["9136", "dds", "證交稅：存託憑證 0.1%（當沖不減半）", "12.40", "2 檔"], ["2882B", "sss", "證交稅：股票 0.3%", "60.4", "4 檔"], ["00631L", "eee", "證交稅：ETF 0.1%（當沖不減半）", "100.40", "8 檔"]],
     "same": ["+1,185,509 元", "+13,721.81 元", "-3,437 元", "-7,314 元"],
     "dr": ["證交稅：存託憑證 0.1%（當沖不減半）", 10],
@@ -107,7 +107,7 @@ def test_scenarios():
 def test_one_rule():
     """種類只有 holdKind 一份；停徵期限的常數沒有改；頁首那一行由 starShow 填。"""
     assert (APP + TOOLS + STK).count("/-DR$/") == 1 and APP.count("holdKind(") == 1 == TOOLS.count("holdKind(")
-    assert "b: [0, '2026-12-31']" in TOOLS and "dt: [15, '2027-12-31']" in TOOLS
+    assert "b: [0, '2036-12-31']" in TOOLS and "dt: [15, '2027-12-31']" in TOOLS
     assert APP.count('<div style="overflow-x:auto">我的持股 ') == 1                      # QA115-1：金額太長時手機頁面不撐寬
     assert STK.count('id="sHold"') == 1 and STK.count("  starShow();  ") == 1 and "hold" not in "".join(l for l in STK.splitlines() if "href=\"#/tools" in l and "#/etf/" not in l).replace("pill hold", "")
 
@@ -124,7 +124,7 @@ def test_contrast():
         return
     rows = [
         ("債券 ETF 當一般 ETF", "kind", "tools", "k = holdKind(code, L.stocks[code] || E, !!E)", "k = E ? 'e' : 's'"), ("平均成本沒跟著改", "same", "tools", "{ cur: c, k });", "{ cur: c, k: E ? 'e' : 's' });"),
-        ("存託憑證當股票", "same", "app", "/-DR$/.test(x.n) ? 'd' : 's'", "'s'"), ("特別股當債券 ETF", "kind", "app", "e ? (/B$/.test(c) ? 'b' : 'e') :", "/B$/.test(c) ? 'b' : e ? 'e' :"),
+        ("存託憑證當股票", "same", "app", "/-DR$/.test(x.n) ? 'd' : 's'", "'s'"), ("特別股當債券 ETF", "kind", "app", "e ? (/[BC]$/.test(c) ||", "/B$/.test(c) ? 'b' : e ? (/[BC]$/.test(c) ||"),
         ("存託憑證用 ETF 升降單位", "kind", "tools", "const e = 'eb'.includes(o.k), f =", "const e = o.k !== 's', f ="), ("存託憑證當沖減半", "dr", "tools", "k === 's' && dt ? 'dt' : k", "'sd'.includes(k) && dt ? 'dt' : k"),
         ("沒填也顯示", "head", "app", "  if (!h) return '';\n  const V", "  if (!h) return '我的持股';\n  const V"), ("過期沒提醒", "head", "app", "tlTax(x.kd, false, V.today).over ?", "0 ?"), ("移除後還在", "star", "app", "  if ($('#sHold')) $('#sHold').innerHTML = holdHead(location.hash.split('/')[2]);\n", ""),
         ("上一檔的股數留著", "fill", "tools", "  if (TL.hold) Object.assign(TL.dv, { n: '1000', cost: '' });", ""), ("沒帶入", "fill", "tools", "  tlHold();\n", ""), ("沒有持股也改股數", "fill", "tools", "if (TL.hold) Object.assign(TL.dv, { n", "if (1) Object.assign(TL.dv, { n"),

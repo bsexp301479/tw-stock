@@ -271,7 +271,7 @@ def test_validation():
 # ─── 證交稅與說明（驗收 13、14）────────────────────────────────
 def test_tax_and_notes():
     sts = [_st(k, [("100", "1000")], cur="100") for k in "seb"]
-    o = _out(sts, today="2026-11-21") + _out([sts[2]], today="2027-01-01") + _out([_st("s", [("100", "1000")], d="6")], I={"ex": "2026-12-03"})
+    o = _out(sts, today="2026-11-21") + _out([sts[2]], today="2037-01-01") + _out([_st("s", [("100", "1000")], d="6")], I={"ex": "2026-12-03"})
     if o is None:
         return
     assert [_row(h, "證交稅") for h in o[:3]] == ["300 元", "100 元", "0 元"]
@@ -434,7 +434,7 @@ NEW = ("tlLot", "tlAvg", "tlSell", "tlAcBreak", "tlAcN", "tlAcV", "tlAcOut", "tl
 
 
 def test_unchanged_and_wiring():
-    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "4a37765a0465"   # 只呼叫、不修改
+    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "1c116c6ddf9c"   # 只呼叫、不修改
     for f in ("tools.js", "app.js", "stock.js", "app.css"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f'{f}?v={v}"' in HTML, f"site/index.html 的 {f}?v= 請改成 {v}"

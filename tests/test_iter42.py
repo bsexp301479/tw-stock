@@ -161,7 +161,7 @@ def test_fee_and_tax_kind():
     o = _run("""
 const L = App.latest, H = { '2330': [1000, 100000], '9105': [1000, 1000], '0056': [1000, 4000], '00679B': [1000, 2500] }, w = ['2330', '9105', '0056', '00679B'];
 const fee = raw => { const V = holdCalc(L, ['2330'], H, raw, '%s'); return [V.f, V.s.rows[0].f]; };
-const V = holdCalc(L, w, H, null, '%s'), late = holdCalc(L, w, H, null, '2027-01-05'), noB = holdCalc(L, ['2330'], H, null, '2027-01-05');
+const V = holdCalc(L, w, H, null, '%s'), late = holdCalc(L, w, H, null, '2037-01-05'), noB = holdCalc(L, ['2330'], H, null, '2037-01-05');
 console.log(JSON.stringify({ good: fee('{"d":6,"m":30}'), bad: ['abc', '{"d":0}', '{"d":11}', '{"m":-1}', null].map(fee),
   kd: V.s.rows.concat(V.e.rows).map(r => [r.c, r.kd, r.tx]), cap: holdCap(V, L), late: [holdCap(late, L), late.e.rows[1].tx], noB: holdCap(noB, L),
   cap6: holdCap(holdCalc(L, w, H, '{"d":6,"m":30}', '%s'), L) }));""" % (DATE, DATE, DATE))
@@ -172,7 +172,7 @@ console.log(JSON.stringify({ good: fee('{"d":6,"m":30}'), bad: ['abc', '{"d":0}'
     assert o["kd"] == [["2330", "s", [6000]], ["9105", "d", [10]], ["0056", "e", [44]], ["00679B", "b", [0]]], o["kd"]
     c = o["cap"]
     assert "手續費 10 折、整股最低 20 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」" in c and "手續費 6 折、整股最低 30 元" in o["cap6"]
-    assert "<div>證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 2026/12/31）。</div>" in c and "期限已過" not in c
+    assert "<div>證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 2036/12/31；主動式自 2027/1/1 起）。</div>" in c and "期限已過" not in c
     assert "<div>債券 ETF 證交稅停徵期限已過，請確認最新稅率（本表仍以 0 試算）。</div>" in o["late"][0] and o["late"][1] == [0]
     assert "期限已過" not in o["noB"]                                                   # 沒有債券 ETF 持股不提醒
 
@@ -562,8 +562,8 @@ MUTANTS = [
     ("未實現損益不扣出售成本", "app", "u: S.net - T,", "u: S.sa - T,", check_examples),
     ("出售不拆整股零股", "tools", "const L = tlLot(N, o.m, o.mo), a", "const L = [[N, o.m]], a", check_examples),
     ("零股最低改用整股最低", "app", "m: +f.m, mo: 1 }", "m: +f.m, mo: +f.m }", check_examples),
-    ("ETF 證交稅用 0.3%", "app", "e ? (/B$/.test(c) ? 'b' : 'e')", "e ? (/B$/.test(c) ? 'b' : 's')", check_examples),
-    ("債券 ETF 以 0.1% 試算（範例 7）", "app", "e ? (/B$/.test(c) ? 'b' : 'e')", "e ? (/B$/.test(c) ? 'e' : 'e')", check_examples),
+    ("ETF 證交稅用 0.3%", "app", "TL_RULES.act ? 'b' : 'e')", "TL_RULES.act ? 'b' : 's')", check_examples),
+    ("債券 ETF 以 0.1% 試算（範例 7）", "app", "TL_RULES.act ? 'b' : 'e')", "TL_RULES.act ? 'e' : 'e')", check_examples),
     ("今日損益除息日當 0 計入合計", "app", "k: S.k + (x.d == null ? 1 : 0)", "k: S.k", check_examples),
     ("tw.hold 讀取不驗證", "app", "/^[0-9A-Z]{4,6}$/.test(c) && keep(c) && Array.isArray(v)", "true", check_storage),
     ("移除自選不刪持股", "app", "keep(c) && Array.isArray(v)", "Array.isArray(v)", check_storage),

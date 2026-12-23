@@ -142,13 +142,13 @@ def test_tax_and_expiry():
     js = """
 const f = (st, t) => tlDtOut(Object.assign({ mode: 'dt', dir: 'b', k: 's', b: '100', s: '101', n: '1000', ref: '', d: '10', m: '20' }, st), null, t);
 const tax = (k, dt, t) => tlTax(k, dt, t);
-console.log(JSON.stringify({ b26: f({ k: 'b' }, '2026-12-31'), b27: f({ k: 'b' }, '2027-01-01'), d27: f({}, '2027-12-31'), d28: f({}, '2028-01-01'),
+console.log(JSON.stringify({ b26: f({ k: 'b' }, '2036-12-31'), b27: f({ k: 'b' }, '2037-01-01'), d27: f({}, '2027-12-31'), d28: f({}, '2028-01-01'),
   g: f({ mode: 'g' }, '2028-01-01'), e: f({ k: 'e' }, '2028-01-01'),
-  r: [tax('b', true, '2027-01-01'), tax('s', true, '2028-01-01'), tax('s', false, '2026-11-19'), tax('e', true, '2026-11-19')] }));"""
+  r: [tax('b', true, '2037-01-01'), tax('s', true, '2028-01-01'), tax('s', false, '2026-11-19'), tax('e', true, '2026-11-19')] }));"""
     o = _node(_js(js))
     if o is None:
         return
-    assert "債券 ETF 停徵（至 2026/12/31）" in o["b26"] and "期限已過" not in o["b26"]
+    assert "債券 ETF 停徵（至 2036/12/31；主動式自 2027/1/1 起）" in o["b26"] and "期限已過" not in o["b26"]
     assert "停徵期限已過，請確認最新稅率" in o["b27"] and "<th>證交稅</th><td class=\"num \">0</td>" in o["b27"]
     assert "股票現股當沖 0.15%（至 2027/12/31）" in o["d27"] and "期限已過" not in o["d27"]
     assert "減半期限已過，請確認最新稅率" in o["d28"] and "<th>證交稅</th><td class=\"num \">151</td>" in o["d28"]   # 101,000 × 0.15% 照舊

@@ -2328,13 +2328,13 @@ function holdLoad() {
 }
 function holdSave(H) { const s = JSON.stringify(H); localStore('hold', null, s); return localStore('hold', null) === s; }   // 寫入後讀回比對（私密視窗會失敗）
 // R41 以收盤全部出售試算：呼叫 tools.js 的 tlSell（整股、零股各自套最低手續費、各自捨去證交稅）；金額為分（BigInt），手續費與證交稅為元
-// D110 = A：股票 0.3%、名稱 -DR 結尾的存託憑證 0.1%、ETF 0.1%、代號 B 結尾的債券 ETF 停徵（tlTax 的期限，過期只提醒）
-const holdKind = (c, x, e) => e ? (/B$/.test(c) ? 'b' : 'e') : /-DR$/.test(x.n) ? 'd' : 's';
+// D110 = A：股票 0.3%、名稱 -DR 結尾的存託憑證 0.1%、ETF 0.1%、債券 ETF（代號 B，C = 加掛外幣，D = 主動式、TL_RULES.act 起）停徵（tlTax 的期限，過期只提醒）
+const holdKind = (c, x, e, today = tlToday()) => e ? (/[BC]$/.test(c) || /D$/.test(c) && today >= TL_RULES.act ? 'b' : 'e') : /-DR$/.test(x.n) ? 'd' : 's';
 function holdCalc(L, codes, H, fee, today) {
   const f = tlFeePref(fee), o = { dz: Math.round(f.d * 100), m: +f.m, mo: 1 }, R = (L.etfs && L.etfs.rows) || {};
   const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100);
     if (!h || P == null) return { c, x, e, h, dt: h && '無成交' };
-    const kd = holdKind(c, x, e), S = tlSell(P, h[0], Object.assign({ r: tlTax(kd, false, today).r }, o)), T = BigInt(h[0]) * BigInt(h[1]);
+    const kd = holdKind(c, x, e, today), S = tlSell(P, h[0], Object.assign({ r: tlTax(kd, false, today).r }, o)), T = BigInt(h[0]) * BigInt(h[1]);
     const dt = e ? (!x.p && x.dvd === L.date ? '除息' : x.ch == null ? '--' : '') : x.nt ? '無成交' : x.ch == null ? '--' : '';
     return { c, x, e, h, kd, v: S.sa, T, u: S.net - T, f: S.f, tx: S.x, dt, d: dt ? null : BigInt(Math.round(x.ch * 100)) * BigInt(h[0]) }; };
   const s = codes.filter(c => L.stocks[c]).map(c => row(c, L.stocks[c], false)), e = codes.filter(c => !L.stocks[c] && R[c]).map(c => row(c, R[c], true));
@@ -2367,8 +2367,8 @@ function holdCap(V, L) {
   return '<div class="muted small tbl-cap h-cap">' + (ha ? `<div class="h-all" style="color:var(--text);font-size:14px;margin:0 0 4px">${ha}</div>` : '') + [!x.length && '還沒有填持股。按「編輯」或各列的「填入」，輸入股數與平均成本。',
     noteHTML(s0, [`手續費 ${pfmt(V.f.d)} 折、整股最低 ${fmt(V.f.m)} 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」。今日損益 = 股數 × 今日漲跌，不含手續費與稅。`,
     '持股只存在這個瀏覽器，不放進分享連結；換裝置不會同步，清除網站資料會一起清除。平均成本請填含買入手續費的每股成本，可先用「<a href="#/tools/ac">工具 › 平均成本</a>」計算。',
-    `證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 ${b.until.replace(/-/g, '/')}）。`].map(t => `<div>${t}</div>`).join('')),
-    b.over && x.some(r => r.e && /B$/.test(r.c)) && '債券 ETF 證交稅停徵期限已過，請確認最新稅率（本表仍以 0 試算）。',
+    `證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 ${b.until.replace(/-/g, '/')}；主動式自 2027/1/1 起）。`].map(t => `<div>${t}</div>`).join('')),
+    b.over && x.some(r => r.e && /[BCD]$/.test(r.c)) && '債券 ETF 證交稅停徵期限已過，請確認最新稅率（本表仍以 0 試算）。',
     x.some(r => r.x.dsp) && '處置、全額交割股的出售方式另有限制，本表只做價格試算。'].filter(Boolean).map(t => `<div>${t}</div>`).join('') + '</div>';
 }
 function holdTable(T, e, V) {

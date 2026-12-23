@@ -199,7 +199,7 @@ const history = { replaceState() {} }, localStore = (k, f) => f, loadStock = asy
     assert o["pl"].count("斷頭") == 1
     for s in ("0.1425%", "元以下捨去", "現股當沖 0.15%（至 2027/12/31）", "下一交易日", "升降單位"):
         assert s in o["dt"], s
-    assert "債券 ETF 停徵（至 2026/12/31）" in o["b"]
+    assert "債券 ETF 停徵（至 2036/12/31；主動式自 2027/1/1 起）" in o["b"]
     assert not any(BAD.search(x) for x in o.values())
 
 
