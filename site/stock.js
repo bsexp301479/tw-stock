@@ -168,17 +168,21 @@ const BAND_NOTE = (k, n) => (k === 'pe' ? '倍數線 = 當天的近 4 季 EPS ×
   `第 P 百分位 = 近 ${n} 個有官方值的交易日由小到大排列，第 P% 的位置（最近序位）；這一年有 P% 的天數小於或等於這個倍數。收盤是原始價，和 K 線預設的還原價不同。` +
   '倍數是用這一年的資料算的，舊日期的線也用到之後的資料；股價約有一半時間在中間兩條線之間是計算方式造成的，不代表股價會回到某條線。只有一年資料，不是長期區間，也不能用來回測。' +
   `河流圖只描述股價和${k === 'pe' ? '近 4 季獲利' : '每股淨值'}的關係，不是股價的評價，也不是投資建議${k === 'pe' ? '；獲利大增時股價會落到低倍數線附近，例如景氣循環股在獲利高峰' : ''}。`;
+// 第 131 輪 F130-3：vu = {pe|pb: [[起日, 迄日, 天數]]}，股本變動前後官方值和股價不是同一個單位、不列入一年位置與河流圖的日子
+const unitTxt = (vu, k) => vu[k].map(([a, b, n]) => `${a.slice(0, 4) === b.slice(0, 4) ? md(a) + '～' + md(b) : (a + '～' + b).replaceAll('-', '/')}（${n} 天）`).join('、');
+const unitHTML = vu => { const g = {}; for (const k in vu) { const t = unitTxt(vu, k); g[t] = [...(g[t] || []), BAND_NM[k][0]]; }
+  return Object.entries(g).map(([t, n]) => `<div class="muted small val-note">${t}的官方${n.join('、')}和股價不是同一個每股單位（股本變動後還沒換算，或提早換算），不列入一年位置與河流圖</div>`).join(''); };
 function bandHTML(data, capSub) {
   const h = '<section class="sec card"><div class="sec-h"><h2 id="bandT">本益比河流圖（近一年）</h2>';
-  if (!data.band) return `${h}</div><div class="muted small">${capSub ? capSub + '；股本變動後 90 天內不畫河流圖' : '近一年有官方本益比、淨值比的天數都不足 120 天，不畫河流圖'}</div></section>`;
+  if (!data.band) return `${h}</div><div class="muted small">${capSub ? capSub + '；股本變動後 90 天內不畫河流圖' : data.vu ? '扣除官方值還沒換算的日子後天數不足，或今天的官方值還沒換算，不畫河流圖' : '近一年有官方本益比、淨值比的天數都不足 120 天，不畫河流圖'}</div></section>`;
   return `${h}<span class="sp"></span>${segHTML('bandSeg', [['pe', '本益比'], ['pb', '淨值比']], bandView(data))}</div><div id="bandBox"></div></section>`;
 }
 function renderBand(data, k) {
   disposeKCharts();                                                                    // 河流圖放在 charts，disposeStockCharts 一併釋放
-  const B = data.band[k], f = data.fund || {}, P = data.prices, [nm, base] = BAND_NM[k], box = $('#bandBox'), LC = window.LightweightCharts;
+  const B = data.band[k], f = data.fund || {}, P = data.prices, [nm, base] = BAND_NM[k], box = $('#bandBox'), LC = window.LightweightCharts, U = (data.vu || {})[k];
   $('#bandT').textContent = nm + '河流圖（近一年）';
   if (f[k] == null || !B) {
-    box.innerHTML = `<div class="muted small">${f[k] != null ? `近一年有官方${nm}的天數不足 120 天，或反推值變動過於頻繁，不畫河流圖`
+    box.innerHTML = `<div class="muted small">${f[k] != null ? U ? '扣除官方值還沒換算的日子後天數不足，或今天的官方值還沒換算，不畫河流圖' : `近一年有官方${nm}的天數不足 120 天，或反推值變動過於頻繁，不畫河流圖`
       : k === 'pe' ? '近 4 季 EPS ≤ 0，官方不計算本益比' : '官方沒有提供今天的淨值比'}</div>`;
     return;
   }
@@ -190,7 +194,8 @@ function renderBand(data, k) {
   const lc = P.c.filter(x => x != null), close = lc[lc.length - 1], V = (data.val || {})[k];
   const pos = !V ? '' : f[k] <= V[1] ? '（近一年最低）' : f[k] >= V[2] ? '（近一年最高）' : `（近一年第 ${V[0]} 百分位）`;   // 和頁首一年位置同一個數字
   const ex = [k === 'pe' ? '本卡的 EPS 由官方本益比反推（收盤 ÷ 本益比），和季報卡的近 4 季 EPS（財報累計相減）算法不同，數字可能略有差異。' : '',   // 第 42 輪 F42-6（D109 = A）
-    B.s.some(x => x[1] == null) ? `線斷開 = 當時${k === 'pe' ? '近 4 季 EPS ≤ 0，官方不計算本益比' : '官方沒有淨值比'}` : '',
+    U ? `線斷開 = ${unitTxt(data.vu, k)}官方值和股價不是同一個每股單位` : '',
+    B.s.some(x => x[1] == null && !(U || []).some(([a, b]) => x[0] >= a && x[0] <= b)) ? `線斷開 = 當時${k === 'pe' ? '近 4 季 EPS ≤ 0，官方不計算本益比' : '官方沒有淨值比'}` : '',
     data.industry === '金融保險' ? '金融業獲利受利率、匯率影響較大，常搭配淨值比觀察' : '', k === 'pe' && f.pe > 100 ? 'EPS 很小時本益比會很大，倍數線間距很寬' : ''];
   const lg = B.k.map((x, i) => `<span class="lg"><i class="${BAND_STY[i][0] ? 'dash' : BAND_STY[i][1] > 1 ? 'mid' : ''}"></i>第 ${BAND_PCT[i]} 百分位 ${fmt(x, 2)} 倍</span>`).reverse().join('');
   const short = '倍數是用近一年的資料算的，不代表股價會回到某條線';                      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
@@ -210,7 +215,7 @@ function renderBand(data, k) {
     localization: { locale: 'zh-TW', timeFormatter: t => dt(t).split('-').join('/') } });
   const px = { type: 'custom', minMove: 0.01, formatter: pfmt };
   const add = (vals, color, st, w) => c.addLineSeries({ color, lineStyle: st, lineWidth: w, priceFormat: px, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
-    .setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v }));
+    .setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v, ...(vals !== C && vals[i + 1] === null ? { color: 'transparent' } : {}) }));   // 圖表程式庫會把空值前後連起來，空值前那一點到下一點的線要設成透明（QA131-1）
   B.k.forEach((x, i) => add(E.map(e => e == null ? null : e * x), css('--blue'), ...BAND_STY[i]));   // 虧損期間 null：線斷開，不補值
   add(C, css('--text'), 0, 2);
   charts = [c];
@@ -440,7 +445,7 @@ window.renderStock = async function (code, sub) {
     ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`借券賣出餘額（張${GK}）`, 'clC', 110) : '',
       `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : '占股本以目前發行股數計算。'}</div>`)}
     ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
-    ${acHTML}` : tab === 'fund' ? `${data.co ? coHTML(data.co, data.market) : ''}${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}
+    ${acHTML}` : tab === 'fund' ? `${data.co ? coHTML(data.co, data.market) : ''}${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}${data.vu ? unitHTML(data.vu) : ''}
     ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）：本益比會因獲利增加而下降，位置低不代表股價便宜；請看下方季報卡的單季 EPS 是否已經轉弱。</div>` : ''}
     ${bandHTML(data, capSub)}
     <section class="sec grid ${F ? 'g2' : 'g-one'}">

@@ -150,15 +150,15 @@ def test_load_valuation_same_query():
             rows += [(d, "TPEx", "2222", None, Decimal("1.50"), None, None if i % 9 == 0 else Decimal("30.00")) for i, d in enumerate(days)]
             return iter(rows)
     cur = Cur()
-    mv, sv, last, band = export._load_valuation(cur, {"1111": 1000})
+    mv, sv, last, band, _ = export._load_valuation(cur, {"1111": 1000})
     assert len(cur.sql) == 2 and all(s.lstrip().upper().startswith("SELECT") for s in cur.sql)
     assert last == days[-1] and sv["1111"] == export.stock_valuation({"pe": [20.0] * 130, "pb": [2.0] * 130, "dy": [3.0] * 130}, {"pe": 20.0, "pb": 2.0, "dy": 3.0})
     assert band["1111"]["pe"]["s"] == [[str(days[0]), 5.0]] and band["2222"] == {"pb": {"s": [[str(days[1]), 20.0]], "k": [1.5] * 5, "n": 130}}
-    assert export._load_valuation(type("E", (), {"execute": lambda self, *a: iter([])})()) == (None, {}, None, {})
+    assert export._load_valuation(type("E", (), {"execute": lambda self, *a: iter([])})()) == (None, {}, None, {}, {})
 
 
 def test_export_wiring():
-    assert "valuation, stock_val, val_date, stock_band = _load_valuation(cur, shares)" in EXP
+    assert "valuation, stock_val, val_date, stock_band, val_rows = _load_valuation(cur, shares)" in EXP
     line = next(l for l in EXP.splitlines() if '"band"' in l)
     assert '**({"band": {"d": str(val_date), **stock_band[code]}} if stock_band.get(code) and not cap else {}),' in line   # 和 val 同一個股本變動判斷
     i = EXP.index('**({"val": {"d": str(val_date)')

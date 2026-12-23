@@ -19,7 +19,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from math import prod                               # 第 125 輪 F124-2：多次分割的倍數累乘
+from math import log, prod                          # 第 125 輪 F124-2：多次分割的倍數累乘；第 131 輪 log
 from decimal import ROUND_CEILING, ROUND_FLOOR   # 第 50 輪 F50-1：漲停價捨去、跌停價進位
 
 from . import db
@@ -75,6 +75,8 @@ VAL_SPARK = 60                  # 今日頁本益比中位數迷你圖天數
 BAND_PCT = (10, 25, 50, 75, 90)  # 第 37 輪 F37-1：河流圖倍數 = 窗口內官方值的這幾個百分位（最近序位法）
 BAND_TOL = (0.005, 0.012)       # 反推值和這一段的值相差超過 max(0.5%, 0.012 ÷ 當天官方值) 才開新段（官方值只有 2 位小數）
 BAND_SEG_MAX = 24               # 段數超過此值（反推雜訊）→ 不輸出該指標
+UNIT_MIN = 0.2                 # 第 131 輪 F130-3（D1156）：參考價變動達 20% 的股本變動才檢查官方值有沒有換算
+UNIT_DUE = 100                 # 官方最晚在變動那一季結束後幾天內換用該季財報（年報 3/31 ＋ 幾天）
 FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
 BT_QUARTERS = 12                # 第 75 輪 F75-2：個股 bt（ROE、負債比、每股淨值走勢）的季數
 SH_WEEKS = 52                   # 第 43 輪 F43-2：集保股權分散匯出最近幾個資料日（D114-4）
@@ -510,15 +512,66 @@ def band_series(rows):
     return out or None
 
 
+def unit_gaps(rows, ev):
+    """
+    第 131 輪 F130-3（R640～R642）：股本變動前後，官方每股盈餘、每股淨值和股價不是同一個單位的日期。rows 同 band_series（舊到新），ev = _price_events 的事件。
+    官方換算日 x = 收盤 ÷ 官方值跳動的那一天；除權、除權息是變動那一季結束後第一次跳動（換用含新股的財報）；
+    減資、面額變更、上櫃反推是跳動幅度最接近股數倍數的那一天（可能早於變動日），本益比跳動常混著獲利變化，不夠接近就用淨值比的那一天。
+    還沒等到換算 → 到最後一天；過了期限還看不出換算日 → 不列（不猜）。回傳 {"pe"|"pb": [(起日含, 迄日不含)]}；換算日 = 變動日的不列。
+    """
+    def steps(j):
+        s = [(r[0], r[1] / r[j], r[j]) for r in rows if r[1] is not None and r[j] is not None and r[j] > 0]
+        return [(b[0], log(b[1] / a[1])) for a, b in zip(s, s[1:]) if abs(b[1] / a[1] - 1) > max(BAND_TOL[0], BAND_TOL[1] / b[2])]
+    out = {"pe": [], "pb": []}
+    for e in ev:
+        if e["t"] not in CAP_TYPES or abs(e["r"] - e["p"]) < UNIT_MIN * e["p"]:
+            continue
+        d0, m = date.fromisoformat(e["d"]), log(e["r"] / e["p"])
+        nq = date(d0.year + d0.month // 10, (d0.month + 2) // 3 * 3 % 12 + 1, 1)      # 下一季第一天
+        lo, hi = nq if e["t"] in ("權", "權息") else d0 - timedelta(days=90), nq + timedelta(days=UNIT_DUE)
+        pe, pb = ([s for s in steps(j) if lo <= s[0] <= hi] for j in (2, 3))
+        wait = date.max if rows[-1][0] <= hi and (lo == nq or d0 > rows[0][0]) else None     # 還沒等到換算
+        if lo == nq:
+            x = y = min((s[0] for s in pe + pb), default=wait)
+        elif d0 <= rows[0][0] and e["t"] == "調":       # 上櫃當天就換算，窗口裡看不到那一天
+            continue
+        else:
+            near = lambda s: min(s, key=lambda q: abs(q[1] - m), default=(None, 0))
+            x, y = near(pe), near(pb)
+            y = y[0] if abs(y[1] - m) < abs(y[1]) else wait
+            x = x[0] if abs(x[1] - m) < abs(m) / 2 else y
+        for k, z in (("pe", x), ("pb", y)):
+            if z and z != d0:
+                out[k].append((min(z, d0), max(z, d0)))
+    return out
+
+
+def unit_valuation(rows, ev, val, band):
+    """第 131 輪 F130-3（R643、R644）：unit_gaps 的日子不列入一年位置、範圍與河流圖（那一段的線斷開）；最後一天還沒換算 → 該指標不輸出。
+    回傳 (val, band, vu)，vu = {"pe"|"pb": [[起日, 迄日（都含）, 天數]]}；沒有不列入的日子 → val、band 原樣、vu 是空的。"""
+    rows, vu, bad = sorted(rows, key=lambda r: r[0]), {}, {"pe": set(), "pb": set()}
+    for (k, gaps), j in zip(unit_gaps(rows, ev).items(), (2, 3)):
+        off = [x for a, b in gaps if (x := [r[0] for r in rows if a <= r[0] < b and r[j] is not None and r[j] > 0])]
+        if off:
+            vu[k], bad[k] = [[str(x[0]), str(x[-1]), len(x)] for x in off], set().union(*off)
+    if not vu:
+        return val, band, vu
+    rows = [(d, c, None if d in bad["pe"] else pe, None if d in bad["pb"] else pb) for d, c, pe, pb in rows]
+    if val:
+        s = {k: [r[j] for r in rows if r[j] is not None and r[j] > 0] for k, j in (("pe", 2), ("pb", 3))}
+        val = {**(stock_valuation(s, dict(zip(("pe", "pb"), rows[-1][2:]))) or {}), **{k: v for k, v in val.items() if k == "dy"}}
+    return val, {k: v for k, v in (band_series(rows) or {}).items() if rows[-1][0] not in bad[k]}, vu
+
+
 def _load_valuation(cur, shares=None):
     """
-    讀窗口內的 stock_fundamentals（約 47 萬列）→ (市場估值, {代號: 個股估值}, 窗口最後一天, {代號: 河流圖})。
+    讀窗口內的 stock_fundamentals（約 47 萬列）→ (市場估值, {代號: 個股估值}, 窗口最後一天, {代號: 河流圖}, {代號: 每天的收盤與官方值})。
     第 12 輪：同一個查詢多讀當天收盤，乘 shares（{代號: 目前股數}）得市值，市場估值加 wpe（市值加權本益比）。
     第 37 輪：同一個查詢的收盤、本益比、淨值比 → band_series。
     """
     days = [r[0] for r in cur.execute(f"SELECT DISTINCT TOP {VAL_DAYS} trade_date FROM stock_fundamentals ORDER BY trade_date DESC")][::-1]
     if not days:
-        return None, {}, None, {}
+        return None, {}, None, {}, {}
     f = lambda x: None if x is None else float(x)
     mrows, wrows, series, today = [], [], defaultdict(lambda: {"pe": [], "pb": [], "dy": []}), {}
     brows = defaultdict(list)
@@ -543,7 +596,7 @@ def _load_valuation(cur, shares=None):
         if m in mv:
             mv[m]["wpe"] = w
     return (mv or None, {c: stock_valuation(series[c], today.get(c, {})) for c in series}, days[-1],
-            {c: band_series(r) for c, r in brows.items()})
+            {c: band_series(r) for c, r in brows.items()}, brows)
 
 
 # ─── 融資融券（B2＋A4）與 ETF（E1）────────────────────────
@@ -2286,7 +2339,7 @@ def export_all() -> float:
     nx_stock, nx_etf = notice_export(cur.execute("""
         SELECT code, market, is_etf, ex_date, event_type, cash_div, stock_ratio, sub_ratio, sub_price, last_seen
         FROM dividend_notices WHERE ex_date > ?""", latest_date).fetchall(), {m: d for m, (d, _) in state["notices"].items()}, latest_date)   # 第 40 輪 F40-2
-    valuation, stock_val, val_date, stock_band = _load_valuation(cur, shares)      # F9-4；第 12 輪加 wpe；第 37 輪加河流圖
+    valuation, stock_val, val_date, stock_band, val_rows = _load_valuation(cur, shares)      # F9-4；第 12 輪加 wpe；第 37 輪加河流圖
     fin, fin_meta, fin_counts, fin_seen = _load_financials(cur)   # 第 10 輪 B5；第 22 輪加收錄日
     bal = _load_balance(cur)                                   # 第 52 輪 F52-4：資產負債表（資料表不存在時 None）
     sdates, srecent, sper = _load_sbl(cur)                     # 第 11 輪 B14
@@ -2365,6 +2418,7 @@ def export_all() -> float:
         n_ev += len(ev)
         n_inferred += sum(e["t"] == "調" for e in ev)
         cap = _cap_event(ev, latest_date)
+        stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code))   # 第 131 輪 F130-3
         rev_rows = _revenue_rows(revenue.get(code, []))
         mrows = mper.get(code, {})
         conv = margin_conv(mrows, ev)
@@ -2409,6 +2463,7 @@ def export_all() -> float:
             # F9-4：估值一年位置；股本變動（cap）時官方值可能尚未調整，不輸出；只有窗口最後一天有官方值的股票才有
             **({"val": {"d": str(val_date), **stock_val[code]}} if stock_val.get(code) and not cap else {}),
             **({"band": {"d": str(val_date), **stock_band[code]}} if stock_band.get(code) and not cap else {}),   # 第 37 輪 F37-1：同 val 不輸出股本變動
+            **({"vu": vu} if vu and not cap else {}),             # 第 131 輪 F130-3：官方值還沒換算、不列入 val 與 band 的日期
             **({"alerts": alerts[code]} if code in alerts else {}),
             # 該市場有融資融券資料時才有 margin；null = 不在信用交易清單（無信用交易）
             **({"margin": stock_margin(mrows, mlast[info["market"]], m5[info["market"]], conv)}
