@@ -44,6 +44,9 @@ _SRC_RANK = {"TWTAUU": 0, "TWTB8U": 0}   # 同一列有多筆官方事件時優�
 SPLIT_LO, SPLIT_HI = 0.7, 1.4   # 第 125 輪 F124-2：參考價 ÷ 前收在這之外的推測調整才當成分割、合併（同個股頁 R593）
 # 0050 分割早於本站日線起點：1 單位變 4 單位，2025-06-18 恢復買賣（證交所公告；https://technews.tw/?p=1396416、https://www.bnext.com.tw/article/82332/0050-etf-split）
 ETF_SPLITS = {"0050": ((date(2025, 6, 18), 4, 0),)}
+# 第 138 輪 Q125-2：上櫃面額變更早於本站日線起點、之前有現金股利的 7 檔，1 股變幾股（櫃買中心「變更股票面額恢復買賣參考價」pvChgRslt，2020-01～2026-12 全部 13 筆）；日線起點之後的由 stock_splits 處理
+STOCK_SPLITS = {c: ((date.fromisoformat(d), m, 0),) for c, d, m in (("6613", "2022-08-29", 2), ("6548", "2022-09-05", 2.5), ("5536", "2022-09-19", 2), ("3093", "2022-12-12", 4),
+                                                                   ("6763", "2024-09-09", 10), ("5278", "2024-12-09", 10), ("5314", "2025-03-31", 20))}
 CAP_TYPES = ("權", "權息", "減", "面", "調")
 CAP_DAYS = 90
 # 升降單位（一般股票）：(價格上限, 單位)
@@ -2536,7 +2539,7 @@ def export_all() -> float:
             **({"pf": stock_perf(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))], p_days,
                                  idx_close[info["market"]], w52_start)} if d_[-1] == latest_date and any(x is not None for x in c) else {}),
             "dv": dividends(d_, c, ev, events.get(code, [])),      # 第 24 輪 F24-6：股利與填息（沒有紀錄是 []）
-            **({"dvy": {"f": str(ev_from), "y": dvy, **div_unit(events.get(code, []), stock_splits(ev, events.get(code, [])))}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
+            **({"dvy": {"f": str(ev_from), "y": dvy, **div_unit(events.get(code, []), [*(s for s in STOCK_SPLITS.get(code, ()) if s[0] < d_[0]), *stock_splits(ev, events.get(code, []))])}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
             **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_]) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
