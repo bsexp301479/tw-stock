@@ -2538,6 +2538,28 @@ function rowNewTab(e) {                                                 // Cmd�
   e.preventDefault(); e.stopPropagation();
   if (e.type !== 'mousedown') window.open('#/stock/' + (tr.dataset.code || tr.dataset.etf));   // mousedown 只擋中鍵的自動捲動
 }
+// 第 119 輪 F119-2（R564、R565）：觸控點有滑鼠提示的文字時，在旁邊顯示同一段說明；連結、按鈕、條件標籤與滑鼠照原本
+function tipDown(e) { if (e.target.closest('#tip')) return; App.touch = e.pointerType !== 'mouse'; App.tipOld = App.tipEl; tipHide(); }
+function tipHide() { App.tipEl = null; $('#tip')?.remove(); }
+function tipTap(e) {
+  const t = App.touch && !e.target.closest('a, button, label, input, select, summary') && e.target.closest('[title]:not([title=""])');
+  if (!t) return;
+  e.stopPropagation(); $('#qList').hidden = true;                       // 在表格列裡：不進個股頁；開著的搜尋清單照樣收起（QA119-2）
+  if (t === App.tipOld) return;                                         // 再點一下：tipDown 已收起
+  document.body.insertAdjacentHTML('beforeend', `<div id="tip" role="status">${esc(t.title)}</div>`);
+  App.tipEl = t;
+  $('#tip').onclick = tipHide;                                          // QA119-1：點方塊本身只收起，不點到底下的列
+  const p = $('#tip'), r = t.getBoundingClientRect(), y = r.bottom + 6;
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + 'px';
+  p.style.top = (y + p.offsetHeight > innerHeight - 70 ? Math.max(8, r.top - p.offsetHeight - 6) : y) + 'px';   // 70：手機底部選單
+}
+function askEsc(e) {                                                    // QA114-9（R567）：確認列按 Esc 等於按「取消」，搜尋清單與輸入的字留著
+  const a = e.key === 'Escape' && $('.star-ask');
+  if (!a?.offsetParent || !a.closest('.search') && e.target.closest('.search')) return;   // QA119-3：看不到的確認列、頁上有確認列但正在用搜尋框時，照搜尋框原本的
+  e.preventDefault(); e.stopPropagation();
+  $(a.closest('.search') ? '#q' : '#starBtn').focus();
+  a.remove();
+}
 
 // ─── 啟動 ───────────────────────────────────────────────
 async function init(again) {
@@ -2567,6 +2589,8 @@ async function init(again) {
   new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2
   new MutationObserver(rowTabs).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class', 'hidden'] });   // 第 113 輪
   document.addEventListener('keydown', rowKey); ['mousedown', 'click', 'auxclick'].forEach(t => document.addEventListener(t, rowNewTab, true));
+  document.addEventListener('pointerdown', tipDown, true); $('#view').addEventListener('click', tipTap, true); document.addEventListener('keydown', askEsc, true);   // 第 119 輪
+  document.addEventListener('scroll', tipHide, { passive: true, capture: true }); ['resize', 'hashchange'].forEach(t => addEventListener(t, tipHide));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
   window.addEventListener('hashchange', route);
   addEventListener('storage', e => { if (!e.key || e.key === 'tw.watch' || e.key === 'tw.hold') watchChanged(); });   // 第 114 輪 F114-1

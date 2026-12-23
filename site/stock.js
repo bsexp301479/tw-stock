@@ -397,6 +397,7 @@ window.renderStock = async function (code, sub) {
             <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，可能已停止買賣、下市或改代號，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
             ${dvLast ? `<span class="muted small">今天除息，每單位配息 ${dfmt(dvLast.c)} 元，除息前收盤 ${pfmt(dvLast.p)}</span>` : ''}
           </div>
+          ${(data.alerts || []).map(a => `<div class="small al-txt"><div>${esc(a.t === 'disposal' ? `處置 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）：${a.m || '--'}。原因：${a.r || '--'}` : `注意（${md(a.a)} 公布）：${a.r || '--'}`)}</div><button class="pill more" type="button" aria-expanded="false" hidden>展開</button></div>`).join('')}
           ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(e => hlTag(e, s)).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
           <div class="s-ohlc small num muted"><span class="nw">開 <b>${pfmt(P.o[last])}</b></span>　<span class="nw">高 <b class="up">${pfmt(P.h[last])}</b></span>　<span class="nw">低 <b class="dn">${pfmt(P.l[last])}</b></span>　<span class="nw">昨收 <b>${pfmt(prev)}</b></span>　<span class="nw">量 <b>${fmt(P.v[last])}</b> 張</span>${nDay && nDay <= 5 ? `　<span class="nw">上市（櫃）第 ${nDay} 個交易日</span>　<span class="nw">前 5 個交易日沒有漲跌幅限制</span>` : ''}${limTxt ? '　' + limTxt : ''}</div>
           <div class="small num" id="sHold" style="width:0;min-width:100%"></div>
@@ -458,6 +459,12 @@ window.renderStock = async function (code, sub) {
     ${E ? divHTML(data.dv || [], data.market, P, true) : '<section class="sec card"><div class="sec-h"><h2 id="sigTitle">技術面訊號</h2></div><div id="sigBox"></div></section>'}`}`;   // 第 36 輪 F36-2
 
   starShow();                                                                          // 第 115 輪 F114-5：填入 #sHold
+  // 第 119 輪 F119-1（R563）：處置、注意的官方文字，超過兩行才有「展開」；寬度改變時重算
+  document.querySelectorAll('#view .al-txt').forEach(d => {
+    const [t, b] = d.children, fit = () => { if (!d.classList.contains('open')) b.hidden = t.scrollHeight <= t.clientHeight + 1; };
+    fit(); new ResizeObserver(fit).observe(t);
+    b.addEventListener('click', () => { const on = d.classList.toggle('open'); b.textContent = on ? '收合' : '展開'; b.setAttribute('aria-expanded', on); });
+  });
   // 第 117 輪 F114-8（R556）：從自選頁進來時，最上面一列「上一檔／下一檔」（順序同自選頁：股票在前、ETF 在後，沒有最新行情的不算）。用 replace 換頁：返回一次就回到自選頁
   const S = App.latest.stocks, wl = App.wOn ? [...App.watch].filter(c => S[c]).concat([...App.watch].filter(c => !S[c] && App.latest.etfs?.rows[c])) : [], wi = wl.indexOf(code);
   if (wi > -1 && wl[1]) {
