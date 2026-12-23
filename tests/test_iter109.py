@@ -24,7 +24,7 @@ ENV = r"""
 const W = ms => new Promise(r => setTimeout(r, ms)), view = { innerHTML: '舊' }, scrolls = [], reqs = [], out = {};
 let hash = '', RULE = {};                                            // RULE[網址] = [毫秒, 狀態, 內容型別]；狀態 0 = 連不上，'cut' = 內容中斷
 const fetch = async u => { reqs.push(u); const [ms = 0, s = 200, t = 'application/json'] = RULE[u] || []; await W(ms); if (!s) throw new TypeError('Failed to fetch');
-  return { ok: s === 200 || s === 'cut', status: s === 'cut' ? 200 : s, headers: { get: () => t }, json: async () => { if (s === 'cut') throw new SyntaxError('end'); return { u, codes: [], prices: {} }; } }; };
+  return { ok: s === 200 || s === 'cut', status: s === 'cut' ? 200 : s, headers: { get: () => t }, body: new Response(s === 'cut' ? '{' : JSON.stringify({ u, codes: [], prices: {} })).body }; };
 const location = { get hash() { return hash; } }, history = { state: null, replaceState(s, t, u) { this.state = s; if (u) hash = u; } };
 const window = { scrollY: 0, scrollTo: (x, y) => { window.scrollY = y; scrolls.push(y); } }, document = { title: '', querySelectorAll: () => [] }, console_ = console;
 const App = { nav: 0, stockCache: {}, latest: { stocks: { A: 1, B: 1 }, gone: {} } }, disposeFuturesChart = () => {}, $ = s => s === '#view' ? view : null;
@@ -53,13 +53,13 @@ def check_order(app=APP):
   RULE = { 'data/etfs/E.json': [60] }; go('#/etf/E'); await W(10); go('#/watch'); await W(100); out.etf = k0();
   RULE = { [S('A')]: [60, 0] }; App.stockCache = {}; go('#/stock/A'); await W(10); go('#/watch'); await W(100); out.fail = k0();          // 舊頁面的失敗也不蓋
   RULE = { 'data/screen.json': [60] }; App.screen = undefined; go('#/rank/x'); await W(10); go('#/rank/y'); await W(100); out.rank = k0();
-  RULE = { [S('A')]: [100] }; App.stockCache = {}; reqs.length = 0; go('#/stock/A'); await W(20); go('#/watch'); await W(5); go('#/stock/A'); await W(120); out.again = [view.innerHTML, reqs.length];   // 走開再回來：共用同一次讀取
+  RULE = { [S('A')]: [100] }; App.stockCache = {}; reqs.length = 0; go('#/stock/A'); await W(20); go('#/watch'); await W(5); go('#/stock/A'); await W(120); out.again = [view.innerHTML, reqs.length];   // 第 116 輪：走開再回來會重新讀
   reqs.length = 0; await go('#/etf/E'); await go('#/etf/E'); await go('#/stock/A'); out.reuse = reqs.length;
   const n = App.nav; let bg = 0; getJSON('data/latest.json', true).then(() => { bg = 1; }); App.nav++; await W(20); out.bg = bg;""")
     if o is None:
         return True
     return o != "ERR" and [o[k][:2] for k in ("ab", "leave", "etf", "fail", "rank")] == [["B", "#/stock/B"], ["自選", "#/watch"], ["自選", "#/watch"], ["自選", "#/watch"], ["y有", "#/rank/y"]] \
-        and [o[k][2] for k in ("ab", "leave", "etf", "fail", "rank")] == [1, 2, 3, 4, 5] and o["key"] and o["again"] == ["A", 1] and o["reuse"] == 0 and o["bg"] == 1
+        and [o[k][2] for k in ("ab", "leave", "etf", "fail", "rank")] == [1, 2, 3, 4, 5] and o["key"] and o["again"] == ["A", 2] and o["reuse"] == 0 and o["bg"] == 1
 
 
 def check_loading(app=APP):
@@ -161,7 +161,7 @@ def test_contrast():
         return
     rows = [
         ("舊頁面蓋掉新頁面", check_order, APP, "if (!bg && nav !== App.nav)", "if (false)"), ("換頁沒加序號", check_order, APP, "  App.nav++;", "  "), ("背景讀取也停住", check_order, APP, "!bg && nav", "nav"),
-        ("重複讀同一個檔", check_order, APP, "files[url] = files[url] || readJSON(url)", "readJSON(url)"), ("持股檔沒留著", check_order, APP, "keep = url.startsWith('data/etfs/');", ""),
+        ("重複讀同一個檔", check_order, APP, "files[url] = files[url] || readJSON(url, bg)", "readJSON(url, bg)"), ("持股檔沒留著", check_order, APP, "keep = url.startsWith('data/etfs/');", ""),
         ("沒有載入中", check_loading, APP, "view.innerHTML = '<div class=\"loading\" role=\"status\">載入中…</div>'; }, 200)", "}, 200)"), ("立刻顯示載入中", check_loading, APP, "</div>'; }, 200);   // F109-2", "</div>'; }, 0);   // F109-2"),
         ("畫好後又蓋掉", check_loading, APP, "App.slow = clearTimeout(App.slow);", ""), ("換頁沒清計時", check_loading, APP, "  clearTimeout(App.slow);\n", ""), ("位置用到舊頁面的", check_loading, APP, "App.slow ? null : window.scrollY", "window.scrollY"),
         ("5xx 當作沒有檔", check_fail, APP, "net = r.status >= 500;", "net = false;"), ("內容中斷當作沒有檔", check_fail, APP, "    net = true;\n    const d", "    const d"), ("首頁 HTML 當作連線失敗", check_fail, APP, " || /html/.test(r.headers.get('content-type'))", ""),

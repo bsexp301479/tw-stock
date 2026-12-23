@@ -187,7 +187,7 @@ def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
-                    for n, h in (("app.css", "9eca8809"), ("stock.js", "0f384463"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "0b37f06f"))))
+                    for n, h in (("app.css", "2869ce8a"), ("stock.js", "0f384463"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "aede76df"))))
 
 
 def _new_text(exp=EXP, app=APP, readme=README):

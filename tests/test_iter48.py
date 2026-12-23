@@ -226,7 +226,7 @@ const DATA = { '2330': mk(0.01, { ev: [] }), '2454': mk(0.03, { ev: [] }), '0050
 async function getJSON(u) { if (u === 'data/ix.json' && IXOK) return IX; throw new Error('404 ' + u); }
 const loadStock = async (c, dir) => DATA[c];
 const App = { latest: Object.assign(LL, { date: DD[29] }), watch: new Set(['0056', '2330', '9999', '00878']), stockCache: {} };
-""" + "\n".join(_grab(APP, n) for n in ("segHTML", "onSeg", "noteHTML")) + "\n"
+""" + "\n".join(_grab(APP, n) for n in ("segHTML", "onSeg", "noteHTML", "failHTML")) + "\n"
 DOM_RUN = r"""
 (async () => { const out = [];
   for (const [h, a, s, ok] of CASES) { location.hash = h; REP.length = 0; IXOK = ok; App.cmpIx = null; await window.renderCompare(a, s);
@@ -259,7 +259,7 @@ def check_dom(cmp=CMP):
             and '<button data-v="w" class="on">52 週</button>' in h1 and "自 2025-10-30 收盤起算，至 2025-11-28 收盤" in h1
             and r2 == ["#/compare/2330/w"] and r3 == ["#/compare/2330/w"] and '<div class="muted small cmp-msg">本站無法確認 00981A 的價格調整，暫不比較</div>' in h3
             and r4 == [] and '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' in h4
-            and "<table" not in h4 and "cmpSeg" not in h4 and '<div class="empty">找不到交易日資料（data/ix.json），重新匯出資料後才能比較</div>' in h5 and "<table" not in h5
+            and "<table" not in h4 and "cmpSeg" not in h4 and '<div class="empty" role="alert">資料暫時讀不到，可能正在更新　<button type="button" class="chip" data-retry>重新載入</button></div>' in h5 and "<table" not in h5
             and '<input id="cmpQ" type="search" placeholder="已滿 4 檔" autocomplete="off" disabled>' in h6 and "cmp-w" not in h6)
 
 

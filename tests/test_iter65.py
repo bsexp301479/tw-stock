@@ -152,7 +152,7 @@ RUN = r"""
 
 
 def _page(cmp, data=FIX):
-    js = "\n".join([_grab(APP, n) for n in ("fmt", "sgn", "cls", "esc", "md", "segHTML", "onSeg", "noteHTML")] + [_grab(STK, n) for n in ("adjFactors", "qName", "qShort")])
+    js = "\n".join([_grab(APP, n) for n in ("fmt", "sgn", "cls", "esc", "md", "segHTML", "onSeg", "noteHTML", "failHTML")] + [_grab(STK, n) for n in ("adjFactors", "qName", "qShort")])
     return _node(js + f"\nconst DD = {json.dumps(DD)}, LL = {json.dumps(LL)}, DATA = {json.dumps(data)}, CASES = {json.dumps(CASES)};" + HARN + cmp + RUN)
 
 
@@ -244,7 +244,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=5185f9c0", "app.css?v=9eca8809", "stock.js?v=0f384463", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
+            and all(s in html for s in ("app.js?v=346aa16e", "app.css?v=2869ce8a", "stock.js?v=0f384463", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):

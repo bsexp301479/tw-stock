@@ -111,11 +111,14 @@ window.renderCompare = async (arg, sub) => {
   const L = App.latest, R = L.etfs?.rows || {}, view = $('#view'), nm = c => (L.stocks[c] || R[c]).n;
   let { list, k, msg } = cmpNorm(arg, sub, L);
   const ix = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(e => { if (e.net) throw e; return null; }));
-  const data = ix ? await Promise.all(list.map(c => loadStock(c, L.stocks[c] ? 'stocks' : 'etfp'))) : [];
-  const no = list.filter((c, j) => ix && !L.stocks[c] && !data[j].epf);       // ETF 沒有 epf（第 46 輪 D138 防呆）不列入
+  // 第 116 輪 F114-9（R552）：讀不到的那檔先略過（bad），仍留在網址與已選清單，可移除或重新載入；全部讀不到才整頁失敗
+  const bad = {}, data = (ix ? await Promise.all(list.map(c => loadStock(c, L.stocks[c] ? 'stocks' : 'etfp').catch(e => { bad[c] = e; }))) : []).filter(Boolean);
+  const got = list.filter(c => !bad[c]), lost = list.filter(c => bad[c]);
+  if (lost.length && !got.length) throw bad[lost[0]];
+  const no = got.filter((c, j) => ix && !L.stocks[c] && !data[j].epf);       // ETF 沒有 epf（第 46 輪 D138 防呆）不列入
   if (no.length) msg.push(`本站無法確認 ${no.join('、')} 的價格調整，暫不比較`);
-  const S = list.map((c, j) => ({ c, x: data[j], d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [], dv: ix && cmpDiv(c, data[j], L) })).filter(s => !no.includes(s.c));
-  list = S.map(s => s.c);
+  const S = got.map((c, j) => ({ c, x: data[j], d_: ix ? data[j].prices.d : [], adj: ix ? cmpAdj(data[j]) : [], dv: ix && cmpDiv(c, data[j], L) })).filter(s => !no.includes(s.c));
+  list = list.filter(c => !no.includes(c));
   if (location.hash !== cmpUrl(list, k)) history.replaceState(history.state, '', cmpUrl(list, k));
   const go = (l, v) => { history.replaceState(null, '', l.length ? cmpUrl(l, v) : '#/compare//' + v); return window.redrawKeepScroll?.(); };   // 第 109 輪：和換頁同一個流程（載入中、失敗、以最後一次為準）
   const X = ix && S.length ? cmpCalc(ix, S, k) : null, col = j => `var(--cmp${j + 1})`, full = list.length >= CMP_MAX;
@@ -123,7 +126,8 @@ window.renderCompare = async (arg, sub) => {
   const ixr = X && (App.cmpIxr || (App.cmpIxr = await getJSON('data/ixr.json').catch(() => null)));
   const miss = ixr && (ixr.d.length !== ix.d.length || ixr.d[ixr.d.length - 1] !== X.end ? X.b : [X.b, X.end].find(d => ixr.TAIEXR[ix.d.indexOf(d)] == null));
   const XR = ixr && !miss ? cmpLine(ix.d, ix.d, ixr.TAIEXR, X.b) : null, ring = 'background:none;box-shadow:inset 0 0 0 1.5px var(--text2)';
-  const W = [...App.watch].filter(c => (L.stocks[c] || R[c]) && !list.includes(c)).slice(0, 8);
+  const st = c => !!L.stocks[c], same = c => list.every(x => st(x) === st(c));   // F114-10（R553）：已選的都是 ETF（或都是股票）時，同類的排前面
+  const W = [...App.watch].filter(c => (L.stocks[c] || R[c]) && !list.includes(c)).sort((a, b) => same(b) - same(a)).slice(0, 8);
   const short = '股票用還原價（含股息）、ETF 含配息；加權指數不含股息';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   const note = X && `每條線 = 還原收盤 ÷ 起點的還原收盤 − 1。股票的還原價和個股頁 K 線、近期表現相同（除權息、減資、現金增資依官方參考價調整）；ETF 的含息報酬和 ETF 頁「近期表現（含息）」相同（配息在除息日以參考價再投入同一檔，上市 ETF 推測的分割、合併也一起調整）。不含手續費、稅與二代健保補充保費。` +
     'N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從前一年最後一個交易日起算；52 週從一年前那天（含）以前最後一個交易日起算。' +
@@ -139,11 +143,12 @@ window.renderCompare = async (arg, sub) => {
   const tdv = v => `<td class="num">${v.r == null ? '--' : fmt(v.r, 2) + '%'}${s2(v.s)}</td><td class="num">${v.d ? md(v.d) + s2(v.f) : '--'}</td>`, no2 = '<td class="num">--</td>'.repeat(2);
   view.innerHTML = `<section class="sec card cmp"><div class="sec-h"><h2>報酬率比較</h2><span class="muted small">至 ${md(ix ? ix.d[ix.d.length - 1] : L.date)}</span></div>
     <div class="muted small">把最多 4 檔股票或 ETF 放在同一段期間比較，起點都是 0%。</div>
-    <div class="cmp-pick">${list.map((c, j) => `<span class="chip cmp-c"><i class="cmp-dot" style="background:${col(j)}"></i>${c} ${esc(nm(c))}<button type="button" class="cmp-x" data-x="${c}" aria-label="移除 ${c}">×</button></span>`).join('')}
+    <div class="cmp-pick">${list.map(c => `<span class="chip cmp-c">${bad[c] ? '' : `<i class="cmp-dot" style="background:${col(S.findIndex(s => s.c === c))}"></i>`}${c} ${esc(nm(c))}<button type="button" class="cmp-x" data-x="${c}" aria-label="移除 ${c}">×</button></span>`).join('')}
       <div class="cmp-q">${full ? '<input id="cmpQ" type="search" placeholder="已滿 4 檔" autocomplete="off" disabled>' : '<input id="cmpQ" type="search" placeholder="加入代號或名稱" autocomplete="off">'}<div id="cmpList" class="qlist" hidden></div></div></div>
     ${W.length && !full ? `<div class="cmp-w small"><span class="muted">自選：</span>${W.map(c => `<a href="#" class="chip" data-add="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
     ${msg.map(t => `<div class="muted small cmp-msg">${esc(t)}</div>`).join('')}
-    ${!ix ? '<div class="empty">找不到交易日資料（data/ix.json），重新匯出資料後才能比較</div>' : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `
+    ${lost.length ? `<div class="small cmp-msg" role="alert">暫時讀不到 ${lost.map(c => c + ' ' + esc(nm(c))).join('、')} 的資料，先比較其他檔　<button type="button" class="chip" data-retry>重新載入</button></div>` : ''}
+    ${!ix ? failHTML({ miss: true }) : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `
     ${segHTML('cmpSeg', CMP_KEYS, k)}
     <div class="muted small cmp-s">自 ${X.b} 收盤起算，至 ${X.end} 收盤</div>
     ${X.late.length ? `<div class="muted small cmp-late">${X.late.join('、')} 在本站 ${X.b} 才有成交，比較起點改為 ${X.b}（各檔與加權指數都從這天起算）</div>` : ''}

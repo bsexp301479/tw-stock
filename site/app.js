@@ -37,24 +37,33 @@ const yi = n => n == null ? '--' : Math.abs(n) < 0.05 ? (Math.round(n * 1e4) ? s
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // 第 109 輪 F109-3（R520）：e.net = 連不上、伺服器錯誤、內容中斷；e.miss = 沒有這個檔（有的主機對不存在的檔回 200 和首頁 HTML）
-const files = {};          // 同一個檔正在讀時共用同一次請求；data/etfs/ 讀過就留著（主動 ETF 換分頁、換排序不再等網路）
-async function readJSON(url) {
-  let net = true, keep = false;
+const files = {}, reads = new Map();   // 同一個檔正在讀時共用同一次請求；data/etfs/ 讀過就留著（主動 ETF 換分頁、換排序不再等網路）
+// 第 116 輪 F114-11（R551）：連續 20 秒沒有收到任何資料就中斷，算連線失敗；每收到一段重新計時，慢但有在傳的檔不受影響。reads = 還沒讀完的 → 第幾次換頁；換頁後再讀資料時中斷舊的（getJSON），再點回來會重新讀
+async function readJSON(url, bg) {
+  let net = true, keep = false, t;
+  const ac = new AbortController(), stop = () => { delete files[url]; ac.abort(); };
+  const wait = () => { clearTimeout(t); t = setTimeout(stop, 20000); };
+  if (!bg) reads.set(stop, App.nav);
   try {
-    const r = await fetch(url, { cache: 'no-cache' });
+    wait();
+    const r = await fetch(url, { cache: 'no-cache', signal: ac.signal });
     net = r.status >= 500;
     if (!r.ok || /html/.test(r.headers.get('content-type'))) throw new Error(`${url} ${r.status}`);
     net = true;
-    const d = await r.json();
+    const dec = new TextDecoder(), rd = r.body.getReader();
+    let s = '', x;
+    while (wait(), !(x = await rd.read()).done) s += dec.decode(x.value, { stream: true });
+    const d = JSON.parse(s);
     keep = url.startsWith('data/etfs/');
     return d;
   } catch (e) { throw App.err = Object.assign(e, { net, miss: !net }); }
-  finally { if (!keep) delete files[url]; }
+  finally { clearTimeout(t); reads.delete(stop); if (!keep && !ac.signal.aborted) delete files[url]; }
 }
 // F109-1（R518）：資料回來時已經換頁就不再往下跑（永遠不完成），較慢的舊頁面不會蓋掉新頁面；bg = 和頁面無關的背景讀取
 async function getJSON(url, bg) {
   const nav = App.nav;
-  try { return await (files[url] = files[url] || readJSON(url)); }
+  reads.forEach((n, stop) => { if (n !== nav) stop(); });
+  try { return await (files[url] = files[url] || readJSON(url, bg)); }
   finally { if (!bg && nav !== App.nav) await new Promise(() => {}); }
 }
 const failHTML = e => `<div class="empty" role="alert">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
