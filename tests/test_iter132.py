@@ -166,7 +166,7 @@ def test_files():
     new = APP[APP.index("// 第 132 輪 F130-4"):APP.index("function holdCalc(")] + T90._grab_py(EXP, "hold_split") + next(x for x in README.split("\n") if x.startswith("- 第 132 輪"))
     ban = "買進 賣出 反彈 見底 買點 超賣 超買 推薦 強勢股 飆股 勝率 保證 穩賺 建議 便宜 亮點 低估 高估 跑贏 跑輸 贏過 輸給 領先 落後 超額報酬".split()
     assert not [w for w in T61.WORDS | set(ban) if w in new], [w for w in T61.WORDS | set(ban) if w in new]
-    assert not re.search(r"holdOk|holdSp", TOOLS)
+    assert "holdOk" not in TOOLS and TOOLS.count("holdSp(") == 1
 
 
 if __name__ == "__main__":

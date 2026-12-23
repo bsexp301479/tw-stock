@@ -142,6 +142,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 
 /* 泡泡圖 */
 #bubble{width:100%;height:min(72vh,680px)}
+@media (max-width:720px){#bubble{height:680px}}   /* 第 135 輪 F135-1：手機瀏覽器扣掉網址列後圖太矮，名稱放不下 */
 .panel-list{max-height:420px;overflow:auto}
 
 /* 個股頁 */

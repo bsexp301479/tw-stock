@@ -411,7 +411,7 @@ function tlAcForm(st) {
     (r < 10 ? `<div class="tl-segs" data-g="r"><button class="chip" data-v="${r + 1}">＋ 新增一筆</button></div>` : '') +
     tlIn('d', '手續費折扣（折）', st.d, '不打折 = 10') + tlIn('m', '整股最低手續費（元）', st.m) + tlIn('mo', '零股最低手續費（元）', st.mo) + tlIn('cur', '目前價格（元）', st.cur, '選填');
 }
-const TL_VIEW = { dt: ['交易成本與損益兩平', tlDtForm, tlDtOut], cp: ['複利', tlCpForm, tlCpOut], pl: ['股票質借（單檔擔保品）', tlPlForm, tlPlOut], dv: ['除權息試算', tlDvForm, tlDvOut], ac: ['平均成本（多筆合計）', tlAcForm, tlAcOut] };
+const TL_VIEW = { dt: ['交易成本與損益兩平', tlDtForm, tlDtOut], cp: ['複利', tlCpForm, tlCpOut], pl: ['股票質借（單檔擔保品）', tlPlForm, tlPlOut], dv: ['除權息試算', tlDvForm, (st, I, t) => tlSp(I, st.n, st.cost) + tlDvOut(st, I, t)], ac: ['平均成本（多筆合計）', tlAcForm, (st, I, t) => tlSp(I, st.n0, st.p0) + tlAcOut(st, I, t)] };
 const TL_FOOT = '試算僅供參考，不代表實際成交、扣款或核貸金額；費率、稅率、折扣與規則以券商與主管機關公告為準。';
 
 // 網址帶代號時讀最新收盤（股票 data/stocks、ETF data/etfp）；不在 latest.json 的代號不發請求
@@ -444,14 +444,19 @@ async function tlLoad(code) {
   TL.info.dvh = h;
   Object.assign(TL.dv, o, { p: c, k: E ? 'e' : 's' });
 }
-// 第 115 輪 F114-5（R549）：帶入這檔的持股（holdLoad，不進網址）。持股沒變就不動，保留使用者改過的數字；平均成本已填其他筆或改過第 1 筆時不動
+// 第 115 輪 F114-5（R549）：帶入這檔的持股（holdLoad，不進網址）。持股沒變就不動，保留使用者改過的數字；平均成本已填其他筆或改過第 1 筆時不動。QA135-1：有股本變動的代號，第 1 筆還是帶入的數字就跟著更新（照提醒改好持股再回來，不留變更前的那一筆）
 function tlHold() {
   const A = TL.ac, c = TL.info && TL.info.code, h = c && holdLoad()[c], key = h ? h.join() : '';
   if (key === (TL.hold || '')) return;
   TL.hold = key;
   const n = h ? String(h[0]) : '', p = h ? tlDec(BigInt(h[1]), 2) : '', now = A.p0 + '|' + A.n0;
   Object.assign(TL.dv, { n: n || '1000', cost: p });
-  if ((now === '|' || now === A.h) && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i])) Object.assign(A, { p0: p, n0: n, h: p + '|' + n });
+  if ((now === '|' || now === A.h) && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i]) || h && now === A.h && App.latest.sp?.[c]) Object.assign(A, { p0: p, n0: n, h: p + '|' + n });
+}
+// 第 135 輪 F135-3（R682）：畫面上的股數、成本就是這檔的持股時，寫和個股頁首同一句換算提醒；改過的數字不提醒。交給 holdSp 的一律是存著的持股，不是輸入框的字
+function tlSp(I, n, p) {
+  const h = I && holdLoad()[I.code], t = h && n === String(h[0]) && p === tlDec(BigInt(h[1]), 2) && holdSp(App.latest, I.code, h, I.e);
+  return t ? `<div class="flow-note">${t}可在自選頁的「持股」修改。</div>` : '';
 }
 function tlInfo(I) {
   if (!I) return '';

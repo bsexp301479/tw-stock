@@ -1222,9 +1222,9 @@ function drawBubble(groups, dates) {
     const lab = bubbleLabels(gs.map((g, i) => ({ n: g.name, amt: amount(g.frames[k][0]), x: px(xs[i]), y: py(ys[i]), r: d[i] / 2 })), [S.l + 2, S.t + 2, S.l + S.w - 2, S.t + S.h - 2], quads, wid, prev, [[px(0), 0, px(0), 1e4], [0, py(0), 1e4, py(0)]]);
     prev = Object.fromEntries(gs.map((g, i) => [g.name, lab[i].k]));
     const nth = groups.map(g => gs.indexOf(g)), own = nth.map(i => lab[i] || {}), line = own.map(l => l.t && l.s), hid = line.map((s, i) => s && own[i].hid);   // 每個族群固定一條（文字在泡泡內的縮在圓心），回放時才跟得上
-    const n0 = lab.filter(l => !l.t).length, n1 = hid.filter(Boolean).length;
+    const no = gs.filter((g, i) => !lab[i].t).map(g => g.name), n0 = no.length, n1 = hid.filter(Boolean).length;
     tap[k] = lab.map((l, i) => l.t && [gs[i].name, l.b]).filter(Boolean);
-    note[k] = [n0 && `${n0} 顆放不下文字，點泡泡或切到「清單」看名稱`, n1 && `線尾是黑點的 ${n1} 顆整顆被別顆蓋住，點文字看成分股`].filter(Boolean).join('；');
+    note[k] = [n0 && `${n0} 顆放不下文字，點泡泡或切到「清單」看名稱：${no.join('、')}`, n1 && `線尾是黑點的 ${n1} 顆整顆被別顆蓋住，點文字看成分股`].filter(Boolean).join('；');
     const dot = {
       type: 'scatter', mode: 'markers',
       ids: gs.map(g => g.name),
@@ -1301,7 +1301,8 @@ function drawBubble(groups, dates) {
     gd.on('plotly_animatingframe', e => say(dates.indexOf(e.name)));
     // 點文字等同點那顆泡泡：Plotly 只認泡泡與文字中心 20px 內，按下時自己找方框（手機點了會捲動，所以不等 click 才找）
     const on = e => { const r = gd.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return tap[cur]?.find(([, b]) => x > b[0] && x < b[2] && y > b[1] && y < b[3])?.[0]; };
-    gd.onpointerdown = e => { hit = on(e); };
+    gd.onpointerdown = e => { hit = on(e); gd.bPan = 0; };
+    gd.onpointercancel = () => { gd.bPan = 1; };                              // 手指按著泡泡捲動頁面：放開時 Plotly 也當成點擊，不開族群、不跳走
     // 滑過文字也一樣：文字兩端離中心遠，Plotly 會改顯示旁邊那顆的說明，所以在它之前攔下、指定這一顆
     gd.removeEventListener('mousemove', gd.bMove, true);
     gd.addEventListener('mousemove', gd.bMove = e => { const i = e.buttons ? -1 : gd.data[2]?.ids.indexOf(on(e)); if (i >= 0) { e.stopPropagation(); Plotly.Fx.hover(gd, [{ curveNumber: 2, pointNumber: i }]); } }, true);
@@ -1310,6 +1311,7 @@ function drawBubble(groups, dates) {
     gd.on('plotly_click', ev => {
       const name = ev.points[0]?.customdata?.[0];
       const g = groups.find(x => x.name === name);
+      if (gd.bPan) return Plotly.Fx.unhover(gd);                          // QA135-2：捲動頁面不留說明框
       if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); if (narrow) setTimeout(() => $('#gTitle')?.closest('.card').scrollIntoView(), 120); }   // D27-04：手機點了捲到明細；等瀏覽器補送的 click 過了才捲，不然會點到捲上來的個股列
     });
   });

@@ -380,7 +380,7 @@ def check_page(stk=STK, html=HTML):
     assert "tab === 'fund' ? `${data.co ? coHTML(data.co, data.market) : ''}${VAL ? `" in stk
     assert "perfHTML(data.pf, data.market, noTrade ? P.d[lt] : null)" in stk and "coHTML" not in stk[stk.index("function perfHTML"):stk.index("function coLink")]
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
-    assert v == hashlib.sha1(stk.encode()).hexdigest()[:8] and "app.css?v=0a9730e8" in html
+    assert v == hashlib.sha1(stk.encode()).hexdigest()[:8] and "app.css?v=d7d7177e" in html
     return True
 
 
