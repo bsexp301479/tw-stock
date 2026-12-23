@@ -76,7 +76,7 @@ def check_seg(src=EXP):
 
 
 def check_wire(src=EXP):
-    return "jumps.get(code, ()))" in src and "LAG(issued) OVER (PARTITION BY stock_id ORDER BY trade_date) p FROM foreign_holdings WHERE issued > 0" in src and "jumps[code].append((d, n / p))" in src
+    return "jumps.get(code, ()), (bal or {}).get(code))" in src and "LAG(issued) OVER (PARTITION BY stock_id ORDER BY trade_date) p FROM foreign_holdings WHERE issued > 0" in src and "jumps[code].append((d, n / p))" in src
 
 
 def check_page(stk=STK):
@@ -132,7 +132,7 @@ def test_contrast():
            ("不看同期其他變動", check_factor, "and abs(prod(x) / m - 1) <= UNIT_TOL", ""), ("變動日之前也算", check_factor, 'if e["d"] <= str(d) and d <= b]', "if d <= b]"), ("換算日之後也算", check_factor, 'if e["d"] <= str(d) and d <= b]', 'if e["d"] <= str(d)]'),
            ("小幅變動也算", check_factor, "1 + UNIT_TOL < m", "1 < m"), ("用同期全部變動", check_factor, "return m if ok", "return prod(x) if ok"),
            ("河流圖還是不列入", check_val, "                if m:\n", "                if 0:\n"), ("乘除相反", check_val, 'm if str(d) >= e["d"] else 1 / m', '1 / m if str(d) >= e["d"] else m'), ("換算沒四捨五入", check_val, "round(r[j] * g[r[0]], 2)", "r[j] * g[r[0]]"),
-           ("容差看換算後的值", check_seg, "(band_series(raw, mul) or {})", "(band_series(rows) or {})"), ("沒寫倍數", check_val, "([round(m, 3)] if m else [])", "[]"), ("沒接線", check_wire, "jumps.get(code, ()))", "())")]
+           ("容差看換算後的值", check_seg, "(band_series(raw, mul) or {})", "(band_series(rows) or {})"), ("沒寫倍數", check_val, "([round(m, 3)] if m else [])", "[]"), ("沒接線", check_wire, "jumps.get(code, ()), (bal", "(), (bal")]
     for name, f, a, b in tbl:
         assert EXP.count(a) == 1, (name, EXP.count(a))
         try:

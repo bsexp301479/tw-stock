@@ -76,6 +76,7 @@ BAND_PCT = (10, 25, 50, 75, 90)  # 第 37 輪 F37-1：河流圖倍數 = 窗口�
 BAND_TOL = (0.005, 0.012)       # 反推值和這一段的值相差超過 max(0.5%, 0.012 ÷ 當天官方值) 才開新段（官方值只有 2 位小數）
 BAND_SEG_MAX = 24               # 段數超過此值（反推雜訊）→ 不輸出該指標
 UNIT_MIN = 0.15                # 第 131 輪 F130-3：參考價變動達這個比例的股本變動才檢查官方值有沒有換算；第 134 輪 F131-1 由 20% 改 15%（再低，少算那些天的誤差比單位不同還大）
+UNIT_LOW = 0.1                 # 第 137 輪 F136-1：變動 10%～15% 只處理可以可靠換算的，其他照舊列入
 UNIT_DUE = 100                 # 官方最晚在變動那一季結束後幾天內換用該季財報（年報 3/31 ＋ 幾天）
 UNIT_TOL = 0.05                # 第 136 輪 F134-1：發行股數的倍數和參考價變動、同期其他股數變動的容差（可轉債轉換、限制型股票等小幅變動）
 FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
@@ -515,7 +516,7 @@ def band_series(rows, mul=None):
     return out or None
 
 
-def unit_gaps(rows, ev):
+def unit_gaps(rows, ev, least=UNIT_MIN):
     """
     第 131 輪 F130-3（R640～R642）：股本變動前後，官方每股盈餘、每股淨值和股價不是同一個單位的日期。rows 同 band_series（舊到新），ev = _price_events 的事件。
     官方換算日 x = 收盤 ÷ 官方值跳動的那一天；除權、除權息是變動那一季結束後第一次跳動（換用含新股的財報）；
@@ -527,7 +528,7 @@ def unit_gaps(rows, ev):
         return [(b[0], log(b[1] / a[1])) for a, b in zip(s, s[1:]) if abs(b[1] / a[1] - 1) > max(BAND_TOL[0], BAND_TOL[1] / b[2])]
     out = {"pe": [], "pb": []}
     for e in ev:
-        if e["t"] not in CAP_TYPES or abs(e["r"] - e["p"]) < UNIT_MIN * e["p"]:
+        if e["t"] not in CAP_TYPES or abs(e["r"] - e["p"]) < least * e["p"]:
             continue
         d0, m = date.fromisoformat(e["d"]), log(e["r"] / e["p"])
         nq = date(d0.year + d0.month // 10, (d0.month + 2) // 3 * 3 % 12 + 1, 1)      # 下一季第一天
@@ -560,17 +561,27 @@ def unit_factor(e, b, jumps):
     return m if ok else None
 
 
-def unit_valuation(rows, ev, val, band, jumps=()):
+def unit_season(e, m, bal):
+    """第 137 輪 F136-1（R690）：變動那一季的季底股數（權益 ÷ 每股淨值）比上一季增加，而且增加的倍數比較接近 m（不是沒變）→ 官方在那一季財報換算。財報到下一季才計入新股（2528）、或前一季就計入（5547）、沒有資料 → False。"""
+    y, q = int(e["d"][:4]), (int(e["d"][5:7]) + 2) // 3
+    a, b = (float(bs_equity(r)) / float(r[4]) if r and r[4] and bs_equity(r) else 0 for r in (bal.get((y, q - 1) if q > 1 else (y - 1, 4)), bal.get((y, q))))
+    return a > 0 and abs(b / a - m) < abs(b / a - 1)
+
+
+def unit_valuation(rows, ev, val, band, jumps=(), bal=None):
     """第 131 輪 F130-3（R643、R644）：unit_gaps 的日子不列入一年位置、範圍與河流圖（那一段的線斷開）；最後一天還沒換算 → 該指標不輸出。
     第 136 輪 F134-1：有可靠倍數（unit_factor）的那一段改成換算後列入，vu 那一筆多第 4 個值 = 倍數。
+    第 137 輪 F136-1：參考價變動 10%～15% 的，倍數可靠而且季底股數（bal，同 _load_balance 的一檔）對得上才換算，其他照舊列入（不列入 vu）。
     回傳 (val, band, vu)，vu = {"pe"|"pb": [[起日, 迄日（都含）, 天數]]}；沒有不列入的日子 → val、band 原樣、vu 是空的。"""
     rows, vu, bad = sorted(rows, key=lambda r: r[0]), {}, {"pe": set(), "pb": set()}
     mul = {"pe": {}, "pb": {}}
-    for (k, gaps), j in zip(unit_gaps(rows, ev).items(), (2, 3)):
+    for (k, gaps), j in zip(unit_gaps(rows, ev, UNIT_LOW).items(), (2, 3)):
         for a, b in gaps:
             if x := [r[0] for r in rows if a <= r[0] < b and r[j] is not None and r[j] > 0]:
                 e = next(e for e in ev if e["t"] in CAP_TYPES and e["d"] in (str(a), str(b)))
                 m = unit_factor(e, b, jumps)
+                if abs(e["r"] - e["p"]) < UNIT_MIN * e["p"] and not (m and unit_season(e, m, bal or {})):
+                    continue
                 vu.setdefault(k, []).append([str(x[0]), str(x[-1]), len(x)] + ([round(m, 3)] if m else []))
                 if m:
                     mul[k].update((d, m if str(d) >= e["d"] else 1 / m) for d in x)
@@ -2464,7 +2475,7 @@ def export_all() -> float:
         n_ev += len(ev)
         n_inferred += sum(e["t"] == "調" for e in ev)
         cap = _cap_event(ev, latest_date)
-        stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()))   # 第 131 輪 F130-3；第 136 輪 F134-1
+        stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()), (bal or {}).get(code))   # 第 131 輪 F130-3；第 136 輪 F134-1；第 137 輪 F136-1
         rev_rows = _revenue_rows(revenue.get(code, []))
         mrows = mper.get(code, {})
         conv = margin_conv(mrows, ev)

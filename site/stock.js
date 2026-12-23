@@ -948,7 +948,8 @@ function buildChip(data, E) {
   const line = (c, vals, color, w = 2, f = lots) => { const s = c.addLineSeries({ color, lineWidth: w, priceFormat: f, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     s.setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v })); return s; };
   const at = (a, i) => { let j = i; if (i === last) while (j > 0 && a[j] == null) j--; return j; };    // 最新一天還沒有資料時，圖例改顯示最近有資料的那天
-  const day = (i, j) => `<span><b>${T[j].slice(5).replace('-', '/')}</b></span>`;
+  const md0 = (i, j) => (T[j].slice(0, 4) === T[i].slice(0, 4) ? T[j].slice(5) : T[j]).replace(/-/g, '/');    // 第 137 輪 F136-2：最近一筆不是同一年時寫年份
+  const day = (i, j) => `<span><b>${md0(i, j)}</b></span>`;
   const anchors = [], legs = [];
   if ($('#cpC')) {
     const C = raw.map(r => r.c), cp = mk('cpC', false), ci = mk('ciC', true), cu = mk('cuC', true);
@@ -966,12 +967,12 @@ function buildChip(data, E) {
     if (data.fh && $('#fhC')) {          // 第 29 輪 F29-4：外資持股比率（水位，不受區間起點影響）
       const fm = Object.fromEntries(data.prices.d.map((d, i) => [d, data.fh[i]])), F = raw.map(r => fm[r.d] ?? null), fh = mk('fhC', true);
       anchors.push([fh, line(fh, F, '#4C6EF5', 2, { type: 'custom', minMove: 0.01, formatter: v => fmt(v, 2) + '%' }), F]);
-      legs.push(i => { const j = at(F, i); $('#fhCL').innerHTML = `${j !== i ? `<span class="muted">${T[j].slice(5).replace('-', '/')}</span>` : ''}<span>外資持股 <b class="num">${F[j] == null ? '--' : fmt(F[j], 2) + '%'}</b></span>`; });
+      legs.push(i => { const j = at(F, i); $('#fhCL').innerHTML = `${j !== i ? `<span class="muted">${md0(i, j)}</span>` : ''}<span>外資持股 <b class="num">${F[j] == null ? '--' : fmt(F[j], 2) + '%'}</b></span>`; });
     }
     $('#cuCT').textContent = `區間累計（張，自 ${T[0].slice(0, 4) === T[last].slice(0, 4) ? md(T[0]) : T[0].replace(/-/g, '/')} 起加總）`;   // 跨年寫年份
     legs.push(i => { $('#cpCL').innerHTML = `${day(i, i)}<span>收 <b>${pfmt(C[i])}</b></span>`; },
       i => { const j = at(V, i);
-        const lag = j !== i ? `<span class="muted">${T[j].slice(5).replace('-', '/')}</span>` : '';
+        const lag = j !== i ? `<span class="muted">${md0(i, j)}</span>` : '';
         $('#ciCL').innerHTML = `${lag}<span>${name} <b class="num ${cls(V[j])}">${V[j] == null ? '--' : sgn(V[j], 0)}</b></span>`;
         $('#cuCL').innerHTML = `${lag}<span>累計 <b class="num ${cls(cum[j])}">${cum[j] == null ? '--' : sgn(cum[j], 0)}</b></span>`; });
   }

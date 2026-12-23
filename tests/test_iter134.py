@@ -57,9 +57,9 @@ console.log(JSON.stringify([run(true), run(false)]));""")
 
 
 def check_real():
-    """重新匯出後：1294、6023 有不列入的日子，1231（11%）與 5381（當天已換算）沒有。"""
+    """重新匯出後：1294、6023 有不列入的日子，5519（配股 5%）與 5381（當天已換算）沒有。"""
     has = lambda c: '"vu":' in (T131.DATA / f"stocks/{c}.json").read_text(encoding="utf-8")
-    return has("1294") and [has(c) for c in ("6023", "1231", "5381")] == [True, False, False]
+    return has("1294") and [has(c) for c in ("6023", "5519", "5381")] == [True, False, False]
 
 
 def test_all():
