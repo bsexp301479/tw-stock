@@ -77,6 +77,7 @@ BAND_TOL = (0.005, 0.012)       # 反推值和這一段的值相差超過 max(0.
 BAND_SEG_MAX = 24               # 段數超過此值（反推雜訊）→ 不輸出該指標
 UNIT_MIN = 0.15                # 第 131 輪 F130-3：參考價變動達這個比例的股本變動才檢查官方值有沒有換算；第 134 輪 F131-1 由 20% 改 15%（再低，少算那些天的誤差比單位不同還大）
 UNIT_DUE = 100                 # 官方最晚在變動那一季結束後幾天內換用該季財報（年報 3/31 ＋ 幾天）
+UNIT_TOL = 0.05                # 第 136 輪 F134-1：發行股數的倍數和參考價變動、同期其他股數變動的容差（可轉債轉換、限制型股票等小幅變動）
 FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
 BT_QUARTERS = 12                # 第 75 輪 F75-2：個股 bt（ROE、負債比、每股淨值走勢）的季數
 SH_WEEKS = 52                   # 第 43 輪 F43-2：集保股權分散匯出最近幾個資料日（D114-4）
@@ -489,19 +490,21 @@ def stock_valuation(series, today):
     return out or None
 
 
-def band_series(rows):
+def band_series(rows, mul=None):
     """
     第 37 輪 F37-1：河流圖。rows = [(日期, 原始收盤, 本益比, 淨值比)]（float 或 None，不必排序），窗口內一檔股票。
     每個指標：s = 階梯 [[起日, 收盤 ÷ 官方值（4 位有效數字）| None]]，官方值空或 ≤ 0 → None 段（虧損）；
     收盤空（無成交）沿用前一段；和這一段的值相差超過 max(BAND_TOL[0], BAND_TOL[1] ÷ 官方值) 才開新段。
     k = 官方值 > 0 的 BAND_PCT 百分位（最近序位法：由小到大第 ceil(P × n ÷ 100) 個）；n = 有效天數。
     有效天數 < VAL_MIN 或段數 > BAND_SEG_MAX → 不輸出該指標；都沒有 → None。
+    mul = {"pe"|"pb": {日期: 倍數}}（第 136 輪）：那些天的官方值要乘的倍數；分段的容差看原本的官方值（換算會放大 2 位小數的進位差，看換算後的值會多出假的跳動）。
     """
-    out, rows = {}, sorted(rows, key=lambda r: r[0])
+    out, rows, mul = {}, sorted(rows, key=lambda r: r[0]), mul or {}
     for j, k in ((2, "pe"), (3, "pb")):
-        a, s = sorted(r[j] for r in rows if r[j] is not None and r[j] > 0), []
+        g = mul.get(k, {})
+        a, s = sorted(round(r[j] * g[r[0]], 2) if r[0] in g else r[j] for r in rows if r[j] is not None and r[j] > 0), []
         for r in rows:
-            c, v = r[1], r[j]
+            c, v = r[1] and r[1] / g.get(r[0], 1), r[j]
             if v is None or v <= 0:
                 if not s or s[-1][1] is not None:
                     s.append([str(r[0]), None])
@@ -546,21 +549,42 @@ def unit_gaps(rows, ev):
     return out
 
 
-def unit_valuation(rows, ev, val, band):
+def unit_factor(e, b, jumps):
+    """
+    第 136 輪 F134-1（R684、R685）：把還沒換算的官方值換成目前單位的倍數 = 變動日到換算日 b 之間，官方每天公布的發行股數最大的單日增加倍數（新股上市或面額變更那一天）。jumps = [(日期, 當天股數 ÷ 前一天股數)]。
+    只有配股、面額變更可靠：純現金增資、減資、還沒換算、倍數超過參考價變動（多半混著現金增資）、同期股數還有其他大變動 → None（照舊不列入）。
+    """
+    x = [r for d, r in jumps if e["d"] <= str(d) and d <= b]
+    m = max(x, default=0)
+    ok = b != date.max and e.get("k") != "c" and 1 + UNIT_TOL < m <= e["p"] / e["r"] * (1 + UNIT_TOL) and abs(prod(x) / m - 1) <= UNIT_TOL
+    return m if ok else None
+
+
+def unit_valuation(rows, ev, val, band, jumps=()):
     """第 131 輪 F130-3（R643、R644）：unit_gaps 的日子不列入一年位置、範圍與河流圖（那一段的線斷開）；最後一天還沒換算 → 該指標不輸出。
+    第 136 輪 F134-1：有可靠倍數（unit_factor）的那一段改成換算後列入，vu 那一筆多第 4 個值 = 倍數。
     回傳 (val, band, vu)，vu = {"pe"|"pb": [[起日, 迄日（都含）, 天數]]}；沒有不列入的日子 → val、band 原樣、vu 是空的。"""
     rows, vu, bad = sorted(rows, key=lambda r: r[0]), {}, {"pe": set(), "pb": set()}
+    mul = {"pe": {}, "pb": {}}
     for (k, gaps), j in zip(unit_gaps(rows, ev).items(), (2, 3)):
-        off = [x for a, b in gaps if (x := [r[0] for r in rows if a <= r[0] < b and r[j] is not None and r[j] > 0])]
-        if off:
-            vu[k], bad[k] = [[str(x[0]), str(x[-1]), len(x)] for x in off], set().union(*off)
+        for a, b in gaps:
+            if x := [r[0] for r in rows if a <= r[0] < b and r[j] is not None and r[j] > 0]:
+                e = next(e for e in ev if e["t"] in CAP_TYPES and e["d"] in (str(a), str(b)))
+                m = unit_factor(e, b, jumps)
+                vu.setdefault(k, []).append([str(x[0]), str(x[-1]), len(x)] + ([round(m, 3)] if m else []))
+                if m:
+                    mul[k].update((d, m if str(d) >= e["d"] else 1 / m) for d in x)
+                else:
+                    bad[k].update(x)
     if not vu:
         return val, band, vu
-    rows = [(d, c, None if d in bad["pe"] else pe, None if d in bad["pb"] else pb) for d, c, pe, pb in rows]
+    raw = [(d, c, None if d in bad["pe"] else pe, None if d in bad["pb"] else pb) for d, c, pe, pb in rows]
+    unit = lambda k, d, v: None if d in bad[k] else round(v * mul[k][d], 2) if d in mul[k] else v
+    rows = [(d, c, unit("pe", d, pe), unit("pb", d, pb)) for d, c, pe, pb in rows]
     if val:
         s = {k: [r[j] for r in rows if r[j] is not None and r[j] > 0] for k, j in (("pe", 2), ("pb", 3))}
         val = {**(stock_valuation(s, dict(zip(("pe", "pb"), rows[-1][2:]))) or {}), **{k: v for k, v in val.items() if k == "dy"}}
-    return val, {k: v for k, v in (band_series(rows) or {}).items() if rows[-1][0] not in bad[k]}, vu
+    return val, {k: v for k, v in (band_series(raw, mul) or {}).items() if rows[-1][0] not in bad[k]}, vu
 
 
 def _load_valuation(cur, shares=None):
@@ -2358,6 +2382,12 @@ def export_all() -> float:
     fin, fin_meta, fin_counts, fin_seen = _load_financials(cur)   # 第 10 輪 B5；第 22 輪加收錄日
     bal = _load_balance(cur)                                   # 第 52 輪 F52-4：資產負債表（資料表不存在時 None）
     sdates, srecent, sper = _load_sbl(cur)                     # 第 11 輪 B14
+    jumps = defaultdict(list)                                  # 第 136 輪 F134-1：發行股數有變動的日子
+    for code, d, n, p in cur.execute("""
+        SELECT s.stock_code, x.trade_date, x.issued, x.p
+        FROM (SELECT stock_id, trade_date, issued, LAG(issued) OVER (PARTITION BY stock_id ORDER BY trade_date) p FROM foreign_holdings WHERE issued > 0) x
+        JOIN stocks s ON s.stock_id = x.stock_id WHERE x.issued <> x.p"""):
+        jumps[code].append((d, n / p))
     fh = _load_qfii(cur)                                       # 第 29 輪 F29-4
     edates, esbl, esbl_m = _load_etf_sbl(cur)                  # 第 12 輪 ETF 借券
     closed = load_closed(cur)                                  # 第 14 輪 F14-3：結算日推算用的休市日
@@ -2434,7 +2464,7 @@ def export_all() -> float:
         n_ev += len(ev)
         n_inferred += sum(e["t"] == "調" for e in ev)
         cap = _cap_event(ev, latest_date)
-        stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code))   # 第 131 輪 F130-3
+        stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()))   # 第 131 輪 F130-3；第 136 輪 F134-1
         rev_rows = _revenue_rows(revenue.get(code, []))
         mrows = mper.get(code, {})
         conv = margin_conv(mrows, ev)

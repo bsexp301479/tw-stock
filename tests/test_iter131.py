@@ -109,7 +109,7 @@ def check_val(src=EXP):
 
 def check_wire(src=EXP):
     loop = src[src.index("for code, rows in prices.items():"):]
-    i = loop.find("stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code))")
+    i = loop.find("stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()))")
     # 在 val、band、選股的淨值比位置之前換掉；官方當天的值（fund）與市場中位數（_load_valuation 裡）不經過這裡
     return (0 < i < loop.index('**({"val": ') < loop.index('"pbp": (stock_val.get(code)') and '**({"vu": vu} if vu and not cap else {}),' in loop
             and "unit_" not in src[src.index("def _load_valuation"):src.index("return (mv or None")] and src.count("unit_valuation(") == 2)
@@ -148,7 +148,7 @@ def check_real(src=EXP):
             continue
         x, n = json.loads(t), n + 1
         assert "capchg" not in x and any(e["t"] != "息" and abs(e["r"] / e["p"] - 1) >= 0.15 - 1e-9 for e in x["ev"]), p.name
-        for k, g in x["vu"].items():
+        for k, g in ((k, [q for q in v if len(q) == 3]) for k, v in x["vu"].items()):     # 第 136 輪：有第 4 個值的已換算，線不斷開
             assert all(a <= b and c > 0 for a, b, c in g), p.name
             if k in x.get("band", {}):
                 s = x["band"][k]["s"]
@@ -168,7 +168,7 @@ def test_contrast():
            ("不看提早換算", check_gaps, "d0 - timedelta(days=90)", "d0"), ("盈餘都用淨值的日期", check_gaps, "< abs(m) / 2 else y", "< 0 else y"),
            ("淨值不看方向", check_gaps, "y = y[0] if abs(y[1] - m) < abs(y[1]) else wait", "y = y[0]"), ("窗口前的上櫃也猜", check_gaps, 'elif d0 <= rows[0][0] and e["t"] == "調":', "elif False:"), ("沒等到就不列", check_gaps, "wait = date.max if", "wait = None if"),
            ("過期仍當成沒換算", check_gaps, "if rows[-1][0] <= hi and", "if True and"), ("迄日多一天", check_val, "if a <= r[0] < b and r[j]", "if a <= r[0] <= b and r[j]"), ("位置沒扣", check_val, 'val = {**(stock_valuation(s,', 'val = {**(val or stock_valuation(s,'),
-           ("河流圖沒扣", check_val, "(band_series(rows) or {}).items()", "(band or {}).items()"), ("最後一天照舊輸出", check_val, "if rows[-1][0] not in bad[k]}", "}"), ("殖利率不見", check_val, 'if k == "dy"}}', "if False}}"), ("沒排序", check_val, "rows, vu, bad = sorted(rows, key=lambda r: r[0])", "rows, vu, bad = list(rows)"),
+           ("河流圖沒扣", check_val, "(band_series(raw, mul) or {}).items()", "(band or {}).items()"), ("最後一天照舊輸出", check_val, "if rows[-1][0] not in bad[k]}", "}"), ("殖利率不見", check_val, 'if k == "dy"}}', "if False}}"), ("沒排序", check_val, "rows, vu, bad = sorted(rows, key=lambda r: r[0])", "rows, vu, bad = list(rows)"),
            ("沒接線", check_wire, "vu = unit_valuation(", "vu = (lambda *a: a[2:] + ({},))("), ("股本變動 90 天內也輸出", check_wire, "if vu and not cap else", "if vu else")]
     tbl.append(("兩個指標的欄位對調", check_val, "unit_gaps(rows, ev).items(), (2, 3))", "unit_gaps(rows, ev).items(), (3, 2))"))
     for name, f, a, b in tbl:

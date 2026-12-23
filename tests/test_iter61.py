@@ -39,7 +39,7 @@ PY_RA = '           "ra": [r(i) for i in range(len(d_))]}             # 第 61 �
 PY_DTX = "    dtx = _load_dt(cur, min(rows[0][0] for rows in prices.values()))   # 第 55 輪 F55-4：當沖（表不存在時 None）；第 61 輪 F61-1：讀全期（ra）\n"
 HASH_PY = {"_load_dt": "b111764b370b", "dt_note": "04ea8b5c10d5"}      # 改前原始碼
 HASH_DT_STOCK = "d1188e0632aa"                                         # 改前 dt_stock（拿掉 ra 那行後要相同）
-SELECTS = 59
+SELECTS = 61
 JS_DT = "  const DT = data.dt, dpc = v => v == null ? '--' : fmt(v, 2) + '%', ra = DT?.ra || [];\n"
 JS_CH = ("    (ra.some(v => v != null) ? chLeg('當沖占成交量（%，縱軸固定 0～100%）', 'dtC', 90) : '') +   // 第 61 輪 F61-2：跟圖表區間，buildChip 畫\n"
          "    (ra.some((v, i) => v == null && data.prices.d[i] <= DT.d) ? '<div class=\"muted small\">空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露</div>' : '');\n")

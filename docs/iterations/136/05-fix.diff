@@ -1,0 +1,100 @@
+diff --git a/tests/test_iter131.py b/tests/test_iter131.py
+index 983f262..a4730c0 100644
+--- a/tests/test_iter131.py
++++ b/tests/test_iter131.py
+@@ -168,7 +168,7 @@ def test_contrast():
+            ("不看提早換算", check_gaps, "d0 - timedelta(days=90)", "d0"), ("盈餘都用淨值的日期", check_gaps, "< abs(m) / 2 else y", "< 0 else y"),
+            ("淨值不看方向", check_gaps, "y = y[0] if abs(y[1] - m) < abs(y[1]) else wait", "y = y[0]"), ("窗口前的上櫃也猜", check_gaps, 'elif d0 <= rows[0][0] and e["t"] == "調":', "elif False:"), ("沒等到就不列", check_gaps, "wait = date.max if", "wait = None if"),
+            ("過期仍當成沒換算", check_gaps, "if rows[-1][0] <= hi and", "if True and"), ("迄日多一天", check_val, "if a <= r[0] < b and r[j]", "if a <= r[0] <= b and r[j]"), ("位置沒扣", check_val, 'val = {**(stock_valuation(s,', 'val = {**(val or stock_valuation(s,'),
+-           ("河流圖沒扣", check_val, "(band_series(rows) or {}).items()", "(band or {}).items()"), ("最後一天照舊輸出", check_val, "if rows[-1][0] not in bad[k]}", "}"), ("殖利率不見", check_val, 'if k == "dy"}}', "if False}}"), ("沒排序", check_val, "rows, vu, bad = sorted(rows, key=lambda r: r[0])", "rows, vu, bad = list(rows)"),
++           ("河流圖沒扣", check_val, "(band_series(raw, mul) or {}).items()", "(band or {}).items()"), ("最後一天照舊輸出", check_val, "if rows[-1][0] not in bad[k]}", "}"), ("殖利率不見", check_val, 'if k == "dy"}}', "if False}}"), ("沒排序", check_val, "rows, vu, bad = sorted(rows, key=lambda r: r[0])", "rows, vu, bad = list(rows)"),
+            ("沒接線", check_wire, "vu = unit_valuation(", "vu = (lambda *a: a[2:] + ({},))("), ("股本變動 90 天內也輸出", check_wire, "if vu and not cap else", "if vu else")]
+     tbl.append(("兩個指標的欄位對調", check_val, "unit_gaps(rows, ev).items(), (2, 3))", "unit_gaps(rows, ev).items(), (3, 2))"))
+     for name, f, a, b in tbl:
+diff --git a/tests/test_iter136.py b/tests/test_iter136.py
+index 9cce090..dcf679f 100644
+--- a/tests/test_iter136.py
++++ b/tests/test_iter136.py
+@@ -64,6 +64,17 @@ def check_val2(src=EXP):
+             and vu == {"pe": [["2026-07-29", "2026-08-09", 12, 10.0]]})
+ 
+ 
++def check_seg(src=EXP):
++    """QA136-1：每股淨值沒有變，換算只放大官方值 2 位小數的進位差 → 換算的那一段只有一條水平線，倍數仍是換算後的值。"""
++    x = T131.mod(src)
++    e = ev("2026-08-10", "調", 720, 72)
++    r = [(d, 60 + i % 17, 8., round((60 + i % 17) / 67.9, 2)) if e["d"] <= str(d) < "2026-10-23" else (d, 60 + i % 17, 8., round((60 + i % 17) / 6.79, 2)) for i, (d, *_) in enumerate(T131.rows([(O, 720)], [(O, 8)], [(O, 60)]))]
++    r = [(d, c * 10, pe, round(c / 6.79, 2)) if str(d) < e["d"] else (d, c, pe, pb) for d, c, pe, pb in r]
++    _, b, vu = x.unit_valuation(r, [e], {}, None, [(D("2026-08-10"), 10.0)])
++    s = [q for q in b["pb"]["s"] if q[0] >= e["d"]]
++    return vu["pb"][0][3] == 10 and len(s) == 1 and abs(s[0][1] / 6.79 - 1) < .01 and b["pb"]["k"][0] > 8
++
++
+ def check_wire(src=EXP):
+     return "jumps.get(code, ()))" in src and "LAG(issued) OVER (PARTITION BY stock_id ORDER BY trade_date) p FROM foreign_holdings WHERE issued > 0" in src and "jumps[code].append((d, n / p))" in src
+ 
+@@ -110,7 +121,7 @@ def check_real():
+ 
+ 
+ def test_all():
+-    assert check_factor() and check_val() and check_val2() and check_wire() and check_page() and check_cum()
++    assert check_factor() and check_val() and check_val2() and check_seg() and check_wire() and check_page() and check_cum()
+     assert "data.pub = App.latest.status?.datasets?.find(x => x.k === 'insti.' + data.market)?.d;" in STK
+     n = check_real()
+     print(f"  實際資料核對 {n} 檔" if n else "  （還沒有重新匯出的資料）")
+@@ -120,8 +131,8 @@ def test_contrast():
+     tbl = [("現金增資也換算", check_factor, 'e.get("k") != "c" and ', ""), ("還沒換算也給倍數", check_factor, "b != date.max and ", ""), ("不看參考價變動", check_factor, '<= e["p"] / e["r"] * (1 + UNIT_TOL)', "< 99"),
+            ("不看同期其他變動", check_factor, "and abs(prod(x) / m - 1) <= UNIT_TOL", ""), ("變動日之前也算", check_factor, 'if e["d"] <= str(d) and d <= b]', "if d <= b]"), ("換算日之後也算", check_factor, 'if e["d"] <= str(d) and d <= b]', 'if e["d"] <= str(d)]'),
+            ("小幅變動也算", check_factor, "1 + UNIT_TOL < m", "1 < m"), ("用同期全部變動", check_factor, "return m if ok", "return prod(x) if ok"),
+-           ("河流圖還是不列入", check_val, "                if m:\n", "                if 0:\n"), ("乘除相反", check_val, 'm if str(d) >= e["d"] else 1 / m', '1 / m if str(d) >= e["d"] else m'), ("換算沒四捨五入", check_val, "round(v * mul[k][d], 2)", "v * mul[k][d]"),
+-           ("沒寫倍數", check_val, "([round(m, 3)] if m else [])", "[]"), ("沒接線", check_wire, "jumps.get(code, ()))", "())")]
++           ("河流圖還是不列入", check_val, "                if m:\n", "                if 0:\n"), ("乘除相反", check_val, 'm if str(d) >= e["d"] else 1 / m', '1 / m if str(d) >= e["d"] else m'), ("換算沒四捨五入", check_val, "round(r[j] * g[r[0]], 2)", "r[j] * g[r[0]]"),
++           ("容差看換算後的值", check_seg, "(band_series(raw, mul) or {})", "(band_series(rows) or {})"), ("沒寫倍數", check_val, "([round(m, 3)] if m else [])", "[]"), ("沒接線", check_wire, "jumps.get(code, ()))", "())")]
+     for name, f, a, b in tbl:
+         assert EXP.count(a) == 1, (name, EXP.count(a))
+         try:
+diff --git a/twstock/export.py b/twstock/export.py
+index f43036c..7912550 100644
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -490,19 +490,21 @@ def stock_valuation(series, today):
+     return out or None
+ 
+ 
+-def band_series(rows):
++def band_series(rows, mul=None):
+     """
+     第 37 輪 F37-1：河流圖。rows = [(日期, 原始收盤, 本益比, 淨值比)]（float 或 None，不必排序），窗口內一檔股票。
+     每個指標：s = 階梯 [[起日, 收盤 ÷ 官方值（4 位有效數字）| None]]，官方值空或 ≤ 0 → None 段（虧損）；
+     收盤空（無成交）沿用前一段；和這一段的值相差超過 max(BAND_TOL[0], BAND_TOL[1] ÷ 官方值) 才開新段。
+     k = 官方值 > 0 的 BAND_PCT 百分位（最近序位法：由小到大第 ceil(P × n ÷ 100) 個）；n = 有效天數。
+     有效天數 < VAL_MIN 或段數 > BAND_SEG_MAX → 不輸出該指標；都沒有 → None。
++    mul = {"pe"|"pb": {日期: 倍數}}（第 136 輪）：那些天的官方值要乘的倍數；分段的容差看原本的官方值（換算會放大 2 位小數的進位差，看換算後的值會多出假的跳動）。
+     """
+-    out, rows = {}, sorted(rows, key=lambda r: r[0])
++    out, rows, mul = {}, sorted(rows, key=lambda r: r[0]), mul or {}
+     for j, k in ((2, "pe"), (3, "pb")):
+-        a, s = sorted(r[j] for r in rows if r[j] is not None and r[j] > 0), []
++        g = mul.get(k, {})
++        a, s = sorted(round(r[j] * g[r[0]], 2) if r[0] in g else r[j] for r in rows if r[j] is not None and r[j] > 0), []
+         for r in rows:
+-            c, v = r[1], r[j]
++            c, v = r[1] and r[1] / g.get(r[0], 1), r[j]
+             if v is None or v <= 0:
+                 if not s or s[-1][1] is not None:
+                     s.append([str(r[0]), None])
+@@ -576,12 +578,13 @@ def unit_valuation(rows, ev, val, band, jumps=()):
+                     bad[k].update(x)
+     if not vu:
+         return val, band, vu
++    raw = [(d, c, None if d in bad["pe"] else pe, None if d in bad["pb"] else pb) for d, c, pe, pb in rows]
+     unit = lambda k, d, v: None if d in bad[k] else round(v * mul[k][d], 2) if d in mul[k] else v
+     rows = [(d, c, unit("pe", d, pe), unit("pb", d, pb)) for d, c, pe, pb in rows]
+     if val:
+         s = {k: [r[j] for r in rows if r[j] is not None and r[j] > 0] for k, j in (("pe", 2), ("pb", 3))}
+         val = {**(stock_valuation(s, dict(zip(("pe", "pb"), rows[-1][2:]))) or {}), **{k: v for k, v in val.items() if k == "dy"}}
+-    return val, {k: v for k, v in (band_series(rows) or {}).items() if rows[-1][0] not in bad[k]}, vu
++    return val, {k: v for k, v in (band_series(raw, mul) or {}).items() if rows[-1][0] not in bad[k]}, vu
+ 
+ 
+ def _load_valuation(cur, shares=None):
