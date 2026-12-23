@@ -282,7 +282,7 @@ console.log(JSON.stringify(out));"""
         return
     e = o["etf"]
     assert e.count("<h2>") == 1 and "<h2>自選 ETF</h2>" in e and "<h2>ETF</h2>" not in e                    # 只有一個標題列
-    assert "存在這個瀏覽器裡，換裝置不會同步。當日行情；成交量為張、成交額為億元</span>" in e
+    assert "存在這個瀏覽器裡，換裝置不會同步。當日行情；成交量為張</span>" in e
     assert e.index("自選 ETF") < e.index('data-etf="0050"') and "rspanSeg" not in e
     assert o["both"].count("<h2>") == 2 and "<h2>自選</h2>" in o["both"] and "<h2>ETF</h2>" in o["both"]   # 股票＋ETF 照舊
     assert "<h2>自選 ETF</h2>" not in o["stock"] + o["none"] and "買30+" in o["stock"]

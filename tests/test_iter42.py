@@ -349,8 +349,8 @@ console.log(JSON.stringify(out));""" % (DATE, json.dumps(H)))
     assert o["store"] == ["hold"]                                                                    # 欄位組不寫 localStorage
     assert not BAD.search(h + h2 + e)
     assert "<h2>ETF</h2></div>" in h and "當日行情" not in h and "當日行情" not in e                      # QA42-02：持股欄組不寫「當日行情；成交量…」
-    assert '<h2>ETF</h2><span class="muted small">當日行情；成交量為張、成交額為億元</span></div>' in o["flow"]
-    assert "存在這個瀏覽器裡，換裝置不會同步。當日行情；成交量為張、成交額為億元</span>" in o["etfFlow"]
+    assert '<h2>ETF</h2><span class="muted small">當日行情；成交量為張</span></div>' in o["flow"]
+    assert "存在這個瀏覽器裡，換裝置不會同步。當日行情；成交量為張</span>" in o["etfFlow"]
 
 
 # ─── 驗收 14：今日小卡 ───────────────────────────────────────
@@ -477,7 +477,7 @@ def etf_nt():
 
 def test_etf():
     check_etf()
-    assert "  const mtCards = E ? etfCards(E) : [['市值'," in STK and "...mtCards]" in STK                    # 接在 52 週高、低之後；股票頁不變
+    assert "  const mtCards = E ? etfCards(E, code) : [['市值'," in STK and "...mtCards]" in STK                    # 接在 52 週高、低之後；股票頁不變
     assert "        ${etfPct(r, App.latest.date)}\n" in APP and APP.count("etfPct(") == 2                      # ETF 列表、今日小卡
     for l in (APP + STK).splitlines():
         if "配息率" in l:

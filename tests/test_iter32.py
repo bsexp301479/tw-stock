@@ -90,8 +90,8 @@ console.log(JSON.stringify({{
     assert "報酬、乖離為 11/17 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高" in p
     # 基本面：營收年增（月）、EPS 年增（季）、本益比、殖利率、淨值比位置；月份、季別不同時標示；缺值 --；股本變動
     assert "<th>營收年增（10 月）</th><th>EPS年增（Q3）</th><th>本益比</th><th>殖利率</th><th>淨值比位置</th>" in u
-    assert '<td class="num up">+59.71%</td><td class="num up">+68.70%</td><td class="num ">25.31</td><td class="num up">+1.50%</td><td class="num ">14%</td>' in u
-    assert "+3.20%<span class=\"sub2\">（9月）</span>" in u and '<td class="num flat">--</td><td class="num ">--</td><td class="num flat">--</td><td class="num ">--</td>' in u
+    assert '<td class="num up">+59.71%</td><td class="num up">+68.70%</td><td class="num ">25.31</td><td class="num ">1.50%</td><td class="num ">14%</td>' in u
+    assert "+3.20%<span class=\"sub2\">（9月）</span>" in u and '<td class="num flat">--</td><td class="num ">--</td><td class="num ">--</td><td class="num ">--</td>' in u
     assert p.count("<th>成交額</th>") == u.count("<th>成交額</th>") == 1 and f.count("<th>成交額</th>") == 2   # 表現、基本面的股票表不列成交額（ETF 表照舊）
     assert "股本變動" in u and "data-unwatch" in u                              # 編輯用的 ✕、≡ 在每列（隱藏，編輯模式才顯示）
     assert '<section class="sec watch editing">' in o["edit"] and o["edit"].count('class="wh"') == 3   # 股票 2 列＋ETF 1 列

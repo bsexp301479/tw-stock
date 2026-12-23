@@ -20,7 +20,9 @@ function localStore(key, fallback, value) {
 }
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n, d = 0) => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
+// 第 133 輪 F130-7（R667）：tvf = 成交額 tv（億，匯出到 0.01 億）不到 0.1 億改寫萬；有成交量 v 但 tv 是 0（不到 0.005 億）寫「不到50萬」。d = 其他金額的小數位
+const fmt = (n, d = 0) => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d }),
+  tvf = (tv, v, d) => tv > 0 && tv < 0.1 ? fmt(tv * 1e4) + '萬' : tv === 0 && v > 0 ? '不到50萬' : fmt(tv, d) + '億';
 // 股價最多兩位小數，尾數的 0 不顯示（2,415、90.9、12.35）
 const pfmt = n => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 const psgn = n => n == null ? '--' : (n > 0 ? '+' : '') + pfmt(n);                 // 價差：+1.2、-10
@@ -258,7 +260,10 @@ function setupSearch() {
   const norm = App.norm = s => s.normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/\s+|\.two?\s*$/g, ''), nm = s => norm(s.n);
   // 第 122 輪 F119-8（R581）：[名詞代號或工具網址, 同義詞, 工具名稱]；接在名稱符合的名詞後面，合計仍是 3 筆
   const SYN = [['hl', '法人連買、投信連買'], ['exd', '配息、股票股利'], ['dy', '配息率'], ['basis', '台指期'], ['near', '台指期'], ['ixr', '加權指數'], ['eps', '每股盈餘'], ['rev', '月營收'], ['cchg', '減資'],
-    ['#/tools/dt', '交易成本、手續費、證交稅', '交易成本'], ['#/tools/pl', '股票質借、質押', '股票質借'], ['#/tools/cp', '複利', '複利'], ['#/tools/ac', '平均成本', '平均成本']];
+    ['#/tools/dt', '交易成本、手續費、證交稅、零股、升降單位', '交易成本'], ['#/tools/pl', '股票質借、質押', '股票質借'], ['#/tools/cp', '複利', '複利'], ['#/tools/ac', '平均成本', '平均成本']];
+  // 第 133 輪 F130-6（R664、R665）：[網址, 名稱, 其他說法, ETF 類型]；打兩個字以上才找，排在所有結果的最後面，最多 3 筆
+  const PAGES = [['#/rank/screen', '選股', '條件選股、篩選'], ['#/watch', '自選', '自選股、持股'], ['#/bubble', '泡泡圖', '資金流'], ['#/compare', '報酬率比較', ''], ['#/etf', 'ETF 列表', ''], ['#/etf', '債券 ETF', '', 'b'],
+    ['#/rank/n+', '法人買超排行', ''], ['#/rank/f+', '外資買超排行', ''], ['#/rank/t+', '投信買超排行', ''], ['#/rank/p+', '漲幅排行', ''], ['#/rank/p-', '跌幅排行', ''], ['#/rank/tv', '成交額排行', ''], ['#/rank/m+', '融資增加排行', '']];
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
   const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
@@ -266,6 +271,7 @@ function setupSearch() {
   const show = () => { hits = seen(); active = -1; draw(); };           // 搜尋框空白時的清單；沒有看過的就不顯示
   const hide = () => { list.hidden = true; if (!input.value) active = -1; };   // 最近看過收起後，按 Enter 不進入看不到的那一列
   const go = (c, s) => {   // F104-3（R505）：c 是代號，或族群、名詞的網址；族群的做法同個股頁的族群標籤（F42-3）
+    if (s?.ek) { localStore('etfKind', null, s.ek); localStore('etfMkt', null, 'all'); App.etfQ = ''; }   // 第 133 輪：清掉其他篩選，才看得到這一類的全部
     list.hidden = true; input.value = ''; input.blur(); hits = []; active = -1;
     if (s?.gk) { setGroup(s.gk); localStore('focus', null, s.n); Object.assign(App, { blOpen: s.n, blAll: false, blJump: 1 }); }
     if (c[0] === '#' && location.hash === c) route();                   // 已在同一頁：網址不變，直接重畫
@@ -299,6 +305,7 @@ function setupSearch() {
     const T = (typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]));
     hits = hits.concat(near([['industry', '類股'], ['chain', '產業鏈'], ['concept', '概念股']].flatMap(([gk, t]) => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t }]))),
       [...new Set([...near(T), ...SYN.filter(r => r[1].includes(q)).map(([u, , n]) => n ? [u, { n, t: '工具' }] : T.find(x => x[0] === '#/help/' + u)).filter(Boolean)])].slice(0, 3));
+    hits = hits.concat(PAGES.filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek]) => [u, { n, ek, t: '功能' }]));
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
     draw();
   });
@@ -1415,7 +1422,7 @@ function stockTable(list, span = '1', rm = false) {   // rm：自選頁（名稱
     list.map(([c, s]) => `<tr data-code="${c}">
       <td class="nm">${rm ? wCtl(c) : ''}<b>${esc(s.n)}</b>${alertBadge(s)}<span>${c} ${esc(s.i)}</span></td>
       <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}${rm ? amt(s['n' + k], ' w-m') : ''}
-      <td class="num">${fmt(s.tv, 1)}億</td>
+      <td class="num">${tvf(s.tv, s.v, 1)}</td>
       ${amt(s['f' + k])}${amt(s['t' + k])}${amt(s['d' + k])}${amt(s['n' + k], rm ? ' w-c' : '')}
       <td class="num ${cls(s.fs)}">${streakTxt(s.fs)}</td><td class="num ${cls(s.ts)}">${streakTxt(s.ts)}</td>
       <td class="num ${cls(s.s)}">${streakTxt(s.s)}</td></tr>`).join('') +
@@ -1505,7 +1512,7 @@ function marginTable(list, span, by) {
     list.map(x => `<tr data-code="${x.code}"><td class="nm"><b>${esc(x.n)}</b>${alertBadge(x)}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${sp(x.r5)}
       ${n0(x.mb)}${lots(x['m' + k])}<td class="num ${cls(x['ma' + k])}">${isNum(x['ma' + k]) ? yi(x['ma' + k]) : '--'}</td>${by === 'mr' ? sp(x['mr' + k]) : ''}
-      ${n0(x.sb)}${lots(x['s' + k])}${p2(x.sr)}${p2(x.mu)}<td class="num">${fmt(x.tv, 1)}億</td></tr>`).join('') +
+      ${n0(x.sb)}${lots(x['s' + k])}${p2(x.sr)}${p2(x.mu)}<td class="num">${tvf(x.tv, x.v, 1)}</td></tr>`).join('') +
     '</tbody></table></div>';
 }
 
@@ -1517,7 +1524,7 @@ function sblTable(list, span) {
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}<td class="num ${cls(x.r5)}">${isNum(x.r5) ? sgn(x.r5) + '%' : '--'}</td>
       <td class="num">${isNum(x.lb) ? fmt(x.lb) : '--'}</td><td class="num ${cls(x['l' + k])}">${isNum(x['l' + k]) ? sgn(x['l' + k], 0) : '--'}</td>
       <td class="num ${cls(x['la' + k])}">${isNum(x['la' + k]) ? yi(x['la' + k]) : '--'}</td><td class="num">${isNum(x.lp) ? fmt(x.lp, 2) + '%' : '--'}</td>
-      <td class="num">${isNum(x.sb) ? fmt(x.sb) : '--'}</td><td class="num">${fmt(x.tv, 1)}億</td></tr>`).join('') +
+      <td class="num">${isNum(x.sb) ? fmt(x.sb) : '--'}</td><td class="num">${tvf(x.tv, x.v, 1)}</td></tr>`).join('') +
     '</tbody></table></div>';
 }
 
@@ -1618,7 +1625,7 @@ function revNote(inMkt, minTv) {
 const spct = v => v == null ? '--' : sgn(v) + '%';
 const int0 = v => v ? fmt(v) : '--';
 const SCR_COLS = {
-  a20: ['20日均額', x => x.a20, v => fmt(v, 2) + '億'],
+  a20: ['20日均額', x => x.a20, v => tvf(v, 1, 2)],
   r5: ['5日報酬', x => x.r5, spct], r20: ['20日報酬', x => x.r20, spct], r60: ['60日報酬', x => x.r60, spct],
   b20: ['MA20乖離', x => x.b20, spct], b60: ['MA60乖離', x => x.b60, spct],
   nh: ['新高(日)', x => x.nh, int0], nl: ['新低(日)', x => x.nl, int0],
@@ -1636,7 +1643,7 @@ const SCR_COLS = {
   ry: ['營收年增', x => x.ry, (v, x) => { const old = x.rm && String(x.rm) !== revMonth(), low = revLow(x);     // 第 14 輪：月份小字與基期低放第二行（欄寬）
     return spct(v) + (old || low ? `<span class="sub2">${old ? `（${mon(x.rm).replace(' ', '')}）` : ''}${low ? `<i class="al al-b" title="去年同月營收 ${fmt(x.rb)} 千元">基期低</i>` : ''}</span>` : ''); }],
   rc: ['累計年增', x => x.rc, spct], rh: ['營收新高(年)', x => x.rh, int0], r3: ['連3月年增', x => x.r3, v => v === 1 ? '✓' : '--'],
-  pe: ['本益比', x => x.pe, v => fmt(v, 2), 1], dy: ['殖利率', x => x.dy, (v, x) => spct(v) + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2
+  pe: ['本益比', x => x.pe, v => fmt(v, 2), 1], dy: ['殖利率', x => x.dy, (v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2
   pb: ['淨值比', x => x.pb, v => fmt(v, 2), 1],
   pbp: ['淨值比位置', x => x.pbp, v => fmt(v) + '%', 1],
   eq: ['單季EPS', x => x.eq, (v, x) => fmt(v, 2) + finTag(x)], ey: ['EPS年增', x => x.ey, (v, x) => epsLow(v, x.eb) ? `基期低${finTag(x)}<span class="sub2">去年同季 ${fmt(x.eb, 2)} 元</span>` : spct(v) + finTag(x)],
@@ -1673,9 +1680,9 @@ function screenTable(list, cols, o = {}) {
   const th = (k, t) => o.sort ? `<th class="sort" data-k="${k}">${t}</th>` : `<th>${t}</th>`;
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>收盤</th>${th('p', '漲跌')}${o.rm ? '' : th('tv', '成交額')}${cols.map(k => th(k, head(k))).join('')}</tr></thead><tbody>` +
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
-      <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${fmt(x.tv, 1)}億</td>`}` +
+      <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${tvf(x.tv, x.v, 1)}</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
-        return `<td class="num ${['fh', 'kh'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+        return `<td class="num ${k === 'dy' || ['fh', 'kh'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
     '</tbody></table></div>';
 }
 
@@ -1948,6 +1955,9 @@ const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷
 // ETF 列（tr[data-etf]）→ ETF 個股頁；列內的「持股」小標（<a>）照舊連到持股頁。第 20 輪：ETF 列表與自選頁共用
 const onEtfRow = e => { const tr = e.target.closest('tr[data-etf]'); if (tr && !e.target.closest('a,button')) location.hash = '#/stock/' + tr.dataset.etf; };
 
+// 第 133 輪 F130-5（R660～R662）：ETF 類型，依代號結尾（官方沒有給分類）；主動式和其他類重疊，其餘四類不重疊、相加是全部
+const ETF_KIND = [['all', '全部類型', /./], ['s', '股票與其他', /[^BCDLRU]$/], ['b', '債券', /[BCD]$/], ['lr', '槓桿／反向', /[LR]$/], ['u', '期貨', /U$/], ['act', '主動式', /[AD]$/]];
+const ETF_KIND_NOTE = '類型依代號結尾判斷：B、C、D 為債券，L、R 為槓桿／反向，U 為期貨，其餘為股票與其他（含平衡型、不動產、黃金）；主動式（A、D）另外也列在股票或債券。';
 const ETF_N = 50;   // 第 30 輪 D30-04：ETF 列表預設顯示的檔數（和排行一樣）
 // 第 46 輪 F46-3：ETF 列表「表現」欄組（latest.json ETF 列的 r20、r60、ry、rw = 含息報酬 %，etfs.ix = 加權指數同期 %）
 const EPF_COLS = [['r20', '20', '20 日'], ['r60', '60', '60 日'], ['ry', 'y', '今年以來'], ['rw', 'w', '52 週']];
@@ -1970,21 +1980,22 @@ function renderEtf() {
     $('#view').innerHTML = '<div class="empty">尚無 ETF 資料：請在收集資料的電腦執行 python3 -m twstock history --start 2025-10-30 --only etf margin</div>';
     return;
   }
-  const by = localStore('etfSort', 'tv'), mkt = localStore('etfMkt', 'all');
+  const by = localStore('etfSort', 'tv'), mkt = localStore('etfMkt', 'all'), kind = ETF_KIND.find(x => x[0] === localStore('etfKind', 'all')) || ETF_KIND[0];
   // 第 46 輪 QA46-02：有含息報酬欄（新 latest.json）才顯示「行情／表現」欄組；舊 latest.json 時存下的含息排序改用成交額
   const hasPf = Object.values(E.rows).some(r => EPF_COLS.some(([k]) => r[k] != null)), perf = hasPf && App.etfCols === 'perf';
   const [key, , dir] = ETF_SORT.find(x => x[0] === by && (hasPf || !EPF_COLS.some(c => c[0] === x[0]))) || ETF_SORT[0];
   const f = key.replace(/[+-]$/, '');
-  const list = Object.entries(E.rows).map(([c, r]) => [c, etfDiv(r, App.latest.date)]).filter(([, r]) => mkt === 'all' || r.m === mkt)
+  const list = Object.entries(E.rows).map(([c, r]) => [c, etfDiv(r, App.latest.date)]).filter(([, r]) => mkt === 'all' || r.m === mkt).filter(([c]) => kind[2].test(c))
     .sort((a, b) => (a[1][f] == null) - (b[1][f] == null) || dir * ((a[1][f] ?? 0) - (b[1][f] ?? 0)));
   const lots = v => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v, 0)}</td>`;
   const dates = Object.entries(E.dates).map(([m, d]) => `${m === 'TWSE' ? '上市' : '上櫃'} ${md(d)}`).join('　');
   // 第 46 輪 F46-3：欄組只記在這次瀏覽（App.etfCols），「行情」輸出不變
   const head = `<div class="sec-h"><h2>ETF</h2><span class="muted small">${dates}</span>${App.latest.active_rank ? '<a class="pill hold" href="#/etf/active">主動 ETF 彙總</a>' : ''}<span class="sp"></span><a class="chip" href="#/compare">比較 →</a>
         ${segHTML('etfMktSeg', [['all', '全部'], ['TWSE', '上市'], ['TPEx', '上櫃']], mkt)}
+        <select id="etfKind" class="sel" aria-label="ETF 類型">${ETF_KIND.map(x => `<option value="${x[0]}"${x === kind ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>
         <input id="etfQ" class="sel" type="search" placeholder="篩選代號或名稱" aria-label="篩選 ETF" value="${esc(App.etfQ || '')}">
-        <select id="etfSel" class="sel" aria-label="排序">${ETF_SORT.filter(x => hasPf || !EPF_COLS.some(c => c[0] === x[0])).map(x => `<option value="${x[0]}"${x[0] === by ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>${hasPf ? segHTML('etfColSeg', [['flow', '行情'], ['perf', '表現']], perf ? 'perf' : 'flow') : ''}</div>`;
-  const more = list.length > ETF_N ? `<button class="chip" id="etfMore" style="margin-top:8px">${App.etfAll ? `只顯示前 ${ETF_N} 檔` : `顯示全部 ${list.length} 檔`}</button>` : '';
+        <select id="etfSel" class="sel" aria-label="排序">${ETF_SORT.filter(x => hasPf || !EPF_COLS.some(c => c[0] === x[0])).map(x => `<option value="${x[0]}"${x[0] === by ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>${hasPf ? segHTML('etfColSeg', [['flow', '行情'], ['perf', '表現']], perf ? 'perf' : 'flow') : ''}</div>${kind[0] === 'all' ? '' : `<div class="muted small" style="margin-bottom:6px">${ETF_KIND_NOTE}</div>`}`;
+  const more = (list.length > ETF_N ? `<button class="chip" id="etfMore" style="margin-top:8px">${App.etfAll ? `只顯示前 ${ETF_N} 檔` : `顯示全部 ${list.length} 檔`}</button>` : '') + '<div id="etfNone"></div>';
   if (perf) $('#view').innerHTML = `<section class="sec">
       ${head}
       ${etfPerfHTML(list, E.ix)}
@@ -1997,7 +2008,7 @@ function renderEtf() {
       list.map(([c, r]) => `<tr data-etf="${c}"><td class="nm"><b>${esc(r.n)}</b><span>${c} ${r.m === 'TWSE' ? '上市' : '上櫃'}</span>${holdTag(c)}</td>
         <td class="num ${cls(r.ch)}">${pfmt(r.c)}</td>
         ${etfPct(r, App.latest.date)}
-        <td class="num">${fmt(r.v)}</td><td class="num">${fmt(r.tv, 2)}億</td>
+        <td class="num">${fmt(r.v)}</td><td class="num">${tvf(r.tv, /[KC]$/.test(c) ? 0 : r.v, 2)}</td>
         <td class="num">${r.mb == null ? '--' : fmt(r.mb)}</td>${lots(r.m1)}
         <td class="num">${r.sb == null ? '--' : fmt(r.sb)}</td>${lots(r.s1)}
         <td class="num">${r.lb == null ? '--' : fmt(r.lb)}</td>${lots(r.l1)}
@@ -2005,19 +2016,22 @@ function renderEtf() {
         <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td></tr>`).join('') +
       `</tbody></table></div></div>
       ${more}
-      <div class="muted small" style="margin-top:6px">共 ${list.length} 檔。成交量為張、成交額為億元；融資融券為張，增減 = 今日餘額 − 前日餘額，「--」表示不在信用交易清單。借券為借券賣出（張，資料晚上 8 點半以後更新），多為造市、套利與避險，不等於看空。ETF 不計入首頁家數、成交額、類股資金流、排行與股票口徑的融資融券。${ETF_DIV_NOTE}</div></section>`;
+      <div class="muted small" style="margin-top:6px">共 ${list.length} 檔。成交量為張、成交額為億元（不到 0.1 億寫萬）；融資融券為張，增減 = 今日餘額 − 前日餘額，「--」表示不在信用交易清單。借券為借券賣出（張，資料晚上 8 點半以後更新），多為造市、套利與避險，不等於看空。ETF 不計入首頁家數、成交額、類股資金流、排行與股票口徑的融資融券。${ETF_DIV_NOTE}</div></section>`;
   if (perf) keyCol({ r20: 2, r60: 3, ry: 4, rw: 5 }[f]);                    // 第 46 輪 F46-3：「表現」只移含息欄；行情的兩行不作用在表現表
   else {
     keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);
     keyCol({ dvr: 12, dva: 13 }[f]);                                           // 第 36 輪 F36-3
   }
   $('#etfSel').addEventListener('change', e => { localStore('etfSort', null, e.target.value); renderEtf(); });
+  $('#etfKind').addEventListener('change', e => { localStore('etfKind', null, e.target.value); renderEtf(); });
   onSeg('etfMktSeg', v => { localStore('etfMkt', null, v); renderEtf(); });
   if (hasPf) onSeg('etfColSeg', v => { App.etfCols = v; renderEtf(); });
+  const only = [{ TWSE: '上市', TPEx: '上櫃' }[mkt], kind[0] !== 'all' && kind[1]].filter(Boolean).join('、');   // QA133-1：找不到時寫出目前的市場與類型（含文字篩選找不到）
   const etfQ = () => { const q = App.norm(App.etfQ = $('#etfQ').value.trim());   // 第 25 輪 D25-15：只隱藏列，不重畫
     // 第 30 輪 D30-04：沒有篩選字時只顯示前 ETF_N 檔（「顯示全部」後全列）；有篩選字時在全部 ETF 中找
     $('#view').querySelectorAll('tr[data-etf]').forEach((tr, i) => { tr.hidden = q ? !App.norm(tr.dataset.etf + tr.cells[0].textContent).includes(q) : !App.etfAll && i >= ETF_N; });
-    if ($('#etfMore')) $('#etfMore').hidden = !!q; };
+    if ($('#etfMore')) $('#etfMore').hidden = !!q;
+    if ($('#etfNone')) $('#etfNone').innerHTML = $('#view').querySelector('tr[data-etf]:not([hidden])') ? '' : `<div class="empty">沒有符合的 ETF${only ? `（目前只看${only}）` : ''}</div>`; };
   $('#etfQ').addEventListener('input', etfQ); etfQ();
   $('#etfMore')?.addEventListener('click', () => { App.etfAll = !App.etfAll; $('#etfMore').textContent = App.etfAll ? `只顯示前 ${ETF_N} 檔` : `顯示全部 ${list.length} 檔`; etfQ(); });
   // 第 15 輪 F15-2：整列 → ETF 個股頁；列內的「持股」小標（<a>）照舊連到持股頁
@@ -2164,11 +2178,11 @@ function renderWatch() {
   $('#view').innerHTML = `<section class="sec watch${App.watchEdit ? ' editing' : ''}">
       ${App.watchAdd ? watchAddNote(S, R) : ''}${App.watchShare ? `<div class="flow-note">${App.watchShare.ok ? '已複製分享連結。' : '請複製這個連結，'}在另一台裝置開啟，確認後會加入那裡的自選。<input class="w-url" readonly value="${esc(App.watchShare.url)}"></div>` : ''}
       ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}　<button class="chip" id="watchUndo">復原</button></div>` : ''}
-      <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span class="muted small">存在這個瀏覽器裡，換裝置不會同步${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張、成交額為億元'}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}<button class="chip" id="wBak" aria-expanded="${App.bak != null}">備份／匯入</button></div>
+      <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span class="muted small">存在這個瀏覽器裡，換裝置不會同步${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張'}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}<button class="chip" id="wBak" aria-expanded="${App.bak != null}">備份／匯入</button></div>
       ${App.bak != null ? BAK_HTML : ''}
       ${stk ? `<div class="card">${list.length ? HV ? holdCap(HV, App.latest) + holdTable(HV.s, false, HV) : wc === 'flow' ? stockTable(list, span, true) : watchColTable(list, wc)
         : '<div class="empty">還沒有自選股。打開任一檔個股或 ETF，按名稱旁的「☆ 加入自選」；或在上方搜尋，按清單右側的 ☆ 直接加入。<div style="margin-top:10px"><button class="chip" id="watchFind">搜尋股票</button></div></div>'}</div>` : ''}
-      ${etfs.length ? `${stk ? '<div class="sec-h" style="margin-top:12px"><h2>ETF</h2>' + (HV || ep ? '' : '<span class="muted small">當日行情；成交量為張、成交額為億元</span>') + '</div>' : ''}
+      ${etfs.length ? `${stk ? '<div class="sec-h" style="margin-top:12px"><h2>ETF</h2>' + (HV || ep ? '' : '<span class="muted small">當日行情；成交量為張</span>') + '</div>' : ''}
       <div class="card">${HV ? (list.length ? '' : holdCap(HV, App.latest)) + holdTable(HV.e, true, HV) : ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)}</div>` : ''}${gone.length ? watchGone(gone) : ''}${App.latest.nx ? watchNx() : ''}
       ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>${ev.map(([c, s]) => {
         const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
@@ -2362,7 +2376,7 @@ function etfWatchTable(list) {
     list.map(([c, r]) => `<tr data-etf="${c}"><td class="nm">${wCtl(c)}<b>${esc(r.n)}</b><span>${c} ${r.m === 'TWSE' ? '上市' : '上櫃'}</span>${holdTag(c)}</td>
       <td class="num ${cls(r.ch)}">${pfmt(r.c)}</td>${r.c != null && !r.p && r.dvd === App.latest.date ? '<td class="num flat" title="除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息">除息</td>'
         : `<td class="num ${cls(r.ch)}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`}
-      <td class="num">${fmt(r.v)}</td><td class="num">${fmt(r.tv, 2)}億</td>
+      <td class="num">${fmt(r.v)}</td><td class="num">${tvf(r.tv, /[KC]$/.test(c) ? 0 : r.v, 2)}</td>
       <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvc > 0 && r.c > 0 ? fmt(r.dvc / r.c * 100, 2) + '%' + (r.y1 ? '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>' : '') : '--'}</td>
       <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td></tr>`).join('') + '</tbody></table></div>' +
     '<div class="muted small h-note">配息率 = 近一年配息 ÷ 今日收盤，股價下跌時會變高；最近除息的第二行是填息狀態，算法同 ETF 列表。</div>';   // 第 42 輪 F42-5

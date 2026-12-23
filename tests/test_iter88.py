@@ -118,7 +118,7 @@ console.log(JSON.stringify(out));"""
     return (o["c"] == want and o["help"] == [None, None, "fh", "big"] and o["cols"] == ["外資持股", "35.20%", "超過千張", "79.38%"]
             and o["dl"] == ["｜外資持股 12/16｜股權分散 12/11", "｜外資持股 12/16、12/15", ""]
             and pv[:3] == ["cg", "cl", "p"] and inst[-3:] == ["n20", "fh", "kh"]
-            and "${['fh', 'kh'].includes(k) || ['s', 'fs', 'ts'," in tbl                                   # 兩欄不上漲跌色（D617）
+            and "${k === 'dy' || ['fh', 'kh'].includes(k) || ['s', 'fs', 'ts'," in tbl                                   # 兩欄不上漲跌色（D617）
             and "、上櫃 ${mdx(S.md.TPEx)}${S.fhd ?" in line and "${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 " in line
             and "['fh', '外資持股比率'," in HELP and "['big', '大戶、散戶'," in HELP)
 
@@ -289,7 +289,7 @@ def test_contrast():
         ("下一交易日不看休市表", check_dates, (_mut(EXP, "is_trading_day(latest_date + timedelta(n), closed)", "is_trading_day(latest_date + timedelta(n), set())"),)),
         ("新欄放最後", check_dates, (_mut(EXP, '               "fh", "kh",', '               "kh", "fh",'),)),
         ("收盤 ≤ 寫成 <", check_screen, (_mut(APP, "x.c <= v", "x.c < v"),)),
-        ("兩欄上色", check_screen, (_mut(APP, "${['fh', 'kh'].includes(k) || ", "${"),)),
+        ("兩欄上色", check_screen, (_mut(APP, "${k === 'dy' || ['fh', 'kh'].includes(k) || ", "${"),)),
         ("名詞沒對應", check_screen, (_mut(APP, " fh: 'fh', kh: 'big',", ""),)),
         ("兩市場同日寫兩次", check_screen, (_mut(APP, "[...new Set(Object.values(S.fhd))]", "Object.values(S.fhd)"),)),
         ("第 4 天就顯示", check_head, (_mut(STK, "(nDay && nDay < 5)", "(nDay && nDay < 4)"),)),

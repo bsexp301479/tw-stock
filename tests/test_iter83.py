@@ -38,7 +38,7 @@ WIRE = ("        if code in fin:\n"
 ADJ, DYK = ', **({"adj": eadj} if eadj else {})}}', ' "dyk": dy_mark(ev, latest_date),   # 第 83 輪 F82-2'
 R_EXP = [(CONST, ""), (HEAD + _grab_py(EXP, "eps_jump") + _grab_py(EXP, "eps_rebase").split("# ─── 第 10 輪")[0], ""), (_grab_py(EXP, "dy_mark"), ""), (WIRE, ""), (ADJ, "}}"), (DYK, ""), ('"cap", "dyk", ', '"cap", ')]
 FOOT = "    (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +\n"
-COL = """(v, x) => spct(v) + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2\n """
+COL = """(v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2\n """
 R_APP = [(FOOT, ""), (COL, "spct],"), (" && x.cap !== 1 && x.dyk !== 2,", " && x.cap !== 1,"), (" && (!st.xc || x.dyk !== 2)", "")]
 CARD = "fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy)"
 SUM = "  if (dvh && !E && data.dv) dvh.parentElement.insertAdjacentHTML('afterend', dvSumHTML(data.dv, data.ev, P.c.filter(isNum).at(-1)));   // 第 83 輪 F82-9\n"
@@ -286,9 +286,9 @@ console.log(JSON.stringify({ rk: X.map(RANK_FILTER.dy), pe: X.map(RANK_FILTER.pe
     if o in (None, "ERR"):
         return o is None
     s = FOOT.split("'")[3]
-    sub = lambda t: f'+6.00%<span class="sub2">{t}</span>'
+    sub = lambda t: f'6.00%<span class="sub2">{t}</span>'
     return (o["rk"] == [False, True, True, True] and o["pe"] == [True] * 4 and not o["cap"] and not o["loss"] and o["on"] == o["rk"] and o["off"] == [True] * 4 and not o["lo"] and not o["c90"]
-            and o["n"] >= 2 and set(o["same"]) == {1} and o["col"] == [sub("股本變動"), sub("含配股"), "+6.00%", "+6.00%"] and o["ft"][0].count(s) == 1 and not any(s in x for x in o["ft"][1:])
+            and o["n"] >= 2 and set(o["same"]) == {1} and o["col"] == [sub("股本變動"), sub("含配股"), "6.00%", "6.00%"] and o["ft"][0].count(s) == 1 and not any(s in x for x in o["ft"][1:])
             and s == "官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。")
 
 
