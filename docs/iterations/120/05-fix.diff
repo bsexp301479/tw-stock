@@ -1,0 +1,159 @@
+diff --git a/site/app.js b/site/app.js
+--- a/site/app.js
++++ b/site/app.js
+@@ -161,8 +161,8 @@
+   rank: arg => arg && arg.startsWith('screen') ? renderScreen(arg.slice(6)) : arg === 'hl' ? renderHl() : renderRank(arg),   // 第 8 輪：#/rank/screen 條件選股；第 21 輪：#/rank/hl 新訊號
+   // 第 117 輪 F114-7（R555）：#/watch/ev、#/watch/nx = 自選頁並捲到事件卡、即將除權息卡（網址已由 route 換回 #/watch，返回與重新整理不再捲）
+   watch: to => { renderWatch(); if (to) requestAnimationFrame(() => $(to === 'nx' ? '#view .w-nx' : '#view .w-ev')?.scrollIntoView()); },
+-  // 第 120 輪 F119-5（R573）：#/etf/代號/股票代號 = 持股頁並捲到那一檔（網址換回 #/etf/代號，返回與重新整理不再捲）
+-  etf: (code, hit) => { if (hit) history.replaceState(history.state, '', '#/etf/' + code); return code === 'active' ? renderActive() : code ? renderHoldings(code, hit, hit) : renderEtf(); },   // 第 7 輪：#/etf/active 彙總排行
++  // 第 120 輪 F119-5（R573）：#/etf/代號/股票代號 = 持股頁並捲到那一檔（讀到檔案後 renderHoldings 把網址換回 #/etf/代號，返回與重新整理不再捲）
++  etf: (code, hit) => code === 'active' ? renderActive() : code ? renderHoldings(code, hit, hit) : renderEtf(),   // 第 7 輪：#/etf/active 彙總排行
+   stock: (code, sub) => window.renderStock(code, sub),   // 第 25 輪 D25-08：#/stock/代號/分頁
+   tools: arg => window.renderTools(arg),                 // 第 34 輪：試算工具 #/tools/dt|cp|pl（tools.js）
+   help: arg => window.renderHelp(arg),                   // 第 45 輪：名詞說明 #/help、#/help/代號（help.js）
+@@ -1952,6 +1952,7 @@
+ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代號；go = 也捲過去（換排序時只標示）
+   // 不在支援清單就不請求（避免 404）
+   const H = App.latest.holdings?.[code] && await getJSON(`data/etfs/${code}.json`);
++  if (go) history.replaceState(history.state, '', '#/etf/' + code);       // QA120-1：讀到了才換，沒讀到時按「重新載入」還會捲過去
+   if (!H && App.latest.etfs?.rows?.[code]) { location.replace('#/stock/' + code); return; }     // 第 15 輪 F15-2：沒有持股資料的 ETF 改看 ETF 個股頁
+   if (!H) { document.title = 'ETF｜台股資金流'; $('#view').innerHTML = `<div class="empty">找不到 ${esc(code)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/etf" style="color:var(--blue)">回 ETF 列表</a></div>`; return; }   // 第 28 輪 D28-08：不是 ETF 代號
+   const S = H.sum, by = localStore('holdSort', 'pw'), unit = r => r.tw ? '張' : '股';
+diff --git a/site/index.html b/site/index.html
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=238238c8">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=658fc018" defer></script>
++<script src="app.js?v=cadd485f" defer></script>
+ <script src="stock.js?v=880d0b4e" defer></script>
+ <script src="tools.js?v=aec93686" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "658fc018"), ("app.css", "238238c8"), ("stock.js", "880d0b4e"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "cadd485f"), ("app.css", "238238c8"), ("stock.js", "880d0b4e"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "658fc018"), ("app.css", "238238c8"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.js", "cadd485f"), ("app.css", "238238c8"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=658fc018", "app.css?v=238238c8", "tools.js?v=aec93686",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=cadd485f", "app.css?v=238238c8", "tools.js?v=aec93686",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=f1c3da20"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=658fc018", "app.css?v=238238c8", "stock.js?v=880d0b4e", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=cadd485f", "app.css?v=238238c8", "stock.js?v=880d0b4e", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=658fc018" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=cadd485f" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
+diff --git a/tests/test_iter120.py b/tests/test_iter120.py
+--- a/tests/test_iter120.py
++++ b/tests/test_iter120.py
+@@ -37,16 +37,16 @@
+ 
+ 
+ def _run(cases, app=APP):
+-    """cases：[持股檔, 排序, hit, go] → [畫面, 捲動的選擇器, App.holdAll, 換排序後的畫面, 換排序後又捲動的次數]。"""
++    """cases：[持股檔, 排序, hit, go] → [畫面, 捲動的選擇器, App.holdAll, 換排序後的畫面, 換排序後又捲動的次數, 換網址的紀錄, 讀檔失敗時換網址的紀錄]。"""
+     js = T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("HOLD_SORT", "renderHoldings")) + """
+ Array.prototype.at = function (i) { return this[i < 0 ? this.length + i : i]; };
+-let sort, seg, scr, H; const view = { innerHTML: '', addEventListener() {}, querySelectorAll: () => [] };
++let sort, seg, scr, H, log, miss; const history = { state: 1, replaceState: (...a) => log.push(a) }; const view = { innerHTML: '', addEventListener() {}, querySelectorAll: () => [] };
+ const $ = s => s === '#view' ? view : s === '#holdMore' ? null : { scrollIntoView(o) { scr.push([s, o.block]); } };
+ const document = { title: '' }, location = { replace() {} }, onRowClick = () => {}, onSeg = (id, f) => { seg = f; }, requestAnimationFrame = f => f();
+ const segHTML = (id, o, v) => `<div id="${id}">${o.map(x => x.join(':')).join('|')}</div>`, localStore = (k, d, v) => { if (v !== undefined) sort = v; return sort; };
+-const App = { latest: { date: '2026-12-22', holdings: { X: 1 }, etfs: { rows: {} } } }, getJSON = async () => H;
+-(async () => { const out = []; for (const [h, by, hit, go] of CASES) { App.holdAll = false; scr = []; sort = by; H = h; await renderHoldings('X', hit, go);
+-  const r = [view.innerHTML, [...scr], App.holdAll]; seg('d1'); await new Promise(f => setTimeout(f, 0)); out.push([...r, view.innerHTML, scr.length]); } console.log(JSON.stringify(out)); })();""".replace("CASES", json.dumps(cases))
++const App = { latest: { date: '2026-12-22', holdings: { X: 1 }, etfs: { rows: {} } } }, getJSON = async () => { if (miss) throw 1; return H; };
++(async () => { const out = []; for (const [h, by, hit, go] of CASES) { App.holdAll = false; scr = []; log = []; sort = by; H = h; await renderHoldings('X', hit, go);
++  const r = [view.innerHTML, [...scr], App.holdAll]; seg('d1'); await new Promise(f => setTimeout(f, 0)); const l = [...log]; log = []; miss = 1; await renderHoldings('X', hit, go).catch(() => {}); miss = 0; out.push([...r, view.innerHTML, scr.length, l, log]); } console.log(JSON.stringify(out)); })();""".replace("CASES", json.dumps(cases))
+     return _node(js)
+ 
+ 
+@@ -96,7 +96,7 @@
+ 
+ 
+ def check_hit(app=APP):
+-    """帶代號：標示那一列並捲過去；在收合的低權重裡要先展開；換排序時標示留著、不再捲；沒有這一檔、沒帶代號時不標示。"""
++    """帶代號：標示那一列並捲過去；在收合的低權重裡要先展開；換排序時標示留著、不再捲；沒有這一檔、沒帶代號時不標示。讀到檔案後網址換回 #/etf/代號一次；讀檔失敗（QA120-1）、沒帶代號時不動網址。"""
+     a = _case(26, [_row("1111", [5] * 26), _row("2222", [1] * 26, 0.0)])
+     o = _run([[a, "pw", "1111", "1111"], [a, "pw", "2222", "2222"], [a, "pw", "9999", "9999"], [a, "pw"]], app)
+     if o is None:
+@@ -107,15 +107,16 @@
+     go = [["#view tr.q-hit", "center"]]
+     return ([hit(x[0]) for x in o] == [[("1111", "q-hit", "")], [("2222", "hold-z q-hit", "")], [], []]
+             and [x[2] for x in o] == [False, True, False, False] and o[0][1] == go and o[1][1] == go and o[3][1] == []
+-            and len(hit(o[0][3])) == 1 and o[0][4] == 1)
++            and len(hit(o[0][3])) == 1 and o[0][4] == 1
++            and [x[5] for x in o] == [[[1, "", "#/etf/X"]]] * 3 + [[]] and not any(x[6] for x in o))
+ 
+ 
+ def check_route(app=APP, stk=STK):
+-    """個股頁的連結帶代號；路由把網址換回 #/etf/代號；沒帶代號時不動網址。"""
++    """個股頁的連結帶代號；路由把代號傳給持股頁。"""
+     m = re.search(r"^  etf: (.*?),   // 第 7 輪", app, re.M)
+-    o = m and _node("const log = [], history = { state: 1, replaceState: (...a) => log.push(a) }, renderActive = () => 'A', renderEtf = () => 'E', renderHoldings = (...a) => a;"
+-                    f"const f = {m[1]}; console.log(JSON.stringify([f('X', '2330'), f('X'), f('active', '1'), f(), log]));")
+-    return 'href="#/etf/${a.e}/${code}"' in stk and (o is None and m is not None or o == [["X", "2330", "2330"], ["X", None, None], "A", "E", [[1, "", "#/etf/X"], [1, "", "#/etf/active"]]])
++    o = m and _node("const renderActive = () => 'A', renderEtf = () => 'E', renderHoldings = (...a) => a;"
++                    f"const f = {m[1]}; console.log(JSON.stringify([f('X', '2330'), f('X'), f('active', '1'), f()]));")
++    return 'href="#/etf/${a.e}/${code}"' in stk and (o is None and m is not None or o == [["X", "2330", "2330"], ["X", None, None], "A", "E"])
+ 
+ 
+ def check_view(app=APP, css=CSS):
+@@ -183,7 +184,7 @@
+         ("沒寫收合的有增減", check_tiny, "${nz20 ? `<div", "${0 ? `<div"), ("收合的檔數算錯", check_tiny, "tiny(r) && r.d20", "tiny(r)"),
+         ("沒標示", check_hit, " : r.c === hit ? ' class=\"q-hit\"' : ''", " : ''"), ("低權重沒展開", check_hit, "if (go && rows.some(r => r.c === hit && tiny(r))) App.holdAll = true;", ""), ("沒捲", check_hit, "  if (go) requestAnimationFrame", "  if (0) requestAnimationFrame"),
+         ("換排序又捲", check_hit, "renderHoldings(code, hit); });", "renderHoldings(code, hit, hit); });"), ("換排序標示不見", check_hit, "renderHoldings(code, hit); });", "renderHoldings(code); });"),
+-        ("網址沒換回", check_route, "if (hit) history.replaceState(history.state, '', '#/etf/' + code);", ""), ("路由沒傳代號", check_route, "renderHoldings(code, hit, hit)", "renderHoldings(code)"),
++        ("網址沒換回", check_hit, "if (go) history.replaceState(history.state, '', '#/etf/' + code);", ""), ("讀檔前就換網址", check_hit, "  // 不在支援清單就不請求", "  if (go) history.replaceState(history.state, '', '#/etf/' + code); go = go;  // 不在支援清單就不請求"), ("路由沒傳代號", check_route, "renderHoldings(code, hit, hit)", "renderHoldings(code)"),
+         ("手機沒隱藏", check_view, "by === 'w1' ? '' : 'w-c '", "''"), ("依它排序也隱藏", check_view, "by === 'w1' ? '' : 'w-c '", "'w-c '"), ("沒寫分割", check_view, "股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。", ""),
+     ]
+     miss = [n for n, f, a, b in rows if f(_mut(APP, a, b))]

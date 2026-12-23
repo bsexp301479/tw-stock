@@ -161,7 +161,8 @@ const routes = {
   rank: arg => arg && arg.startsWith('screen') ? renderScreen(arg.slice(6)) : arg === 'hl' ? renderHl() : renderRank(arg),   // 第 8 輪：#/rank/screen 條件選股；第 21 輪：#/rank/hl 新訊號
   // 第 117 輪 F114-7（R555）：#/watch/ev、#/watch/nx = 自選頁並捲到事件卡、即將除權息卡（網址已由 route 換回 #/watch，返回與重新整理不再捲）
   watch: to => { renderWatch(); if (to) requestAnimationFrame(() => $(to === 'nx' ? '#view .w-nx' : '#view .w-ev')?.scrollIntoView()); },
-  etf: code => code === 'active' ? renderActive() : code ? renderHoldings(code) : renderEtf(),   // 第 7 輪：#/etf/active 彙總排行
+  // 第 120 輪 F119-5（R573）：#/etf/代號/股票代號 = 持股頁並捲到那一檔（讀到檔案後 renderHoldings 把網址換回 #/etf/代號，返回與重新整理不再捲）
+  etf: (code, hit) => code === 'active' ? renderActive() : code ? renderHoldings(code, hit, hit) : renderEtf(),   // 第 7 輪：#/etf/active 彙總排行
   stock: (code, sub) => window.renderStock(code, sub),   // 第 25 輪 D25-08：#/stock/代號/分頁
   tools: arg => window.renderTools(arg),                 // 第 34 輪：試算工具 #/tools/dt|cp|pl（tools.js）
   help: arg => window.renderHelp(arg),                   // 第 45 輪：名詞說明 #/help、#/help/代號（help.js）
@@ -1946,16 +1947,27 @@ function renderActive() {
 const holdTag = c => App.latest.holdings?.[c] ? `<a class="pill hold" href="#/etf/${c}">持股</a>`
   : /A$/.test(c) ? '<span class="pill muted">持股尚未支援</span>' : '';
 
-const HOLD_SORT = [['pw', '權重'], ['d1', '張數增減'], ['w1', '權重變化']];
+const HOLD_SORT = [['pw', '權重'], ['d1', '1 日增減'], ['d20', '20 日增減'], ['w1', '權重變化']];
 
-async function renderHoldings(code) {
+async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代號；go = 也捲過去（換排序時只標示）
   // 不在支援清單就不請求（避免 404）
   const H = App.latest.holdings?.[code] && await getJSON(`data/etfs/${code}.json`);
+  if (go) history.replaceState(history.state, '', '#/etf/' + code);       // QA120-1：讀到了才換，沒讀到時按「重新載入」還會捲過去
   if (!H && App.latest.etfs?.rows?.[code]) { location.replace('#/stock/' + code); return; }     // 第 15 輪 F15-2：沒有持股資料的 ETF 改看 ETF 個股頁
   if (!H) { document.title = 'ETF｜台股資金流'; $('#view').innerHTML = `<div class="empty">找不到 ${esc(code)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/etf" style="color:var(--blue)">回 ETF 列表</a></div>`; return; }   // 第 28 輪 D28-08：不是 ETF 代號
   const S = H.sum, by = localStore('holdSort', 'pw'), unit = r => r.tw ? '張' : '股';
+  // 第 120 輪 F119-4（R568～R572）：20 日增減和匯出的 d1、d5 同一個算法（往前第 20 個持股日，當時沒有持有以 0 計；不夠 20 日 = null）；小圖由 0 畫起，沒有持有畫在 0
+  const N = H.dates.length, d20 = N > 20 ? H.dates.at(-21) : null;
+  H.rows.forEach(r => { r.d20 = d20 ? r.l - (r.s.at(-21) || 0) : null; });
+  const line = r => {
+    if (!(r.s?.length > 1)) return '';
+    const v = r.s.map(x => x || 0), hi = Math.max(...v), no = r.s.filter(x => x == null).length;
+    return `<span class="h-sp" role="img" title="近 ${N} 個持股日：${md(H.dates[0])} ${fmt(v[0])} ${unit(r)}，${md(S.d)} ${fmt(r.l)} ${unit(r)}；最多 ${fmt(hi)}、最少 ${fmt(Math.min(...v))}${no ? `，其中 ${no} 日沒有持有` : ''}"><svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${
+      v.map((x, i) => `${(i / (N - 1) * 100).toFixed(1)},${(32 - x / (hi || 1) * 30).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></span>`;
+  };
   const rows = [...H.rows].sort((a, b) => (b[by] ?? -Infinity) - (a[by] ?? -Infinity));
   const prev = H.dates.at(-2), d5 = H.dates.length > 5 ? H.dates.at(-6) : null;
+  const wc = by === 'w1' ? '' : 'w-c ';                                              // 手機不顯示 1 日權重變化，依它排序時除外
   const chg = (v, d = 0) => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v, d)}</td>`;
   const name = r => r.tw ? `<b>${esc(r.n)}</b><span>${esc(r.c)}</span>` : `<b>${esc(r.n)}</b><span>${esc(r.c)}（海外）</span>`;
   // 第 106 輪 F104-11（R509）：和前一個持股日相比的四組；增持、減持附張數變化幅度，由大到小，和單位數變化對照。F104-14（R511）：權重顯示 0.00%、1 日與 5 日都沒有增減的收起來
@@ -1966,9 +1978,10 @@ async function renderHoldings(code) {
     : `${fmt(r.l)} ${unit(r)}（權重 ${fmt(r.pw, 2)}%）`) + sep + '</span>';
   const any = mvs.some(m => m[1].length), moves = !prev ? '只有一個持股日，還沒有可以比較的資料。' : !any ? '沒有新進、增持、減持或出清。'
     : mvs.map(([t, l], k) => `<div style="margin-top:4px"><b>${t}</b> ${l.length ? `${l.length} 檔：${l.map((r, i) => mv(r, k, i < l.length - 1 ? '、' : '')).join('')}` : '無'}</div>`).join('');
-  const tiny = r => r.pw != null && r.pw < 0.005 && !r.new && !r.d1 && !r.d5, nz = rows.filter(tiny).length;
-  const row = r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}${tiny(r) ? ` class="hold-z"${App.holdAll ? '' : ' hidden'}` : ''}><td class="nm">${name(r)}${r.new ? '<i class="al al-new">新</i>' : ''}</td>
-        <td class="num">${fmt(r.l)} ${unit(r)}</td><td class="num">${fmt(r.pw, 2)}%</td>${chg(r.d1)}${chg(r.w1, 2)}${chg(r.d5)}</tr>`;
+  const tiny = r => r.pw != null && r.pw < 0.005 && !r.new && !r.d1 && !r.d5, nz = rows.filter(tiny).length, nz20 = rows.filter(r => tiny(r) && r.d20).length;
+  if (go && rows.some(r => r.c === hit && tiny(r))) App.holdAll = true;
+  const row = r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}${tiny(r) ? ` class="hold-z${r.c === hit ? ' q-hit' : ''}"${App.holdAll ? '' : ' hidden'}` : r.c === hit ? ' class="q-hit"' : ''}><td class="nm">${name(r)}${r.new ? '<i class="al al-new">新</i>' : ''}</td>
+        <td class="num">${fmt(r.l)} ${unit(r)}${line(r)}</td><td class="num">${fmt(r.pw, 2)}%</td>${chg(r.d1)}${chg(r.w1, 2).replace('class="', `class="${wc}`)}${chg(r.d5)}${chg(r.d20)}</tr>`;
   const zt = () => `另有 ${nz} 檔權重未滿 0.005%　${App.holdAll ? '收合 ▴' : '展開 ▾'}`;
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>${esc(H.n)}</h2><span class="muted small">${code}　${H.m === 'TWSE' ? '上市' : '上櫃'}　持股日 ${md(S.d)}${H.delay ? '（跨境，晚一個交易日公布）' : ''}</span>
@@ -1984,19 +1997,20 @@ async function renderHoldings(code) {
       ${S.u1 == null ? '' : `<div class="muted small" style="margin-top:6px">單位數 1 日 ${sgn(S.u1)}%（${S.u1 > 0 ? '淨申購' : S.u1 < 0 ? '淨贖回' : '幾乎沒有淨申購或淨贖回'}）。${S.u1 > 0 ? mvs[1][1].length ? '增幅接近這個比例的，多半是跟著申購增持；差很多的才比較像經理人的判斷。' : ''
         : S.u1 < 0 ? mvs[2][1].length ? '減幅接近這個比例的，多半是因應贖回減持；差很多的才比較像經理人的判斷。' : '' : any ? '這些增減不是當天申購、贖回帶動的。' : ''}</div>`}</section>
     <section class="sec card">
-      <div class="sec-h"><h2>持股</h2><span class="muted small">${prev ? `1 日：相對 ${md(prev)}` : '只有一個持股日'}${d5 ? `；5 日：相對 ${md(d5)}` : ''}</span><span class="sp"></span>${segHTML('holdSeg', HOLD_SORT, by)}</div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>持有</th><th>權重</th><th>1 日增減</th><th>1 日權重變化</th><th>5 日增減</th></tr></thead><tbody>` +
-      rows.filter(r => !tiny(r)).map(row).join('') + (nz ? `<tr><td colspan="6"><button class="chip" type="button" id="holdMore" aria-expanded="${!!App.holdAll}">${zt()}</button></td></tr>` : '') + rows.filter(tiny).map(row).join('') +
+      <div class="sec-h"><h2>持股</h2><span class="muted small">${prev ? `1 日：相對 ${md(prev)}` : '只有一個持股日'}${d5 ? `；5 日：相對 ${md(d5)}` : ''}${d20 ? `；20 日：相對 ${md(d20)}` : ''}</span><span class="sp"></span>${segHTML('holdSeg', HOLD_SORT, by)}</div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>持有${N > 1 ? `，近 ${N} 日` : ''}</th><th>權重</th><th>1 日增減</th><th class="${wc}">1 日權重變化</th><th>5 日增減</th><th>20 日增減</th></tr></thead><tbody>` +
+      rows.filter(r => !tiny(r)).map(row).join('') + (nz ? `<tr><td colspan="7"><button class="chip" type="button" id="holdMore" aria-expanded="${!!App.holdAll}">${zt()}</button>${nz20 ? `<div class="muted small">其中 ${nz20} 檔 20 日有增減</div>` : ''}</td></tr>` : '') + rows.filter(tiny).map(row).join('') +
       `</tbody></table></div>
       ${H.out.length ? `<div class="sec-h" style="margin-top:12px"><h2>出清</h2><span class="muted small">${md(prev)} 持有、${md(S.d)} 已無</span></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>${md(prev)} 持有</th><th>權重</th></tr></thead><tbody>` +
         H.out.map(r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}><td class="nm">${name(r)}</td><td class="num">${fmt(r.l)} ${unit(r)}</td><td class="num">${fmt(r.pw, 2)}%</td></tr>`).join('') +
         '</tbody></table></div>' : ''}
       <div class="muted small" style="margin-top:6px">資料來源：${esc(H.trust || '統一')}投信每日申購買回清單。台股為張（四捨五入，不到 1 張的變動看不出來）、海外為股；權重為占基金淨資產 %，權重變化為百分點。
-        本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}</div></section>`;
+        本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。1 日、5 日、20 日與小圖都數持股日（投信有公布持股清單的日子）；基準日沒有持有以 0 計，中途出清又再持有的看小圖；已出清的只在隔一個持股日列出。小圖由 0 畫起。股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}</div></section>`;
   $('#holdMore')?.addEventListener('click', e => { App.holdAll = !App.holdAll; e.target.textContent = zt(); e.target.setAttribute('aria-expanded', App.holdAll); $('#view').querySelectorAll('.hold-z').forEach(t => { t.hidden = !App.holdAll; }); });
-  onSeg('holdSeg', v => { localStore('holdSort', null, v); renderHoldings(code); });
+  onSeg('holdSeg', v => { localStore('holdSort', null, v); renderHoldings(code, hit); });
   $('#view').addEventListener('click', onRowClick);
+  if (go) requestAnimationFrame(() => $('#view tr.q-hit')?.scrollIntoView({ block: 'center' }));   // route() 捲到頂端之後
 }
 
 function renderWatch() {

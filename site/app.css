@@ -402,4 +402,6 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 .al-txt{margin-top:6px;width:0;min-width:100%}.al-txt>div{overflow-wrap:anywhere}.al-txt:not(.open)>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.al-txt>[hidden]{display:none}
 #tip{position:fixed;z-index:30;max-width:min(320px,calc(100vw - 16px));padding:8px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 @media (min-width:721px) and (max-width:1020px){.g2:has(#gTable,.oi-tbl,#revBox){grid-template-columns:minmax(0,1fr)}}
+/* 第 120 輪：主動 ETF 持股表的小圖（桌機在數字右邊，手機在數字下方）、平板的海外股長名稱換行，最後一欄不被切；從個股頁過來時標示那一檔 */
+.h-sp{float:right;width:72px;height:18px;margin-left:12px;border-bottom:1px solid var(--border2)}.h-sp .spark{display:block;width:100%;height:100%}@media (max-width:720px){.h-sp{float:none;display:block;width:64px;margin:2px 0 0 auto}}@media (min-width:721px) and (max-width:1020px){.tbl:has(.h-sp) td.nm{white-space:normal}}.tbl tr[data-code].q-hit>td{background:var(--card2)}.tbl tr[data-code].q-hit>td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */
