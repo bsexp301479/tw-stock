@@ -276,8 +276,8 @@ delete App.latest.nx; App.watch = new Set(['1437']); out.none = watchToday(App.l
 console.log(JSON.stringify(out));""" % json.dumps(W7), app, tools, latest=json.loads(json.dumps(LATEST)))
     if o is None:
         return True
-    return ('<a class="w-ev-l" href="#/watch">處置／注意 1 檔、即將除權息 3 檔 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch">即將除權息 1 檔 →</a>' in o["one"]
-            and "處置／注意 1 檔、即將除權息 3 檔 →" in o["late"] and "w-ev-l" not in o["none"])
+    return ('<a class="w-ev-l" href="#/watch/ev">處置／注意 1 檔 →</a><a class="w-ev-l" href="#/watch/nx">即將除權息 3 檔 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch/nx">即將除權息 1 檔 →</a>' in o["one"]
+            and "即將除權息 3 檔 →" in o["late"] and "w-ev-l" not in o["none"])
 
 
 def test_today():

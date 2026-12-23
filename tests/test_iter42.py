@@ -27,7 +27,7 @@ EX_TIP = "除息日的開盤參考價扣掉配息，收盤減前一日收盤會�
 
 BASE = ["fmt", "pfmt", "sgn", "esc", "cls", "md", "yi", "pctCell", "alertBadge", "wCtl", "holdTag", "HL_KINDS"]
 HOLD = ["EX_TIP", "noteHTML", "etfPct", "holdLoad", "holdSave", "holdKind", "holdCalc", "holdSum", "holdView", "holdY", "holdP", "holdTd", "holdQ", "holdK",
-        "holdIn", "holdTds", "holdFoot", "holdAll", "holdCap", "holdTable", "holdWire", "holdEdit", "holdLine", "watchToday", "etfWatchTable", "shareWatch"]
+        "holdIn", "holdTds", "holdFoot", "holdAll", "holdCap", "holdTable", "holdMob", "holdWire", "holdEdit", "holdLine", "watchToday", "etfWatchTable", "shareWatch"]
 MOCK = r"""
 const window = {};
 let STORE = {}, BROKEN = false;
@@ -272,7 +272,7 @@ def test_storage_and_remove_link():
 
 def test_fill_button():
     o = _run(EDIT + """
-const btn = { dataset: { hfill: '2330' } }, wbtn = { textContent: '編輯' }; ELS['#watchEdit'] = wbtn; IN.q2330 = mkIn(''); IN.c2330 = mkIn('');
+const btn = { dataset: { hfill: '2330' } }, wbtn = { textContent: '編輯', addEventListener() {} }; ELS['#watchEdit'] = wbtn; sec.querySelectorAll = () => []; sec.classList.contains = c => sec.cl.has(c); IN.q2330 = mkIn(''); IN.c2330 = mkIn('');
 holdWire(sec); let stop = 0;
 sec.h.click({ target: { closest: s => s === '[data-hfill]' ? btn : null }, stopPropagation() { stop++; } });
 const other = sec.h.click({ target: { closest: () => null }, stopPropagation() { stop += 10; } });
@@ -381,7 +381,7 @@ console.log(JSON.stringify(out));""" % json.dumps({k: v for k, v in H.items() if
     a = re.search(r"今日損益 <span class=\"\w+\">(.*?)</span> 元　未實現損益 <span class=\"\w+\">(.*?)</span> 元（<span class=\"\w+\">(.*?)</span>）", o["all"])
     assert m and a and m.groups()[1:] == a.groups() and m.group(1) == "4", (m and m.groups(), a and a.groups())      # 和自選頁全部持股同一個數字
     assert "（今日損益不含無成交、除息 2 檔）" in c and "以 11/20 收盤全部出售試算，已扣出售手續費與證交稅" in c
-    assert '<a class="w-ev-l" href="#/watch">近期新訊號 1 檔、處置／注意 2 檔 →</a>' in c                              # 不只前 5 檔；不認得的訊號不算
+    assert '<a class="w-ev-l" href="#/watch/ev">近期新訊號 1 檔、處置／注意 2 檔 →</a>' in c                              # 不只前 5 檔；不認得的訊號不算
     assert "共 8 檔，顯示前 5 檔（依自選順序）。法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。" in c
     s = o["small"]
     assert '<span class="muted small">11/20 收盤</span>' in s and "w-hold" not in s and "w-ev-l" not in s and "共 " not in s

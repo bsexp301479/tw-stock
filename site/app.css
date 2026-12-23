@@ -397,4 +397,5 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 /* 第 108 輪 F104-9：自選資金表的法人欄，手機移到漲跌後面；右邊還有欄位時右緣淡出。F104-10：選股條件的篩選列 */
 .w-m{display:none}@media (max-width:720px){.w-m{display:table-cell}.w-c{display:none}.watch .tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}}
 .scr-f{display:flex;gap:6px;padding:8px 0}.scr-f input{flex:0 1 240px;min-width:0}.scr-f .chip{flex:none}.scr-c[hidden],.scr-grp[hidden]{display:none}@media (max-width:720px){.scr-f input{font-size:16px}}
+.w-nav{display:flex;align-items:center;gap:10px;margin-top:8px}.w-nav :disabled{opacity:.4;cursor:default}@media (max-width:720px){.w-nav{justify-content:space-between}}   /* 第 117 輪 F114-8：個股頁上一檔／下一檔 */
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */

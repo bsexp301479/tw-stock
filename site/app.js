@@ -159,7 +159,8 @@ const routes = {
   today: renderToday,
   bubble: renderBubble,
   rank: arg => arg && arg.startsWith('screen') ? renderScreen(arg.slice(6)) : arg === 'hl' ? renderHl() : renderRank(arg),   // 第 8 輪：#/rank/screen 條件選股；第 21 輪：#/rank/hl 新訊號
-  watch: renderWatch,
+  // 第 117 輪 F114-7（R555）：#/watch/ev、#/watch/nx = 自選頁並捲到事件卡、即將除權息卡（網址已由 route 換回 #/watch，返回與重新整理不再捲）
+  watch: to => { renderWatch(); if (to) requestAnimationFrame(() => $(to === 'nx' ? '#view .w-nx' : '#view .w-ev')?.scrollIntoView()); },
   etf: code => code === 'active' ? renderActive() : code ? renderHoldings(code) : renderEtf(),   // 第 7 輪：#/etf/active 彙總排行
   stock: (code, sub) => window.renderStock(code, sub),   // 第 25 輪 D25-08：#/stock/代號/分頁
   tools: arg => window.renderTools(arg),                 // 第 34 輪：試算工具 #/tools/dt|cp|pl（tools.js）
@@ -178,6 +179,9 @@ async function route() {
   if (tl && !['dt', 'ac', 'cp', 'pl', 'dv'].includes(tl[1])) history.replaceState(history.state, '', '#/tools/dt' + (tl[2] || ''));
   const [, page = 'today', arg, sub] = location.hash.split('/');
   const k = history.state?.k;
+  // 第 117 輪 F114-8（R556）：從自選頁進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
+  const w = App.wOn = page === 'stock' && !!(k ? scrollAt['w' + k] : App.page === 'watch' || App.wStep || App.wOn && App.stockCode === arg);
+  App.page = page;
   scrollKey = null;                                                     // 換頁中（內容長度改變）的捲動不記
   App.nav++;                                                            // F109-1
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
@@ -203,6 +207,7 @@ async function route() {
   App.slow = clearTimeout(App.slow);                                    // undefined = 沒有在換頁
   window.scrollTo(0, k && scrollAt[k] || 0);
   scrollKey = k || Date.now() + Math.random();
+  scrollAt['w' + scrollKey] = w; App.wStep = null;
   if (history.state?.k !== scrollKey) history.replaceState({ k: scrollKey }, '');   // 不帶網址：保留各頁補正後的網址
 }
 // QA28-01：同一頁切換分頁、期間、條件時會用 replaceState(null, …) 改網址，順便清掉這筆紀錄的鍵。
@@ -2245,6 +2250,15 @@ function holdTable(T, e, V) {
       <td class="num">${pfmt(x.x.c)}${!e && x.x.nt ? `<span class="sub2">最後成交 ${md(x.x.nt)}</span>` : ''}</td>${holdTds(x)}</tr>`).join('') +
     `</tbody><tfoot>${holdFoot(T.sum)}</tfoot></table></div><div class="h-msg" role="status"></div>`;
 }
+// 第 117 輪 F114-6（R554）：手機把今日損益、未實現損益、報酬率放到名稱後面（同第 108 輪的 .w-m／.w-c，桌機只顯示原位置）。編輯中（off = 重算儲存格時）與還沒填持股的表維持原欄序，股數、成本、「填入」才看得到
+function holdMob(sec, off) {
+  sec.querySelectorAll('.h-tbl .w-m').forEach(td => td.remove());
+  sec.querySelectorAll('.h-tbl .w-c').forEach(td => td.classList.remove('w-c'));
+  if (off || sec.classList.contains('editing')) return;
+  sec.querySelectorAll('.h-tbl').forEach(t => { if (t.tFoot.rows[0]) for (const tr of t.rows) for (let i = 0; i < 3; i++) {
+    const td = tr.cells[7], m = td.cloneNode(true);                      // 每次搬最後一欄，三次後依序是今日損益、未實現損益、報酬率
+    m.classList.add('w-m'); td.classList.add('w-c'); tr.cells[0].after(m); } });
+}
 // 「填入」進編輯模式、焦點到該列股數（擋下 onRowClick，不進個股頁）；輸入框 change 時驗證、存檔，只更新數字儲存格（輸入框不重畫，焦點不會不見）
 function holdWire(sec) {
   if (!sec) return;
@@ -2252,10 +2266,12 @@ function holdWire(sec) {
     const b = e.target.closest('[data-hfill]');
     if (!b) return;
     e.stopPropagation();
-    App.watchEdit = true; sec.classList.add('editing'); $('#watchEdit').textContent = '完成';
+    App.watchEdit = true; sec.classList.add('editing'); $('#watchEdit').textContent = '完成'; holdMob(sec);
     sec.querySelector(`[data-hq="${b.dataset.hfill}"]`).focus();
   });
-  sec.addEventListener('change', e => { const c = e.target.dataset.hq || e.target.dataset.hc; if (c) holdEdit(sec, c); });
+  sec.addEventListener('change', e => { const c = e.target.dataset.hq || e.target.dataset.hc; if (c) { holdMob(sec, true); holdEdit(sec, c); holdMob(sec); } });
+  $('#watchEdit').addEventListener('click', () => holdMob(sec));
+  holdMob(sec);
 }
 function holdEdit(sec, c) {
   const L = App.latest, x = L.stocks[c] || L.etfs.rows[c], qi = sec.querySelector(`[data-hq="${c}"]`), ki = sec.querySelector(`[data-hc="${c}"]`);
@@ -2303,12 +2319,12 @@ function watchToday(L, rows) {
   const a = S.filter(s => s.hl && s.hl.some(e => HL_KINDS[e[0]])).length, b = S.filter(s => s.dsp || s.ntc).length;
   const x = L.nx ? W.filter(c => L.nx[c]).length : 0;                              // 第 47 輪 F47-1d：自選全部（不只前 5 檔）
   const m = S.filter(s => s.mnr).length;                                           // 第 56 輪 F56-3：近 7 天有重大訊息的自選股（不只前 5 檔）
-  const ev = [a && `近期新訊號 ${a} 檔`, b && `處置／注意 ${b} 檔`, x && `即將除權息 ${x} 檔`, m && `重大訊息 ${m} 檔`].filter(Boolean).join('、');
+  const ev = [a && `近期新訊號 ${a} 檔`, b && `處置／注意 ${b} 檔`, m && `重大訊息 ${m} 檔`].filter(Boolean).join('、'), go = (t, k) => t ? `<a class="w-ev-l" href="#/watch/${k}">${t} →</a>` : '';   // 第 117 輪 F114-7：兩張卡各一個連結
   return `<section class="sec card w-today"><div class="sec-h"><h2>我的自選</h2><span class="muted small">${md(L.date)} 收盤${L.flow_date !== L.date ? `、法人 ${md(L.flow_date)}` : ''}</span><span class="sp"></span><a class="chip" href="#/watch">全部 →</a></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>自選</th><th>收盤</th><th>漲跌</th><th>法人1日</th></tr></thead><tbody>${W.slice(0, 5).map(c => L.stocks[c] ? rows([[c, L.stocks[c]]])
       : `<tr data-code="${c}"><td class="nm"><b>${esc(R[c].n)}</b><span>${c}</span></td><td class="num ${cls(R[c].ch)}">${pfmt(R[c].c)}</td>${etfPct(R[c], L.date)}<td class="num">--</td></tr>`).join('')}</tbody></table></div>` +
     holdLine(V, L) +
-    (ev ? `<a class="w-ev-l" href="#/watch">${ev} →</a>` : '') +
+    go(ev, 'ev') + go(x && `即將除權息 ${x} 檔`, 'nx') +
     `<div class="muted small">${W.length > 5 ? `共 ${W.length} 檔，顯示前 5 檔（依自選順序）。` : ''}法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。${g ? `另有 ${g} 檔沒有最新行情，不在上表與持股合計內，見自選頁。` : ''}</div></section>`;
 }
 

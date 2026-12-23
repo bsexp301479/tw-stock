@@ -178,8 +178,8 @@ console.log(JSON.stringify(out));""", app, TOOLS, latest=lat)
         return False
     if o is None:
         return True
-    return ('<a class="w-ev-l" href="#/watch">近期新訊號 1 檔、處置／注意 1 檔、重大訊息 3 檔 →</a>' in o["all"]   # 第 6～8 檔也算；ETF 不算
-            and '<a class="w-ev-l" href="#/watch">重大訊息 1 檔 →</a>' in o["one"] and "w-ev-l" not in o["none"])
+    return ('<a class="w-ev-l" href="#/watch/ev">近期新訊號 1 檔、處置／注意 1 檔、重大訊息 3 檔 →</a>' in o["all"]   # 第 6～8 檔也算；ETF 不算
+            and '<a class="w-ev-l" href="#/watch/ev">重大訊息 1 檔 →</a>' in o["one"] and "w-ev-l" not in o["none"])
 
 
 def test_today():
@@ -258,7 +258,7 @@ def test_data():
 def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "2869ce8a"), ("stock.js", "0f384463"), ("tools.js", "aec93686"),
+            and all(f"{n}?v={h}" in html for n, h in (("app.css", "55361dbb"), ("stock.js", "7f78f2c6"), ("tools.js", "aec93686"),
                                                       ("help.js", "c3a955f3"), ("compare.js", "aede76df"))))
 
 
