@@ -952,8 +952,8 @@ function buildChip(data, E) {
     const C = raw.map(r => r.c), cp = mk('cpC', false), ci = mk('ciC', true), cu = mk('cuC', true);
     anchors.push([cp, line(cp, C, text2, 1, px), C]);
     const V = raw.map(r => r[chipI]), up = css('--up'), dn = css('--dn'), name = CHIP_I.find(x => x[0] === chipI)[1];
-    let a = 0;
-    const cum = V.map(v => v == null ? null : (a += v));
+    let a = null;
+    const z = at(V, last), cum = V.map((v, i) => v == null && (a == null || i > z) ? null : (a += v ?? 0));   // 第 134 輪 D1198：中間官方沒有這檔的日子累計不變，畫水平線（原本空值，圖表程式庫用斜線連過去）
     const bar = ci.addHistogramSeries({ priceFormat: lots, priceLineVisible: false, lastValueVisible: false });
     bar.setData(V.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v, color: v >= 0 ? up : dn }));
     bar.createPriceLine({ price: 0, color: text2, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });

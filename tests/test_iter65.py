@@ -28,7 +28,7 @@ FNS = ("cmpEvents", "cmpAdj", "cmpBase", "cmpAt", "cmpStats", "cmpLine", "cmpCal
 # ─── 逐字（02-pm.md 二之一 D、H）─────────────────────────────────────────
 DT_H = ('<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div>'
         '<div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">期間 {}～{}，跟上方期間切換（從上方起點那天的下一個交易日開始）。'
-        '當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間缺幾天時線會直接連到下一個有資料的日子。</div>')
+        '當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。</div>')
 Q_H = ('<div class="ch-label" style="margin-top:14px">{}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div>'
        '<div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，'
        '「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。{}</div>')
@@ -124,7 +124,7 @@ const document = { querySelectorAll: s => s === '#cmpQSeg button' ? BTN : [] };
 const location = { hash: '' }, history = { state: null, replaceState(s, t, u) { location.hash = u; } };
 let charts = [], IXOK = true; const disposeKCharts = () => { charts.forEach(c => c.remove()); charts = []; }, css = n => n, CH = [];
 window.LightweightCharts = { createChart: (e, o) => { const g = { o, e, S: [], rm: 0, timeScale: () => ({ fitContent() {} }), subscribeCrosshairMove(f) { g.cb = f; }, remove() { g.rm++; },
-  addLineSeries(so) { const s = { so, setData(d) { s.d = d; }, createPriceLine() {} }; g.S.push(s); return s; } }; CH.push(g); return g; } };
+  addLineSeries(so) { const s = { so, setData(d) { s.d = d; }, setMarkers() {}, createPriceLine() {} }; g.S.push(s); return s; } }; CH.push(g); return g; } };
 const IX = { d: DD, TAIEX: DD.map((_, i) => 100 + i) };
 async function getJSON(u) { if (u === 'data/ix.json' && IXOK) return IX; throw new Error('404 ' + u); }
 const loadStock = async c => DATA[c], App = { latest: LL, watch: new Set(), stockCache: {} };
@@ -167,7 +167,7 @@ def _chk_d(o, codes, b):
     """當沖段：說明逐字、每檔一條 series（顏色、0～100、沒有圓點、null 只有 time）、圖例（最後一天、逐日、離開後回到最後一天）。"""
     days, W = [d for d in DD if d > b], dt_want(b, codes)
     g = [c for c in o["ch"] if c["id"] == "D"]
-    ser = [[f"--cmp{j + 1}", False, {"priceRange": {"minValue": 0, "maxValue": 100}}, [{"time": t, **({} if v is None else {"value": v})} for t, v in zip(days, w)]]
+    ser = [[f"--cmp{j + 1}", False, {"priceRange": {"minValue": 0, "maxValue": 100}}, [{"time": t, **({} if v is None else {"value": v}), **({"color": "transparent"} if v is not None and [*w, 0][i + 1] is None else {})} for i, (t, v) in enumerate(zip(days, w))]]
            for j, w in enumerate(W)]
     L = [leg(d.replace("-", "/"), codes, [w[i] for w in W], f2) for i, d in enumerate(days)]
     m, d = map(int, days[0][5:].split("-"))
@@ -244,7 +244,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=983307b3", "app.css?v=0a9730e8", "stock.js?v=14895147", "tools.js?v=d58eff06", "help.js?v=c6678b8f")))
+            and all(s in html for s in ("app.js?v=983307b3", "app.css?v=0a9730e8", "stock.js?v=33f29889", "tools.js?v=d58eff06", "help.js?v=c6678b8f")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):

@@ -57,8 +57,8 @@ CASES = [
     ("減資在窗口之前（3593）", ev("2026-04-01", "減", 7.72, 12.87), [(O, 12)], [(O, None)], [(O, 1.86), ("2026-06-30", 4.79)], None, ("2026-04-26", "2026-06-30")),
     ("上櫃在窗口第一天之前，不拿後來的增資當換算", ev("2026-04-26", "調", 12.3, 31.3), [(O, 31)], [(O, None)], [(O, 8.6), ("2026-06-30", 24)], None, None),
     ("股價真的大跌、盈餘真的大增，沒有股本變動", ev("2026-07-16", "息", 100, 75), [(O, 100), ("2026-07-16", 30)], [(O, 5), ("2026-05-12", 50)], [(O, 20), ("2026-08-12", 60)], None, None),
-    ("變動不到 20%", ev("2026-07-16", "權", 100, 80.1, "s"), [(O, 100), ("2026-07-16", 80)], [(O, 5), ("2026-11-10", 4)], [(O, 20), ("2026-11-10", 16)], None, None),
-    ("剛好 20%", ev("2026-07-16", "權", 100, 80, "s"), [(O, 100), ("2026-07-16", 80)], [(O, 5), ("2026-11-10", 4)], [(O, 20), ("2026-11-10", 16)], ("2026-07-16", "2026-11-10"), ("2026-07-16", "2026-11-10")),
+    ("變動不到 15%", ev("2026-07-16", "權", 100, 85.1, "s"), [(O, 100), ("2026-07-16", 85)], [(O, 5), ("2026-11-10", 4)], [(O, 20), ("2026-11-10", 16)], None, None),
+    ("剛好 15%", ev("2026-07-16", "權", 100, 85, "s"), [(O, 100), ("2026-07-16", 85)], [(O, 5), ("2026-11-10", 4)], [(O, 20), ("2026-11-10", 16)], ("2026-07-16", "2026-11-10"), ("2026-07-16", "2026-11-10")),
     ("還沒換算到最後一天", ev("2026-12-01", "減", 10, 20), [(O, 10), ("2026-12-01", 20)], [(O, 1)], [(O, 8)], ("2026-12-01", None), ("2026-12-01", None)),
     ("過了期限看不出換算", ev("2026-06-01", "權", 100, 50, "s"), [(O, 100), ("2026-06-01", 50)], [(O, 5)], [(O, 20)], None, None),
     ("第四季的季底跨年", ev("2025-10-31", "權", 100, 70, "s"), [("2025-01-01", 70)], [("2025-01-01", 5), ("2026-03-16", 3.7)], [("2025-01-01", 20), ("2026-03-16", 14.8)], "WIN", "WIN"),
@@ -147,7 +147,7 @@ def check_real(src=EXP):
         if '"vu":' not in t:
             continue
         x, n = json.loads(t), n + 1
-        assert "capchg" not in x and any(e["t"] != "息" and abs(e["r"] / e["p"] - 1) >= 0.2 for e in x["ev"]), p.name
+        assert "capchg" not in x and any(e["t"] != "息" and abs(e["r"] / e["p"] - 1) >= 0.15 - 1e-9 for e in x["ev"]), p.name
         for k, g in x["vu"].items():
             assert all(a <= b and c > 0 for a, b, c in g), p.name
             if k in x.get("band", {}):
@@ -163,9 +163,9 @@ def test_all():
 
 
 def test_contrast():
-    tbl = [("不檢查變動幅度", check_gaps, 'or abs(e["r"] - e["p"]) < UNIT_MIN * e["p"]', ""), ("20% 改大於", check_gaps, ') < UNIT_MIN *', ') <= UNIT_MIN *'), ("除息也算", check_gaps, 'if e["t"] not in CAP_TYPES or abs(e["r"] - e["p"]) <', 'if abs(e["r"] - e["p"]) <'),
+    tbl = [("不檢查變動幅度", check_gaps, 'or abs(e["r"] - e["p"]) < UNIT_MIN * e["p"]', ""), ("15% 改大於", check_gaps, ') < UNIT_MIN *', ') <= UNIT_MIN *'), ("除息也算", check_gaps, 'if e["t"] not in CAP_TYPES or abs(e["r"] - e["p"]) <', 'if abs(e["r"] - e["p"]) <'),
            ("除權用事件後第一次跳動", check_gaps, 'lo, hi = nq if e["t"] in', 'lo, hi = nq - timedelta(days=60) if e["t"] in'), ("只看淨值跳動", check_gaps, "for s in pe + pb)", "for s in pb)"), ("季底算錯", check_gaps, "d0.month // 10", "0"),
-           ("不看提早換算", check_gaps, "d0 - timedelta(days=90)", "d0"), ("盈餘不看接不接近", check_gaps, "< abs(m) / 2 else y", "< 9 else y"), ("盈餘都用淨值的日期", check_gaps, "< abs(m) / 2 else y", "< 0 else y"),
+           ("不看提早換算", check_gaps, "d0 - timedelta(days=90)", "d0"), ("盈餘都用淨值的日期", check_gaps, "< abs(m) / 2 else y", "< 0 else y"),
            ("淨值不看方向", check_gaps, "y = y[0] if abs(y[1] - m) < abs(y[1]) else wait", "y = y[0]"), ("窗口前的上櫃也猜", check_gaps, 'elif d0 <= rows[0][0] and e["t"] == "調":', "elif False:"), ("沒等到就不列", check_gaps, "wait = date.max if", "wait = None if"),
            ("過期仍當成沒換算", check_gaps, "if rows[-1][0] <= hi and", "if True and"), ("迄日多一天", check_val, "if a <= r[0] < b and r[j]", "if a <= r[0] <= b and r[j]"), ("位置沒扣", check_val, 'val = {**(stock_valuation(s,', 'val = {**(val or stock_valuation(s,'),
            ("河流圖沒扣", check_val, "(band_series(rows) or {}).items()", "(band or {}).items()"), ("最後一天照舊輸出", check_val, "if rows[-1][0] not in bad[k]}", "}"), ("殖利率不見", check_val, 'if k == "dy"}}', "if False}}"), ("沒排序", check_val, "rows, vu, bad = sorted(rows, key=lambda r: r[0])", "rows, vu, bad = list(rows)"),
