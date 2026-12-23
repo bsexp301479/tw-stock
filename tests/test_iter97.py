@@ -79,7 +79,7 @@ def check_rev(stk=STK):
     o = T84._rev(stk, f"console.log(JSON.stringify(R({json.dumps(rows)})));")
     if o in (None, "ERR"):
         return o is None
-    return (o.count(REV) == 1 and "年增是官方公布值，一般等於今年該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。"
+    return (o.count(REV) == 1 and "年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。"
             + REV + "</div></details>" in o and o.index("<details") < o.index(REV))
 
 

@@ -173,12 +173,12 @@ def check_rev(stk=STK, css=CSS):
         return False
     td = lambda c, v: f'<td class="rv-c num {c}">{v}</td>'
     m = lambda v: f'<span class="rv-m">月增 {v}</span></td>'
-    return ("<th>2025（億）</th><th class=\"rv-c\">月增</th><th>年增</th></tr>" in o
+    return ("<th>去年同期（億）</th><th class=\"rv-c\">月增</th><th>年增</th></tr>" in o
             and td("dn", "-4.26%") + '<td class="num up">+20.00%<span class="sub2">官方</span>' + m("-4.26%") in o   # 年增、官方、月增
             and td("up", "+5.00%") + '<td class="num up">+20.00%' + m("+5.00%") in o
             and td("flat", "--") + '<td class="num up">+10.00%' + m("--") in o                                      # 1 月沒有月增
-            and '<tr><td>4 月</td><td class="num">--</td><td class="num">0.90</td>' + td("flat", "--") + '<td class="num flat">--' + m("--") in o
-            and '<td class="rv-c"></td><td class="num' in o.split("<b>累計</b>")[1] and MOM_NOTE in o and o.count('class="rv-m"') == 5
+            and '<tr><td>2026/04</td><td class="num">--</td><td class="num">0.90</td>' + td("flat", "--") + '<td class="num flat">--' + m("--") in o
+            and '<td class="rv-c"></td><td class="num' in o.split("<b>2026 年累計</b>")[1] and MOM_NOTE in o and o.count('class="rv-m"') == 12
             and ".rv-m{display:none}@media (max-width:520px){#revBox .rv-c{display:none}#revBox .rv-m{display:block;font-size:11px;line-height:1.3;color:var(--text2)}}" in css)
 
 

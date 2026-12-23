@@ -26,7 +26,7 @@ STK, APP, HTML, README, ITER = (SRC(p) for p in ("site/stock.js", "site/app.js",
 _grab, _node, _mut = T56._grab, T56._node, T52._mut
 WORDS = T61.WORDS | T62.WORDS | T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
-OFF_NOTE = ('<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用今年、去年營收算出的結果差 5 個百分點以上，'
+OFF_NOTE = ('<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，'
             '可能是公司重編了去年的營收；累計用本站的兩年營收計算。</div>')
 TAG, NO_YEAR = '<span class="sub2">官方</span>', "年沒有去年同期資料，不計算累計"
 README_T = "python3 tests/test_iter84.py                     # 第 84 輪測試（月營收官方年增標示、沒有去年同期、幾處文字、主動 ETF 權重欄換行）"
@@ -59,9 +59,9 @@ def check_rev(stk=STK):
     if o == "ERR":
         return False
     t = _tr(o[0])
-    return ([m for m in range(1, 11) if TAG in t[f"{m} 月"][-1]] == [2, 4, 6, 10] and t["2 月"][-1] == "+20.00%" + TAG + '<span class="rv-m">月增 --</span>' and t["1 月"][-1] == "+10.00%" + '<span class="rv-m">月增 --</span>' and t["8 月"][-1] == "--" + '<span class="rv-m">月增 --</span>'
-            and "官方" not in t["累計"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("</table></div>" + OFF_NOTE) > 0
-            and TAG not in o[1] and OFF_NOTE not in o[1] and all("年增是官方公布值，一般等於今年該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
+    return ([m for m in range(1, 11) if TAG in t[f"2026/{m:02}"][-1]] == [2, 4, 6, 10] and t["2026/02"][-1] == "+20.00%" + TAG + '<span class="rv-m">月增 --</span>' and t["2026/01"][-1] == "+10.00%" + '<span class="rv-m">月增 --</span>' and t["2026/08"][-1] == "--" + '<span class="rv-m">月增 --</span>'
+            and "官方" not in t["2026 年累計9 個同期月份"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("</table></div>" + OFF_NOTE) > 0
+            and TAG not in o[1] and OFF_NOTE not in o[1] and all("年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
 
 
 def check_none(stk=STK):
@@ -74,8 +74,8 @@ def check_none(stk=STK):
     if o == "ERR":
         return False
     h = [x.split("</div>")[0] for x in o]
-    return (h[0].endswith(f">2026 {NO_YEAR}") and "0.00" not in o[0] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["累計"]] == ["--", "--", "", "--"] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["1 月"]] == ["1.0", "--", "--", "+5.00%月增 --"]
-            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.6 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["累計"]] == ["2.0", "1.6", "", "+25.00%"])
+    return (h[0].endswith(f">2026 {NO_YEAR}") and "0.00" not in o[0] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["2026 年累計"]] == ["--", "--", "", "--"] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["2026/01"]] == ["1.0", "--", "--", "+5.00%月增 --"]
+            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.6 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["2026 年累計1 個同期月份"]] == ["2.0", "1.6", "", "+25.00%"])
 
 
 def test_revenue():
@@ -90,7 +90,7 @@ def test_data():
         print("  （沒有 site/data，略過實際資料）")
         return
     o = _rev(STK, f"const fs = require('fs'), D = {json.dumps(str(D))}, O = {{}};\n" + r"""for (const f of fs.readdirSync(D)) { const r = JSON.parse(fs.readFileSync(D + '/' + f, 'utf8')).revenue; if (!r || !r.length) continue;
-  const h = R(r); O[f] = [(h.match(/<tr><td>\d+ 月<\/td>.*?<\/tr>/g) || []).filter(x => x.includes('sub2')).map(x => parseInt(x.slice(8), 10)), h.includes('年沒有去年同期資料'), h.includes('標「官方」的年增')]; }
+  const h = R(r); O[f] = [(h.match(/<tr><td>\d+\/\d+<\/td>.*?<\/tr>/g) || []).filter(x => x.includes('sub2')).map(x => x.slice(8, 15)), h.includes('年沒有去年同期資料'), h.includes('標「官方」的年增')]; }
 console.log(JSON.stringify(O));""")
     if o is None:
         return
@@ -99,10 +99,10 @@ console.log(JSON.stringify(O));""")
         R = json.loads((D / f).read_text(encoding="utf-8"))["revenue"]
         Y, by = R[-1][0], {(r[0], r[1]): r for r in R}
         both = [m for m in range(1, R[-1][1] + 1) if (Y, m) in by and (Y - 1, m) in by]
-        gap = lambda m: abs(by[Y, m][4] - (by[Y, m][2] - by[Y - 1, m][2]) / abs(by[Y - 1, m][2]) * 100)
-        ok = [m for m in both if by[Y, m][4] is not None and by[Y - 1, m][2]]
-        near = {m for m in ok if abs(gap(m) - 5) < 1e-6}                  # 浮點數剛好在邊界的不比
-        assert set(marks) - near == {m for m in ok if gap(m) >= 5} - near and none == (not both) and note == bool(marks), f
+        gap = lambda y, m: abs(by[y, m][4] - (by[y, m][2] - by[y - 1, m][2]) / abs(by[y - 1, m][2]) * 100)
+        ok = [(y, m) for y, m in by if y * 12 + m > Y * 12 + R[-1][1] - 12 and by[y, m][4] is not None and by.get((y - 1, m), [0] * 3)[2]]
+        near = {f"{y}/{m:02}" for y, m in ok if abs(gap(y, m) - 5) < 1e-6}                # 浮點數剛好在邊界的不比
+        assert set(marks) - near == {f"{y}/{m:02}" for y, m in ok if gap(y, m) >= 5} - near and none == (not both) and note == bool(marks), f
     print(f"  核對 {len(o):,} 檔；有標「官方」{sum(v[2] for v in o.values())} 檔、沒有去年同期 {sum(v[1] for v in o.values())} 檔")
 
 
@@ -189,8 +189,8 @@ def test_contrast():
     rows = [
         ("門檻 5 改 4", check_rev, STK, "* 100) >= 5;", "* 100) >= 4;"), ("門檻 5 改 5.1", check_rev, STK, "* 100) >= 5;", "* 100) >= 5.1;"), ("不看絕對差", check_rev, STK, "&& Math.abs(cur(m)[4] -", "&& (cur(m)[4] -"),
         ("去年負數不用絕對值", check_rev, STK, "/ Math.abs(prev(m)[2]) * 100", "/ prev(m)[2] * 100"), ("去年負數不標", check_rev, STK, "prev(m)?.[2] && Math", "prev(m)?.[2] > 0 && Math"), ("去年 0 也標", check_rev, STK, "prev(m)?.[2] && Math", "prev(m) && Math"),
-        ("沒有年增也標", check_rev, STK, "cur(m)?.[4] != null && ", ""), ("一律標", check_rev, STK, "off(m) ? '<span", "true ? '<span"), ("說明一律寫", check_rev, STK, "both.some(off) ?", "true ?"), ("說明不寫", check_rev, STK, "</table></div>${offNote}", "</table></div>"),
-        ("說明改字", check_rev, STK, "可能是公司重編", "是公司重編"), ("算式說明改回", check_rev, STK, "年增是官方公布值，一般等於今年", "年增 = 今年"),
+        ("沒有年增也標", check_rev, STK, "cur(m)?.[4] != null && ", ""), ("一律標", check_rev, STK, "off(m) ? '<span", "true ? '<span"), ("說明一律寫", check_rev, STK, "list.some(off) ?", "true ?"), ("說明不寫", check_rev, STK, "</table></div>${offNote}", "</table></div>"),
+        ("說明改字", check_rev, STK, "可能是公司重編", "是公司重編"), ("算式說明改回", check_rev, STK, "年增是官方公布值，一般等於該月", "年增 = 該月"),
         ("沒有同期仍寫 0", check_none, STK, "none = !both.length", "none = false"), ("一律不計算", check_none, STK, "none = !both.length", "none = true"), ("累計列仍寫 0", check_none, STK, "<b>${none ? '--' : amt(sc)}</b>", "<b>${amt(sc)}</b>"), ("累計列去年仍寫 0", check_none, STK, "${none ? '--' : amt(sp)}", "${amt(sp)}"),
         ("滿一年也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && (hlFrom || 1))"), ("沒有配息也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && hlFrom)"), ("股票也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && hlFrom || !E)"),
         ("無成交也加字", check_card, STK, "if (E.c > 0) mtCards[1][3]", "if (1) mtCards[1][3]"), ("配息率不加字", check_card, STK, "'未滿一年；' + mtCards[1][3]", "mtCards[1][3]"),

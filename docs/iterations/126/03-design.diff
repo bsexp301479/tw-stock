@@ -1,0 +1,613 @@
+--- a/README.md
++++ b/README.md
+@@ -163,6 +163,7 @@
+ python3 tests/test_iter121.py                    # 第 121 輪測試（族群成分股的表現／基本面欄位、從選股／排行／新訊號／族群看上一檔／下一檔、選取狀態）
+ python3 tests/test_iter122.py                    # 第 122 輪測試（搜尋的同義詞、補 3 條名詞、最近看過 8 檔）
+ python3 tests/test_iter123.py                    # 第 123 輪測試（債券 ETF 證交稅停徵到 2036/12/31、主動式自 2027/1/1 起、加掛外幣的債券 ETF）
++python3 tests/test_iter126.py                    # 第 126 輪測試（月營收表固定最近 12 個月、營收月份跨年的寫法）
+ ```
+ 
+ 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
+@@ -310,6 +311,7 @@
+ - 第 121 輪同族群比較與逐檔看：泡泡圖頁的成分股表（圖與清單都有）可切換「資金｜表現｜基本面」，欄位、說明與自選頁相同，另列成交額；表現、基本面預設依成交額排序，點欄名換欄、再點換方向，排序的欄移到名稱後面；欄位與排序只在這次瀏覽記住。從個股頁進來或返回時標示剛看的那一檔。從選股、排行、新訊號、族群成分股點進個股頁時，最上面也有「‹ 上一檔　排行 3／50　下一檔 ›」，順序與檔數就是離開時畫面上列出的（選股最多 100 檔、排行 50 檔，收合的列不算），返回一次回到原頁，位置、排序、篩選都在；重新整理後不顯示。常用排行、選股預設、「加入自選」標示目前是否選取給報讀器。只改網站，不用重新匯出。
+ - 第 122 輪搜尋框：常見的說法也找得到名詞或工具頁（例如「配息率」列出「殖利率」、「證交稅」列出「交易成本」），排在名稱符合的後面，名詞與工具合計最多 3 筆，股票、ETF、族群的結果與順序不變。名詞說明加「新訊號與面向」「市場寬度」「最大跌幅、年化波動」，共 60 條；今日頁市場寬度卡的「名詞說明 →」改連到新的那一條。搜尋框空白時點一下（或按 ↓）列出最近看過的 8 檔，可按「清除」；只存在這個瀏覽器（`tw.seen`），不會送出、不放進網址，也不在自選的備份文字裡。平板的搜尋清單至少 360px 寬，看得到名稱。畫面還在捲動時就點股票或返回，新的一頁不會再停在上一頁的位置，上一檔／下一檔也會出現。不改匯出。
+ - 第 123 輪債券 ETF 證交稅：立法院 2026/12/22 三讀，停徵由 2026/12/31 延到 2036/12/31；主動式債券 ETF（代號 D 結尾）在 2026/12/31 以前照 0.1%，2027/1/1 起停徵；代號 C 結尾（債券 ETF 加掛外幣，00687C）同債券 ETF。試算、自選頁持股表、個股頁首同一個判斷（`holdKind`），日期到了自己換
++- 第 126 輪月營收跨年：個股頁月營收「今年 vs 去年」的表格全年都列最近 12 個月（年月、營收、去年同期、月增、年增；第一筆資料之前的月份不列，中間缺的月份寫「--」），最後一列「N 年累計」只算最新資料那一年，並寫出月份範圍；圖不變。選股、排行、自選的營收月份和資料日不同年時寫「2026/11」，同年仍寫「11 月」；新訊號標籤的營收月份和旁邊的日期不同年時也這樣寫。只改網站，不改匯出。
+ - 第 128 輪重大訊息回看 14 天：`collect --catch-up` 依日期補抓的範圍由近 7 天改為近 14 個日曆日，農曆年這類長假後再收集也補得到假期前後的公告；平常每晚的請求數不變，隔越多天沒收集就多幾個請求（每次最多 14 個）。畫面說明與 `check` 的文字一起改
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+--- a/site/app.js
++++ b/site/app.js
+@@ -1442,7 +1442,7 @@
+ const HL_KINDS = { nh: ['價量', '60 日新高帶量'], vu: ['價量', '量比 ≥ 2 漲 ≥ 3%'], s3: ['法人', '法人連買 3 日'], t3: ['法人', '投信連買 3 日'],
+   t5: ['法人', '投信 5 日買超 ≥ 成交額 5%'], rv: ['基本面', '營收年增 ≥ 30% 創新高'], et: ['基本面', 'EPS 轉盈'], eg: ['基本面', 'EPS 年增 ≥ 50%'], ae: ['主動ETF', '主動 ETF 新增'] };
+ // 第 105 輪 F104-4（R506）：s = 該股 latest.json 的列；法人、投信連買已不到 3 日，或之後又重新達到 3 日（前一次必定斷過）→ 日期後加「已中斷」
+-const hlTag = ([k, d, x], s) => `<span class="hl-tag">${k === 'rv' ? `${x % 100} 月營收創新高` : k === 'ae' ? `${x} 新增`
++const hlTag = ([k, d, x], s) => `<span class="hl-tag">${k === 'rv' ? `${String(x).slice(0, 4) === d.slice(0, 4) ? `${x % 100} 月` : `${String(x).slice(0, 4)}/${String(x).slice(4)} `}營收創新高` : k === 'ae' ? `${x} 新增`
+   : (k === 'et' || k === 'eg' ? `${String(x).slice(2, 4)}Q${x % 100} ` : '') + HL_KINDS[k][1]} <i>${md(d)}</i>${(k === 's3' || k === 't3') && (s[k === 's3' ? 's' : 'ts'] < 3 || s.hl.some(e => e[0] === k && e[1] > d)) ? ' 已中斷' : ''}</span>`;
+ const hlDims = x => new Set(x.hl.map(e => HL_KINDS[e[0]]?.[0]).filter(Boolean)).size;
+ async function renderHl() {
+@@ -1510,6 +1510,8 @@
+ }
+ // 營收欄名的月份：檔數最多的營收月份（YYYYMM）
+ const revMonth = () => Object.entries(App.screen?.rmd || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
++// 第 126 輪 R603：營收月份的寫法：和資料日同年寫「11 月」，不同年寫「2026/11」
++const mon = k => String(k).slice(0, 4) === App.screen.d.slice(0, 4) ? `${k % 100} 月` : `${String(k).slice(0, 4)}/${String(k).slice(4)}`;
+ // 第 9 輪 F9-2：營收月份混雜（兩個以上月份，且最多的月份不到 98%）→ 資料日一列加公布期間說明
+ const revMixed = S => { const n = Object.values(S.rmd || {}), t = n.reduce((a, b) => a + b, 0); return n.length > 1 && Math.max(...n) < t * 0.98; };
+ // 第 10 輪 B5：季報季別（YYYYQQ，例如 202603）同營收月份的做法：欄名用檔數最多的季別，季別不同的列加小字
+@@ -1525,7 +1527,7 @@
+ // 營收年增排行表下一行：比欄名月份舊而未列入的檔數（市場、成交額門檻同排行）與基期低的定義
+ function revNote(inMkt, minTv) {
+   const M = revMonth(), n = M ? screenRows().filter(x => isNum(x.ry) && x.rm < M && inMkt(x) && (x.tv ?? 0) >= minTv).length : 0;
+-  return `<div class="muted small" style="margin-top:6px">${n ? `另有 ${fmt(n)} 檔的最新營收早於 ${Number(M.slice(4))} 月，未列入排行（選股的營收條件仍包含）。` : ''}「基期低」= 去年同月營收不到 1,000 萬元，年增率容易很大。</div>`;
++  return `<div class="muted small" style="margin-top:6px">${n ? `另有 ${fmt(n)} 檔的最新營收早於 ${mon(M)}，未列入排行（選股的營收條件仍包含）。` : ''}「基期低」= 去年同月營收不到 1,000 萬元，年增率容易很大。</div>`;
+ }
+ 
+ // 結果表的動態欄：[欄名, 取值, 格式, 預設方向（1 遞增）]
+@@ -1548,7 +1550,7 @@
+   m5p: ['融資5日%', x => isNum(x.m5) && isNum(x.mb) && x.mb - x.m5 > 0 ? x.m5 / (x.mb - x.m5) * 100 : null, spct],
+   sr: ['券資比', x => x.sr, v => v == null ? '--' : fmt(v, 2) + '%'], mu: ['使用率', x => x.mu, v => v == null ? '--' : fmt(v, 2) + '%'],
+   ry: ['營收年增', x => x.ry, (v, x) => { const old = x.rm && String(x.rm) !== revMonth(), low = revLow(x);     // 第 14 輪：月份小字與基期低放第二行（欄寬）
+-    return spct(v) + (old || low ? `<span class="sub2">${old ? `（${x.rm % 100}月）` : ''}${low ? `<i class="al al-b" title="去年同月營收 ${fmt(x.rb)} 千元">基期低</i>` : ''}</span>` : ''); }],
++    return spct(v) + (old || low ? `<span class="sub2">${old ? `（${mon(x.rm).replace(' ', '')}）` : ''}${low ? `<i class="al al-b" title="去年同月營收 ${fmt(x.rb)} 千元">基期低</i>` : ''}</span>` : ''); }],
+   rc: ['累計年增', x => x.rc, spct], rh: ['營收新高(年)', x => x.rh, int0], r3: ['連3月年增', x => x.r3, v => v === 1 ? '✓' : '--'],
+   pe: ['本益比', x => x.pe, v => fmt(v, 2), 1], dy: ['殖利率', x => x.dy, (v, x) => spct(v) + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2
+   pb: ['淨值比', x => x.pb, v => fmt(v, 2), 1],
+@@ -1583,7 +1585,7 @@
+ // 固定欄（股票｜收盤｜漲跌｜成交額）＋ cols；o = {sort: 目前排序欄, cap: 是否標示股本變動, rm: 自選頁（加移除、排序鈕，不列成交額）}；sort 有值時欄名可點排序
+ function screenTable(list, cols, o = {}) {
+   const head = k => { const c = SCR_COLS[k], M = revMonth(), Fq = finQ();
+-    return k === 'ry' && M ? `營收年增（${Number(M.slice(4))} 月）` : (k === 'eq' || k === 'ey') && Fq ? `${c[0]}（Q${Number(Fq.slice(4))}）` : c[0]; };
++    return k === 'ry' && M ? `營收年增（${mon(M)}）` : (k === 'eq' || k === 'ey') && Fq ? `${c[0]}（Q${Number(Fq.slice(4))}）` : c[0]; };
+   const th = (k, t) => o.sort ? `<th class="sort" data-k="${k}">${t}</th>` : `<th>${t}</th>`;
+   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>收盤</th>${th('p', '漲跌')}${o.rm ? '' : th('tv', '成交額')}${cols.map(k => th(k, head(k))).join('')}</tr></thead><tbody>` +
+     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
+@@ -1737,7 +1739,6 @@
+   let open = App.scrOpen ?? matchMedia('(min-width:721px)').matches;  // 桌面預設展開、手機收合；QA121-2：這次瀏覽記住，返回時版面高度相同，捲動位置才對得上
+   let fq = '', fOn = false;                                            // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）
+   const X = screenRows(), M = revMonth();
+-  const mon = k => k.slice(0, 4) === S.d.slice(0, 4) ? `${Number(k.slice(4))} 月` : `${k.slice(0, 4)}/${k.slice(4)} 月`;
+   const mdx = d => d ? md(d) : '--';
+   const notes = [S.d !== L.date || S.fd !== L.flow_date
+     ? `<div class="flow-note">選股資料（行情 ${md(S.d)}）與網站資料（${md(L.date)}）不同步，請在收集資料的電腦執行 python3 -m twstock export</div>` : '',
+@@ -1757,7 +1758,7 @@
+     const vals = new Map(hits.map(x => [x, get(x)]));
+     hits.sort((a, b) => { const va = vals.get(a), vb = vals.get(b);
+       return (!isNum(va)) - (!isNum(vb)) || (isNum(va) && isNum(vb) ? dir * (va - vb) : 0) || (b.tv ?? 0) - (a.tv ?? 0); });
+-    const oName = o === 'p' ? '漲跌' : o === 'tv' ? '成交額' : o === 'ry' && M ? `營收年增（${Number(M.slice(4))} 月）` : SCR_COLS[o][0];
++    const oName = o === 'p' ? '漲跌' : o === 'tv' ? '成交額' : o === 'ry' && M ? `營收年增（${mon(M)}）` : SCR_COLS[o][0];
+     const cnt = c => {                                              // 單獨符合（排除類為排除檔數）；目前門檻、對全體計算
+       const v = c.id in st ? st[c.id] : c.def;
+       if (c.n) return X.filter(c.n).length;
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -1175,12 +1175,13 @@
+   drawRevenue(rows.slice(-36), ym);
+ }
+ 
+-// 今年 vs 去年同期：最新資料的年度 1～M 月逐月對照去年同月（圖上去年畫滿 12 個月當參考），累計只算兩年都有資料的同期月份
++// 今年 vs 去年同期：圖是最新資料的年度對照去年（去年畫滿 12 個月當參考），累計只算當年 1～M 月、兩年都有資料的同期月份。第 126 輪 R600：表格全年固定列最近 12 個月，各和去年同月比
+ function renderRevenueYoY(rows, amt, pc) {
+   const last = rows.at(-1), Y = last[0], M = last[1];
+-  const by = new Map(rows.map(r => [r[0] * 100 + r[1], r]));
+-  const cur = m => by.get(Y * 100 + m), prev = m => by.get((Y - 1) * 100 + m);
++  const by = new Map(rows.map(r => [r[0] * 12 + r[1], r]));
++  const cur = m => by.get(Y * 12 + m), prev = m => by.get((Y - 1) * 12 + m);   // m ≤ 0 是前一年的月份（0 = 12 月）
+   const months = Array.from({ length: M }, (_, i) => i + 1);
++  const list = Array.from({ length: 12 }, (_, i) => M - i).filter(m => Y * 12 + m >= rows[0][0] * 12 + rows[0][1]);   // 新到舊；第一筆資料之前的月份不列
+   const both = months.filter(m => cur(m) && prev(m));
+   const sc = both.reduce((a, m) => a + cur(m)[2], 0), sp = both.reduce((a, m) => a + prev(m)[2], 0);
+   const cy = sp > 0 ? (sc / sp - 1) * 100 : null;
+@@ -1188,19 +1189,19 @@
+   const off = m => cur(m)?.[4] != null && prev(m)?.[2] && Math.abs(cur(m)[4] - (cur(m)[2] - prev(m)[2]) / Math.abs(prev(m)[2]) * 100) >= 5;   // 去年是負數時除以絕對值
+   const mom = m => cur(m)?.[3] ?? null, mt = m => `<span class="rv-m">月增 ${mom(m) == null ? '--' : sgn(mom(m)) + '%'}</span></td>`;   // 第 87 輪 F87-2（R428）：月增是官方值，1024 一欄、手機在年增下方小字
+   const yoy = m => pc(cur(m)?.[4] ?? null).replace('</td>', (off(m) ? '<span class="sub2">官方</span>' : '') + mt(m));
+-  const none = !both.length, offNote = both.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用今年、去年營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收；累計用本站的兩年營收計算。</div>' : '';
++  const none = !both.length, offNote = list.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收；累計用本站的兩年營收計算。</div>' : '';
+   const rng = both.length === M ? (M > 1 ? `1～${M} 月` : '1 月') : `${both.length} 個同期月份`;
+   const ext = Array.from({ length: 12 - M }, (_, i) => M + 1 + i).filter(prev), rg = (a, b) => a === b ? `${a} 月` : `${a}～${b} 月`;   // 第 86 輪 D573：依去年實際有資料的月份
+   const yr = M === 12 ? (months.some(prev) ? ' 全年對照' : '沒有資料') : ext.length ? ` ${rg(ext[0], ext[ext.length - 1])}只有去年，供參考` : ` ${rg(M + 1, 12)}沒有資料`;
+   $('#revBox').innerHTML = `<div class="s num" style="margin-bottom:4px">${none ? `${Y} 年沒有去年同期資料，不計算累計` : `${Y} 年 ${rng}累計 <b>${amt(sc)}</b> 億，去年同期 ${amt(sp)} 億，<span class="${cls(cy)}">${cy == null ? '--' : sgn(cy) + '%'}</span>`}</div>
+     <div id="revC" style="height:220px"></div>
+-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>月份</th><th>${Y}（億）</th><th>${Y - 1}（億）</th><th class="rv-c">月增</th><th>年增</th></tr></thead><tbody>` +
+-    months.slice().reverse().map(m => `<tr><td>${m} 月</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
+-    `<tr><td><b>累計</b></td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
+-    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於今年該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
++    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class="rv-c">月增</th><th>年增</th></tr></thead><tbody>` +
++    list.map(m => `<tr><td>${m > 0 ? Y : Y - 1}/${String(m > 0 ? m : m + 12).padStart(2, '0')}</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
++    `<tr><td><b>${Y} 年累計</b>${none ? '' : `<span class="sub2">${rng}</span>`}</td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
++    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 12 個月，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
+   if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => renderRevenueYoY(rows, amt, pc));
+   const x = Array.from({ length: 12 }, (_, i) => `${i + 1}月`), text2 = css('--text2'), grid = css('--border');
+-  const ys = y => x.map((_, i) => { const r = by.get(y * 100 + i + 1); return r ? r[2] / 1e5 : null; });
++  const ys = y => x.map((_, i) => { const r = by.get(y * 12 + i + 1); return r ? r[2] / 1e5 : null; });
+   Plotly.newPlot('revC', [
+     { type: 'bar', x, y: ys(Y - 1), name: `${Y - 1}`, marker: { color: text2, opacity: 0.55 }, hovertemplate: `${Y - 1} %{y:,.2f} 億<extra></extra>` },
+     { type: 'bar', x, y: ys(Y), name: `${Y}`, marker: { color: '#378ADD' }, hovertemplate: `${Y} %{y:,.2f} 億<extra></extra>` },
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,8 +10,8 @@
+ <link rel="stylesheet" href="app.css?v=0a9730e8">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=e3026964" defer></script>
+-<script src="stock.js?v=76d00659" defer></script>
++<script src="app.js?v=e927c78d" defer></script>
++<script src="stock.js?v=b86450f3" defer></script>
+ <script src="tools.js?v=82960bd4" defer></script>
+ <script src="help.js?v=ac832756" defer></script>
+ <script src="compare.js?v=f1c3da20" defer></script>
+--- /dev/null
++++ b/tests/test_iter126.py
+@@ -0,0 +1,179 @@
++"""第 126 輪測試（不連網、不連資料庫）：月營收表固定列最近 12 個月（R600～R602）、營收月份跨年的寫法（R603）。
++renderRevenueYoY、mon、hlTag 等取原始碼在 node 執行；金額與百分比印原值，和資料逐格比對。執行：python3 tests/test_iter126.py"""
++import json
++import re
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(ROOT / "tests"))
++import test_iter32 as T32
++
++STK, APP, README = ((ROOT / p).read_text(encoding="utf-8") for p in ("site/stock.js", "site/app.js", "README.md"))
++_grab = T32._grab
++NODE = shutil.which("node")
++
++
++def _node(js, data=None):
++    p = subprocess.run([NODE, "-e", js], input=json.dumps(data), capture_output=True, text=True)
++    return json.loads(p.stdout) if p.returncode == 0 else None
++
++
++def add(rows, n):
++    """模擬之後 n 個月的營收：去年同月的 1.1 倍（沒有去年同月用上個月），只留最近 36 筆，和匯出相同。"""
++    rows = [list(r) for r in rows]
++    for _ in range(n):
++        y, m = divmod(rows[-1][0] * 12 + rows[-1][1], 12)
++        m += 1
++        by = {(r[0], r[1]): r[2] for r in rows}
++        p, q = by.get((y - 1, m)), rows[-1][2]
++        v = round((q if p is None else p) * 1.1)
++        g = lambda b: round((v - b) / abs(b) * 100, 2) + 0.0 if b else None      # + 0.0：不留 -0.0
++        rows.append([y, m, v, g(q), g(p), None, 0])
++    return rows[-36:]
++
++
++def render(D, stk=STK):
++    """{代號: rows} → {代號: HTML}；沒有 Plotly，函式在畫圖前結束。"""
++    return _node("\n".join(_grab(APP, n) for n in ("fmt", "sgn", "cls", "noteHTML")) + "\n" + _grab(stk, "renderRevenueYoY") + r"""
++const window = {}, box = { '#revBox': {}, '#revC': {} }, $ = k => box[k], D = JSON.parse(require('fs').readFileSync(0, 'utf8')), O = {};
++const amt = v => v == null ? '--' : String(v), pc = v => `<td class="num">${v == null ? '--' : v}</td>`;
++for (const k in D) { renderRevenueYoY(D[k], amt, pc); O[k] = box['#revBox'].innerHTML; }
++process.stdout.write(JSON.stringify(O));""", D)
++
++
++def table(h):
++    return [[re.sub("<.*?>", "", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r)] for r in re.findall(r"<tr>(<td.*?)</tr>", h)]
++
++
++def want(rows):
++    """R600～R602 的獨立寫法（日期用 年 × 12 + 月 − 1）。"""
++    by = {r[0] * 12 + r[1] - 1: r for r in rows}
++    end, first = max(by), min(by)
++    s = lambda v: "--" if v is None else str(int(v) if v == int(v) else v)      # 和 JS 的寫法相同：10.0 → 10
++    out = []
++    for k in range(end, max(end - 12, first - 1), -1):
++        c, p = by.get(k), by.get(k - 12)
++        g = c[4] if c else None
++        off = g is not None and p and p[2] and abs(g - (c[2] - p[2]) / abs(p[2]) * 100) >= 5
++        mom = s(c[3] if c else None)
++        sign = "--" if mom == "--" else f"{'+' if c[3] > 0 else ''}{c[3]:,.2f}%"
++        out.append([f"{k // 12}/{k % 12 + 1:02}", s(c and c[2]), s(p and p[2]), mom, s(g) + ("官方" if off else "") + "月增 " + sign])
++    Y, M = end // 12, end % 12 + 1
++    both = [k for k in range(Y * 12, end + 1) if k in by and k - 12 in by]
++    sc, sp = sum(by[k][2] for k in both), sum(by[k - 12][2] for k in both)
++    rng = ("1 月" if M == 1 else f"1～{M} 月") if len(both) == M else f"{len(both)} 個同期月份"
++    return out, [f"{Y} 年累計" + (rng if both else ""), str(sc) if both else "--", str(sp) if both else "--", ""], (sc / sp - 1) * 100 if sp > 0 else None
++
++
++def bad(D, stk=STK):
++    """和規則不同的代號；浮點數剛好在 5 個百分點邊界的「官方」不比。"""
++    O, no = render(D, stk), []
++    if O is None:
++        return list(D)
++    for k, rows in D.items():
++        t = table(O[k])
++        body, tot, cy = want(rows)
++        fix = lambda L: [[*r[:4], r[4].replace("官方", "")] for r in L] if k in EDGE else L
++        ok = fix(t[:-1]) == fix(body) and t[-1][:4] == tot and (t[-1][4] == "--" if cy is None else abs(float(t[-1][4]) - cy) < 1e-6)
++        y = rows[-1][0]
++        ok = ok and "<th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class=\"rv-c\">月增</th><th>年增</th>" in O[k] and f"最後一列是 {y} 年的累計。" in O[k]
++        ok = ok and ("標「官方」的年增是" in O[k]) == any("官方" in r[4] for r in t[:-1])
++        if not ok:
++            no.append(k)
++    return no
++
++
++EDGE = set()
++FULL = [[y, m, 100000 * m + (y - 2023) * 7000, 1.5, 3.25, None, 0] for y in (2024, 2025, 2026) for m in range(1, 13)][:35]      # 2024/01～2026/11
++CASES = {"平常": FULL, "12 月": add(FULL, 1), "1 月": add(FULL, 2), "2 月": add(FULL, 3), "3 月": add(FULL, 4), "4 月": add(FULL, 5),
++         "新上市": add(FULL[-3:], 3), "剛滿一年": add(FULL[-9:], 5), "只有一筆": FULL[-1:], "缺月": add(FULL[:-4] + FULL[-3:], 3), "缺去年": add(FULL[:12] + FULL[14:], 3),
++         "負與 0": add([[*r[:2], (-5000 if r[1] == 12 else 0 if r[1] == 2 else r[2]), *r[3:]] for r in FULL], 4),
++         "去年累計負": [[y, m, -v if y == 2026 else v, None, 9.0, None, 0] for y, m, v in ((2026, 1, 500), (2026, 12, 800), (2027, 1, 900))],
++         "官方在去年": [[*r[:4], 40.0, *r[5:]] if r[:2] == [2026, 6] else r for r in add([[*r[:4], round(7000 / (r[2] - 7000) * 100, 2), *r[5:]] for r in FULL], 4)]}
++
++
++def test_cases():
++    assert bad(CASES) == []
++    O = {k: [r[0] for r in table(h)] for k, h in render(CASES).items()}
++    assert O["2 月"] == ["2027/02", "2027/01"] + [f"2026/{m:02}" for m in range(12, 2, -1)] + ["2027 年累計1～2 月"], O["2 月"]
++    assert O["新上市"] == ["2027/02", "2027/01", "2026/12", "2026/11", "2026/10", "2026/09", "2027 年累計"] and O["只有一筆"] == ["2026/11", "2026 年累計"]
++    assert all(len(O[k]) == 13 for k in ("平常", "12 月", "1 月", "2 月", "3 月", "4 月", "缺月", "缺去年"))
++
++
++def test_data():
++    """全部有月營收的公司：現在的資料，與模擬到 2027/2 的資料。"""
++    D = {p.stem: r for p in sorted((ROOT / "site/data/stocks").glob("*.json")) if (r := json.loads(p.read_text(encoding="utf-8")).get("revenue"))}
++    if not D:
++        print("  （沒有 site/data，略過）")
++        return
++    last = max(r[-1][:2] for r in D.values())
++    for n in (0, (2027 - last[0]) * 12 + 2 - last[1]):
++        X = {k: add(r, max(n, 0)) if r[-1][:2] == last else r for k, r in D.items()}
++        EDGE.clear()
++        EDGE.update(k for k, r in X.items() for by in [{(a[0], a[1]): a[2] for a in r}] for a in r
++                    if a[4] is not None and by.get((a[0] - 1, a[1])) and abs(abs(a[4] - (a[2] - by[a[0] - 1, a[1]]) / abs(by[a[0] - 1, a[1]]) * 100) - 5) < 1e-6)
++        assert bad(X) == [], bad(X)[:10]
++        print(f"  {max(r[-1][:2] for r in X.values())}：{len(X):,} 檔相符")
++    EDGE.clear()
++
++
++# ─── R603：營收月份跨年的寫法 ─────────────────────────────────────────────
++def months(app=APP):
++    return _node("\n".join(_grab(app, n) for n in T32.NAMES if n != "revNote") + "\n" + _grab(app, "revNote") + T32.HARNESS + r"""
++const o = [];
++for (const [d, a, b] of [['2026-12-23', 202611, 202610], ['2027-01-06', 202611, 202610], ['2027-01-12', 202612, 202611], ['2027-02-12', 202701, 202612]]) {
++  App.screen = { d, rmd: { [a]: 9, [b]: 1 }, rows: { 2330: { ry: 5, rb: 99999, rm: b }, 2317: { ry: 6, rb: 99999, rm: a } } }; App.rows = null;
++  const L = Object.entries(App.latest.stocks).filter(([c]) => App.screen.rows[c]).map(([c, s]) => screenRow(c, s, App.screen));
++  globalThis.screenRows = () => L;
++  const t = screenTable(L, ['ry'], {});
++  o.push([t.match(/營收年增（[^）]*）/)[0], t.match(/<span class="sub2">（[^）]*）/)[0].slice(19), mon(String(a)), revNote(() => true, 0).match(/早於 [^，]*/)[0]]); }
++o.push([['2026-12-10', 202611], ['2027-01-08', 202612], ['2027-02-10', 202701]].map(([d, x]) => hlTag(['rv', d, x]).replace(/<[^>]*>/g, '')));
++console.log(JSON.stringify(o));""")
++
++
++WANT = [["營收年增（11 月）", "（10月）", "11 月", "早於 11 月"], ["營收年增（2026/11）", "（2026/10）", "2026/11", "早於 2026/11"],
++        ["營收年增（2026/12）", "（2026/11）", "2026/12", "早於 2026/12"], ["營收年增（1 月）", "（2026/12）", "1 月", "早於 1 月"],
++        ["11 月營收創新高 12/10", "2026/12 營收創新高 01/08", "1 月營收創新高 02/10"]]
++
++
++def check_months(app=APP):
++    return (months(app) == WANT and app.count("營收年增（${mon(M)}）") == 2 and "const mon = k => k.slice" not in app
++            and "`${mon(k)} ${fmt(n)} 檔`" in app and "Number(M.slice(4))" not in app)
++
++
++def test_months():
++    assert check_months(), months()
++
++
++def test_contrast():
++    rows = [("只列當年", "Array.from({ length: 12 }, (_, i) => M - i)", "Array.from({ length: M }, (_, i) => M - i)"), ("列 11 個月", "Array.from({ length: 12 }, (_, i) => M - i)", "Array.from({ length: 11 }, (_, i) => M - i)"),
++            ("上市前也列", ">= rows[0][0] * 12 + rows[0][1])", ">= 0)"), ("年份沒換", "${m > 0 ? Y : Y - 1}/", "${Y}/"), ("月份沒換", "m > 0 ? m : m + 12", "m"), ("12 月寫錯年", "${m > 0 ? Y : Y - 1}/", "${m >= 0 ? Y : Y - 1}/"),
++            ("鍵不連續", "r[0] * 12 + r[1], r]", "r[0] * 100 + r[1], r]"), ("去年對錯月", "by.get((Y - 1) * 12 + m)", "by.get((Y - 1) * 12 + m - 1)"), ("累計算 12 列", "const both = months.filter", "const both = list.filter"),
++            ("累計沒有年", "<b>${Y} 年累計</b>", "<b>累計</b>"), ("累計沒有範圍", '`<span class="sub2">${rng}</span>`', "''"), ("說明只看當年", "list.some(off)", "both.some(off)"), ("欄名寫年份", "<th>去年同期（億）</th>", "<th>${Y - 1}（億）</th>")]
++    for name, a, b in rows:
++        assert STK.count(a) == 1, (name, STK.count(a))
++        assert bad(CASES, STK.replace(a, b)), name
++    app = [("一律不寫年", "String(k).slice(0, 4) === App.screen.d.slice(0, 4) ?", "true ?"), ("一律寫年", "String(k).slice(0, 4) === App.screen.d.slice(0, 4) ?", "false ?"), ("年月後多一個月字", "/${String(k).slice(4)}`;", "/${String(k).slice(4)} 月`;"),
++           ("舊月份不寫年", "`（${mon(x.rm).replace(' ', '')}）`", "`（${x.rm % 100}月）`"), ("排行下方不寫年", "早於 ${mon(M)}，", "早於 ${M % 100} 月，"), ("標籤不寫年", "String(x).slice(0, 4) === d.slice(0, 4) ?", "true ?")]
++    for name, a, b in app:
++        assert APP.count(a) == 1, (name, APP.count(a))
++        assert not check_months(APP.replace(a, b)), name
++    print(f"  反證 {len(rows) + len(app)} 項都被擋下")
++
++
++def test_docs():
++    assert README.count("python3 tests/test_iter126.py ") == 1 and README.count("- 第 126 輪月營收跨年：") == 1
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            if NODE is None and n != "test_docs":
++                print("  （沒有 node，略過）", n)
++                continue
++            print("==", n)
++            f()
++    print("OK")
+--- a/tests/test_iter32.py
++++ b/tests/test_iter32.py
+@@ -39,7 +39,7 @@
+ 
+ NAMES = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge", "hlTag",
+          "segHTML", "onSeg", "flowNote", "wCtl", "stockTable", "spanSeg", "onEtfRow", "watchGestures", "renderWatch", "etfWatchTable",
+-         "isNum", "MARGIN_BASE", "screenRow", "revMonth", "finQ", "finTag", "REV_BASE", "revLow", "epsLow", "spct", "int0", "SCR_COLS",
++         "isNum", "MARGIN_BASE", "screenRow", "revMonth", "mon", "finQ", "finTag", "REV_BASE", "revLow", "epsLow", "spct", "int0", "SCR_COLS",
+          "CAP_TAG", "screenTable", "WATCH_COLS", "watchColTable", "watchAddList", "watchAddNote"]
+ ST = {"i": "半導體", "tv": 10.5, "f1": 1, "t1": 0, "d1": 0, "n1": 1, "fs": 1, "ts": 0, "s": 1}
+ LATEST = {"date": "2026-11-17", "flow_date": "2026-11-17", "holdings": {},
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "76d00659"), ("tools.js", "82960bd4"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "b86450f3"), ("tools.js", "82960bd4"),
+                                                       ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
+ 
+ 
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "e3026964"), ("app.css", "0a9730e8"), ("stock.js", "76d00659"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "b86450f3"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "76d00659"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "b86450f3"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "e3026964"), ("app.css", "0a9730e8"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=e3026964", "app.css?v=0a9730e8", "tools.js?v=82960bd4",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "tools.js?v=82960bd4",
+                                                                                                          "help.js?v=ac832756", "compare.js?v=f1c3da20"))
+ 
+ 
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -25,7 +25,7 @@
+ 
+ # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
+ OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
+-HASH = {"SCR_COLS": "af44d2c87394", "screenTable": "7a5a66f3231d", "screenRow": "cecfe3fb09c3", "SCREEN_CONDS": "9a425f22e314",
++HASH = {"SCR_COLS": "4d0d43a5dd38", "screenTable": "ca4303612b3c", "screenRow": "cecfe3fb09c3", "SCREEN_CONDS": "9a425f22e314",
+         "renderWatch": "f1879594c3d4", "etfWatchTable": "9eb26d65b0f2", "etfWatchPerf": "9d5babaa6000", "holdTable": "d30c74880cc5"}   # 改前
+ WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
+       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
+@@ -111,7 +111,7 @@
+ # ─── 選股資料日行（F64-3，驗收 15～17）──────────────────────────────────────
+ def _line(app):
+     ls = app.splitlines()
+-    pre = [l for l in ls if l.startswith("  const mon = k =>") or l.startswith("  const mdx = d =>")]
++    pre = [l for l in ls if l.startswith("const mon = k =>") or l.startswith("  const mdx = d =>")]
+     return "\n".join(pre), next(l for l in ls if l.startswith('      <div class="muted small">行情 ${md(S.d)}｜法人')).strip()
+ 
+ 
+@@ -119,7 +119,7 @@
+     pre, line = _line(app)
+     L = {"date": "2026-12-04", **({"mn": {"d": "2026-12-03"}} if mn else {})}
+     js = "\n".join(_grab(app, n) for n in ("isNum", "fmt", "md", "revMixed", "finMixed")) + f"""
+-const S = {json.dumps(S)}, L = {json.dumps(L)};
++const S = {json.dumps(S)}, L = {json.dumps(L)}, App = {{ screen: S }};
+ {pre}
+ console.log(JSON.stringify(`{line}`));"""
+     return _node(js)
+@@ -170,7 +170,7 @@
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=76d00659", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20")))
++            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=b86450f3", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=e3026964", "app.css?v=0a9730e8", "stock.js?v=76d00659", "tools.js?v=82960bd4", "help.js?v=ac832756")))
++            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=b86450f3", "tools.js?v=82960bd4", "help.js?v=ac832756")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "76d00659", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "76d00659", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "76d00659", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "76d00659", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "76d00659", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "76d00659", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+--- a/tests/test_iter84.py
++++ b/tests/test_iter84.py
+@@ -26,7 +26,7 @@
+ _grab, _node, _mut = T56._grab, T56._node, T52._mut
+ WORDS = T61.WORDS | T62.WORDS | T75.WORDS
+ SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
+-OFF_NOTE = ('<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用今年、去年營收算出的結果差 5 個百分點以上，'
++OFF_NOTE = ('<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，'
+             '可能是公司重編了去年的營收；累計用本站的兩年營收計算。</div>')
+ TAG, NO_YEAR = '<span class="sub2">官方</span>', "年沒有去年同期資料，不計算累計"
+ README_T = "python3 tests/test_iter84.py                     # 第 84 輪測試（月營收官方年增標示、沒有去年同期、幾處文字、主動 ETF 權重欄換行）"
+@@ -59,9 +59,9 @@
+     if o == "ERR":
+         return False
+     t = _tr(o[0])
+-    return ([m for m in range(1, 11) if TAG in t[f"{m} 月"][-1]] == [2, 4, 6, 10] and t["2 月"][-1] == "+20.00%" + TAG + '<span class="rv-m">月增 --</span>' and t["1 月"][-1] == "+10.00%" + '<span class="rv-m">月增 --</span>' and t["8 月"][-1] == "--" + '<span class="rv-m">月增 --</span>'
+-            and "官方" not in t["累計"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("</table></div>" + OFF_NOTE) > 0
+-            and TAG not in o[1] and OFF_NOTE not in o[1] and all("年增是官方公布值，一般等於今年該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
++    return ([m for m in range(1, 11) if TAG in t[f"2026/{m:02}"][-1]] == [2, 4, 6, 10] and t["2026/02"][-1] == "+20.00%" + TAG + '<span class="rv-m">月增 --</span>' and t["2026/01"][-1] == "+10.00%" + '<span class="rv-m">月增 --</span>' and t["2026/08"][-1] == "--" + '<span class="rv-m">月增 --</span>'
++            and "官方" not in t["2026 年累計9 個同期月份"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("</table></div>" + OFF_NOTE) > 0
++            and TAG not in o[1] and OFF_NOTE not in o[1] and all("年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
+ 
+ 
+ def check_none(stk=STK):
+@@ -74,8 +74,8 @@
+     if o == "ERR":
+         return False
+     h = [x.split("</div>")[0] for x in o]
+-    return (h[0].endswith(f">2026 {NO_YEAR}") and "0.00" not in o[0] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["累計"]] == ["--", "--", "", "--"] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["1 月"]] == ["1.0", "--", "--", "+5.00%月增 --"]
+-            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.6 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["累計"]] == ["2.0", "1.6", "", "+25.00%"])
++    return (h[0].endswith(f">2026 {NO_YEAR}") and "0.00" not in o[0] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["2026 年累計"]] == ["--", "--", "", "--"] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["2026/01"]] == ["1.0", "--", "--", "+5.00%月增 --"]
++            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.6 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["2026 年累計1 個同期月份"]] == ["2.0", "1.6", "", "+25.00%"])
+ 
+ 
+ def test_revenue():
+@@ -90,7 +90,7 @@
+         print("  （沒有 site/data，略過實際資料）")
+         return
+     o = _rev(STK, f"const fs = require('fs'), D = {json.dumps(str(D))}, O = {{}};\n" + r"""for (const f of fs.readdirSync(D)) { const r = JSON.parse(fs.readFileSync(D + '/' + f, 'utf8')).revenue; if (!r || !r.length) continue;
+-  const h = R(r); O[f] = [(h.match(/<tr><td>\d+ 月<\/td>.*?<\/tr>/g) || []).filter(x => x.includes('sub2')).map(x => parseInt(x.slice(8), 10)), h.includes('年沒有去年同期資料'), h.includes('標「官方」的年增')]; }
++  const h = R(r); O[f] = [(h.match(/<tr><td>\d+\/\d+<\/td>.*?<\/tr>/g) || []).filter(x => x.includes('sub2')).map(x => x.slice(8, 15)), h.includes('年沒有去年同期資料'), h.includes('標「官方」的年增')]; }
+ console.log(JSON.stringify(O));""")
+     if o is None:
+         return
+@@ -99,10 +99,10 @@
+         R = json.loads((D / f).read_text(encoding="utf-8"))["revenue"]
+         Y, by = R[-1][0], {(r[0], r[1]): r for r in R}
+         both = [m for m in range(1, R[-1][1] + 1) if (Y, m) in by and (Y - 1, m) in by]
+-        gap = lambda m: abs(by[Y, m][4] - (by[Y, m][2] - by[Y - 1, m][2]) / abs(by[Y - 1, m][2]) * 100)
+-        ok = [m for m in both if by[Y, m][4] is not None and by[Y - 1, m][2]]
+-        near = {m for m in ok if abs(gap(m) - 5) < 1e-6}                  # 浮點數剛好在邊界的不比
+-        assert set(marks) - near == {m for m in ok if gap(m) >= 5} - near and none == (not both) and note == bool(marks), f
++        gap = lambda y, m: abs(by[y, m][4] - (by[y, m][2] - by[y - 1, m][2]) / abs(by[y - 1, m][2]) * 100)
++        ok = [(y, m) for y, m in by if y * 12 + m > Y * 12 + R[-1][1] - 12 and by[y, m][4] is not None and by.get((y - 1, m), [0] * 3)[2]]
++        near = {f"{y}/{m:02}" for y, m in ok if abs(gap(y, m) - 5) < 1e-6}                # 浮點數剛好在邊界的不比
++        assert set(marks) - near == {f"{y}/{m:02}" for y, m in ok if gap(y, m) >= 5} - near and none == (not both) and note == bool(marks), f
+     print(f"  核對 {len(o):,} 檔；有標「官方」{sum(v[2] for v in o.values())} 檔、沒有去年同期 {sum(v[1] for v in o.values())} 檔")
+ 
+ 
+@@ -189,8 +189,8 @@
+     rows = [
+         ("門檻 5 改 4", check_rev, STK, "* 100) >= 5;", "* 100) >= 4;"), ("門檻 5 改 5.1", check_rev, STK, "* 100) >= 5;", "* 100) >= 5.1;"), ("不看絕對差", check_rev, STK, "&& Math.abs(cur(m)[4] -", "&& (cur(m)[4] -"),
+         ("去年負數不用絕對值", check_rev, STK, "/ Math.abs(prev(m)[2]) * 100", "/ prev(m)[2] * 100"), ("去年負數不標", check_rev, STK, "prev(m)?.[2] && Math", "prev(m)?.[2] > 0 && Math"), ("去年 0 也標", check_rev, STK, "prev(m)?.[2] && Math", "prev(m) && Math"),
+-        ("沒有年增也標", check_rev, STK, "cur(m)?.[4] != null && ", ""), ("一律標", check_rev, STK, "off(m) ? '<span", "true ? '<span"), ("說明一律寫", check_rev, STK, "both.some(off) ?", "true ?"), ("說明不寫", check_rev, STK, "</table></div>${offNote}", "</table></div>"),
+-        ("說明改字", check_rev, STK, "可能是公司重編", "是公司重編"), ("算式說明改回", check_rev, STK, "年增是官方公布值，一般等於今年", "年增 = 今年"),
++        ("沒有年增也標", check_rev, STK, "cur(m)?.[4] != null && ", ""), ("一律標", check_rev, STK, "off(m) ? '<span", "true ? '<span"), ("說明一律寫", check_rev, STK, "list.some(off) ?", "true ?"), ("說明不寫", check_rev, STK, "</table></div>${offNote}", "</table></div>"),
++        ("說明改字", check_rev, STK, "可能是公司重編", "是公司重編"), ("算式說明改回", check_rev, STK, "年增是官方公布值，一般等於該月", "年增 = 該月"),
+         ("沒有同期仍寫 0", check_none, STK, "none = !both.length", "none = false"), ("一律不計算", check_none, STK, "none = !both.length", "none = true"), ("累計列仍寫 0", check_none, STK, "<b>${none ? '--' : amt(sc)}</b>", "<b>${amt(sc)}</b>"), ("累計列去年仍寫 0", check_none, STK, "${none ? '--' : amt(sp)}", "${amt(sp)}"),
+         ("滿一年也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && (hlFrom || 1))"), ("沒有配息也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && hlFrom)"), ("股票也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && hlFrom || !E)"),
+         ("無成交也加字", check_card, STK, "if (E.c > 0) mtCards[1][3]", "if (1) mtCards[1][3]"), ("配息率不加字", check_card, STK, "'未滿一年；' + mtCards[1][3]", "mtCards[1][3]"),
+--- a/tests/test_iter87.py
++++ b/tests/test_iter87.py
+@@ -173,12 +173,12 @@
+         return False
+     td = lambda c, v: f'<td class="rv-c num {c}">{v}</td>'
+     m = lambda v: f'<span class="rv-m">月增 {v}</span></td>'
+-    return ("<th>2025（億）</th><th class=\"rv-c\">月增</th><th>年增</th></tr>" in o
++    return ("<th>去年同期（億）</th><th class=\"rv-c\">月增</th><th>年增</th></tr>" in o
+             and td("dn", "-4.26%") + '<td class="num up">+20.00%<span class="sub2">官方</span>' + m("-4.26%") in o   # 年增、官方、月增
+             and td("up", "+5.00%") + '<td class="num up">+20.00%' + m("+5.00%") in o
+             and td("flat", "--") + '<td class="num up">+10.00%' + m("--") in o                                      # 1 月沒有月增
+-            and '<tr><td>4 月</td><td class="num">--</td><td class="num">0.90</td>' + td("flat", "--") + '<td class="num flat">--' + m("--") in o
+-            and '<td class="rv-c"></td><td class="num' in o.split("<b>累計</b>")[1] and MOM_NOTE in o and o.count('class="rv-m"') == 5
++            and '<tr><td>2026/04</td><td class="num">--</td><td class="num">0.90</td>' + td("flat", "--") + '<td class="num flat">--' + m("--") in o
++            and '<td class="rv-c"></td><td class="num' in o.split("<b>2026 年累計</b>")[1] and MOM_NOTE in o and o.count('class="rv-m"') == 12
+             and ".rv-m{display:none}@media (max-width:520px){#revBox .rv-c{display:none}#revBox .rv-m{display:block;font-size:11px;line-height:1.3;color:var(--text2)}}" in css)
+ 
+ 
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=e3026964" in html and "help.js?v=ac832756" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=e927c78d" in html and "help.js?v=ac832756" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
+--- a/tests/test_iter97.py
++++ b/tests/test_iter97.py
+@@ -79,7 +79,7 @@
+     o = T84._rev(stk, f"console.log(JSON.stringify(R({json.dumps(rows)})));")
+     if o in (None, "ERR"):
+         return o is None
+-    return (o.count(REV) == 1 and "年增是官方公布值，一般等於今年該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。"
++    return (o.count(REV) == 1 and "年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。"
+             + REV + "</div></details>" in o and o.index("<details") < o.index(REV))
+ 
+ 

@@ -1,0 +1,215 @@
+diff --git a/site/index.html b/site/index.html
+index c0704fd..a232778 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -11,7 +11,7 @@
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="app.js?v=e927c78d" defer></script>
+-<script src="stock.js?v=b86450f3" defer></script>
++<script src="stock.js?v=4bc9219a" defer></script>
+ <script src="tools.js?v=82960bd4" defer></script>
+ <script src="help.js?v=ac832756" defer></script>
+ <script src="compare.js?v=f1c3da20" defer></script>
+diff --git a/site/stock.js b/site/stock.js
+index 0d42261..ee329be 100644
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -1198,7 +1198,7 @@ function renderRevenueYoY(rows, amt, pc) {
+     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class="rv-c">月增</th><th>年增</th></tr></thead><tbody>` +
+     list.map(m => `<tr><td>${m > 0 ? Y : Y - 1}/${String(m > 0 ? m : m + 12).padStart(2, '0')}</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
+     `<tr><td><b>${Y} 年累計</b>${none ? '' : `<span class="sub2">${rng}</span>`}</td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
+-    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 12 個月，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
++    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 ${list.length} 個月，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
+   if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => renderRevenueYoY(rows, amt, pc));
+   const x = Array.from({ length: 12 }, (_, i) => `${i + 1}月`), text2 = css('--text2'), grid = css('--border');
+   const ys = y => x.map((_, i) => { const r = by.get(y * 12 + i + 1); return r ? r[2] / 1e5 : null; });
+diff --git a/tests/test_iter126.py b/tests/test_iter126.py
+index ba6c574..dd93bbb 100644
+--- a/tests/test_iter126.py
++++ b/tests/test_iter126.py
+@@ -44,6 +44,20 @@ for (const k in D) { renderRevenueYoY(D[k], amt, pc); O[k] = box['#revBox'].inne
+ process.stdout.write(JSON.stringify(O));""", D)
+ 
+ 
++def charts(D, stk=STK):
++    """{代號: rows} → {代號: [[圖例, 12 個月的值], …]}：傳給 Plotly 的資料（R602：圖是最新年度對照去年 1～12 月）。"""
++    return _node("\n".join(_grab(APP, n) for n in ("fmt", "sgn", "cls", "noteHTML")) + "\n" + _grab(stk, "renderRevenueYoY") + r"""
++const D = JSON.parse(require('fs').readFileSync(0, 'utf8')), O = {}, $ = () => ({}), css = () => '', amt = String, pc = v => `<td>${v}</td>`; let k;
++const Plotly = { newPlot: (_, d) => { O[k] = d.map(t => [t.name, t.y]); } }, window = { Plotly };
++for (k in D) renderRevenueYoY(D[k], amt, pc);
++process.stdout.write(JSON.stringify(O));""", D)
++
++
++def want_chart(rows):
++    by, Y = {(r[0], r[1]): r[2] / 1e5 for r in rows}, rows[-1][0]
++    return [[str(y), [by.get((y, m)) for m in range(1, 13)]] for y in (Y - 1, Y)]
++
++
+ def table(h):
+     return [[re.sub("<.*?>", "", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r)] for r in re.findall(r"<tr>(<td.*?)</tr>", h)]
+ 
+@@ -79,7 +93,7 @@ def bad(D, stk=STK):
+         fix = lambda L: [[*r[:4], r[4].replace("官方", "")] for r in L] if k in EDGE else L
+         ok = fix(t[:-1]) == fix(body) and t[-1][:4] == tot and (t[-1][4] == "--" if cy is None else abs(float(t[-1][4]) - cy) < 1e-6)
+         y = rows[-1][0]
+-        ok = ok and "<th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class=\"rv-c\">月增</th><th>年增</th>" in O[k] and f"最後一列是 {y} 年的累計。" in O[k]
++        ok = ok and "<th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class=\"rv-c\">月增</th><th>年增</th>" in O[k] and f"表格列最近 {len(body)} 個月，各和去年同月比，最後一列是 {y} 年的累計。" in O[k]
+         ok = ok and ("標「官方」的年增是" in O[k]) == any("官方" in r[4] for r in t[:-1])
+         if not ok:
+             no.append(k)
+@@ -103,6 +117,11 @@ def test_cases():
+     assert all(len(O[k]) == 13 for k in ("平常", "12 月", "1 月", "2 月", "3 月", "4 月", "缺月", "缺去年"))
+ 
+ 
++def test_chart():
++    assert charts(CASES) == {k: want_chart(r) for k, r in CASES.items()}
++    assert charts(CASES, STK.replace("by.get(y * 12 + i + 1)", "by.get(y * 12 + i)")) != charts(CASES)
++
++
+ def test_data():
+     """全部有月營收的公司：現在的資料，與模擬到 2027/2 的資料。"""
+     D = {p.stem: r for p in sorted((ROOT / "site/data/stocks").glob("*.json")) if (r := json.loads(p.read_text(encoding="utf-8")).get("revenue"))}
+diff --git a/tests/test_iter56.py b/tests/test_iter56.py
+index ebc1293..bdab749 100644
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@ def test_data():
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "b86450f3"), ("tools.js", "82960bd4"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "4bc9219a"), ("tools.js", "82960bd4"),
+                                                       ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
+ 
+ 
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index fad95d9..314cee2 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "b86450f3"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "4bc9219a"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter60.py b/tests/test_iter60.py
+index 57e251a..7c8e474 100644
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "b86450f3"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "4bc9219a"), ("tools.js", "82960bd4"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+diff --git a/tests/test_iter64.py b/tests/test_iter64.py
+index faa1e77..ffa6a6f 100644
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@ def test_cols_dataline_same():
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=b86450f3", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20")))
++            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=4bc9219a", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index 6230cf3..5782980 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=b86450f3", "tools.js?v=82960bd4", "help.js?v=ac832756")))
++            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=4bc9219a", "tools.js?v=82960bd4", "help.js?v=ac832756")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter67.py b/tests/test_iter67.py
+index 7376f35..eb18a2e 100644
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+diff --git a/tests/test_iter68.py b/tests/test_iter68.py
+index b0c0caa..387649e 100644
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+diff --git a/tests/test_iter70.py b/tests/test_iter70.py
+index 61789ea..e6df9b5 100644
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@ APP, STK, HLP, HTML, README, ITER, EXP, FC, PM = (SRC(p) for p in (
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+diff --git a/tests/test_iter71.py b/tests/test_iter71.py
+index ecf5296..064304c 100644
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@ APP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/index.html"
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "help.js": "ac832756", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+diff --git a/tests/test_iter72.py b/tests/test_iter72.py
+index 583db20..8d96f88 100644
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@ APP, STK, HLP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/s
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+diff --git a/tests/test_iter73.py b/tests/test_iter73.py
+index 7e1441a..791d664 100644
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "b86450f3", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "4bc9219a", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "ac832756"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}

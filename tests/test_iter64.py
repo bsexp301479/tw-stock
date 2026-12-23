@@ -25,7 +25,7 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
-HASH = {"SCR_COLS": "af44d2c87394", "screenTable": "7a5a66f3231d", "screenRow": "cecfe3fb09c3", "SCREEN_CONDS": "9a425f22e314",
+HASH = {"SCR_COLS": "4d0d43a5dd38", "screenTable": "ca4303612b3c", "screenRow": "cecfe3fb09c3", "SCREEN_CONDS": "9a425f22e314",
         "renderWatch": "f1879594c3d4", "etfWatchTable": "9eb26d65b0f2", "etfWatchPerf": "9d5babaa6000", "holdTable": "d30c74880cc5"}   # 改前
 WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
@@ -111,7 +111,7 @@ def check_cols(app=APP):
 # ─── 選股資料日行（F64-3，驗收 15～17）──────────────────────────────────────
 def _line(app):
     ls = app.splitlines()
-    pre = [l for l in ls if l.startswith("  const mon = k =>") or l.startswith("  const mdx = d =>")]
+    pre = [l for l in ls if l.startswith("const mon = k =>") or l.startswith("  const mdx = d =>")]
     return "\n".join(pre), next(l for l in ls if l.startswith('      <div class="muted small">行情 ${md(S.d)}｜法人')).strip()
 
 
@@ -119,7 +119,7 @@ def _dataline(app, mn=True):
     pre, line = _line(app)
     L = {"date": "2026-12-04", **({"mn": {"d": "2026-12-03"}} if mn else {})}
     js = "\n".join(_grab(app, n) for n in ("isNum", "fmt", "md", "revMixed", "finMixed")) + f"""
-const S = {json.dumps(S)}, L = {json.dumps(L)};
+const S = {json.dumps(S)}, L = {json.dumps(L)}, App = {{ screen: S }};
 {pre}
 console.log(JSON.stringify(`{line}`));"""
     return _node(js)
@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=76d00659", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20")))
+            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=4bc9219a", "tools.js?v=82960bd4", "help.js?v=ac832756", "compare.js?v=f1c3da20")))
 
 
 def check_words(app=APP, readme=README, it=ITER):
