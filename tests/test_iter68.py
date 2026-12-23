@@ -19,13 +19,13 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
 _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
 OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
-KEEP_V = {"app.css": "238238c8", "stock.js": "00fab21c", "tools.js": "aec93686", "help.js": "c3a955f3", "compare.js": "f1c3da20"}
+KEEP_V = {"app.css": "0a9730e8", "stock.js": "00fab21c", "tools.js": "aec93686", "help.js": "ac832756", "compare.js": "f1c3da20"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
       "本益比河流圖（近一年）": "band", "淨值比河流圖（近一年）": "band", "法人買賣超": "inst", "股權分散": "big", "信用交易": "margin", "借券賣出": "sbl", "當沖": "dtr",
       "主動 ETF 持有": "aetf", "月營收": "rev", "季報": "eps", "重大訊息": "mn", "台指期近月": "basis", "期貨法人未平倉": "oi", "公司資料": "ld", "錢流去哪": "grp"}
-HL = [["信用交易 ", "mt"], ["估值位置", "pos"], ["市場寬度", "bias"], ["三大法人　上市", "inst"], ["每單位淨值", "pm"], ["外資持股比率", "fh"], ["52週", "w52"], ["區間高", "w52"], ["區間低", "w52"], ["本益比", "pe"], ["股價淨值比", "pb"], ["殖利率", "dy"], ["市值", "mc"], ["週轉率", "to"]]
+HL = [["信用交易 ", "mt"], ["估值位置", "pos"], ["市場寬度", "brd"], ["三大法人　上市", "inst"], ["每單位淨值", "pm"], ["外資持股比率", "fh"], ["52週", "w52"], ["區間高", "w52"], ["區間低", "w52"], ["本益比", "pe"], ["股價淨值比", "pb"], ["殖利率", "dy"], ["市值", "mc"], ["週轉率", "to"]]
 RK = {**{k: "inst" for k in ("n+", "n-", "f+", "f-", "t+", "t-", "d+", "d-", "fs", "ts", "s")}, "p+": "lm", "p-": "lm", "vr": "vr", "nh": "nh", "rs20": "rs", "to": "to",
       "dtr": "dtr", "ry": "rev", "dy": "dy", "dv": "exd", "pe": "pe", **{k: "margin" for k in ("m+", "m-", "mr", "s+", "s-")}, "sr": "sr", "mu": "mu", "l+": "sbl", "lp": "sbl", "tv": "tv"}
 SC = {"to": "to", "lm": "lm", "r5": "adj", "r20": "adj", "r60": "adj", "ma": "bias", "bx": "bias", "nh": "nh", "nl": "nh", "hd": "w52", "vr": "vr", "dtr": "dtr",
@@ -166,10 +166,10 @@ CASES = [
 ]
 H = lambda t, hl=True: f'<h2{" data-hl=\"1\"" if hl else ""}>{t}</h2>'
 OV_1 = (f'<div class="sec-h">{H("資金象限")}<span class="muted small">近 5 日</span>{LINK("quad")}</div>'
-        f'<div class="card stat"><div class="l" data-hl="1">市場寬度 12/07（自算，股票，不含 ETF）　{LINK("bias")}</div><div class="v">1</div></div>'
+        f'<div class="card stat"><div class="l" data-hl="1">市場寬度 12/07（自算，股票，不含 ETF）　{LINK("brd")}</div><div class="v">1</div></div>'
         f'<div class="sec-h">{H("公司資料")}{LINK("ld")}</div>')
 FUND_1 = f'<div class="sec-h">{H("股利與填息")}<span class="muted small">近 5 年</span>{LINK("fill")}<span class="sp"></span><a class="muted small">試算 →</a></div>'
-OV_0 = OV_1.replace(f"　{LINK('bias')}", "").replace(LINK("quad"), "").replace(LINK("ld"), "").replace(' data-hl="1"', "")
+OV_0 = OV_1.replace(f"　{LINK('brd')}", "").replace(LINK("quad"), "").replace(LINK("ld"), "").replace(' data-hl="1"', "")
 EXPECT = [
     OV_1, FUND_1,
     f'<div class="sec-h">{H("資金象限（說明）")}</div><div class="sec-h">{H(" 資金象限 ")}{LINK("quad")}</div>',

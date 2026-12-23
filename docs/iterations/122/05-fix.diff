@@ -1,0 +1,156 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -307,7 +307,7 @@
+ - 第 119 輪手機、平板看說明：個股頁首的標籤下方直接寫處置的期間、措施、原因，以及注意的公布日與原因（官方原文），超過兩行先收合，按「展開」看完整內容；沒有處置、注意的股票頁首不變。用手指點有滑鼠提示的文字（例如表格裡的「注」「股本變動」「未滿一年」、比較頁的最大跌幅），旁邊會顯示同一段說明，再點一下、捲動或換頁就收起；點在表格列裡的這些字不會進個股頁，點列的其他地方照舊，滑鼠操作不變。寬 721～1020 時，泡泡圖成分股、期貨法人未平倉、月營收與季報改成一欄，最後一欄不再被切掉。移除有持股的自選時，確認列可以按 Esc 取消。只改網站，不用重新匯出。
+ - 第 120 輪主動 ETF 持股變化：持股頁的表加「20 日增減」（和 1 日、5 日同一個算法：數持股日，基準日沒有持有以 0 計，不夠 20 個持股日寫「--」）與近 60 個持股日的持有數量小圖（由 0 畫起，沒有持有畫在 0，滑過或用手指點可看起訖、最多、最少），也可以依 20 日增減排序；手機不顯示「1 日權重變化」，依它排序時才出現。數量沒有還原股票分割、配股。從個股頁「主動 ETF 持有」點 ETF，會捲到那一檔並標示。
+ - 第 121 輪同族群比較與逐檔看：泡泡圖頁的成分股表（圖與清單都有）可切換「資金｜表現｜基本面」，欄位、說明與自選頁相同，另列成交額；表現、基本面預設依成交額排序，點欄名換欄、再點換方向，排序的欄移到名稱後面；欄位與排序只在這次瀏覽記住。從個股頁進來或返回時標示剛看的那一檔。從選股、排行、新訊號、族群成分股點進個股頁時，最上面也有「‹ 上一檔　排行 3／50　下一檔 ›」，順序與檔數就是離開時畫面上列出的（選股最多 100 檔、排行 50 檔，收合的列不算），返回一次回到原頁，位置、排序、篩選都在；重新整理後不顯示。常用排行、選股預設、「加入自選」標示目前是否選取給報讀器。只改網站，不用重新匯出。
+-- 第 122 輪搜尋框：常見的說法也找得到名詞或工具頁（例如「配息率」列出「殖利率」、「證交稅」列出「交易成本」），排在名稱符合的後面，名詞與工具合計最多 3 筆，股票、ETF、族群的結果與順序不變。名詞說明加「新訊號與面向」「市場寬度」「最大跌幅、年化波動」，共 60 條；今日頁市場寬度卡的「名詞說明 →」改連到新的那一條。搜尋框空白時點一下（或按 ↓）列出最近看過的 8 檔，可按「清除」；只存在這個瀏覽器（`tw.seen`），不會送出、不放進網址，也不在自選的備份文字裡。平板的搜尋清單至少 360px 寬，看得到名稱。不改匯出。
++- 第 122 輪搜尋框：常見的說法也找得到名詞或工具頁（例如「配息率」列出「殖利率」、「證交稅」列出「交易成本」），排在名稱符合的後面，名詞與工具合計最多 3 筆，股票、ETF、族群的結果與順序不變。名詞說明加「新訊號與面向」「市場寬度」「最大跌幅、年化波動」，共 60 條；今日頁市場寬度卡的「名詞說明 →」改連到新的那一條。搜尋框空白時點一下（或按 ↓）列出最近看過的 8 檔，可按「清除」；只存在這個瀏覽器（`tw.seen`），不會送出、不放進網址，也不在自選的備份文字裡。平板的搜尋清單至少 360px 寬，看得到名稱。畫面還在捲動時就點股票或返回，新的一頁不會再停在上一頁的位置，上一檔／下一檔也會出現。不改匯出。
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+ - 加權指數取自證交所 MI_INDEX（與上市行情同一個請求）；櫃買指數取自櫃買 `indexInfo/inx`（月查詢，可查歷史），缺的月份由 `collect --catch-up` 或 `history --only tpex_index` 補。
+ - 處置／注意股取自證交所 OpenAPI（`announcement/punish`、`announcement/notice`）與櫃買 OpenAPI（`tpex_disposal_information`、`tpex_trading_warning_information`），端點只有近幾日，錯過無法回補；`--catch-up` 每個交易日 15:00 後、19:00 後各抓一次；不在股票清單的權證、可轉債不寫入。第 16 輪：證交所 OpenAPI `announcement/notice` 實測一直只回傳空白佔位列（第 1～15 輪上市注意股 0 筆），上市注意股改查證交所網站「公布注意交易資訊」（`www.twse.com.tw/rwd/zh/announcement/notice`，每次查最近 30 天，漏收的日子下次收集會自動補上，每天多 1 個請求）；原因去掉網頁的 HTML 標籤。收集輸出分市場（「處置 上市 a／上櫃 b 筆、注意 上市 c／上櫃 d 筆」），上市注意 30 天內 0 筆、上櫃注意 0 筆時多印一行提醒（只提醒，不算失敗）。第 17 輪：收集輸出的上市注意數字標「（近 30 天）」；證交所網站（上市注意）抓取失敗時只略過上市注意並印警告，上櫃與上市處置照常寫入（下次收集會補最近 30 天）；OpenAPI 4 個來源任一失敗仍整批不寫。
+diff --git a/site/app.js b/site/app.js
+--- a/site/app.js
++++ b/site/app.js
+@@ -218,7 +218,7 @@
+   window.scrollTo(0, k && scrollAt[k] || 0);
+   scrollKey = k || Date.now() + Math.random();
+   scrollAt['w' + scrollKey] = w; App.wStep = null;
+-  if (history.state?.k !== scrollKey) history.replaceState({ k: scrollKey }, '');   // 不帶網址：保留各頁補正後的網址
++  if (App.hop !== App.nav && history.state?.k !== scrollKey) history.replaceState({ k: scrollKey }, '');   // 不帶網址：保留各頁補正後的網址
+ }
+ // QA28-01：同一頁切換分頁、期間、條件時會用 replaceState(null, …) 改網址，順便清掉這筆紀錄的鍵。
+ // 捲動時記位置並把鍵補回；點擊（離開這頁之前）也補一次，涵蓋「切換後沒捲動就點進個股」。不帶網址，保留切換後的網址
+@@ -2647,6 +2647,9 @@
+   const topH = () => { document.documentElement.style.setProperty('--top-h', $('.top').offsetHeight + 'px'); stickHeads(); };
+   topH(); addEventListener('resize', topH); addEventListener('scroll', stickHeads, { passive: true });
+   history.scrollRestoration = 'manual';                                 // D28-03：捲動位置由 route() 還原（內容是重畫的，瀏覽器自己還原會被蓋掉）
++  // QA116-3：popstate 在換網址時立刻發生，早於 hashchange（route）；這段空檔不再記位置，免得把上一頁的鍵寫進新的紀錄。網址其實沒變時 0.1 秒後恢復
++  addEventListener('popstate', () => { const k = scrollKey, n = App.hop = App.nav; if (k) scrollAt[k] = window.scrollY; scrollKey = null;
++    setTimeout(() => { if (App.nav === n) { scrollKey = scrollKey || k; App.hop = null; } }, 100); });
+   addEventListener('scroll', saveScroll, { passive: true }); document.addEventListener('click', saveScroll, true);
+   new MutationObserver(stickHeads).observe($('#view'), { childList: true });
+   new MutationObserver(moreRight).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class'] }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });   // 第 108 輪：表格內的捲動不冒泡，用 capture
+diff --git a/site/index.html b/site/index.html
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=0a9730e8">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=d47e4472" defer></script>
++<script src="app.js?v=7b4ce7c4" defer></script>
+ <script src="stock.js?v=00fab21c" defer></script>
+ <script src="tools.js?v=aec93686" defer></script>
+ <script src="help.js?v=ac832756" defer></script>
+diff --git a/tests/test_iter122.py b/tests/test_iter122.py
+--- a/tests/test_iter122.py
++++ b/tests/test_iter122.py
+@@ -123,6 +123,26 @@
+     return o is None or o == ["畫2330", "2330", "畫9999", "失敗", "畫2330"]
+ 
+ 
++def check_hop(app=APP):
++    """QA116-3：網址已換、route() 還沒跑時捲動，不把上一頁的鍵寫進新的紀錄，上一頁的位置照記；網址其實沒變時恢復；換頁途中又換網址，也不寫。"""
++    m = re.search(r"  addEventListener\('popstate', .*?\n.*?\n", app)
++    if not m:
++        return False
++    o = _node(_grab(app, "esc") + "\n" + _grab(app, "scrollAt") + "\nlet scrollKey = null;\n" + _grab(app, "route") + "\n" + _grab(app, "saveScroll") + r"""
++let hash = '', pop, timer, during; const r = [], location = { get hash() { return hash; } }, history = { state: null, replaceState(s, t, u) { this.state = s; if (u) hash = u; } }, window = { scrollY: 0, scrollTo(x, y) { this.scrollY = y; } }, view = {};
++const document = { title: '', querySelectorAll: () => [] }, $ = () => view, App = { nav: 0 }, listNow = () => null, disposeFuturesChart = () => {}, renderToday = async () => { during?.(); during = null; }, failHTML = () => {}, routes = {};
++const setTimeout = (f, ms) => { if (ms === 100) timer = f; }, clearTimeout = () => {}, addEventListener = (t, f) => { if (t === 'popstate') pop = f; };
++""" + m[0] + r"""
++const nav = h => { hash = h; history.state = null; pop({}); };
++(async () => { await route(); const a = history.state.k;
++  window.scrollY = 300; saveScroll(); window.scrollY = 500; nav('#/etf'); window.scrollY = 510; saveScroll(); r.push(history.state, scrollAt[a]);          // 新的紀錄沒有鍵；離開時的位置有記
++  await route(); const b = history.state.k; timer(); r.push(b !== a, window.scrollY, scrollKey === b);
++  nav('#/etf'); saveScroll(); r.push(history.state); timer(); window.scrollY = 80; saveScroll(); r.push(history.state.k === b, scrollAt[b]);              // 點同一個網址：恢復後照記
++  nav('#/etf'); nav('#/etf'); timer(); r.push(scrollKey);  timer = null; scrollKey = b;
++  during = () => nav('#/help'); await route(); r.push(history.state); await route(); r.push(history.state.k !== a && history.state.k !== b); console.log(JSON.stringify(r)); })();""")
++    return o is None or o == [None, 500, True, 0, True, None, True, 80, None, None, True]
++
++
+ def check_private(app=APP, others=None):
+     """只存在 tw.seen：除了記錄、讀取、清除三處，沒有其他程式讀寫（備份文字、分享連結、網址都不含）。"""
+     others = others or "".join(SRC(f"site/{n}.js") for n in ("stock", "tools", "help", "compare"))
+@@ -159,6 +179,10 @@
+ 
+ def test_seen():
+     assert check_seen() and check_keys() and check_escape() and check_clear() and check_bad() and check_route() and check_private()
++
++
++def test_hop():
++    assert check_hop()
+ 
+ 
+ def test_help():
+@@ -190,6 +214,8 @@
+         ("留在變數裡", check_clear, "JSON.parse(localStore('seen', '[]'))", "(App.sn = App.sn || JSON.parse(localStore('seen', '[]')))"),
+         ("壞資料出錯", check_bad, ".slice(0, 8); } catch (e) { return []; } };", ".slice(0, 8); } finally {} };"), ("清除時不能用會出錯", check_bad, "try { localStorage.removeItem('tw.seen'); } catch (err) { /* 忽略 */ }", "localStorage.removeItem('tw.seen');"), ("沒載入時出錯", check_bad, "(L?.stocks[c]", "(L.stocks[c]"), ("舊內容不去重複", check_bad, "[...new Set(JSON.parse(localStore('seen', '[]')))]", "JSON.parse(localStore('seen', '[]'))"),
+         ("畫好前就記", check_route, "    if (page === 'stock') App.seen?.(arg);", "    ;"), ("其他頁也記", check_route, "if (page === 'stock') App.seen?.(arg);", "App.seen?.(arg);"), ("沒有 seen 會出錯", check_route, "App.seen?.(arg)", "App.seen(arg)"),
++        ("換網址時不停記", check_hop, "scrollKey = null;\n    setTimeout(", "\n    setTimeout("), ("離開時的位置沒記", check_hop, "if (k) scrollAt[k] = window.scrollY; scrollKey", "scrollKey"), ("沒換頁時不恢復", check_hop, "scrollKey = scrollKey || k;", ""),
++        ("換頁途中又寫", check_hop, "if (App.hop !== App.nav && history", "if (history"), ("換頁後又改回舊的鍵", check_hop, "if (App.nav === n) { scrollKey = scrollKey || k;", "{ scrollKey = k;"),
+         ("別處也讀", check_private, "function setGroup(", "const zz = localStore('seen', '');\nfunction setGroup("),
+     ]
+     miss = [n for n, f, a, b in R if f(_mut(APP, a, b))]
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "d47e4472"), ("app.css", "0a9730e8"), ("stock.js", "00fab21c"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "7b4ce7c4"), ("app.css", "0a9730e8"), ("stock.js", "00fab21c"), ("tools.js", "aec93686"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "d47e4472"), ("app.css", "0a9730e8"), ("tools.js", "aec93686"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.js", "7b4ce7c4"), ("app.css", "0a9730e8"), ("tools.js", "aec93686"), ("help.js", "ac832756"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=d47e4472", "app.css?v=0a9730e8", "tools.js?v=aec93686",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=7b4ce7c4", "app.css?v=0a9730e8", "tools.js?v=aec93686",
+                                                                                                          "help.js?v=ac832756", "compare.js?v=f1c3da20"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=d47e4472", "app.css?v=0a9730e8", "stock.js?v=00fab21c", "tools.js?v=aec93686", "help.js?v=ac832756")))
++            and all(s in html for s in ("app.js?v=7b4ce7c4", "app.css?v=0a9730e8", "stock.js?v=00fab21c", "tools.js?v=aec93686", "help.js?v=ac832756")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=d47e4472" in html and "help.js?v=ac832756" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=7b4ce7c4" in html and "help.js?v=ac832756" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

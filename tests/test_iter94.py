@@ -100,7 +100,7 @@ def check_help(hlp=HLP, stk=STK, app=APP):
     ip, dvs, pm = X.get("ip", [""] * 3), X.get("dvs", [""] * 5), X["pm"][2]
     tp = re.search(r"TPEx: '(.+?)' \};", stk).group(1)
     dt = re.search(r"const DVS_TITLE = '(.+?)；和個股頁", app).group(1).split("；")
-    return (T45.check_data(hlp) == [] and len(X) == 57 and sum(len(x) == 5 for x in X.values()) == 33
+    return (T45.check_data(hlp) == [] and len(X) == 60 and sum(len(x) == 5 for x in X.values()) == 36
             and f[f.index("ld") + 1] == "ip" and f[-3:] == ["rev", "roe", "mn"] and d[-2:] == ["nhi", "dvs"] and len(ip) == 3 and dvs[3:] == ["看條件選股", "#/rank/screen"]
             and ip[1] == "承銷價、首日參考價" and "證交所「最近上市公司」開放資料" in ip[2] and tp[:tp.index("上櫃未滿")] in ip[2] and "未滿 1 年" in ip[2]
             and dvs[1] == "除權息年度、連續有現金股利年數" and "不是股利所屬年度" in dvs[2]

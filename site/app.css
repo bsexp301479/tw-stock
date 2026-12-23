@@ -350,6 +350,7 @@ table.dv-tbl{max-width:720px}.dv-tbl td span{white-space:normal}.dv-tbl th,.dv-t
 .pt-nm{display:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.pt-stick.stuck .pt-nm{display:block}
 .pt-stick.stuck{box-shadow:0 1px 0 var(--border)}
 .qlist a{align-items:center}.qn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* D30-02 */
+.qrec{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--border);color:var(--text2);font-size:13px}@media (min-width:721px){.search .qlist{min-width:360px}}   /* 第 122 輪 F119-9；平板的搜尋框太窄，清單照樣看得到名稱 */
 @media (max-width:720px){.search{position:static}.qlist{left:8px;right:8px;top:calc(100% + 4px)}}
 table.mx{width:100%;border-collapse:collapse;margin:6px 0 2px;font-size:13px}   /* D30-03、05 */
 .mx th,.mx td{padding:5px 4px;border-bottom:1px solid var(--border);text-align:right;vertical-align:top;font-weight:400}

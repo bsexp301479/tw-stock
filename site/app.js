@@ -209,6 +209,7 @@ async function route() {
   App.slow = setTimeout(() => { view.innerHTML = '<div class="loading" role="status">載入中…</div>'; }, 200);   // F109-2（R519）：200 毫秒內畫好就不顯示
   try {
     await (routes[page] || renderToday)(arg, sub);
+    if (page === 'stock') App.seen?.(arg);                              // 第 122 輪（R583）：畫好才記
   } catch (e) {
     console.error(e);
     view.innerHTML = failHTML(e);
@@ -217,7 +218,7 @@ async function route() {
   window.scrollTo(0, k && scrollAt[k] || 0);
   scrollKey = k || Date.now() + Math.random();
   scrollAt['w' + scrollKey] = w; App.wStep = null;
-  if (history.state?.k !== scrollKey) history.replaceState({ k: scrollKey }, '');   // 不帶網址：保留各頁補正後的網址
+  if (App.hop !== App.nav && history.state?.k !== scrollKey) history.replaceState({ k: scrollKey }, '');   // 不帶網址：保留各頁補正後的網址
 }
 // QA28-01：同一頁切換分頁、期間、條件時會用 replaceState(null, …) 改網址，順便清掉這筆紀錄的鍵。
 // 捲動時記位置並把鍵補回；點擊（離開這頁之前）也補一次，涵蓋「切換後沒捲動就點進個股」。不帶網址，保留切換後的網址
@@ -247,6 +248,15 @@ function setupSearch() {
   let hits = [], active = -1;
   // 第 104 輪 F104-1（R503）：比對前統一寫法——全形轉半形、小寫、臺＝台、去空白與結尾 .TW／.TWO；ETF 與重大訊息的篩選框共用
   const norm = App.norm = s => s.normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/\s+|\.two?\s*$/g, ''), nm = s => norm(s.n);
+  // 第 122 輪 F119-8（R581）：[名詞代號或工具網址, 同義詞, 工具名稱]；接在名稱符合的名詞後面，合計仍是 3 筆
+  const SYN = [['hl', '法人連買、投信連買'], ['exd', '配息、股票股利'], ['dy', '配息率'], ['basis', '台指期'], ['near', '台指期'], ['ixr', '加權指數'], ['eps', '每股盈餘'], ['rev', '月營收'], ['cchg', '減資'],
+    ['#/tools/dt', '交易成本、手續費、證交稅', '交易成本'], ['#/tools/pl', '股票質借、質押', '股票質借'], ['#/tools/cp', '複利', '複利'], ['#/tools/ac', '平均成本', '平均成本']];
+  // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
+  const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
+  const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
+  App.seen = c => { if (row(c)) localStore('seen', null, JSON.stringify([c, ...seen().map(h => h[0]).filter(x => x !== c)].slice(0, 8))); };
+  const show = () => { hits = seen(); active = -1; draw(); };           // 搜尋框空白時的清單；沒有看過的就不顯示
+  const hide = () => { list.hidden = true; if (!input.value) active = -1; };   // 最近看過收起後，按 Enter 不進入看不到的那一列
   const go = (c, s) => {   // F104-3（R505）：c 是代號，或族群、名詞的網址；族群的做法同個股頁的族群標籤（F42-3）
     list.hidden = true; input.value = ''; input.blur(); hits = []; active = -1;
     if (s?.gk) { setGroup(s.gk); localStore('focus', null, s.n); Object.assign(App, { blOpen: s.n, blAll: false, blJump: 1 }); }
@@ -255,7 +265,7 @@ function setupSearch() {
   };
   const draw = () => {
     const t = input.value.trim();   // 第 85 輪 F82-4
-    list.innerHTML = hits.map(([c, s], i) => c[0] !== '#' ?
+    list.innerHTML = (input.value || !hits.length ? '' : '<div class="qrec"><span>最近看過</span><button type="button" class="chip" data-clr>清除</button></div>') + hits.map(([c, s], i) => c[0] !== '#' ?
       `<a href="#/stock/${c}" class="${i === active ? 'on' : ''}"><span class="code">${c}</span><span class="qn">${esc(s.n)}</span><span class="muted small ind" style="margin-left:auto">${esc(s.i ?? 'ETF')}</span>` +
       (s.d ? `<span class="px muted small">最後成交 ${s.d}</span></a>` :   // 第 99 輪 F82-10：沒有最新行情（不加自選星號）
       `<span class="px num ${cls(s.p)}">${pfmt(s.c)}${s.p == null ? '' : ' ' + sgn(s.p) + '%'}</span>` +
@@ -265,8 +275,10 @@ function setupSearch() {
     list.hidden = !list.innerHTML;
   };
   App.starShow = () => { if (!list.hidden) draw(); };                    // 第 114 輪：其他分頁改了自選
+  input.addEventListener('click', () => { if (!input.value && list.hidden) show(); });
   input.addEventListener('input', () => {
     const q = norm(input.value);
+    if (!input.value && document.activeElement === input) return show();   // 刪到空白；按 Esc 清掉的（已離開搜尋框）不算
     if (!q || !App.latest) { hits = []; return draw(); }
     // 第 15 輪 F15-2：股票照舊在前（代號開頭 → 名稱包含），ETF（latest.json etfs.rows）同規則接在後面
     // 第 25 輪 D25-11：名稱開頭符合的排在名稱包含之前，兩組各依成交額由大到小
@@ -276,14 +288,16 @@ function setupSearch() {
     hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {}))).slice(0, 12);   // 第 99 輪 F82-10
     // 第 104 輪 F104-3：後面接族群、名詞各最多 3 筆（只比對名稱；符合的位置越前、名稱越短越先）
     const near = all => all.filter(([, s]) => nm(s).includes(q)).sort(([, a], [, b]) => nm(a).indexOf(q) - nm(b).indexOf(q) || a.n.length - b.n.length).slice(0, 3);
+    const T = (typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]));
     hits = hits.concat(near([['industry', '類股'], ['chain', '產業鏈'], ['concept', '概念股']].flatMap(([gk, t]) => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t }]))),
-      near((typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]))));
+      [...new Set([...near(T), ...SYN.filter(r => r[1].includes(q)).map(([u, , n]) => n ? [u, { n, t: '工具' }] : T.find(x => x[0] === '#/help/' + u)).filter(Boolean)])].slice(0, 3));
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
     draw();
   });
   input.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;                     // 第 39 輪：注音、倉頡選字中的 Enter 不送出
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!input.value && list.hidden) show();
       const n = hits.length;
       if (n) active = e.key === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n : active) - 1;
       draw(); e.preventDefault();
@@ -294,7 +308,7 @@ function setupSearch() {
       const h = hits[active] || all.filter(([c]) => c.toLowerCase() === q)[0] || (same.length === 1 && same[0]);   // 第 104 輪 F104-2（R504）：或名稱完全相同且只有一檔
       if (h) go(...h);
     }
-    else if (e.key === 'Escape') { list.hidden = true; input.blur(); }
+    else if (e.key === 'Escape') { hide(); input.blur(); }
   });
   list.addEventListener('click', e => {
     const a = e.target.closest('a'), w = e.target.closest('[data-w]');
@@ -308,9 +322,10 @@ function setupSearch() {
         if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
         starShow();   // 第 115 輪：頁首持股那一行也同步
       });
+    } else if (e.target.closest('[data-clr]')) { try { localStorage.removeItem('tw.seen'); } catch (err) { /* 忽略 */ } input.focus(); show();   // 第 122 輪（R585）
     } else if (a) { e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
   });
-  document.addEventListener('click', e => { if (!e.target.closest('.search')) list.hidden = true; });
+  document.addEventListener('click', e => { if (!e.target.closest('.search')) hide(); });
 }
 
 // ─── 今日 ───────────────────────────────────────────────
@@ -2531,7 +2546,7 @@ function setupTheme() {
 const HELP_H2 = { 資金象限: 'quad', 象限說明: 'quad', 類股指數: 'sx', 即將除權息: 'nx', 近期表現: 'adj', '近期表現（含息）': 'tr', 股利與填息: 'fill', 配息與填息: 'fill',
   '本益比河流圖（近一年）': 'band', '淨值比河流圖（近一年）': 'band', 法人買賣超: 'inst', 股權分散: 'big', 信用交易: 'margin', 借券賣出: 'sbl', 當沖: 'dtr',
   '主動 ETF 持有': 'aetf', 月營收: 'rev', 季報: 'eps', 重大訊息: 'mn', 台指期近月: 'basis', 期貨法人未平倉: 'oi', 公司資料: 'ld', 錢流去哪: 'grp' };
-const HELP_L = [['信用交易 ', 'mt'], ['估值位置', 'pos'], ['市場寬度', 'bias'], ['三大法人　上市', 'inst'], ['每單位淨值', 'pm'], ['外資持股比率', 'fh'],
+const HELP_L = [['信用交易 ', 'mt'], ['估值位置', 'pos'], ['市場寬度', 'brd'], ['三大法人　上市', 'inst'], ['每單位淨值', 'pm'], ['外資持股比率', 'fh'],
   ['52週', 'w52'], ['區間高', 'w52'], ['區間低', 'w52'], ['本益比', 'pe'], ['股價淨值比', 'pb'], ['殖利率', 'dy'], ['市值', 'mc'], ['週轉率', 'to']];   // 第 72 輪 F72-1：個股頁頭與基本面小卡
 const helpA = id => `<a class="muted small nw" href="#/help/${id}">名詞說明 →</a>`;
 function helpLinks() {
@@ -2632,6 +2647,9 @@ async function init(again) {
   const topH = () => { document.documentElement.style.setProperty('--top-h', $('.top').offsetHeight + 'px'); stickHeads(); };
   topH(); addEventListener('resize', topH); addEventListener('scroll', stickHeads, { passive: true });
   history.scrollRestoration = 'manual';                                 // D28-03：捲動位置由 route() 還原（內容是重畫的，瀏覽器自己還原會被蓋掉）
+  // QA116-3：popstate 在換網址時立刻發生，早於 hashchange（route）；這段空檔不再記位置，免得把上一頁的鍵寫進新的紀錄。網址其實沒變時 0.1 秒後恢復
+  addEventListener('popstate', () => { const k = scrollKey, n = App.hop = App.nav; if (k) scrollAt[k] = window.scrollY; scrollKey = null;
+    setTimeout(() => { if (App.nav === n) { scrollKey = scrollKey || k; App.hop = null; } }, 100); });
   addEventListener('scroll', saveScroll, { passive: true }); document.addEventListener('click', saveScroll, true);
   new MutationObserver(stickHeads).observe($('#view'), { childList: true });
   new MutationObserver(moreRight).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class'] }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });   // 第 108 輪：表格內的捲動不冒泡，用 capture
