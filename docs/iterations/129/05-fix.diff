@@ -1,0 +1,258 @@
+--- a/site/app.js
++++ b/site/app.js
+@@ -1115,9 +1115,9 @@
+   if (App.blJump) { App.blJump = 0; requestAnimationFrame(() => $('#gTitle')?.closest('.card').scrollIntoView()); }   // 第 111 輪 F109-7（R528）：從別頁指定族群進來，捲到成分股
+ }
+ 
+-// 第 129 輪（R620～R624）：每顆泡泡的文字放哪裡。B 由大到小（＝由下到上的繪製順序），x、y、r 是像素；box 是可以放字的範圍，keep 是要避開的方框（象限字），prev 是相鄰日期用過的位置（盡量不換，回放時少跳動）。
++// 第 129 輪（R620～R624）：每顆泡泡的文字放哪裡。B 由大到小（＝由下到上的繪製順序），x、y、r 是像素；box 是可以放字的範圍，keep 是要避開的方框（象限字），axis 是盡量不壓到的 0 軸線，prev 是相鄰日期用過的位置（盡量不換，回放時少跳動）。
+ // 寫得進圓內、又不被上層泡泡蓋到的寫在裡面（名稱＋金額 → 名稱 → 名稱折成兩行），其餘移到泡泡外的空位、用引線連到泡泡露出來的地方；找不到不重疊的位置就不寫（沒有 t）
+-function bubbleLabels(B, box, keep, wid, prev = {}) {
++function bubbleLabels(B, box, keep, wid, prev = {}, axis = []) {
+   const LH = 1.3, H = (x, y) => Math.sqrt(x * x + y * y), mid = (a, v, b) => Math.max(a, Math.min(v, b)), ring = n => [...Array(n).keys()].map(a => [Math.cos(a * 2 * Math.PI / n), Math.sin(a * 2 * Math.PI / n)]);
+   const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], out = b => b[0] < box[0] || b[1] < box[1] || b[2] > box[2] || b[3] > box[3];
+   const R8 = ring(8), R36 = ring(36), GAP = [4, 12, 22, 34, 50, 70, 95, 125, 160, 200, 250];
+@@ -1128,6 +1128,7 @@
+   const cross = (s, t) => side(s, t[0], t[1]) * side(s, t[2], t[3]) < 0 && side(t, s[0], s[1]) * side(t, s[2], s[3]) < 0;
+   const cut = (s, b) => !(Math.max(s[0], s[2]) <= b[0] || Math.min(s[0], s[2]) >= b[2] || Math.max(s[1], s[3]) <= b[1] || Math.min(s[1], s[3]) >= b[3]) &&
+     (gap(s[0], s[1], b) === 0 || gap(s[2], s[3], b) === 0 || cross(s, b) || cross(s, [b[0], b[3], b[2], b[1]]));
++  const mix = (s, t) => cross(s, t) || axis.length && (seg(s, { x: t[0], y: t[1] }) < 4 || seg(t, { x: s[0], y: s[1] }) < 4);   // 兩條引線交叉，或一條的線尾落在另一條上（看不出是誰的）
+   const bad = (p, o) => hit(p.b, o.b) || o.s && cut(o.s, p.b) || p.s && cut(p.s, o.b);
+   const ins = [], L = B.map((c, i) => {
+     const cs = [...c.n], big = mid(10, c.r * .4, 14);
+@@ -1149,7 +1150,7 @@
+       for (const q of rim) { const e = gap(q[0], q[1], b); if (e < len) { len = e; p = q; } }
+       const s = [...p, mid(b[0], p[0], b[2]), mid(b[1], p[1], b[3])], k = m * 36 + a, d0 = gap(c.x, c.y, b);
+       if (ins.some(o => cut(s, o.b))) return;
+-      let v = len - (prev[c.n] === k ? 15 : 0);
++      let v = len - (prev[c.n] === k ? 15 : 0) + (axis.some(k => hit(k, b)) ? 40 : 0);
+       for (const o of B) if (o !== c) v += (seg(s, o) < o.r ? 40 : 0) + (gap(o.x, o.y, b) < d0 ? 15 : 0);   // 引線少穿過別顆、文字少靠近別顆
+       C.push({ t: [c.n], f, x, y, b, s, v, k, hid: B.some((o, j) => j > i && H(p[0] - o.x, p[1] - o.y) < o.r) });
+     }));
+@@ -1160,18 +1161,20 @@
+     let min = 1e8, best;
+     for (const p of l.C || []) {
+       let v = p.v;
+-      for (const o of L) { if (v >= min) break; if (o !== l && o.t) v += bad(p, o) ? n < 12 ? 150 * (n + 1) : 1e9 : cross(p.s, o.s || p.s) ? 80 : 0; }
++      for (const o of L) { if (v >= min) break; if (o !== l && o.t) v += bad(p, o) ? n < 12 ? 150 * (n + 1) : 1e9 : o.s && mix(p.s, o.s) ? 80 : 0; }
+       if (v < min) { min = v; best = p; }
+     }
+     if (best) Object.assign(l, best); else if (l.C) delete l.t;
+   }
++  const lost = X => X.filter(l => !l.t).length;
++  if (axis.length && lost(L)) { const M = bubbleLabels(B, box, keep, wid, prev); if (lost(M) < lost(L)) return M; }   // 名稱優先：為了避開軸線與別條引線而少寫時，改用不避的排法
+   // 泡泡外的文字旁邊還有空位時，同一行補上金額（往引線的另一邊加長）
+   L.forEach((l, i) => {
+     if (!l.s || !l.t) return;
+     const c = B[i], w = wid(' ' + c.amt) * l.f + 2;
+     for (const e of [1, -1]) {
+       const b = e > 0 ? [l.b[0], l.b[1], l.b[2] + w, l.b[3]] : [l.b[0] - w, l.b[1], l.b[2], l.b[3]];
+-      if (l.s[2] === (e > 0 ? l.b[2] : l.b[0]) || out(b) || keep.some(k => hit(k, b)) || B.some(o => gap(o.x, o.y, b) < o.r + 1) || L.some(o => o !== l && o.t && bad({ b, s: l.s }, o))) continue;
++      if (l.s[2] === (e > 0 ? l.b[2] : l.b[0]) || out(b) || [...keep, ...axis].some(k => hit(k, b)) || B.some(o => gap(o.x, o.y, b) < o.r + 1) || L.some(o => o !== l && o.t && bad({ b, s: l.s }, o))) continue;
+       Object.assign(l, { b, x: l.x + e * w / 2, amt: c.amt }); break;
+     }
+   });
+@@ -1209,7 +1212,7 @@
+     const xs = gs.map(g => symlog(g.frames[k][0])), ys = gs.map(g => symlog(g.frames[k][1]));
+     const px = x => S.l + (x + limX) / (2 * limX) * S.w, py = y => S.t + (limY - y) / (2 * limY) * S.h, vx = p => (p - S.l) / S.w * 2 * limX - limX, vy = p => limY - (p - S.t) / S.h * 2 * limY;
+     const quads = [-.88, .88].flatMap(x => [-.9, .9].map(y => [px(x * limX) - 22, py(y * limY) - 14, px(x * limX) + 22, py(y * limY) + 14]));
+-    const lab = bubbleLabels(gs.map((g, i) => ({ n: g.name, amt: amount(g.frames[k][0]), x: px(xs[i]), y: py(ys[i]), r: d[i] / 2 })), [S.l + 2, S.t + 2, S.l + S.w - 2, S.t + S.h - 2], quads, wid, prev);
++    const lab = bubbleLabels(gs.map((g, i) => ({ n: g.name, amt: amount(g.frames[k][0]), x: px(xs[i]), y: py(ys[i]), r: d[i] / 2 })), [S.l + 2, S.t + 2, S.l + S.w - 2, S.t + S.h - 2], quads, wid, prev, [[px(0), 0, px(0), 1e4], [0, py(0), 1e4, py(0)]]);
+     prev = Object.fromEntries(gs.map((g, i) => [g.name, lab[i].k]));
+     const nth = groups.map(g => gs.indexOf(g)), own = nth.map(i => lab[i] || {}), line = own.map(l => l.t && l.s), hid = line.map((s, i) => s && own[i].hid);   // 每個族群固定一條（文字在泡泡內的縮在圓心），回放時才跟得上
+     const n0 = lab.filter(l => !l.t).length, n1 = hid.filter(Boolean).length;
+@@ -1282,7 +1285,7 @@
+     const add = k => {                                                    // 由新到舊一天一天算（文字位置沿用後一天的），每天之間讓出畫面，手機不卡
+       if (App.bRun !== run || !gd._fullLayout) return;                    // 已換頁、換分組或重畫
+       const T = trace(k);
+-      if (k === at) { Plotly.addTraces(gd, T); say(k); }
++      if (k === at) { Plotly.addTraces(gd, JSON.parse(JSON.stringify(T))); say(k); }   // 要另外一份：換日時 Plotly 會改寫畫面上這份的字級、顏色、泡泡大小，共用的話回到這天就錯了
+       Plotly.addFrames(gd, [{ name: dates[k], data: T }], [0]);
+       if (k !== cur && gd._fullLayout.sliders[0].active === k) Plotly.animate(gd, [dates[k]], { mode: 'immediate', frame: { duration: 0, redraw: true }, transition: { duration: 0 } });   // 還沒算到就先拉到這一天
+       if (k) setTimeout(add, 0, k - 1);
+@@ -1290,13 +1293,17 @@
+     add(last);
+     gd.on('plotly_animatingframe', e => say(dates.indexOf(e.name)));
+     // 點文字等同點那顆泡泡：Plotly 只認泡泡與文字中心 20px 內，按下時自己找方框（手機點了會捲動，所以不等 click 才找）
+-    gd.onpointerdown = e => { const r = gd.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; hit = tap[cur]?.find(([, b]) => x > b[0] && x < b[2] && y > b[1] && y < b[3])?.[0]; };
++    const on = e => { const r = gd.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return tap[cur]?.find(([, b]) => x > b[0] && x < b[2] && y > b[1] && y < b[3])?.[0]; };
++    gd.onpointerdown = e => { hit = on(e); };
++    // 滑過文字也一樣：文字兩端離中心遠，Plotly 會改顯示旁邊那顆的說明，所以在它之前攔下、指定這一顆
++    gd.removeEventListener('mousemove', gd.bMove, true);
++    gd.addEventListener('mousemove', gd.bMove = e => { const i = e.buttons ? -1 : gd.data[2]?.ids.indexOf(on(e)); if (i >= 0) { e.stopPropagation(); Plotly.Fx.hover(gd, [{ curveNumber: 2, pointNumber: i }]); } }, true);
+     gd.onclick = () => hit && gd.emit('plotly_click', { points: [{ customdata: [hit] }] });
+     gd.on('plotly_relayout', e => { if (e.autosize && size() !== was) drawBubble(groups, dates); });   // 視窗縮放：文字位置重算
+     gd.on('plotly_click', ev => {
+       const name = ev.points[0]?.customdata?.[0];
+       const g = groups.find(x => x.name === name);
+-      if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); if (narrow) $('#gTitle').closest('.card').scrollIntoView(); }   // D27-04：手機點了捲到明細
++      if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); if (narrow) setTimeout(() => $('#gTitle')?.closest('.card').scrollIntoView(), 120); }   // D27-04：手機點了捲到明細；等瀏覽器補送的 click 過了才捲，不然會點到捲上來的個股列
+     });
+   });
+ }
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=0a9730e8">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=46f2ede3" defer></script>
++<script src="app.js?v=2cf949be" defer></script>
+ <script src="stock.js?v=0558fc67" defer></script>
+ <script src="tools.js?v=d58eff06" defer></script>
+ <script src="help.js?v=c6678b8f" defer></script>
+--- a/tests/test_iter129.py
++++ b/tests/test_iter129.py
+@@ -1,5 +1,5 @@
+ """第 129 輪（不連網、不連資料庫）：泡泡圖每顆泡泡的文字（R620～R627）。取出 app.js 的 bubbleLabels、drawBubble，用假的 Plotly 收下每一天的圖，
+-換算回像素後量文字方框：沒寫的、重疊、壓到別顆泡泡、超出圖、引線穿過文字；另查回放的順序、點文字、視窗縮放、換分組。test_contrast 把原始碼改壞（反證）。
++換算回像素後量文字方框：沒寫的、重疊、壓到別顆泡泡、超出圖、引線穿過文字、壓到 0 軸線；另查回放的順序、點文字與滑過文字、視窗縮放、換分組。test_contrast 把原始碼改壞（反證）。
+ 
+   python3 tests/test_iter129.py
+ """
+@@ -20,42 +20,47 @@
+ JS = r"""
+ const { src, groups, dates, W, H, at, only } = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+ const cw = s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 1 : .72), 0), out = {}, shown = [], App = {}, ls = [];
+-const gd = { clientWidth: W, clientHeight: H, h: {}, on(t, f) { this.h[t] = f; }, emit(t, e) { this.h[t](e); }, getBoundingClientRect: () => ({ left: 100, top: 50 }) };
++const gd = { clientWidth: W, clientHeight: H, h: {}, on(t, f) { this.h[t] = f; }, emit(t, e) { this.h[t](e); }, getBoundingClientRect: () => ({ left: 100, top: 50 }), addEventListener(t, f) { (this.L ??= new Set()).add(f); }, removeEventListener(t, f) { this.L?.delete(f); } };
+ if (at != null) gd._fullLayout = { sliders: [{ active: at }] };
+-const bNote = {}, $ = s => s === '#bubble' ? gd : s === '#bNote' ? bNote : { closest: () => ({ scrollIntoView() {} }) }, css = v => v, isDark = () => false, esc = s => s, sgn = v => String(v), fmt = v => String(v);
++const bNote = {}, $ = s => s === '#bubble' ? gd : s === '#bNote' ? bNote : { closest: () => ({ scrollIntoView() { scrolls++; } }) }, css = v => v, isDark = () => false, esc = s => s, sgn = v => String(v), fmt = v => String(v);
+ const localStore = (k, d, v) => ls.push(v), showGroup = g => shown.push(g.name), document = { createElement: () => ({ getContext: () => ({ measureText: s => ({ width: cw(s) * 100 }) }) }) };
+-let plots = 0, first, anim = [];
++let plots = 0, first, anim = [], scrolls = 0, tips = [];
+ const Plotly = { newPlot(id, d, L) { plots++; gd.frames = []; gd.layout = L; gd._fullLayout = { _size: { l: 56, t: 12, w: W - 68, h: H - 143 }, sliders: [{ active: L.sliders[0].active }] }; return Promise.resolve(gd); },
+-  addTraces(g, t) { first = t; }, addFrames(g, f, i) { g.frames.splice(i[0], 0, ...f); }, animate(g, n) { anim.push(n[0]); } }, window = { Plotly };
++  addTraces(g, t) { first = JSON.stringify(t); g.data = t; t.forEach(x => { for (const o of [x.marker, x.textfont]) if (o) o.size = o.color = 0; }); },   // 真的 Plotly 換日時會直接改寫畫面上這一份的字級與顏色
++  Fx: { hover(g, [p]) { tips.push(g.data[p.curveNumber].ids[p.pointNumber]); } }, addFrames(g, f, i) { g.frames.splice(i[0], 0, ...f); }, animate(g, n) { anim.push(n[0]); } }, window = { Plotly };
+ eval(src + ';globalThis.draw = drawBubble; globalThis.symlog = symlog');
+ const hit = (a, b, e = .01) => a[0] + e < b[2] && b[0] + e < a[2] && a[1] + e < b[3] && b[1] + e < a[3], far = (c, b) => Math.hypot(c.x - Math.max(b[0], Math.min(c.x, b[2])), c.y - Math.max(b[1], Math.min(c.y, b[3])));
+ function measure([dot, line, text]) {
+-  const S = gd._fullLayout._size, X = gd.layout.xaxis.range[1], Y = gd.layout.yaxis.range[1], px = x => S.l + (x + X) / 2 / X * S.w, py = y => S.t + (Y - y) / 2 / Y * S.h, m = { n: 0, no: 0, txt: 0, over: 0, out: 0, cut: 0, quad: 0, name: 0, color: 0, far: 0, wrong: 0 };
++  const S = gd._fullLayout._size, X = gd.layout.xaxis.range[1], Y = gd.layout.yaxis.range[1], px = x => S.l + (x + X) / 2 / X * S.w, py = y => S.t + (Y - y) / 2 / Y * S.h, m = { n: 0, no: 0, txt: 0, over: 0, out: 0, cut: 0, quad: 0, name: 0, color: 0, far: 0, wrong: 0, axis: 0, dots: 0 };
+   const B = dot.ids.map((n, i) => ({ n, x: px(dot.x[i]), y: py(dot.y[i]), r: dot.marker.size[i] / 2 })), T = [];
+   text.text.forEach((t, i) => { m.n++; if (!t) return m.no++; const ls = t.split('<br>').map(s => s.replace(/<.*?>/g, '')), f = text.textfont.size[i], w = Math.max(...ls.map(cw)) * f / 2, h = ls.length * f * .65, x = px(text.x[i]), y = py(text.y[i]); T.push({ i, n: text.ids[i], ls, x, y, b: [x - w, y - h, x + w, y + h] }); });
+   const Q = gd.layout.annotations.map(a => [px(a.x) - 20, py(a.y) - 12, px(a.x) + 20, py(a.y) + 12]);
+   T.forEach((t, a) => { const c = B[t.i], inside = Math.hypot(t.x - c.x, t.y - c.y) < c.r; if (!t.ls.join('').startsWith(t.n)) m.name++;
+     T.slice(a + 1).forEach(u => { if (hit(t.b, u.b, .5)) m.txt++; }); if (B.some((o, j) => (inside ? j > t.i : 1) && far(o, t.b) < o.r - .01)) m.over++;
+-    if (t.b[0] < S.l || t.b[1] < S.t || t.b[2] > S.l + S.w || t.b[3] > S.t + S.h) m.out++; if (!inside && Q.some(q => hit(q, t.b))) m.quad++; if ((text.textfont.color[t.i] === '#fff') !== inside) m.color++; });
++    if (t.b[0] < S.l || t.b[1] < S.t || t.b[2] > S.l + S.w || t.b[3] > S.t + S.h) m.out++; if (!inside && Q.some(q => hit(q, t.b))) m.quad++; if (!inside && (hit([px(0), 0, px(0), 1e4], t.b) || hit([0, py(0), 1e4, py(0)], t.b))) m.axis++; if ((text.textfont.color[t.i] === '#fff') !== inside) m.color++; });
+   groups.forEach((g, i) => { const [x1, x0] = line.x.slice(i * 3, i * 3 + 2).map(px), [y1, y0] = line.y.slice(i * 3, i * 3 + 2).map(py), c = B.find(b => b.n === g.name), t = T.find(t => t.n === g.name); if (!c || line.marker.size[i * 3 + 1] === 0) { if (c && Math.hypot(x0 - c.x, y0 - c.y) > .01) m.far++; return; }
+     if (Math.hypot(x0 - c.x, y0 - c.y) > c.r || far({ x: x1, y: y1 }, t.b) > 2.5) m.far++;                                    // 線尾在自己的泡泡裡、線頭在自己的文字上
+     const top = B.filter(o => Math.hypot(x0 - o.x, y0 - o.y) < o.r).pop(); if ((top.n !== g.name) !== (line.marker.color[i * 3 + 1] === '#1b1b1b')) m.wrong++;   // 指到別顆身上的都標黑點
+     for (let k = 1; k < 60; k++) { const p = { x: x0 + (x1 - x0) * k / 60, y: y0 + (y1 - y0) * k / 60 }; if (T.some(u => u !== t && far(p, u.b) === 0 && hit([p.x, p.y, p.x, p.y], u.b, .5))) { m.cut++; break; } } });
++  const E = groups.map((g, i) => line.marker.size[i * 3 + 1] && line.x.slice(i * 3, i * 3 + 2).flatMap((x, j) => [px(x), py(line.y[i * 3 + j])])).filter(Boolean);
++  E.forEach(a => E.forEach(b => { if (a !== b && [...Array(41).keys()].some(k => Math.hypot(a[0] + (a[2] - a[0]) * k / 40 - b[2], a[1] + (a[3] - a[1]) * k / 40 - b[3]) < 4)) m.dots++; }));   // 別條的線尾落在這條線上
+   return m;
+ }
+ const sum = L => L.reduce((a, m) => Object.fromEntries(Object.keys(m).map(k => [k, (a[k] || 0) + m[k]])), {}), tick = () => new Promise(r => setTimeout(r, 0));
+ (async () => {
+   draw(groups, dates); await tick(); const early = gd.frames.map(f => f.name); while (gd.frames.length < dates.length) await tick();
+-  const M = gd.frames.map(f => measure(f.data)); out.all = sum(M); out.last = M.at(-1); out.order = gd.frames.map(f => f.name).join() === dates.join(); out.first = JSON.stringify(first) === JSON.stringify(gd.frames[at ?? dates.length - 1].data); out.lines = gd.frames.every(f => f.data[1].x.length === groups.length * 3); out.same = gd.frames.every(f => f.data[2].customdata === f.data[0].customdata);
++  const M = gd.frames.map(f => measure(f.data)); out.all = sum(M); out.last = M.at(-1); out.order = gd.frames.map(f => f.name).join() === dates.join(); out.first = first === JSON.stringify(gd.frames[at ?? dates.length - 1].data); out.lines = gd.frames.every(f => f.data[1].x.length === groups.length * 3); out.same = gd.frames.every(f => f.data[2].customdata === f.data[0].customdata);
+   out.early = early.length < dates.length; out.note = bNote.textContent;
+   // 點泡泡外的文字（最左邊 3px）、點空白、換到別天以後再點
+   const tap = (k, n) => { const f = gd.frames[k].data, i = f[2].ids.indexOf(n), S = gd._fullLayout._size, X = gd.layout.xaxis.range[1], Y = gd.layout.yaxis.range[1], w = cw(f[2].text[i].replace(/<.*?>/g, '')) * f[2].textfont.size[i] / 2; gd.onpointerdown({ clientX: 100 + S.l + (f[2].x[i] + X) / 2 / X * S.w - w + 3, clientY: 50 + S.t + (Y - f[2].y[i]) / 2 / Y * S.h }); gd.onclick(); };
+-  const ext = k => { const f = gd.frames[k].data; return f[2].ids.filter((n, i) => f[2].textfont.color[i] !== '#fff' && f[2].text[i]); }, k = at ?? dates.length - 1, a = ext(k); a.forEach(n => tap(k, n)); out.tap = shown.join() === a.join() && a.length > 3; shown.length = 0;
++  const ext = k => { const f = gd.frames[k].data; return f[2].ids.filter((n, i) => f[2].textfont.color[i] !== '#fff' && f[2].text[i]); }, k = at ?? dates.length - 1, a = ext(k); a.forEach(n => tap(k, n)); out.tap = shown.join() === a.join() && a.length > 3; shown.length = 0; out.scroll0 = scrolls; await new Promise(r => setTimeout(r, 200)); out.scroll1 = scrolls === (gd.clientWidth < 600 ? a.length : 0);
++  let stop = 0; const L = gd._fullLayout._size, f0 = gd.frames[k].data[2], mv = [...gd.L]; a.forEach(n => { const i = f0.ids.indexOf(n), w = cw(f0.text[i].replace(/<.*?>/g, '')) * f0.textfont.size[i] / 2; for (const e of [3 - w, w - 3]) mv.forEach(h => h({ clientX: 100 + L.l + (f0.x[i] + gd.layout.xaxis.range[1]) / 2 / gd.layout.xaxis.range[1] * L.w + e, clientY: 50 + L.t + (gd.layout.yaxis.range[1] - f0.y[i]) / 2 / gd.layout.yaxis.range[1] * L.h, stopPropagation() { stop++; } })); });   // 滑過文字兩端
++  mv.forEach(h => h({ clientX: 101, clientY: 51, stopPropagation() { stop++; } })); out.tips = tips.join() === a.flatMap(n => [n, n]).join() && stop === tips.length;
+   gd.onpointerdown({ clientX: 101, clientY: 51 }); gd.onclick(); out.blank = shown.length; gd.h.plotly_animatingframe({ name: dates[0] }); const z = ext(0); z.forEach(n => tap(0, n)); out.tap0 = shown.join() === z.join(); shown.length = 0; gd.h.plotly_click({ points: [{ customdata: [groups[1].name] }] }); out.dot = shown.join() === groups[1].name;
+   // 視窗縮放：大小沒變不重畫、變了重畫並留在原日期；換分組後舊圖不再改說明
+   const p0 = plots; gd.h.plotly_relayout({ autosize: true }); out.p1 = plots - p0; const old = gd.h.plotly_animatingframe; gd.clientWidth = W - 50; gd._fullLayout.sliders[0].active = 1; gd.h.plotly_relayout({ autosize: true }); await tick(); out.p2 = [plots - p0, gd.layout.sliders[0].active]; bNote.textContent = 'x'; old({ name: dates[0] }); out.stale = bNote.textContent;
+   // 還沒算到的日期先被拉到：算好時補換；中途重畫時舊的不再加
+-  gd._fullLayout.sliders[0].active = 1; draw(groups, dates); await tick(); draw(groups, dates); await tick(); gd._fullLayout.sliders[0].active = 0; anim.length = 0; for (let i = 0; i < dates.length * 6; i++) await tick(); out.anim = anim.join() === dates[0]; out.dup = gd.frames.length === dates.length;
++  gd._fullLayout.sliders[0].active = 1; draw(groups, dates); await tick(); draw(groups, dates); await tick(); gd._fullLayout.sliders[0].active = 0; anim.length = 0; for (let i = 0; i < dates.length * 6; i++) await tick(); out.anim = anim.join() === dates[0]; out.dup = gd.frames.length === dates.length; out.lis = gd.L.size;
+   console.log(JSON.stringify(out));
+ })();
+ """
+@@ -78,11 +83,11 @@
+ 
+ 
+ ZERO = ("txt", "over", "out", "cut", "quad", "name", "color", "far", "wrong")
+-FLAG = {"order": True, "first": True, "lines": True, "same": True, "early": True, "tap": True, "blank": 0, "tap0": True, "dot": True, "p1": 0, "p2": [1, 1], "stale": "x", "anim": True, "dup": True}
++FLAG = {"order": True, "first": True, "lines": True, "same": True, "early": True, "tap": True, "blank": 0, "tap0": True, "dot": True, "p1": 0, "p2": [1, 1], "stale": "x", "anim": True, "dup": True, "scroll0": 0, "scroll1": True, "tips": True, "lis": 1}
+ 
+ 
+ def bad(o, miss=0):
+-    return o.get("ERR") or {k: o["all"][k] for k in ZERO if o["all"][k]} | {k: o[k] for k, v in FLAG.items() if o[k] != v} | ({"no": o["all"]["no"]} if o["all"]["no"] > miss else {})
++    return o.get("ERR") or {k: o["all"][k] for k in ZERO if o["all"][k]} | {k: o[k] for k, v in FLAG.items() if o[k] != v} | ({"no": o["all"]["no"]} if o["all"]["no"] > miss else {}) | ({k: o["all"][k] for k, n in (("axis", 0), ("dots", 9)) if o["all"][k] > n} if not o["all"]["no"] else {})   # 每顆都放得下時：不壓 0 軸線、線尾少落在別條線上
+ 
+ 
+ def test_scenarios():
+@@ -93,6 +98,8 @@
+     assert not bad(run()), bad(run())
+     o = run(W=274, H=409)
+     assert not bad(o, 60) and o["last"]["no"] and o["note"].startswith(f"{o['last']['no']} 顆放不下文字，點泡泡或切到「清單」看名稱"), o
++    n = lambda app: run(app, W=274, H=409)["all"]["no"]
++    assert n(APP) < n(APP.replace("if (axis.length && lost(L))", "if (0)"))   # 避開軸線會少寫時，改用不避的排法
+     assert not bad(run(at=2)) and not bad(run(APP, *_case(34), W=274, H=409), 60)
+ 
+ 
+@@ -116,7 +123,9 @@
+             ("超出圖", "if (out(b) || keep", "if (keep"), ("壓到象限字", "keep.some(k => hit(k, b)) || B.some(o => gap(o.x, o.y, b) < o.r + 1)) return;", "B.some(o => gap(o.x, o.y, b) < o.r + 1)) return;"), ("引線穿過別的文字", "|| o.s && cut(o.s, p.b) || p.s && cut(p.s, o.b);", ";"), ("名稱截斷", "[c.n, c.amt], [c.n], at", "[c.n.slice(0, 2), c.amt], [c.n], at"),
+             ("蓋住的沒標黑點", "hid: B.some((o, j) =>", "hid: 0 && B.some((o, j) =>"), ("日期倒過來", "data: T }], [0])", "data: T }], [gd.frames.length])"), ("沒寫的不說", "n0 && `", "0 && `"), ("點文字沒反應", "gd.onclick = () => hit &&", "gd.onclick = () => 0 &&"), ("換日後點到舊位置", "{ cur = k; ", "{ "),
+             ("沒有跟著縮放", "size() !== was) drawBubble", "0) drawBubble"), ("大小沒變也重畫", "e.autosize && size() !== was", "e.autosize"), ("縮放後跳回最新一天", "._fullLayout?.sliders?.[0].active ?? last", "._x ?? last"), ("舊圖改說明", "if (App.bRun === run) {", "if (1) {"), ("重畫後兩份一起加", "if (App.bRun !== run || !gd._fullLayout) return;", ""),
+-            ("先拉到的日期不補", "if (k !== cur && gd._fullLayout.sliders[0].active === k) Plotly", "if (0) Plotly"), ("引線數每天不同", "line = own.map(l => l.t && l.s)", "line = own.map(l => l.t && l.s).filter(Boolean)"), ("一次算完", "if (k) setTimeout(add, 0, k - 1);", "if (k) add(k - 1);")]
++            ("先拉到的日期不補", "if (k !== cur && gd._fullLayout.sliders[0].active === k) Plotly", "if (0) Plotly"), ("引線數每天不同", "line = own.map(l => l.t && l.s)", "line = own.map(l => l.t && l.s).filter(Boolean)"), ("一次算完", "if (k) setTimeout(add, 0, k - 1);", "if (k) add(k - 1);"),
++            ("最新一天和畫面共用", "JSON.parse(JSON.stringify(T))", "T"), ("文字壓到 0 軸線", "(axis.some(k => hit(k, b)) ? 40 : 0)", "0"), ("線尾落在別條線上", "o.s && mix(p.s, o.s) ? 80", "cross(p.s, o.s || p.s) ? 80"), ("滑過文字顯示別顆", "Plotly.Fx.hover(gd, [{ curveNumber: 2, pointNumber: i }])", ""),
++            ("手機點了馬上捲", "setTimeout(() => $('#gTitle')?.closest('.card').scrollIntoView(), 120)", "$('#gTitle').closest('.card').scrollIntoView()"), ("縮放後疊加監聽", "gd.removeEventListener('mousemove', gd.bMove, true);", "")]
+     miss = []
+     for name, a, b in rows:
+         assert APP.count(a) == 1, (name, APP.count(a))
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "46f2ede3"), ("app.css", "0a9730e8"), ("stock.js", "0558fc67"), ("tools.js", "d58eff06"), ("compare.js", "baeaa7e1"))
++OTHER_V = (("app.js", "2cf949be"), ("app.css", "0a9730e8"), ("stock.js", "0558fc67"), ("tools.js", "d58eff06"), ("compare.js", "baeaa7e1"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "46f2ede3"), ("app.css", "0a9730e8"), ("tools.js", "d58eff06"), ("help.js", "c6678b8f"), ("compare.js", "baeaa7e1"))))
++                    for n, h in (("app.js", "2cf949be"), ("app.css", "0a9730e8"), ("tools.js", "d58eff06"), ("help.js", "c6678b8f"), ("compare.js", "baeaa7e1"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=46f2ede3", "app.css?v=0a9730e8", "tools.js?v=d58eff06",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=2cf949be", "app.css?v=0a9730e8", "tools.js?v=d58eff06",
+                                                                                                          "help.js?v=c6678b8f", "compare.js?v=baeaa7e1"))
+ 
+ 
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=46f2ede3", "app.css?v=0a9730e8", "stock.js?v=0558fc67", "tools.js?v=d58eff06", "help.js?v=c6678b8f")))
++            and all(s in html for s in ("app.js?v=2cf949be", "app.css?v=0a9730e8", "stock.js?v=0558fc67", "tools.js?v=d58eff06", "help.js?v=c6678b8f")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=46f2ede3" in html and "help.js?v=c6678b8f" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=2cf949be" in html and "help.js?v=c6678b8f" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

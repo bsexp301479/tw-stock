@@ -96,7 +96,7 @@ def test_bubble_wording():
     assert "'← 偏流出　近 5 日日均 − 20 日日均（億/天）　偏流入 →'" in APP and "'↓ 放緩　　加速 ↑'" not in APP and "偏流入 ↑'" not in APP
     assert "Y：近 5 日日均比 20 日日均偏流入或偏流出" in APP and "比 20 日平均加速或放緩" not in APP
     assert "加速度 %{customdata[2]" not in APP and "5日日均−20日日均 %{customdata[2]}<br>" in APP   # 第 28 輪 D28-07：customdata 先格式化
-    assert "Math.max(10, Math.min(14, v * 0.2))" in APP
+    assert "big = mid(10, c.r * .4, 14)" in APP   # 第 129 輪：r = 直徑的一半，同一個算式
     assert "opacity: isDark() ? .82 : 1" in APP
     # 淺色底不透明時，最淡的綠色泡泡上白字 ≥ 4.5
     assert _cr("#ffffff", "#17804a") >= 4.5

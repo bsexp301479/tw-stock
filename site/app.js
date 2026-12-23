@@ -1073,7 +1073,7 @@ function renderBubble() {
     <section class="sec">
       <div class="sec-h"><h2>板塊資金${list ? '' : '泡泡圖'}</h2><span class="muted small">${list ? '近 5 日法人淨流入由大到小' : 'X：近 5 日法人淨流入　Y：近 5 日日均比 20 日日均偏流入或偏流出　大小：成交額　顏色：漲跌幅（成分股依成交額加權）'}</span>
         <span class="sp"></span>${segHTML('bvSeg', [['chart', '圖'], ['list', '清單']], list ? 'list' : 'chart')}${groupSeg()}</div>
-      ${list ? `<div class="card" id="blBox">${bubbleList(groups)}</div>` : '<div class="card" style="padding:6px"><div id="bubble"></div></div>'}
+      ${list ? `<div class="card" id="blBox">${bubbleList(groups)}</div>` : '<div class="card" style="padding:6px"><div id="bubble"></div><div class="muted small" id="bNote"></div></div>'}
     </section>
     <section class="sec grid g2">
       ${list ? '' : `<div class="card"><div class="sec-h"><h2 id="gTitle">點泡泡看成分股</h2><span class="sp"></span><span id="gMeta" class="muted small"></span></div>
@@ -1115,6 +1115,72 @@ function renderBubble() {
   if (App.blJump) { App.blJump = 0; requestAnimationFrame(() => $('#gTitle')?.closest('.card').scrollIntoView()); }   // 第 111 輪 F109-7（R528）：從別頁指定族群進來，捲到成分股
 }
 
+// 第 129 輪（R620～R624）：每顆泡泡的文字放哪裡。B 由大到小（＝由下到上的繪製順序），x、y、r 是像素；box 是可以放字的範圍，keep 是要避開的方框（象限字），axis 是盡量不壓到的 0 軸線，prev 是相鄰日期用過的位置（盡量不換，回放時少跳動）。
+// 寫得進圓內、又不被上層泡泡蓋到的寫在裡面（名稱＋金額 → 名稱 → 名稱折成兩行），其餘移到泡泡外的空位、用引線連到泡泡露出來的地方；找不到不重疊的位置就不寫（沒有 t）
+function bubbleLabels(B, box, keep, wid, prev = {}, axis = []) {
+  const LH = 1.3, H = (x, y) => Math.sqrt(x * x + y * y), mid = (a, v, b) => Math.max(a, Math.min(v, b)), ring = n => [...Array(n).keys()].map(a => [Math.cos(a * 2 * Math.PI / n), Math.sin(a * 2 * Math.PI / n)]);
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], out = b => b[0] < box[0] || b[1] < box[1] || b[2] > box[2] || b[3] > box[3];
+  const R8 = ring(8), R36 = ring(36), GAP = [4, 12, 22, 34, 50, 70, 95, 125, 160, 200, 250];
+  const gap = (x, y, b) => H(x - mid(b[0], x, b[2]), y - mid(b[1], y, b[3]));   // 點到方框的距離
+  // 線 = [x0, y0, x1, y1]：到圓心的距離、兩線交叉、線碰到方框（一端在方框內或穿過對角線）
+  const seg = (s, c) => { const dx = s[2] - s[0], dy = s[3] - s[1], t = mid(0, ((c.x - s[0]) * dx + (c.y - s[1]) * dy) / (dx * dx + dy * dy || 1), 1); return H(s[0] + t * dx - c.x, s[1] + t * dy - c.y); };
+  const side = (s, x, y) => (s[2] - s[0]) * (y - s[1]) - (s[3] - s[1]) * (x - s[0]);
+  const cross = (s, t) => side(s, t[0], t[1]) * side(s, t[2], t[3]) < 0 && side(t, s[0], s[1]) * side(t, s[2], s[3]) < 0;
+  const cut = (s, b) => !(Math.max(s[0], s[2]) <= b[0] || Math.min(s[0], s[2]) >= b[2] || Math.max(s[1], s[3]) <= b[1] || Math.min(s[1], s[3]) >= b[3]) &&
+    (gap(s[0], s[1], b) === 0 || gap(s[2], s[3], b) === 0 || cross(s, b) || cross(s, [b[0], b[3], b[2], b[1]]));
+  const mix = (s, t) => cross(s, t) || axis.length && (seg(s, { x: t[0], y: t[1] }) < 4 || seg(t, { x: s[0], y: s[1] }) < 4);   // 兩條引線交叉，或一條的線尾落在另一條上（看不出是誰的）
+  const bad = (p, o) => hit(p.b, o.b) || o.s && cut(o.s, p.b) || p.s && cut(p.s, o.b);
+  const ins = [], L = B.map((c, i) => {
+    const cs = [...c.n], big = mid(10, c.r * .4, 14);
+    const at = [...cs.keys()].filter(k => k && !/[\w+&]{2}/.test(cs[k - 1] + cs[k])).sort((a, b) => Math.abs(a - cs.length / 2) - Math.abs(b - cs.length / 2))[0];   // 折行的位置：靠中間、不拆英文字
+    for (const t of [[c.n, c.amt], [c.n], at && [c.n.slice(0, at), c.n.slice(at)]]) for (const f of t ? [big, 12, 10].filter(x => x <= big) : []) for (const [ux, uy] of [[0, 0], ...[.2, .4, .6].flatMap(k => R8.map(u => [u[0] * k, u[1] * k]))]) {
+      const x = c.x + ux * c.r, y = c.y + uy * c.r, w = Math.max(...t.map(wid)) * f / 2, h = t.length * f * LH / 2, b = [x - w, y - h, x + w, y + h];
+      if (t.every((s, m) => H(Math.abs(x - c.x) + wid(s) * f / 2, Math.abs(y - c.y + (m - (t.length - 1) / 2) * f * LH) + f * .55) < c.r - 1) && !out(b) && !B.some((o, j) => j > i && gap(o.x, o.y, b) < o.r) && !ins.some(o => hit(o.b, b))) { ins.push({ b }); return { t, f, x, y, b }; }
+    }
+  });
+  B.forEach((c, i) => {
+    if (L[i]) return;
+    const f = box[2] - box[0] < 500 ? 10 : 11, w = wid(c.n) * f / 2 + 1, h = f * LH / 2, C = [];
+    const rim = [[3, 3], [2, 2], [1, 1], [3, -99]].map(([e, m]) => ring(48).map(u => [c.x + u[0] * (c.r - e), c.y + u[1] * (c.r - e)]).filter(p =>
+      !B.some((o, j) => j > i && H(p[0] - o.x, p[1] - o.y) < o.r + m) && !ins.some(o => !gap(p[0], p[1], o.b)))).find(q => q.length);   // 泡泡露出來的邊；整顆被蓋住時用任一處的邊（標 hid）
+    GAP.forEach((g, m) => R36.forEach(([ux, uy], a) => {
+      const d = c.r + g, x = c.x + ux * (d + w), y = c.y + uy * (d + h), b = [x - w, y - h, x + w, y + h];
+      if (out(b) || keep.some(k => hit(k, b)) || B.some(o => gap(o.x, o.y, b) < o.r + 1)) return;
+      let p, len = 1e9;
+      for (const q of rim) { const e = gap(q[0], q[1], b); if (e < len) { len = e; p = q; } }
+      const s = [...p, mid(b[0], p[0], b[2]), mid(b[1], p[1], b[3])], k = m * 36 + a, d0 = gap(c.x, c.y, b);
+      if (ins.some(o => cut(s, o.b))) return;
+      let v = len - (prev[c.n] === k ? 15 : 0) + (axis.some(k => hit(k, b)) ? 40 : 0);
+      for (const o of B) if (o !== c) v += (seg(s, o) < o.r ? 40 : 0) + (gap(o.x, o.y, b) < d0 ? 15 : 0);   // 引線少穿過別顆、文字少靠近別顆
+      C.push({ t: [c.n], f, x, y, b, s, v, k, hid: B.some((o, j) => j > i && H(p[0] - o.x, p[1] - o.y) < o.r) });
+    }));
+    L[i] = { C: C.sort((a, b) => a.v - b.v).slice(0, 160) };
+  });
+  // 泡泡外的文字彼此不能重疊、引線不能穿過別的文字：照大小順序放，來回調整 12 次；還擠不下時從小的開始放棄，再由大到小補一次
+  for (let n = 0; n < 14; n++) for (const l of n === 12 ? [...L].reverse() : L) {
+    let min = 1e8, best;
+    for (const p of l.C || []) {
+      let v = p.v;
+      for (const o of L) { if (v >= min) break; if (o !== l && o.t) v += bad(p, o) ? n < 12 ? 150 * (n + 1) : 1e9 : o.s && mix(p.s, o.s) ? 80 : 0; }
+      if (v < min) { min = v; best = p; }
+    }
+    if (best) Object.assign(l, best); else if (l.C) delete l.t;
+  }
+  const lost = X => X.filter(l => !l.t).length;
+  if (axis.length && lost(L)) { const M = bubbleLabels(B, box, keep, wid, prev); if (lost(M) < lost(L)) return M; }   // 名稱優先：為了避開軸線與別條引線而少寫時，改用不避的排法
+  // 泡泡外的文字旁邊還有空位時，同一行補上金額（往引線的另一邊加長）
+  L.forEach((l, i) => {
+    if (!l.s || !l.t) return;
+    const c = B[i], w = wid(' ' + c.amt) * l.f + 2;
+    for (const e of [1, -1]) {
+      const b = e > 0 ? [l.b[0], l.b[1], l.b[2] + w, l.b[3]] : [l.b[0] - w, l.b[1], l.b[2], l.b[3]];
+      if (l.s[2] === (e > 0 ? l.b[2] : l.b[0]) || out(b) || [...keep, ...axis].some(k => hit(k, b)) || B.some(o => gap(o.x, o.y, b) < o.r + 1) || L.some(o => o !== l && o.t && bad({ b, s: l.s }, o))) continue;
+      Object.assign(l, { b, x: l.x + e * w / 2, amt: c.amt }); break;
+    }
+  });
+  return L;
+}
+
 function drawBubble(groups, dates) {
   const text = css('--text'), text2 = css('--text2'), grid = css('--border');
   const valid = dates.map((d, k) => groups.filter(g => g.frames[k]));
@@ -1125,7 +1191,6 @@ function drawBubble(groups, dates) {
   const limY = Math.max(...all.map(f => Math.abs(symlog(f[1])))) * 1.12;
   // 泡泡直徑：成交額開 0.4 次方後線性映射到 [minD, maxD]。各族群成交額可差上千倍，
   // 若面積直接正比成交額，小族群會縮成一個點；壓縮後仍保留大小順序。
-  // 最小直徑要放得下「名稱 + 金額」兩行字
   const P = 0.4, sz = t => Math.max(t, 0) ** P;
   const tMin = sz(Math.min(...all.map(f => f[3]))), tMax = sz(Math.max(...all.map(f => f[3])));
   const width = $('#bubble').clientWidth || 800;
@@ -1134,48 +1199,31 @@ function drawBubble(groups, dates) {
   const diam = t => tMax > tMin ? minD + (maxD - minD) * (sz(t) - tMin) / (tMax - tMin) : maxD;
   const M = { l: 56, r: 12, t: 12, b: narrow ? 112 : 96 };
   const sliderY = narrow ? -0.14 : -0.1;   // 窄螢幕的 X 軸標題離滑桿太近，往下移
-  const plotW = width - M.l - M.r, plotH = ($('#bubble').clientHeight || 600) - M.t - M.b;
   const amount = v => (v > 0 ? '+' : '') + (Math.abs(v) >= 10 ? Math.round(v) : v.toFixed(1)) + '億';
-  const textW = (s, f) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? f : f * 0.6), 0);
+  const pen = document.createElement('canvas').getContext('2d'), wide = {};
+  pen.font = '700 100px "Open Sans", verdana, arial, sans-serif';       // Plotly 的預設字型
+  const wid = s => wide[s] ??= pen.measureText(s).width / 100;           // 字級 1 的寬度，同一個字串只量一次
+  let S, prev;                                                          // S：畫好座標軸後的實際繪圖區（滑桿會再占掉一些高度）
 
-  // 泡泡內寫「名稱 + 近 5 日金額」，字級隨泡泡大小；名稱太長就截斷加「…」。
-  // 大泡泡優先，文字會和已寫的文字重疊時這顆就不寫（滑鼠移上去仍看得到）
-  const labels = (gs, xs, ys, d, k) => {
-    const px = xs.map(x => M.l + (x + limX) / (2 * limX) * plotW);
-    const py = ys.map(y => M.t + (limY - y) / (2 * limY) * plotH);
-    const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-    const placed = [], text = gs.map(() => ''), font = d.map(v => Math.max(10, Math.min(14, v * 0.2)));   // D27-04：最小 10px
-    [...gs.keys()].sort((a, b) => d[b] - d[a]).forEach(i => {
-      const f = font[i], room = d[i] - 6;
-      let name = gs[i].name;
-      if (textW(name, f) > room) {
-        while (name.length > 1 && textW(name + '…', f) > room) name = name.slice(0, -1);
-        name += '…';
-      }
-      const amt = amount(gs[i].frames[k][0]);
-      const w = Math.max(textW(name, f), textW(amt, f)), h = f * 2.5;
-      const box = [px[i] - w / 2, py[i] - h / 2, px[i] + w / 2, py[i] + h / 2];
-      if (placed.some(b => hit(b, box))) return;
-      placed.push(box);
-      text[i] = `<b>${esc(name)}</b><br>${amt}`;
-    });
-    return { text, font };
-  };
-
-  const trace = k => {
+  const note = [], tap = [], trace = k => {
     // 大泡泡先畫、小泡泡疊在上面，才點得到小的
     const gs = [...valid[k]].sort((a, b) => b.frames[k][3] - a.frames[k][3]);
     const d = gs.map(g => diam(g.frames[k][3]));
     const xs = gs.map(g => symlog(g.frames[k][0])), ys = gs.map(g => symlog(g.frames[k][1]));
-    const lab = labels(gs, xs, ys, d, k);
-    return {
-      type: 'scatter', mode: 'markers+text',
+    const px = x => S.l + (x + limX) / (2 * limX) * S.w, py = y => S.t + (limY - y) / (2 * limY) * S.h, vx = p => (p - S.l) / S.w * 2 * limX - limX, vy = p => limY - (p - S.t) / S.h * 2 * limY;
+    const quads = [-.88, .88].flatMap(x => [-.9, .9].map(y => [px(x * limX) - 22, py(y * limY) - 14, px(x * limX) + 22, py(y * limY) + 14]));
+    const lab = bubbleLabels(gs.map((g, i) => ({ n: g.name, amt: amount(g.frames[k][0]), x: px(xs[i]), y: py(ys[i]), r: d[i] / 2 })), [S.l + 2, S.t + 2, S.l + S.w - 2, S.t + S.h - 2], quads, wid, prev, [[px(0), 0, px(0), 1e4], [0, py(0), 1e4, py(0)]]);
+    prev = Object.fromEntries(gs.map((g, i) => [g.name, lab[i].k]));
+    const nth = groups.map(g => gs.indexOf(g)), own = nth.map(i => lab[i] || {}), line = own.map(l => l.t && l.s), hid = line.map((s, i) => s && own[i].hid);   // 每個族群固定一條（文字在泡泡內的縮在圓心），回放時才跟得上
+    const n0 = lab.filter(l => !l.t).length, n1 = hid.filter(Boolean).length;
+    tap[k] = lab.map((l, i) => l.t && [gs[i].name, l.b]).filter(Boolean);
+    note[k] = [n0 && `${n0} 顆放不下文字，點泡泡或切到「清單」看名稱`, n1 && `線尾是黑點的 ${n1} 顆整顆被別顆蓋住，點文字看成分股`].filter(Boolean).join('；');
+    const dot = {
+      type: 'scatter', mode: 'markers',
       ids: gs.map(g => g.name),
       x: xs, y: ys,
-      text: lab.text, textposition: 'middle center',
       // 第 28 輪 D28-07：Plotly basic 的 d3-format 不認得 +.1f（會顯示原始數字、正值沒有 +），先格式化成字串；近 5 日和泡泡上的字同一種小數位
       customdata: gs.map(g => { const f = g.frames[k]; return [g.name, amount(f[0]), sgn(Math.abs(f[1]) < 0.05 ? 0 : f[1], 1) + '億/天', sgn(f[2]) + '%', fmt(f[3]) + '億']; }),
-      textfont: { size: lab.font, color: '#fff' },
       hovertemplate: '<b>%{customdata[0]}</b><br>近5日 %{customdata[1]}<br>5日日均−20日日均 %{customdata[2]}<br>漲跌 %{customdata[3]}<br>成交 %{customdata[4]}<extra></extra>',
       marker: {
         size: d, sizemode: 'diameter',
@@ -1185,8 +1233,16 @@ function drawBubble(groups, dates) {
         line: { width: 1, color: 'rgba(255,255,255,.45)' }, opacity: isDark() ? .82 : 1,   // D27-04：淺色底不透明，白字對比 ≥ 4.5
       },
     };
+    return [dot,
+      { type: 'scatter', mode: 'lines+markers', ids: groups.flatMap(g => [g.name + 1, g.name + 2, g.name + 3]), hoverinfo: 'skip', line: { width: 1, color: text, simplify: false },
+        x: line.flatMap((s, i) => s ? [vx(s[2]), vx(s[0]), null] : [xs[nth[i]], xs[nth[i]], null]), y: line.flatMap((s, i) => s ? [vy(s[3]), vy(s[1]), null] : [ys[nth[i]], ys[nth[i]], null]),
+        marker: { size: line.flatMap(s => [0, s ? 5 : 0, 0]), color: hid.flatMap(h => Array(3).fill(h ? '#1b1b1b' : '#fff')), line: { width: 1, color: hid.flatMap(h => Array(3).fill(h ? '#fff' : '#1b1b1b')) }, opacity: 1 } },
+      { type: 'scatter', mode: 'text', ids: dot.ids, customdata: dot.customdata, hovertemplate: dot.hovertemplate, textposition: 'middle center',   // 點文字等同點泡泡
+        x: lab.map((l, i) => l.t ? vx(l.x) : xs[i]), y: lab.map((l, i) => l.t ? vy(l.y) : ys[i]),
+        text: lab.map(l => !l.t ? '' : l.t.map(s => `<b>${esc(s)}</b>`).join('<br>') + (l.amt ? ' ' + l.amt : '')),
+        textfont: { size: lab.map(l => l.f || 10), color: lab.map(l => l.s ? text : '#fff') } }];
   };
-  const last = dates.length - 1;
+  const last = dates.length - 1, at = $('#bubble')._fullLayout?.sliders?.[0].active ?? last;   // 視窗縮放重畫時留在原本的日期
   // 窄螢幕刻度太密會被轉成斜的，壓到下方滑桿，所以減少刻度
   const ticksX = narrow ? [-500, -20, 0, 20, 500] : [-500, -100, -20, -5, 0, 5, 20, 100, 500];
   const ticksY = [-50, -20, -5, -1, 0, 1, 5, 20, 50];
@@ -1210,24 +1266,44 @@ function drawBubble(groups, dates) {
       type: 'buttons', showactive: false, x: 0, y: sliderY - 0.03, xanchor: 'left', yanchor: 'top', direction: 'left',
       bgcolor: css('--card2'), bordercolor: grid, font: { color: text },
       buttons: [
-        { label: '▶ 回放', method: 'animate', args: [null, { frame: { duration: 600, redraw: true }, transition: { duration: 450 }, fromcurrent: false, mode: 'immediate' }] },
+        { label: '▶ 回放', method: 'animate', args: [null, { frame: { duration: 900, redraw: true }, transition: { duration: 400 }, fromcurrent: false, mode: 'immediate' }] },
         { label: '❚❚', method: 'animate', args: [[null], { mode: 'immediate', frame: { duration: 0 }, transition: { duration: 0 } }] },
       ],
     }],
     sliders: [{
-      active: last, x: 0.16, len: 0.84, y: sliderY, yanchor: 'top', pad: { t: 0 },
+      active: at, x: 0.16, len: 0.84, y: sliderY, yanchor: 'top', pad: { t: 0 },
       currentvalue: { prefix: '資料日 ', font: { size: 12, color: text2 } }, font: { size: 9, color: text2 },
       bgcolor: css('--card2'), bordercolor: grid, tickcolor: grid,
       steps: dates.map(d => ({ label: d.slice(5).replace('-', '/'), method: 'animate',
         args: [[d], { mode: 'immediate', frame: { duration: 300, redraw: true }, transition: { duration: 250 } }] })),
     }],
   };
-  Plotly.newPlot('bubble', [trace(last)], layout, { responsive: true, displayModeBar: false }).then(gd => {
-    Plotly.addFrames(gd, dates.map((d, k) => ({ name: d, data: [trace(k)] })));
+  Plotly.newPlot('bubble', [], layout, { responsive: true, displayModeBar: false }).then(gd => {
+    S = { ...gd._fullLayout._size };
+    const run = App.bRun = {}, size = () => gd.clientWidth + 'x' + gd.clientHeight, was = size(), say = k => { if (App.bRun === run) { cur = k; $('#bNote').textContent = note[k]; } };
+    let cur = at, hit;
+    const add = k => {                                                    // 由新到舊一天一天算（文字位置沿用後一天的），每天之間讓出畫面，手機不卡
+      if (App.bRun !== run || !gd._fullLayout) return;                    // 已換頁、換分組或重畫
+      const T = trace(k);
+      if (k === at) { Plotly.addTraces(gd, JSON.parse(JSON.stringify(T))); say(k); }   // 要另外一份：換日時 Plotly 會改寫畫面上這份的字級、顏色、泡泡大小，共用的話回到這天就錯了
+      Plotly.addFrames(gd, [{ name: dates[k], data: T }], [0]);
+      if (k !== cur && gd._fullLayout.sliders[0].active === k) Plotly.animate(gd, [dates[k]], { mode: 'immediate', frame: { duration: 0, redraw: true }, transition: { duration: 0 } });   // 還沒算到就先拉到這一天
+      if (k) setTimeout(add, 0, k - 1);
+    };
+    add(last);
+    gd.on('plotly_animatingframe', e => say(dates.indexOf(e.name)));
+    // 點文字等同點那顆泡泡：Plotly 只認泡泡與文字中心 20px 內，按下時自己找方框（手機點了會捲動，所以不等 click 才找）
+    const on = e => { const r = gd.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return tap[cur]?.find(([, b]) => x > b[0] && x < b[2] && y > b[1] && y < b[3])?.[0]; };
+    gd.onpointerdown = e => { hit = on(e); };
+    // 滑過文字也一樣：文字兩端離中心遠，Plotly 會改顯示旁邊那顆的說明，所以在它之前攔下、指定這一顆
+    gd.removeEventListener('mousemove', gd.bMove, true);
+    gd.addEventListener('mousemove', gd.bMove = e => { const i = e.buttons ? -1 : gd.data[2]?.ids.indexOf(on(e)); if (i >= 0) { e.stopPropagation(); Plotly.Fx.hover(gd, [{ curveNumber: 2, pointNumber: i }]); } }, true);
+    gd.onclick = () => hit && gd.emit('plotly_click', { points: [{ customdata: [hit] }] });
+    gd.on('plotly_relayout', e => { if (e.autosize && size() !== was) drawBubble(groups, dates); });   // 視窗縮放：文字位置重算
     gd.on('plotly_click', ev => {
       const name = ev.points[0]?.customdata?.[0];
       const g = groups.find(x => x.name === name);
-      if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); if (narrow) $('#gTitle').closest('.card').scrollIntoView(); }   // D27-04：手機點了捲到明細
+      if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); if (narrow) setTimeout(() => $('#gTitle')?.closest('.card').scrollIntoView(), 120); }   // D27-04：手機點了捲到明細；等瀏覽器補送的 click 過了才捲，不然會點到捲上來的個股列
     });
   });
 }
