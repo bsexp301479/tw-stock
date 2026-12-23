@@ -233,7 +233,7 @@ function tlCpForm(st, I) {
   const dv = st.dv !== '0';
   return `<div class="tl-segs">${tlSeg('at', [['end', '期末投入'], ['begin', '期初投入']], st.at)}${tlSeg('dv', [['0', '不計股利'], ['re', '股利再投入'], ['out', '股利領出']], st.dv)}</div>` +
     tlIn('P', '初始金額（元）', st.P) + tlIn('M', '每月投入（元）', st.M) + tlIn('r', dv ? '價格年變動率（%）' : '年報酬率（%）', st.r, '自行假設，必填') + tlIn('n', '年數（1～50）', st.n) +
-    (dv ? tlIn('y', '殖利率（%）', st.y, '必填') + (I && I.dy != null ? `<div class="muted small tl-f">本站最新殖利率 ${fmt(I.dy, 2)}%</div>` : '') : '');
+    (dv ? tlIn('y', '殖利率（%）', st.y, '必填') + (I && I.dy != null ? `<div class="muted small tl-f">本站最新殖利率 ${fmt(I.dy, 2)}%${I.dy > 0 && I.dyk ? `（${I.dyk}）` : ''}</div>` : '') : '');
 }
 function tlPlForm(st) {
   return `<div class="tl-segs">${tlSeg('u', [['lot', '張'], ['sh', '股']], st.u)}${tlSeg('base', [['365', '計息 ÷365'], ['360', '計息 ÷360']], st.base)}</div>` +
@@ -301,9 +301,11 @@ function tlDvLoad(d, e) {
   else if (x.k === 'sc') h.push(`最近一次（${md(x.d)}）含現金增資，參考價請看官方公告；現金股利、配股沒有帶入`);
   else if (tw && x.c == null && x.a != null) h.push(`上市官方表只有 ${md(x.d)} 的權值＋息值合計 ${x.a} 元，請依公告填現金股利與配股`);
   else { o.c = x.c != null ? String(x.c) : '0'; o.s = x.s != null ? String(x.s) : '0'; h.push(`已帶入 ${md(x.d)} 的股利（最近一次），下次請依${e ? '發行人' : '公司'}公告修改`); }
+  const od = V.filter(v => v.o != null && (v === x || v.d > from)).map(v => `${v.d.replace(/-/g, '/')} 原金額 ${v.o} 元 → ${v.c != null ? v.c : v.a} 元`).join('、');   // 第 130 輪 F130-1（R632）
+  if (od) h.push(`${e ? '分割、合併前的配息已換成目前的單位' : '面額變更前的股利已換成目前的每股'}：${od}；持有股數與成本也請填變更後的`);
   if (n && !N[0]) h.push(N[1]);
   const ev = (d.ev || []).filter(v => v.d === x.d && v.t === x.t)[0], R = x.r != null ? x.r : ev && ev.r;
-  if (R != null && x.p != null) h.push(`上次官方參考價 ${pfmt(R)}（${md(x.d)}，前收 ${pfmt(x.p)}）；前收改成 ${pfmt(x.p)} 可對照`);
+  if (R != null && x.p != null) h.push(`上次官方參考價 ${pfmt(R)}（${md(x.d)}，前收 ${pfmt(x.p)}）；${x.o != null ? '這是變更前的價格，沒有換算' : `前收改成 ${pfmt(x.p)} 可對照`}`);
   h.push(k ? `近一年現金股利 = ${from.replace(/-/g, '/')} 以後 ${k} 次合計${miss ? '；部分缺值，請自行確認' : ''}` : miss ? `${from.replace(/-/g, '/')} 以後的現金股利官方表沒有分項，請自行確認` : `${from.replace(/-/g, '/')} 以後沒有現金股利`);
   return [o, h];
 }
@@ -432,7 +434,7 @@ async function tlLoad(code) {
   const P = d && d.prices, i = P ? P.c.map(c => c != null).lastIndexOf(true) : -1;
   if (i < 0) { TL.info = { miss: code }; return clear(); }
   const c = String(P.c[i]), k = holdKind(code, L.stocks[code] || E, !!E), last = P.d[P.d.length - 1];
-  TL.info = { code, name: d.name, e: !!E, fx: tlFx(code, E), c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
+  TL.info = { code, name: d.name, e: !!E, fx: tlFx(code, E), c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, dyk: d.dyk, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
   Object.assign(TL.dt, { b: c, s: '', ref: c, k });   // 第 115 輪 F114-3：和持股表同一個判斷
   Object.assign(TL.pl, { p1: c, p2: '' });
   Object.assign(TL.ac, { cur: c, k });   // 第 41 輪：目前價格 = 最新收盤

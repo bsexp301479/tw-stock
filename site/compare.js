@@ -67,7 +67,7 @@ function cmpDiv(c, x, L) {
   if (!L.stocks[c]) { const e = L.etfs.rows[c]; return e.dvd ? out(e.dvc, e.c, e.c > 0 ? '' : '無成交', e.dvd, st(e.dvn, e.dvx)) : { r: null, s: '' }; }
   const y = x.dv ? dvYear(x.dv).y.filter(r => r.t !== '權') : [], l = y[y.length - 1];
   if (!l) return { r: null, s: '' };
-  const chg = (x.ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) <= Y);
+  const chg = (x.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) <= Y);
   return out(y.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0), P.c.filter(v => v != null).pop(), y.some(r => r.c == null) ? '未拆現金' : chg ? '股本變動' : '', l.d, st(l.n, l.x));
 }
 // 搜尋（同頂欄 pick）：代號開頭 → 名稱開頭 → 名稱包含（後兩組依成交額），排除已選的
@@ -158,7 +158,7 @@ window.renderCompare = async (arg, sub) => {
     X.rows.map((r, j) => `<tr><td><i class="cmp-dot" style="background:${col(j)}"></i><b>${esc(nm(r.c))}</b> <span class="muted small">${r.c}</span>${r.last < X.end ? `<div class="muted small">最後成交 ${md(r.last)}</div>` : ''}</td>${td(r)}${tdv(S[j].dv)}</tr>`).join('') +
     `<tr><td><i class="cmp-dot cmp-ix"></i><b>加權指數（不含息）</b></td>${td(X.ix)}${no2}</tr>${XR ? `<tr><td><i class="cmp-dot" style="${ring}"></i><b>加權報酬指數（含息）</b></td>${td(XR)}${no2}</tr>` : ''}</tbody></table></div>
     <div class="muted small">表格依加入順序排列，手機可向右滑看配息率與最近除息。最大跌幅滑過或點一下可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。</div>
-    <div class="muted small">配息率 = 近一年（365 天）每單位配息或每股現金股利合計 ÷ 收盤，不跟上方期間切換；用過去的配息，不代表未來，股價下跌時會變高。ETF 和 ETF 列表相同；股票同個股頁股利卡的「以收盤計算」，和官方殖利率（用最近一個股利所屬年度）算法不同。「未滿一年」= 只含掛牌以來的配息；只寫「--」= 近一年沒有現金配息。股票近一年有股本變動，或官方表沒有拆開現金與配股時不計算（--）。</div>${XR ? '<div class="muted small">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>' : miss ? `<div class="muted small">加權報酬指數（含息）在 ${miss} 沒有資料，這個區間不畫點線。</div>` : ''}
+    <div class="muted small">配息率 = 近一年（365 天）每單位配息或每股現金股利合計 ÷ 收盤，不跟上方期間切換；用過去的配息，不代表未來，股價下跌時會變高。ETF 和 ETF 列表相同；股票同個股頁股利卡的「以收盤計算」，和官方殖利率（用最近一個股利所屬年度）算法不同。「未滿一年」= 只含掛牌以來的配息；只寫「--」= 近一年沒有現金配息。面額變更前的股利已換成目前的每股；股票近一年有配股、減資等股本變動，或官方表沒有拆開現金與配股時不計算（--）。</div>${XR ? '<div class="muted small">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>' : miss ? `<div class="muted small">加權報酬指數（含息）在 ${miss} 沒有資料，這個區間不畫點線。</div>` : ''}
     <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>` +
     (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
     <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間缺幾天時線會直接連到下一個有資料的日子。</div>` : '') +

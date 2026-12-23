@@ -474,7 +474,7 @@ def test_card():
     i = STK.index("if (dvh) dvh.insertAdjacentHTML('afterend', `<span class=\"sp\"></span><a class=\"small dv-go\"")
     j = STK.index("if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend'")
     assert STK.index("const dvh = [...document.querySelectorAll") < i < j < STK.index("onSeg('stockTabSeg'")          # 第 39 輪的兩行不動、接在後面
-    assert hashlib.sha1(T._grab(STK, "divHTML").encode()).hexdigest()[:12] == "ce48816af767"                     # 卡片字面不變
+    assert hashlib.sha1(T._grab(STK, "divHTML").encode()).hexdigest()[:12] == "d6668194cdd6"                     # 卡片字面不變
 
 
 def test_wiring_and_words():

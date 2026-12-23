@@ -40,7 +40,7 @@ R_EXP = [(CONST, ""), (HEAD + _grab_py(EXP, "eps_jump") + _grab_py(EXP, "eps_reb
 FOOT = "    (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +\n"
 COL = """(v, x) => spct(v) + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2\n """
 R_APP = [(FOOT, ""), (COL, "spct],"), (" && x.cap !== 1 && x.dyk !== 2,", " && x.cap !== 1,"), (" && (!st.xc || x.dyk !== 2)", "")]
-CARD = "dvYear(data.dv).stk && fund.dy > 0 ? '含配股' : valSub('dy', fund.dy)"
+CARD = "fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy)"
 SUM = "  if (dvh && !E && data.dv) dvh.parentElement.insertAdjacentHTML('afterend', dvSumHTML(data.dv, data.ev, P.c.filter(isNum).at(-1)));   // 第 83 輪 F82-9\n"
 CALL = "  if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1\n"
 
@@ -296,13 +296,13 @@ DV_JS = "const App = { latest: { date: '2026-12-14' } }, D = (d, c, t = '息', k
 
 
 def check_card(stk=STK):
-    """驗收 31：基本面殖利率小卡；頁首小卡不看 dvYear。"""
+    """驗收 31：基本面殖利率小卡；註記由 loadStock 算好（第 130 輪）。"""
     line = next(l for l in stk.splitlines() if l.startswith("         ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%'"))
     cell = line.strip().split("]])}")[0] + "]"
     o = _node(_grab(APP, "fmt") + "\n" + DV_JS + _grab(stk, "dvYear") + r"""
-const fundSub = () => 'F', valSub = (k, v) => 'V' + k, subs = (...a) => a.join('|'), f = (dy, dv) => { const fund = { dy }, data = { dv }; return """ + cell + r"""; };
-const s = [D('2026-07-01', null, '權息', 's')]; console.log(JSON.stringify([f(5, s), f(5, [D('2026-07-01', 1, '權息', 'sc')]), f(0, s), f(null, s), f(5, [D('2026-07-01', 1)]), f(5, undefined), f(5, [D('2025-12-14', 1, '權', 's')])].map(x => x[3])));""")
-    return o is None or (o == ["F|含配股", "F|含配股", "F|Vdy", "F|Vdy", "F|Vdy", "F|Vdy", "F|Vdy"] and stk.count("dvYear(") == 2)
+const fundSub = () => 'F', valSub = (k, v) => 'V' + k, subs = (...a) => a.join('|'), f = (dy, dyk) => { const fund = { dy }, data = { dyk }; return """ + cell + r"""; };
+const s = '含配股'; console.log(JSON.stringify([f(5, s), f(5, '股本變動'), f(0, s), f(null, s), f(5, undefined)].map(x => x[3])));""")
+    return o is None or (o == ["F|含配股", "F|股本變動", "F|Vdy", "F|Vdy", "F|Vdy"] and stk.count("dvYear(") == 1)
 
 
 SUMS = [   # 除權息、股本事件、收盤、預期
@@ -430,7 +430,7 @@ def test_contrast():
         *[(f"說明改字：{t[:6]}", check_adj, STK, t, t[:-1]) for t in (T_M, T_N, T_B)],
         ("排行沒有排除 2", check_dy, APP, " && x.cap !== 1 && x.dyk !== 2,", " && x.cap !== 1,"), ("排行連 1 也排除", check_dy, APP, "x.dyk !== 2, pe:", "!x.dyk, pe:"), ("選股不看開關", check_dy, APP, "(!st.xc || x.dyk !== 2)", "x.dyk !== 2"), ("選股沒有排除", check_dy, APP, " && (!st.xc || x.dyk !== 2)", ""),
         ("小字對調", check_dy, APP, "x.dyk === 2 ? '股本變動' : '含配股'", "x.dyk === 1 ? '股本變動' : '含配股'"), ("小字一律有", check_dy, APP, "(x.dyk ? `", "(true ? `"), ("排行說明每頁都有", check_dy, APP, "(by === 'dy' ? '官方殖利率", "(by ? '官方殖利率"), ("排行說明改字", check_dy, APP, "不是同一個股數，不列入。", "不是同一個股數。"),
-        ("殖利率 0 也寫", check_card, STK, "dvYear(data.dv).stk && fund.dy > 0 ?", "dvYear(data.dv).stk ?"), ("小卡一律含配股", check_card, STK, "dvYear(data.dv).stk && fund", "fund"), ("小卡不認 sc", check_card, STK, "r.k === 's' || r.k === 'sc') };", "r.k === 's') };"),
+        ("殖利率 0 也寫", check_card, STK, "fund.dy > 0 && data.dyk ? data.dyk", "data.dyk ? data.dyk"), ("小卡一律含配股", check_card, STK, "data.dyk ? data.dyk", "data.dyk ? '含配股'"), ("小卡不寫註記", check_card, STK, "data.dyk ? data.dyk :", "false ? data.dyk :"),
         ("去年同一天也算", check_sum, STK, "t - Date.parse(r.d) < 365 * 864e5", "t - Date.parse(r.d) <= 365 * 864e5"), ("金額不齊仍加總", check_sum, STK, "if (c.some(r => r.c == null)) return", "if (false) return"), ("合計沒有先取 4 位", check_sum, STK, "a + Math.round(r.c * 1e4 + 1e-6) / 1e4", "a + r.c"), ("第 5 位是 5 的捨入和表格不同", check_sum, STK, "Math.round(r.c * 1e4 + 1e-6) / 1e4", "Number(r.c.toFixed(4))"), ("純配股也算一次", check_sum, STK, "y.filter(r => r.t !== '權')", "y"),
         ("有股本變動仍寫比率", check_sum, STK, "const chg = (ev || []).some(", "const chg = false && (ev || []).some("), ("現金增資不寫比率", check_sum, STK, "e.t !== '息' && e.k !== 'c' &&", "e.t !== '息' &&"), ("一年前的變動也算", check_sum, STK, " && t - Date.parse(e.d) <= 365 * 864e5)", ")"),
         ("ETF 也出現", check_sum, STK, "if (dvh && !E && data.dv)", "if (dvh && data.dv)"), ("排在即將除權息之前", check_sum, STK.replace(SUM, ""), "  const pfh = ", SUM + "  const pfh = "), ("合計改字", check_sum, STK, "每股基準不同，不計算比率", "不計算比率"), ("不齊改字", check_sum, STK, "不計算現金股利合計", "不計算合計"),

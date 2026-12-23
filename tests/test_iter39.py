@@ -312,7 +312,7 @@ const routes = { tools: async arg => { seen.push([arg, hash]); } };
 
 # ─── 卡片連結（驗收 10）、既有不變（驗收 12）──────────────────────
 def test_card_link():
-    assert hashlib.sha1(T._grab(STK, "divHTML").encode()).hexdigest()[:12] == "ce48816af767"                   # 卡片字面不變
+    assert hashlib.sha1(T._grab(STK, "divHTML").encode()).hexdigest()[:12] == "d6668194cdd6"                   # 卡片字面不變
     i = STK.index("const dvh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '配息與填息' : '股利與填息'))[0];")
     assert STK.index("ptab.insertAdjacentHTML('beforeend'") < i
     assert "if (dvh) dvh.insertAdjacentHTML('afterend', `<span class=\"sp\"></span><a class=\"small dv-go\" href=\"#/tools/dv?c=${code}\">試算 →</a>`);" in STK
@@ -330,7 +330,7 @@ console.log(JSON.stringify(h.html));"""
 
 
 LOCK = {"tlInfo": "bccc07848f03", "tlDtOut": "d1851f312cf6", "tlCpOut": "c6db343e01c3", "tlPlOut": "33b2e3009b0c", "tlDtForm": "e984af3f3302",
-        "tlCpForm": "5826c3388754", "tlPlForm": "bfdf0335b02c", "tlLimit": "8e0b8894bb56", "tlDraw": "c2b758e833d8", "tlTrade": "a1601f39951f", "tlPledge": "08b656bbdbf8"}
+        "tlCpForm": "a9c93d220e22", "tlPlForm": "bfdf0335b02c", "tlLimit": "8e0b8894bb56", "tlDraw": "c2b758e833d8", "tlTrade": "a1601f39951f", "tlPledge": "08b656bbdbf8"}
 
 
 def test_unchanged_and_wiring():

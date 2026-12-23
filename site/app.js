@@ -78,8 +78,16 @@ function libWait(id, sel, draw) {
   s.addEventListener('error', () => { clearTimeout(t); bad(); });
 }
 async function loadStock(code, dir = 'stocks') {     // 第 15 輪 F15-2：ETF 個股頁讀 data/etfp/
-  if (!App.stockCache[code]) App.stockCache[code] = await getJSON(`data/${dir}/${code}.json`);
-  return App.stockCache[code];
+  if (App.stockCache[code]) return App.stockCache[code];
+  const x = await getJSON(`data/${dir}/${code}.json`), t = Date.parse(App.latest.date);
+  // 第 130 輪 F130-1、F130-2（R630、R631）：分割、面額變更前的股利在這裡換成目前的單位，只換一次；o = 原金額（同時讀同一檔會拿到同一份，有 o 就不再換）。e.sp = 已換算的變更
+  (x.dv || []).forEach(r => { const n = (x.dvy?.k || []).reduce((a, k) => r.d < k[0] ? a * k[1] : a, 1), u = v => Math.round(v / n * 1e6 + 1e-3) / 1e6;
+    if (n !== 1 && r.o == null) { r.o = r.c ?? r.a; if (r.c != null) r.c = u(r.c); if (r.a != null) r.a = u(r.a); } });
+  (x.ev || []).forEach(e => { e.sp = e.t === '面' || e.t === '調' && e.r / e.p < 0.7; });
+  // R633：殖利率的註記，條件同選股頁的 dyk（export.py dy_mark）
+  const y = (x.ev || []).filter(e => e.t !== '息' && t - Date.parse(e.d) <= 365 * 864e5);
+  x.dyk = y.some(e => Math.abs(e.r - e.p) >= 0.1 * e.p) ? '股本變動' : y.some(e => e.k === 's' || e.k === 'sc') ? '含配股' : undefined;
+  return App.stockCache[code] = x;
 }
 // 第 114 輪 F114-1（R543）：其他分頁也會改自選。watchRaw = 這個分頁上次讀到或存好的內容；瀏覽器裡的已經不同時以瀏覽器裡的為準，再套上這個分頁還沒存的加入與移除
 let watchRaw = localStore('watch', null);
