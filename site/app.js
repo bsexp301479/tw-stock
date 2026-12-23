@@ -2419,19 +2419,38 @@ function holdSave(H) { const s = JSON.stringify(H); localStore('hold', null, s);
 // R41 以收盤全部出售試算：呼叫 tools.js 的 tlSell（整股、零股各自套最低手續費、各自捨去證交稅）；金額為分（BigInt），手續費與證交稅為元
 // D110 = A：股票 0.3%、名稱 -DR 結尾的存託憑證 0.1%、ETF 0.1%、債券 ETF（代號 B，C = 加掛外幣，D = 主動式、TL_RULES.act 起）停徵（tlTax 的期限，過期只提醒）
 const holdKind = (c, x, e, today = tlToday()) => e ? (/[BC]$/.test(c) || /D$/.test(c) && today >= TL_RULES.act ? 'b' : 'e') : /-DR$/.test(x.n) ? 'd' : 's';
+// 第 132 輪 F130-4（R651～R654）：近一年有分割、面額變更、大比例配股，而且成本高於換算後的最高價（合併是低於最低價，留 5% 給手續費）→ 提醒的文字；否則 ''。只提醒，不改使用者的數字
+// QA132-1：b = 還沒改的 [股數, 成本]；現在的數字離換算後較近就算改好，只寫還沒改的那一格。holdSp.q = 這次瀏覽不用提醒的數字，打錯再改回來不提醒。tw.holdOk 記 {代號: 變更日}（改好後成本仍超過界線，不再提醒）或 變更日 + q（只改好股數，重新整理也記得），不存持股數字
+function holdSp(L, c, h, e) {
+  const s = L.sp?.[c], B = holdSp.b ||= {}, Q = holdSp.q ||= {};
+  if (!s) return '';
+  const E = s.slice(1), k = E.reduce((a, x) => a * x[1], 1), d = E[E.length - 1][0];
+  let ok = null;
+  try { ok = JSON.parse(localStore('holdOk', null)); } catch (err) { /* 壞值當作沒有存 */ }
+  const was = ok?.[c], set = v => { if (was !== v) localStore('holdOk', null, JSON.stringify({ ...ok, [c]: v })); };
+  if (!h) { delete B[c]; if (was !== d) set(); return ''; }
+  const b = B[c] ||= was === d + 'q' ? [h[0] / k, h[1]] : h, near = (x, y, m) => Math.abs(Math.log(x / y / m)) < Math.abs(Math.log(x / y));
+  const q1 = near(h[0], b[0], k), p1 = near(h[1], b[1], 1 / k), hit = k > 1 ? h[1] > s[0] * 105 : h[1] < s[0] * 95, id = h + d;
+  if (was === d || Q[c] === id || (q1 ? p1 : !p1 && !hit)) { if (was !== d) set(q1 && hit ? d : undefined); delete B[c]; Q[c] = id; return ''; }
+  if (!q1 && !p1) B[c] = h;
+  set(q1 ? d + 'q' : undefined);
+  const n = h[0] * k, x = v => pfmt(v), y = [!q1 && [` ${fmt(h[0])} 股`, `${Math.abs(n - Math.round(n)) < 1e-6 ? '' : '約'} ${fmt(Math.floor(n + 1e-6))} 股`], !p1 && [`成本 ${fmt(h[1] / 100, 2)} `, `${q1 ? '' : '成本'} ${fmt(h[1] / k / 100, 2)}`]].filter(Boolean);
+  return E.map(([t, m, g]) => `${t.replaceAll('-', '/')} ${g === 2 ? '配股' : (g ? '推測' : '') + (e ? m < 1 ? '合併' : '分割' : '面額變更')}，${m < 1 ? x(1 / m) : 1} 股變 ${m < 1 ? 1 : x(m)} 股`).join('；') +
+    `。如果${y.map(v => v[0]).join('、')}是變更前的數字，應改為${y.map(v => v[1]).join('、')}${E.some(v => v[2] === 2) ? '（配股入帳後再改）' : ''}。`;
+}
 function holdCalc(L, codes, H, fee, today) {
   const f = tlFeePref(fee), o = { dz: Math.round(f.d * 100), m: +f.m, mo: 1 }, R = (L.etfs && L.etfs.rows) || {};
-  const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100), fx = !!h && tlFx(c, e);
-    if (!h || P == null) return { c, x, e, h, fx, dt: h && '無成交' };
+  const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100), fx = !!h && tlFx(c, e), sp = holdSp(L, c, h, e);
+    if (!h || P == null) return { c, x, e, h, fx, sp, dt: h && '無成交' };
     const kd = holdKind(c, x, e, today), S = tlSell(P, h[0], Object.assign({ r: tlTax(kd, false, today).r }, o, fx && { m: 0, mo: 0 })), T = BigInt(h[0]) * BigInt(h[1]);
     const dt = e ? (!x.p && x.dvd === L.date ? '除息' : x.ch == null ? '--' : '') : x.nt ? '無成交' : x.ch == null ? '--' : '';
-    return { c, x, e, h, fx, kd, v: S.sa, T, u: S.net - T, f: S.f, tx: S.x, dt, d: dt ? null : BigInt(Math.round(x.ch * 100)) * BigInt(h[0]) }; };
+    return { c, x, e, h, fx, sp, kd, v: S.sa, T, u: S.net - T, f: S.f, tx: S.x, dt, d: dt ? null : BigInt(Math.round(x.ch * 100)) * BigInt(h[0]) }; };
   const s = codes.filter(c => L.stocks[c]).map(c => row(c, L.stocks[c], false)), e = codes.filter(c => !L.stocks[c] && R[c]).map(c => row(c, R[c], true));
   return { f, today, s: { rows: s, sum: holdSum(s) }, e: { rows: e, sum: holdSum(e) }, all: holdSum(s.concat(e)), x: codes.filter(c => H[c] && !L.stocks[c] && !R[c]).length };
 }
 // 合計只算有持股且有收盤的列；今日損益是無成交、除息、-- 的列不加，k = 這些列的檔數；fx = 不併入合計的外幣檔數
 const holdSum = a => a.filter(x => x.v != null && !x.fx).reduce((S, x) => ({ n: S.n + 1, v: S.v + x.v, u: S.u + x.u, t: S.t + x.T,
-  fx: S.fx, k: S.k + (x.d == null ? 1 : 0), d: S.d + (x.d == null ? 0n : x.d) }), { n: 0, k: 0, v: 0n, d: 0n, u: 0n, t: 0n, fx: a.filter(x => x.fx).length });
+  fx: S.fx, q: S.q + (x.sp ? 1 : 0), k: S.k + (x.d == null ? 1 : 0), d: S.d + (x.d == null ? 0n : x.d) }), { n: 0, k: 0, q: 0, v: 0n, d: 0n, u: 0n, t: 0n, fx: a.filter(x => x.fx).length });
 const holdView = () => holdCalc(App.latest, [...App.watch], holdLoad(), localStore('fee', null), tlToday());
 const holdY = X => { const n = Number(X); return tlS(n / 100, n % 100 ? 2 : 0); };   // 分 → 帶正負號的元，有角分時 2 位小數
 const holdP = (U, T) => tlS(Number(U) / Number(T) * 100, 2) + '%';
@@ -2454,7 +2473,9 @@ const holdAll = V => (!V.all.n ? '' : `${V.s.sum.n && V.e.sum.n ? '全部持股�
 function holdCap(V, L) {
   const x = V.s.rows.concat(V.e.rows).filter(r => r.h), b = tlTax('b', false, V.today);
   const ha = holdAll(V), s0 = `以 ${md(L.date)} 收盤全部出售試算，已扣出售手續費與證交稅；金額單位：元`;   // 第 85 輪 F82-7：合計在最上面，說明只露第一句
-  return '<div class="muted small tbl-cap h-cap">' + (ha ? `<div class="h-all" style="color:var(--text);font-size:14px;margin:0 0 4px">${ha}</div>` : '') + [!x.length && '還沒有填持股。按「編輯」或各列的「填入」，輸入股數與平均成本。',
+  const sp = x.filter(r => r.sp);
+  return '<div class="muted small tbl-cap h-cap">' + (ha ? `<div class="h-all" style="color:var(--text);font-size:14px;margin:0 0 4px">${ha}</div>` : '') +
+    (sp.length ? `<div class="flow-note"><b>${V.all.q ? '合計可能不準：' : ''}下列持股的股數與成本可能還沒換算</b>。本站不會自動改，請按「編輯」自行修改。${sp.map(r => `<div><b>${esc(r.x.n)} ${r.c}</b>　${r.sp}</div>`).join('')}</div>` : '') + [!x.length && '還沒有填持股。按「編輯」或各列的「填入」，輸入股數與平均成本。',
     noteHTML(s0, [`手續費 ${pfmt(V.f.d)} 折、整股最低 ${fmt(V.f.m)} 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」。今日損益 = 股數 × 今日漲跌，不含手續費與稅。`,
     '持股只存在這個瀏覽器，不放進分享連結；換裝置不會同步，清除網站資料會一起清除。平均成本請填含買入手續費的每股成本，可先用「<a href="#/tools/ac">工具 › 平均成本</a>」計算。',
     `證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 ${b.until.replace(/-/g, '/')}；主動式自 2027/1/1 起）。`].map(t => `<div>${t}</div>`).join('')),
@@ -2526,10 +2547,10 @@ function holdHead(c) {
   if (!h) return '';
   const V = holdCalc(L, [c], H, localStore('fee', null), tlToday()), x = V.s.rows[0] || V.e.rows[0] || {};
   return `<div style="overflow-x:auto">我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? `--</span>${x.fx ? '　<span class="muted">平均成本是外幣，不是新台幣</span>' : ''}` :
-    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>';   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
+    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}可在自選頁的「持股」修改。</div>` : '');   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
 }
 const holdLine = (V, L) => !V.n ? V.fx ? `<a class="w-hold" href="#/watch">外幣 ETF 持股 ${V.fx} 檔，不列合計</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元　` +
-  `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}</a>` +
+  `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割或配股換算，合計可能不準</b>` : ''}</a>` +
   `<div class="muted small">以 ${md(L.date)} 收盤全部出售試算，已扣出售手續費與證交稅</div>`;
 // 第 42 輪 F42-2：今日頁總覽「我的自選」小卡（只用 latest.json；股票列沿用 renderToday 的 rows；持股數字和自選頁同一個 holdCalc）
 function watchToday(L, rows) {

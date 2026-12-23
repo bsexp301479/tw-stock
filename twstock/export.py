@@ -971,6 +971,21 @@ def stock_splits(ev, official):
                   [(date.fromisoformat(e["d"]), split_mult(e["p"], e["r"]), 1) for e in ev if e["t"] == "調" and e["r"] / e["p"] < SPLIT_LO])
 
 
+def hold_split(d_, h, l, sp, official, w0):
+    """
+    第 132 輪 F130-4（R650）：latest.json 的 sp = {代號: [界線, [日期, 倍數, 種類], …]}；w0 之後有分割、面額變更、大比例配股才有，否則 None。
+    種類 0 官方面額變更、1 推測、2 配股（參考價 ÷ 前收 < SPLIT_LO；倍數 = 1 + 每千股配股 ÷ 1000，上市只有權值時用前收 ÷ 參考價）。
+    界線 = 近一年最高價換成目前單位（只除以倍數，不扣股利；合併取最低價），網站用來判斷持股成本是不是變更前的。
+    """
+    sp = sorted(sp + [(e["d"], 1 + e["a"][2] / 1000 if e["a"][2] else e["p"] / e["r"], 2) for e in official
+                      if e["k"] == "s" and e["r"] < SPLIT_LO * e["p"] and (e["a"][2] or e["t"] == "權")])
+    sp = [x for x in sp if w0 < x[0] <= d_[-1]]
+    n = lambda d: prod(m for s, m, _ in sp if d < s)
+    up = prod(m for _, m, _ in sp) > 1
+    px = [float(x) / n(d) for d, x in zip(d_, h if up else l) if x is not None and d >= w0]
+    return [_f((max if up else min)(px)), *([str(d), round(m, 6), g] for d, m, g in sp)] if sp and px else None
+
+
 def etf_splits(code, P, gx, ex):
     """第 125 輪 F124-2（R606）：同 stock_splits。P = 個檔的 prices、gx = etf_gaps、ex = 官方除息日；日線起點之前的用 ETF_SPLITS，起點之後的只看推測，不會算兩次。"""
     out = [s for s in ETF_SPLITS.get(code, ()) if str(s[0]) < P["d"][0]]
@@ -2402,6 +2417,7 @@ def export_all() -> float:
     sh_d = max((x["d"][-1] for x in sh_stock.values() if x["d"]), default=None)
     bs_all = {c: x for c, x in ((c, bs_stock(fin.get(c), (bal or {}).get(c), fin_meta.get(c, (None,))[0])) for c in prices if c in stocks) if x}   # 第 52 輪 F52-4
 
+    hsp = {}                                                    # 第 132 輪 F130-4：持股換算提醒（latest.json 的 sp）
     gone = {}                                                   # 第 99 輪 F82-10：有個股頁、沒有最新行情
     for code, rows in prices.items():
         info = stocks.get(code)
@@ -2569,6 +2585,8 @@ def export_all() -> float:
             **({"hl": hl} if hl else {}),
             **({"mnr": mn_r[code]} if code in mn_r else {}),     # 第 56 輪 F56-1：[最近發言日, 近 7 天則數]（0 則不輸出）
         }
+        if x := hold_split(d_, h, l, stock_splits(ev, events.get(code, [])), events.get(code, []), w52_start):
+            hsp[code] = x
         mkt = info["market"]
         screen[code] = {**price_stats(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))],
                                       tv, b_days, idx_close[mkt]),
@@ -2611,6 +2629,8 @@ def export_all() -> float:
             for r in E.get("dv", []):
                 if (n := prod(m for d, m, _ in sp if r["d"] < str(d))) != 1:
                     r["m"] = n                                 # 第 125 輪 F124-3（R609）：c、p 是原金額，近一年配息合計用 c ÷ m
+            if x := hold_split([r[0] for r in epx[code]], [r[2] for r in epx[code]], [r[3] for r in epx[code]], sp, (), w52_start):
+                hsp[code] = x
             if code in nx_etf:
                 E["nx"] = nx_etf[code]                         # 第 40 輪 F40-2：下一次除權除息預告（放在最後；沒有就不輸出）
             if code in sh_etf:
@@ -2704,6 +2724,8 @@ def export_all() -> float:
         latest["mn"] = mn_latest                                 # 第 53 輪 F53-4：今日卡的重大訊息（最新一個交易日發言日）
     if dtm:
         latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}   # 第 55 輪 F55-4：官方比重
+    if hsp:
+        latest["sp"] = hsp                                      # 第 132 輪 F130-4：近一年的分割、面額變更、大比例配股（沒有就不輸出）
     # screen.json 在 latest.json 之前寫：中途失敗時前端比對 d／fd 會顯示不同步
     S = screen_build(screen, {"d": str(latest_date), "fd": str(dates[-1]), "md": {m: str(d) for m, d in mlast.items()},
                               "sd": {m: str(d) for m, d in slast.items()}, "dtd": {m: [str(d), fin] for m, (d, fin, _) in dtm.items()},

@@ -26,7 +26,7 @@ DATE = "2026-11-20"
 EX_TIP = "除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息"
 
 BASE = ["fmt", "pfmt", "sgn", "esc", "cls", "md", "yi", "pctCell", "alertBadge", "wCtl", "holdTag", "HL_KINDS"]
-HOLD = ["EX_TIP", "noteHTML", "etfPct", "holdLoad", "holdSave", "holdKind", "holdCalc", "holdSum", "holdView", "holdY", "holdP", "holdTd", "holdQ", "holdK",
+HOLD = ["EX_TIP", "noteHTML", "etfPct", "holdLoad", "holdSave", "holdKind", "holdSp", "holdCalc", "holdSum", "holdView", "holdY", "holdP", "holdTd", "holdQ", "holdK",
         "holdIn", "holdTds", "holdFoot", "holdAll", "holdCap", "holdTable", "holdMob", "holdWire", "holdEdit", "holdLine", "watchToday", "etfWatchTable", "shareWatch"]
 MOCK = r"""
 const window = {};
@@ -300,7 +300,7 @@ def test_privacy():
     seg = "".join(T32._grab(APP, n) for n in HOLD[:-2])
     for w in ("fetch(", "XMLHttpRequest", "console.log", "location", "history", "sendBeacon", "localStorage"):
         assert w not in seg, w
-    assert set(re.findall(r"localStore\('(\w+)'", seg)) == {"hold", "fee", "watch"}
+    assert set(re.findall(r"localStore\('(\w+)'", seg)) == {"hold", "holdOk", "fee", "watch"}
     for f in (ROOT / "twstock").rglob("*.py"):
         assert "tw.hold" not in f.read_text(encoding="utf-8"), f                    # 匯出、收集不碰持股
     for n in ("renderWatch", "watchColTable", "watchAddList", "watchAddNote", "shareWatch"):   # 第 32 輪限制照舊
