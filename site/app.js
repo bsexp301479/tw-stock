@@ -110,7 +110,7 @@ function watchChanged() {
   watchDraw();
 }
 function watchDraw() {
-  if (!App.watchLate || App.watchEdit || document.activeElement?.matches('#view input') || $('#view [aria-invalid="true"]')) return;
+  if (!App.watchLate || App.watchEdit || document.activeElement?.matches('#view input') || $('#view [aria-invalid="true"]') || App.bak) return;   // App.bak：貼上的文字還沒匯入
   App.watchLate = false;
   const page = location.hash.split('/')[1] || 'today';
   const op = $('.h-cap details')?.open;                                 // QA114-5：說明維持展開
@@ -187,7 +187,7 @@ async function route() {
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
   App.watchLate = false;
-  if (page !== 'watch') App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
+  if (page !== 'watch') App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
   // 第 27 輪 D27-10：瀏覽器分頁標題帶頁面名稱（個股頁由 renderStock 換成「名稱 代號」）
   document.title = ({ today: '今日', bubble: '泡泡圖', rank: { hl: '新訊號', screen: '選股' }[String(arg).split('?')[0]] || '排行',
     etf: arg === 'active' ? '主動 ETF 彙總' : arg ? arg + ' 持股' : 'ETF', watch: '自選', tools: '工具', help: '名詞說明', compare: '報酬率比較' }[page] || (page === 'stock' ? arg : '今日')) + '｜台股資金流';
@@ -2014,7 +2014,8 @@ function renderWatch() {
   $('#view').innerHTML = `<section class="sec watch${App.watchEdit ? ' editing' : ''}">
       ${App.watchAdd ? watchAddNote(S, R) : ''}${App.watchShare ? `<div class="flow-note">${App.watchShare.ok ? '已複製分享連結。' : '請複製這個連結，'}在另一台裝置開啟，確認後會加入那裡的自選。<input class="w-url" readonly value="${esc(App.watchShare.url)}"></div>` : ''}
       ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}　<button class="chip" id="watchUndo">復原</button></div>` : ''}
-      <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span class="muted small">存在這個瀏覽器裡，換裝置不會同步${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張、成交額為億元'}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}</div>
+      <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span class="muted small">存在這個瀏覽器裡，換裝置不會同步${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張、成交額為億元'}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}<button class="chip" id="wBak" aria-expanded="${App.bak != null}">備份／匯入</button></div>
+      ${App.bak != null ? BAK_HTML : ''}
       ${stk ? `<div class="card">${list.length ? HV ? holdCap(HV, App.latest) + holdTable(HV.s, false, HV) : wc === 'flow' ? stockTable(list, span, true) : watchColTable(list, wc)
         : '<div class="empty">還沒有自選股。打開任一檔個股或 ETF，按名稱旁的「☆ 加入自選」；或在上方搜尋，按清單右側的 ☆ 直接加入。<div style="margin-top:10px"><button class="chip" id="watchFind">搜尋股票</button></div></div>'}</div>` : ''}
       ${etfs.length ? `${stk ? '<div class="sec-h" style="margin-top:12px"><h2>ETF</h2>' + (HV || ep ? '' : '<span class="muted small">當日行情；成交量為張、成交額為億元</span>') + '</div>' : ''}
@@ -2029,6 +2030,8 @@ function renderWatch() {
   $('#watchShare')?.addEventListener('click', () => shareWatch());
   $('#watchAddOk')?.addEventListener('click', () => { watchAddList(S, R).add.forEach(c => App.watch.add(c)); saveWatch(); App.watchAdd = null; renderWatch(); });
   $('#watchAddNo')?.addEventListener('click', () => { App.watchAdd = null; renderWatch(); });
+  $('#wBak')?.addEventListener('click', () => { App.bak = App.bak == null ? '' : null; renderWatch(); });
+  if (App.bak != null) bakWire($('#view .w-bak'));
   watchGestures($('#view .watch'));
   if (HV) holdWire($('#view .watch'));
   $('#watchFind')?.addEventListener('click', () => $('#q').focus());
@@ -2070,6 +2073,66 @@ async function shareWatch() {
   } catch (e) { if (e.name === 'AbortError') return; }
   App.watchShare = { url, ok };
   renderWatch();
+}
+// 第 118 輪 Q42-4（R557～R562）：備份／匯入。持股只出現在這兩個文字框（不進網址、不送出、不印到主控台；spellcheck 關閉，瀏覽器的線上拼字檢查不會送出）
+// App.bak = 貼上的文字，null = 沒有打開；離開自選頁就清掉
+const BAK_HTML = `<div class="card w-bak" style="margin-bottom:10px"><div class="small"><b>備份</b>　複製這段文字，到另一台裝置（或另一個網址）的自選頁，按「備份／匯入」貼上。<b>內含你的持股股數與成本，請不要公開或傳給別人。</b></div>
+  <textarea class="w-url" rows="4" wrap="off" readonly spellcheck="false" autocomplete="off" aria-label="備份文字"></textarea><button class="chip" data-copy style="margin:6px 0 12px">複製</button> <span class="small" role="status"></span>
+  <div class="small"><b>匯入</b>　貼上備份文字，或試算表的「代號、名稱、股數、平均成本」四欄。會先列出內容，按「匯入」才寫入；這裡原有、文字裡沒有的自選與持股都會保留。</div>
+  <textarea class="w-url" rows="4" wrap="off" spellcheck="false" autocomplete="off" aria-label="貼上要匯入的文字" style="font-size:16px"></textarea><div class="small" role="status" style="margin-top:6px;overflow-wrap:anywhere"></div></div>`;
+const bakName = c => { const L = App.latest; return (L.stocks[c] || L.etfs?.rows[c] || L.gone?.[c])?.n; };
+const bakText = () => { const H = holdLoad(); return ['代號\t名稱\t股數\t平均成本', ...[...App.watch].map(c => [c, bakName(c) || '', ...H[c] ? [H[c][0], (H[c][1] / 100).toFixed(2)] : []].join('\t'))].join('\n'); };
+// 一行一檔：代號、名稱（可省略）、股數、平均成本（後兩個一起有或一起沒有），中間是 Tab 或空白；全形轉半形
+function bakPlan(text) {
+  const H = holdLoad(), P = { add: [], upd: [], same: 0, bad: [] }, seen = new Set(), flat = t => t.replace(/[！-～]/g, x => String.fromCharCode(x.charCodeAt(0) - 0xFEE0)).replace(/\s+/g, ' ').trim();   // 不用 NFKC：「950.5²」會變成 950.52
+  let odd = false;                                                      // QA118-1：標題列寫的欄位順序或單位不同，後面的行都不收
+  text.split(/\r\n?|\n/).forEach((raw, i) => {
+    const s = flat(raw), a = s.split(' ')[0], c = a.toUpperCase();
+    const n = flat(bakName(c) || ''), t = s.slice(a.length) + ' ', no = why => P.bad.push([i + 1, raw.trim(), why]);
+    odd = odd || /^\D/.test(s) && /(成本|均價).*股數|張數/.test(s);
+    if (!s || a === '代號' && !odd) return;
+    if (odd) return no('標題列的欄位要依序是代號、名稱、股數、平均成本');
+    if (!/^[0-9A-Z]{4,6}$/.test(c) || !n && !App.watch.has(c)) return no('找不到這個代號');
+    if (seen.has(c)) return no('代號重複，只用第一次出現的');
+    const v = (n && t.startsWith(` ${n} `) ? t.slice(n.length + 1) : t.replace(/^ \p{L}\S*/u, '')).trim(), T = raw.trim().split('\t').map(flat);
+    const A = T.length > 2 && T[0] === a ? T.slice(T[1] && T[1] !== n && !/^\p{L}/u.test(T[1]) ? 1 : 2) : v ? v.split(' ') : [], h = A.length ? [tlNum(A[0], 0), tlC(A[1])] : null;   // 有 Tab 就照欄位，空的一格不往前補
+    if (h && (A.length > 2 || !(h[0] > 0 && h[1] > 0) || A.some(z => z.includes(',') && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(z)))) return no('股數或平均成本讀不懂');
+    seen.add(c);
+    if (!App.watch.has(c)) P.add.push([c, h]); else if (h && String(h) !== String(H[c])) P.upd.push([c, h, H[c]]); else P.same++;
+  });
+  return P;
+}
+function bakNote(P) {
+  const hv = h => `${fmt(h[0])} 股、成本 ${fmt(h[1] / 100, 2)}`, li = (t, A) => A.length ? `<div style="margin-top:6px"><b>${t}</b>${A.map(x => `<div>${x}</div>`).join('')}</div>` : '', nm = c => `${esc(bakName(c) || '')} ${c}　`;
+  return li(`會加入 ${P.add.length} 檔`, P.add.map(([c, h]) => nm(c) + (h ? hv(h) : '只加自選，沒有持股'))) + li(`會更新 ${P.upd.length} 檔`, P.upd.map(([c, h, o]) => `${nm(c)}${o ? hv(o) : '沒有持股'} → ${hv(h)}`)) +
+    (P.same ? `<div style="margin-top:6px">${P.same} 檔已在自選，不用更新</div>` : '') +
+    li(`看不懂 ${P.bad.length} 行，不會匯入`, P.bad.slice(0, 20).map(([i, s, why]) => `第 ${i} 行「${esc(s.slice(0, 40))}${s.length > 40 ? '…' : ''}」：${why}`).concat(P.bad.length > 20 ? '…' : [])) + (P.bad.length ? '<div class="muted">股數為正整數；平均成本大於 0、最多 2 位小數；兩個都填或都不填。</div>' : '') +
+    (P.add.length + P.upd.length ? '<button class="chip" data-ok style="margin-top:8px">匯入</button>' : P.same + P.bad.length ? '<div style="margin-top:6px">沒有要匯入的內容</div>' : '');
+}
+function bakWire(el) {
+  const [out, inp] = el.querySelectorAll('textarea'), [msg, box] = el.querySelectorAll('[role="status"]');
+  let P, shown;
+  const show = () => { App.bak = inp.value; syncWatch(); P = bakPlan(App.bak); box.innerHTML = shown = bakNote(P); };
+  out.value = bakText(); inp.value = App.bak; show();
+  inp.addEventListener('input', show);
+  out.addEventListener('focus', () => { out.value = bakText(); });       // QA118-3：打開後改過持股或順序，自行選取時也是現在的內容
+  el.querySelector('[data-copy]').addEventListener('click', async () => {
+    out.value = bakText();
+    try { await navigator.clipboard.writeText(out.value); msg.textContent = '已複製'; }
+    catch (e) { out.focus(); out.select(); msg.textContent = '無法自動複製，文字已選取，請自行複製'; }
+  });
+  box.addEventListener('click', e => {
+    if (!e.target.closest('[data-ok]')) return;
+    const was = shown;
+    show();
+    if (shown !== was) return box.insertAdjacentHTML('afterbegin', '<div><b>自選或持股剛改過，請再看一次</b></div>');
+    const all = [...P.add, ...P.upd];
+    all.forEach(([c]) => App.watch.add(c)); saveWatch();                  // 先存自選再存持股（R545）
+    const H = holdLoad(); all.forEach(([c, h]) => { if (h) H[c] = h; });
+    const ok = holdSave(H) && watchRaw === JSON.stringify([...App.watch]);
+    App.bak = ''; App.watchLate = false; renderWatch();
+    $('#view .w-bak').lastElementChild.textContent = ok ? `已加入 ${P.add.length} 檔、更新 ${P.upd.length} 檔${P.bad.length ? `；看不懂的 ${P.bad.length} 行沒有匯入` : ''}` : '這個瀏覽器無法儲存（可能是私密視窗或封鎖網站資料），重新整理後會消失';
+  });
 }
 // 自選頁每列：「✕」移除（走 onRowClick 的 data-unwatch，可復原）、「≡」拖曳排序；兩顆鈕只在編輯模式顯示
 const wCtl = c => `<button class="wdel" data-unwatch="${c}" title="從自選移除" aria-label="從自選移除">✕</button><button class="wh" data-drag="${c}" title="拖曳調整順序（也可按上下鍵）" aria-label="調整順序">≡</button>`;

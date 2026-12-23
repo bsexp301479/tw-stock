@@ -1,0 +1,191 @@
+diff --git a/site/app.js b/site/app.js
+index 6163381..8eb1442 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -2084,15 +2084,19 @@ const bakName = c => { const L = App.latest; return (L.stocks[c] || L.etfs?.rows
+ const bakText = () => { const H = holdLoad(); return ['代號\t名稱\t股數\t平均成本', ...[...App.watch].map(c => [c, bakName(c) || '', ...H[c] ? [H[c][0], (H[c][1] / 100).toFixed(2)] : []].join('\t'))].join('\n'); };
+ // 一行一檔：代號、名稱（可省略）、股數、平均成本（後兩個一起有或一起沒有），中間是 Tab 或空白；全形轉半形
+ function bakPlan(text) {
+-  const H = holdLoad(), P = { add: [], upd: [], same: 0, bad: [] }, seen = new Set(), flat = t => t.normalize('NFKC').replace(/\s+/g, ' ').trim();
++  const H = holdLoad(), P = { add: [], upd: [], same: 0, bad: [] }, seen = new Set(), flat = t => t.replace(/[！-～]/g, x => String.fromCharCode(x.charCodeAt(0) - 0xFEE0)).replace(/\s+/g, ' ').trim();   // 不用 NFKC：「950.5²」會變成 950.52
++  let odd = false;                                                      // QA118-1：標題列寫的欄位順序或單位不同，後面的行都不收
+   text.split(/\r\n?|\n/).forEach((raw, i) => {
+     const s = flat(raw), a = s.split(' ')[0], c = a.toUpperCase();
+-    if (!s || a === '代號') return;
+     const n = flat(bakName(c) || ''), t = s.slice(a.length) + ' ', no = why => P.bad.push([i + 1, raw.trim(), why]);
++    odd = odd || /^\D/.test(s) && /(成本|均價).*股數|張數/.test(s);
++    if (!s || a === '代號' && !odd) return;
++    if (odd) return no('標題列的欄位要依序是代號、名稱、股數、平均成本');
+     if (!/^[0-9A-Z]{4,6}$/.test(c) || !n && !App.watch.has(c)) return no('找不到這個代號');
+     if (seen.has(c)) return no('代號重複，只用第一次出現的');
+-    const v = (n && t.startsWith(` ${n} `) ? t.slice(n.length + 1) : t.replace(/^ \p{L}\S*/u, '')).trim(), [q, k, x] = v.split(' '), h = v ? [tlNum(q, 0), tlC(k)] : null;
+-    if (h && (x || !(h[0] > 0 && h[1] > 0))) return no('股數或平均成本讀不懂');
++    const v = (n && t.startsWith(` ${n} `) ? t.slice(n.length + 1) : t.replace(/^ \p{L}\S*/u, '')).trim(), T = raw.trim().split('\t').map(flat);
++    const A = T.length > 2 && T[0] === a ? T.slice(T[1] && T[1] !== n && !/^\p{L}/u.test(T[1]) ? 1 : 2) : v ? v.split(' ') : [], h = A.length ? [tlNum(A[0], 0), tlC(A[1])] : null;   // 有 Tab 就照欄位，空的一格不往前補
++    if (h && (A.length > 2 || !(h[0] > 0 && h[1] > 0) || A.some(z => z.includes(',') && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(z)))) return no('股數或平均成本讀不懂');
+     seen.add(c);
+     if (!App.watch.has(c)) P.add.push([c, h]); else if (h && String(h) !== String(H[c])) P.upd.push([c, h, H[c]]); else P.same++;
+   });
+@@ -2111,6 +2115,7 @@ function bakWire(el) {
+   const show = () => { App.bak = inp.value; syncWatch(); P = bakPlan(App.bak); box.innerHTML = shown = bakNote(P); };
+   out.value = bakText(); inp.value = App.bak; show();
+   inp.addEventListener('input', show);
++  out.addEventListener('focus', () => { out.value = bakText(); });       // QA118-3：打開後改過持股或順序，自行選取時也是現在的內容
+   el.querySelector('[data-copy]').addEventListener('click', async () => {
+     out.value = bakText();
+     try { await navigator.clipboard.writeText(out.value); msg.textContent = '已複製'; }
+@@ -2120,11 +2125,11 @@ function bakWire(el) {
+     if (!e.target.closest('[data-ok]')) return;
+     const was = shown;
+     show();
+-    if (shown !== was) return box.insertAdjacentHTML('afterbegin', '<div><b>自選或持股剛在另一個分頁改過，請再看一次</b></div>');
++    if (shown !== was) return box.insertAdjacentHTML('afterbegin', '<div><b>自選或持股剛改過，請再看一次</b></div>');
+     const all = [...P.add, ...P.upd];
+     all.forEach(([c]) => App.watch.add(c)); saveWatch();                  // 先存自選再存持股（R545）
+     const H = holdLoad(); all.forEach(([c, h]) => { if (h) H[c] = h; });
+-    const ok = holdSave(H);
++    const ok = holdSave(H) && watchRaw === JSON.stringify([...App.watch]);
+     App.bak = ''; App.watchLate = false; renderWatch();
+     $('#view .w-bak').lastElementChild.textContent = ok ? `已加入 ${P.add.length} 檔、更新 ${P.upd.length} 檔${P.bad.length ? `；看不懂的 ${P.bad.length} 行沒有匯入` : ''}` : '這個瀏覽器無法儲存（可能是私密視窗或封鎖網站資料），重新整理後會消失';
+   });
+diff --git a/site/index.html b/site/index.html
+index cdaee0d..99f0704 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=55361dbb">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=8b124478" defer></script>
++<script src="app.js?v=8f671f4f" defer></script>
+ <script src="stock.js?v=7f78f2c6" defer></script>
+ <script src="tools.js?v=aec93686" defer></script>
+ <script src="help.js?v=c3a955f3" defer></script>
+diff --git a/tests/test_iter118.py b/tests/test_iter118.py
+index 2cacfa3..205290a 100644
+--- a/tests/test_iter118.py
++++ b/tests/test_iter118.py
+@@ -58,7 +58,9 @@ const S = {
+   async forms() { init([]); const A = tab(), P = s => plan(A, s); return [P('\uFEFF２３３０\t台積電\t１，０００\t９５０．５'), P('  2330   1,000   950  \r\n\r\n00679b\t元大美債20年\t5\t27.50\t'), P('代號 名稱 股數 平均成本\r0050 元大台灣50'), P('2330\t\t1000\t950'), P('00950 凱基ESG BBB債15+ 7 15\n1101 改名了 3 40.10')].map(p => [p.add, p.upd, p.same, p.bad.length]); },
+   // 讀不懂的：不丟、不猜，逐行列出
+   async bad() { init(); const A = tab(), p = plan(A, ['9999 甲 1 1', '台積電 1 1', '50 元大台灣50 1 1', '2330 台積電 1000', '2330 台積電 -5 900', '2330 台積電 5 -900', '2330 台積電 0 900', '2330 台積電 1.5 900', '2330 台積電 5 900.123', '2330 台積電 5 0', '2330 台積電 1000股 950元', '2330 1000股 950元',
+-    '2330 台積電 1000000000000 900', '2330 台積電 5 1000000000000', '2330 台積電 5 900 備註', '2330 台積電 1e3 900', '2330,台積電,1000,950', '__proto__ 1 1', '2330 台積電 7 900', '2330 台積電 8 900'].join('\n')); return [p.add, p.upd, p.same, p.bad.map(b => b[0] + b[2])]; },
++    '2330 台積電 1000000000000 900', '2330 台積電 5 1000000000000', '2330 台積電 5 900 備註', '2330 台積電 1e3 900', '2330,台積電,1000,950', '__proto__ 1 1', '2330\t台積電\t5\t950,5', '2330 台積電 1, 500', '2330\t台積電\t5\t950.5²', '2330\t台積電\t\t950\t1000', '2330\t改名 30\t1000', '2330\t-5\t900\t3', '2330 台積電 7 900', '2330 台積電 8 900'].join('\n')); return [p.add, p.upd, p.same, p.bad.map(b => b[0] + b[2])]; },
++  // 標題列的欄位順序或單位不同：都不收
++  async odd() { init([]); const A = tab(); return ['代號\t名稱\t平均成本\t股數\n2330\t台積電\t950\t1000', '股票代號 名稱 張數 平均成本\n2330 台積電 1 950', '代號\t名稱\t股數\t平均成本\n2330\t改名 30\t1,000\t950'].map(s => plan(A, s)).map(p => [p.add, p.bad.length]); },
+   // escape、過長與過多的行、本站認不得但已在自選的代號
+   async show() { init(['8888'], { 8888: [1, 100] }); const A = tab(); A.paste('<img src=x onerror=alert(1)>\n6666 測<b> 1 1\n' + 'x'.repeat(99)); const h = A.box.innerHTML; const n = A.paste('zz\n'.repeat(30)).length; return [h.includes('<img'), h.includes('&lt;img src=x'), h.includes('測&lt;b&gt; 6666'), h.includes('x'.repeat(40) + '…」'), h.includes('x'.repeat(41)), n, plan(A, '8888 2 1').upd, plan(A, A.out.value).same]; },
+   // 列出內容後另一個分頁改了：先不寫入、重新列出，再按一次才寫；不蓋掉另一個分頁的改動
+@@ -66,7 +68,9 @@ const S = {
+   // 貼上的文字還沒匯入時，其他分頁的改動不重畫；清空後照舊
+   async hold() { init(); const A = tab(); let n = 0; A.run('renderWatch = () => __n()'); A.run('__n = 0'); A.run('renderWatch = () => { __n++; }; App.watchLate = true'); A.paste('2330'); A.run('watchDraw()'); const a = A.run('__n'); A.paste(''); A.run('watchDraw()'); return [a, A.run('__n')]; },
+   // 不能儲存：照實說明
+-  async full() { init(); full = true; const A = tab(); A.paste('1101 台泥 1 30'); return A.ok(); },
++  async full() { const o = []; for (const s of ['1101 台泥 1 30', '1101 台泥']) { init(); full = true; const A = tab(); A.paste(s); o.push(A.ok()); } return o; },
++  // 打開後改過持股，自行選取備份文字時也是現在的內容
++  async fresh() { init(); const A = tab(); A.run("{ const H = holdLoad(); H['2330'] = [5, 600]; holdSave(H); }"); A.out.h.focus(); return A.out.value.split('\n')[1]; },
+ };
+ (async () => { const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = await S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } } console.log(JSON.stringify(out)); })();
+ """
+@@ -81,12 +85,14 @@ WANT = {
+               ['["2330","2317","0050","1101"]', '{"2317":[2000,20050],"2330":[1500,96050],"0050":[10,9000]}']],
+     "forms": [[[["2330", [1000, 95050]]], [], 0, 0], [[["2330", [1000, 95000]], ["00679B", [5, 2750]]], [], 0, 0], [[["0050", None]], [], 0, 0], [[["2330", [1000, 95000]]], [], 0, 0],
+               [[["00950", [7, 1500]], ["1101", [3, 4010]]], [], 0, 0]],
+-    "bad": [[], [["2330", [7, 90000], [1000, 95000]]], 0, [f"{i}{NO}" for i in (1, 2, 3)] + [f"{i}{NUM}" for i in range(4, 17)] + [f"17{NO}", f"18{NO}", f"20{DUP}"]],
++    "bad": [[], [["2330", [7, 90000], [1000, 95000]]], 0, [f"{i}{NO}" for i in (1, 2, 3)] + [f"{i}{NUM}" for i in range(4, 17)] + [f"17{NO}", f"18{NO}"] + [f"{i}{NUM}" for i in range(19, 25)] + [f"26{DUP}"]],
++    "odd": [[[], 2], [[], 2], [[["2330", [1000, 95000]]], 0]],
+     "show": [False, True, True, True, False, 24, [["8888", [2, 100], [1, 100]]], 1],
+-    "tabs": [["自選或持股剛在另一個分頁改過，請再看一次", "會加入 1 檔", "台泥 1101　1 股、成本 30.00", "會更新 1 檔", "台積電 2330　3 股、成本 1.00 → 5 股、成本 900.00", "1 檔已在自選，不用更新", "[匯入]"], True, "已加入 1 檔、更新 1 檔",
++    "tabs": [["自選或持股剛改過，請再看一次", "會加入 1 檔", "台泥 1101　1 股、成本 30.00", "會更新 1 檔", "台積電 2330　3 股、成本 1.00 → 5 股、成本 900.00", "1 檔已在自選，不用更新", "[匯入]"], True, "已加入 1 檔、更新 1 檔",
+              ['["2330","2317","0050","2314","1101"]', '{"1101":[1,3000],"2314":[9,100],"2317":[2000,20050],"2330":[5,90000]}'], False],
+     "hold": [0, 1],
+-    "full": "這個瀏覽器無法儲存（可能是私密視窗或封鎖網站資料），重新整理後會消失",
++    "full": ["這個瀏覽器無法儲存（可能是私密視窗或封鎖網站資料），重新整理後會消失"] * 2,
++    "fresh": "2330\t台積電\t5\t6.00",
+ }
+ 
+ 
+@@ -136,12 +142,14 @@ def test_contrast():
+             ("沒按就寫入", "merge", "box.innerHTML = shown = bakNote(P); };", "box.innerHTML = shown = bakNote(P); P.upd.forEach(([c, h]) => { const H = holdLoad(); H[c] = h; holdSave(H); }); };"),
+             ("蓋掉原有持股", "merge", "const H = holdLoad(); all.forEach", "const H = {}; all.forEach"), ("沒附持股算更新", "merge", "else if (h && String(h)", "else if (String(h)"),
+             ("相同也算更新", "same", " && String(h) !== String(H[c])", ""), ("先存持股", "trip", "all.forEach(([c]) => App.watch.add(c)); saveWatch();", "all.forEach(([c]) => App.watch.add(c)); holdSave(holdLoad()); saveWatch();"), ("匯入後沒清掉文字", "trip", "    App.bak = ''; App.watchLate", "    App.watchLate"),
+-            ("複製失敗沒說", "noclip", "out.focus(); out.select(); msg.textContent = '無法自動複製，文字已選取，請自行複製';", ""), ("全形讀不懂", "forms", "t.normalize('NFKC').replace(/\\s+/g", "t.replace(/\\s+/g"), ("小寫讀不懂", "forms", "c = a.toUpperCase();\n    if (!s", "c = a;\n    if (!s"),
+-            ("名稱有空白讀不懂", "forms", "n && t.startsWith(` ${n} `) ? t.slice(n.length + 1) : ", ""), ("別的名稱讀不懂", "forms", "t.replace(/^ \\p{L}\\S*/u, '')", "t"), ("標題列算錯誤", "forms", " || a === '代號') return;", ") return;"), ("只認 \\n", "forms", "/\\r\\n?|\\n/", "/\\n/"),
+-            ("多的欄位略過", "bad", "h && (x || ", "h && ("), ("負數、0 也收", "bad", "!(h[0] > 0 && h[1] > 0)", "h.some(isNaN)"), ("重複蓋掉", "bad", "if (seen.has(c)) return", "if (0) return"), ("代號不存在也收", "bad", "!n && !App.watch.has(c)", "0"),
++            ("複製失敗沒說", "noclip", "out.focus(); out.select(); msg.textContent = '無法自動複製，文字已選取，請自行複製';", ""), ("全形讀不懂", "forms", "t.replace(/[！-～]/g, x => String.fromCharCode(x.charCodeAt(0) - 0xFEE0)).replace", "t.replace"), ("小寫讀不懂", "forms", "c = a.toUpperCase();\n    const n", "c = a;\n    const n"),
++            ("名稱有空白讀不懂", "forms", "n && t.startsWith(` ${n} `) ? t.slice(n.length + 1) : ", ""), ("別的名稱讀不懂", "forms", "t.replace(/^ \\p{L}\\S*/u, '')", "t"), ("標題列算錯誤", "forms", " || a === '代號' && !odd) return;", ") return;"), ("只認 \\n", "forms", "/\\r\\n?|\\n/", "/\\n/"),
++            ("多的欄位略過", "bad", "h && (A.length > 2 || ", "h && ("), ("負數、0 也收", "bad", "!(h[0] > 0 && h[1] > 0)", "h.some(isNaN)"), ("重複蓋掉", "bad", "if (seen.has(c)) return", "if (0) return"), ("代號不存在也收", "bad", "!n && !App.watch.has(c)", "0"),
+             ("沒有 escape", "show", "「${esc(s.slice(0, 40))}", "「${s.slice(0, 40)}"), ("名稱沒有 escape", "show", "${esc(bakName(c) || '')} ${c}", "${bakName(c) || ''} ${c}"), ("自選裡的代號不認", "show", " && !App.watch.has(c)) return no('找", ") return no('找"), ("全部列出", "show", "P.bad.slice(0, 20)", "P.bad"),
+             ("沒重看就寫", "tabs", "if (shown !== was) return", "if (0) return"), ("沒讀最新名單", "tabs", "App.bak = inp.value; syncWatch();", "App.bak = inp.value;"), ("訊息被重畫蓋掉", "tabs", "App.watchLate = false; renderWatch();", "renderWatch();"),
+-            ("還沒匯入就重畫", "hold", " || App.bak) return;", ") return;"), ("存不了沒說", "full", "ok = holdSave(H);\n    App.bak", "ok = holdSave(H) || 1;\n    App.bak"),
++            ("還沒匯入就重畫", "hold", " || App.bak) return;", ") return;"), ("存不了沒說", "full", "ok = holdSave(H) && watchRaw === JSON.stringify([...App.watch]);", "ok = holdSave(H);"),
++            ("²變成 2", "bad", "t.replace(/[！-～]/g, x => String.fromCharCode(x.charCodeAt(0) - 0xFEE0))", "t.normalize('NFKC')"), ("逗號不檢查", "bad", "z.includes(',') &&", "0 &&"), ("空的一格往前補", "bad", "T.length > 2 && T[0] === a ?", "0 ?"),
++            ("不看標題列", "odd", "odd = odd || ", "0 && "), ("備份框過期", "fresh", "out.addEventListener('focus', () => { out.value = bakText(); });", "out.addEventListener('focus', () => {});"),
+         ] if norm(run(_mut(APP, a, b), only=[k]).get(k)) == norm(WANT[k])]
+     assert not miss, miss
+ 
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index 44d087a..08f4f8c 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "8b124478"), ("app.css", "55361dbb"), ("stock.js", "7f78f2c6"), ("tools.js", "aec93686"), ("compare.js", "aede76df"))
++OTHER_V = (("app.js", "8f671f4f"), ("app.css", "55361dbb"), ("stock.js", "7f78f2c6"), ("tools.js", "aec93686"), ("compare.js", "aede76df"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+index ffedaba..18c09a3 100644
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "8b124478"), ("app.css", "55361dbb"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "aede76df"))))
++                    for n, h in (("app.js", "8f671f4f"), ("app.css", "55361dbb"), ("tools.js", "aec93686"), ("help.js", "c3a955f3"), ("compare.js", "aede76df"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+index 1b18f44..25a3999 100644
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@ def test_page():
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=8b124478", "app.css?v=55361dbb", "tools.js?v=aec93686",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=8f671f4f", "app.css?v=55361dbb", "tools.js?v=aec93686",
+                                                                                                          "help.js?v=c3a955f3", "compare.js?v=aede76df"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index 465394c..220b4aa 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=8b124478", "app.css?v=55361dbb", "stock.js?v=7f78f2c6", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
++            and all(s in html for s in ("app.js?v=8f671f4f", "app.css?v=55361dbb", "stock.js?v=7f78f2c6", "tools.js?v=aec93686", "help.js?v=c3a955f3")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+index 9f15aa1..158e0aa 100644
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@ def check_card(stk=STK):
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=8b124478" in html and "help.js?v=c3a955f3" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=8f671f4f" in html and "help.js?v=c3a955f3" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
