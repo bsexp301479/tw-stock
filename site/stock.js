@@ -115,22 +115,28 @@ function dvSumHTML(dv, ev, lc) {
 
 // 第 90 輪 F87-8：歷年股利（Y.y = [年, 現金, 配股每千股（null = 上市有配股）, 次數, 權值＋息值（現金 null 時）]，舊到新；Y.f = 本站除權息資料起日）。
 // 從第一個有紀錄的年逐年列到資料日年份（沒有紀錄寫 0 次）；新到舊，預設近 5 年；連續年數從資料日年份往回（今年還沒有就從去年）；不算殖利率（D638）
+// 第 125 輪 F124-2：Y.k = [變更日, 倍數, 1 = 推測]、Y.o = [除息日, 原金額（null = 沒有拆開）, 權值＋息值]；有 o 時 Y.y 的金額已換成目前的單位
 function dvyHTML(Y, etf) {
   const ly = +App.latest.date.slice(0, 4), fy = +Y.f.slice(0, 4), m = new Map(Y.y.map(r => [r[0], r])), rows = [], k = etf ? '配息' : '現金股利';
   for (let y = Y.y[0][0]; y <= Math.max(ly, Y.y.at(-1)[0]); y++) rows.push(m.get(y) || [y, 0, 0, 0]);   // D648：事件日晚於資料日的年份也列出
   let i = rows.length - (rows.at(-1)[3] ? 1 : 2), n = 0;
   for (; i >= 0 && rows[i][3]; i--) n++;
   const run = n <= 1 ? '' : i < 0 && rows[0][0] === fy ? `${fy} 起每年都有${k}（${n} 年）` : `連續 ${n} 年有${k}（${rows[i + 1][0]} 起）`;   // 用 <= 1：test_iter63 的反證改檔案中第一個「n 小於 2」字面
-  const cash = r => r[1] == null ? `<span title="上市除權息的官方表只有權值＋息值合計 ${dfmt(r[4], 6)} 元，無法拆分現金與配股">--</span>` : dfmt(r[1]);
+  const u = etf ? '單位' : '股', org = y => (Y.o || []).filter(o => !y || +o[0].slice(0, 4) === y).map(o => `${o[0].replaceAll('-', '/')} ${o[1] == null ? '權值＋息值 ' : ''}${dfmt(o[1] ?? o[2], 6)} 元`).join('、');
+  const tip = r => org(r[0]) ? ` title="換算前的原金額：${org(r[0])}"` : '', card = etf ? '配息與填息' : '股利與填息';
+  const us = Y.o && Y.k.map(([d, m, g]) => `${d.replaceAll('-', '/')} ${g ? '推測' : ''}${etf ? (m < 1 ? '合併' : '分割') : '面額變更'}，${m < 1 ? dfmt(1 / m) : 1} ${u}變 ${m < 1 ? 1 : dfmt(m)} ${u}`).join('；') + `；之前的金額已換成目前的${etf ? '單位' : '每股'}`;
+  const uf = Y.o && `原金額：${org()}。換算 = 原金額 ÷ 之後每次變更的倍數${etf ? '' : '；配股每千股是比例，不換算'}。上方「${card}」列的是原金額。${Y.k.some(k => k[2]) ? '「推測」是本站由成交價和官方漲跌算出，沒有官方公告可核對。' : ''}`;
+  const cash = r => r[1] == null ? `<span title="上市除權息的官方表只有權值＋息值合計 ${dfmt(r[4], 6)} 元${org(r[0]) ? '（已換算）' : ''}，無法拆分現金與配股${org(r[0]) ? `；換算前的原金額：${org(r[0])}` : ''}">--</span>` : dfmt(r[1]);
   const stk = r => r[2] == null ? '<span title="上市的官方表沒有配股數">有</span>' : r[2] ? fmt(r[2], 2) : '--';
   const short = `依${etf ? '除息日歸年，同一年度的配息可能在不同年除息' : '除權息日歸年，同一年度的股利可能在不同年除權息'}；資料自 ${fy} 年起`;
   const full = `年度依${etf ? '除息日' : '除權息日'}，不是股利所屬年度：例如去年 12 月和今年 1 月的兩次${k}分別算在兩年。${k}是當年每次金額合計；次數是${etf ? '除息' : '除息與除權息'}的次數。` +
     (etf ? '配息來源可能含收益平準金、資本利得，不等於獲利。' : '配股是上櫃每千股無償配股的股數合計；上市的官方表沒有配股數，只寫「有」，上市除權息那一年的現金股利寫「--」（滑過可看權值＋息值合計）。只有現金增資的除權不列入。') +
+    (etf ? '分割、合併之前的金額換成目前的單位，並列出原金額；上櫃 ETF 的分割沒有資料，無法換算。' : '面額變更之前的金額換成目前的每股，並列出原金額；上櫃較早的面額變更沒有資料，無法換算。減資、配股不換算。') +
     `${k}照證交所、櫃買中心公告的每${etf ? '單位' : '股'}金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。` +   // 第 97 輪 Q92-1（R483）
     `今年只算到資料日。本站除權息資料自 ${Y.f} 起，已下市或改代號的不收錄。`;
   const tr = rows.slice().reverse().map((r, j) => `<tr class="dvy-r"${j >= 5 ? ' style="display:none"' : ''}><td>${r[0]}${r[0] === ly ? `<span>至 ${md(App.latest.date)}</span>` : ''}</td>` +
-    `<td class="num">${cash(r)}</td>${etf ? '' : `<td class="num">${stk(r)}</td>`}<td class="num">${r[3]}</td></tr>`).join('');
-  return `<section class="sec card"><div class="sec-h"><h2>${etf ? '歷年配息' : '歷年股利'}</h2></div>${run ? `<div class="small val-note">${run}</div>` : ''}` +
+    `<td class="num"${tip(r)}>${cash(r)}</td>${etf ? '' : `<td class="num">${stk(r)}</td>`}<td class="num">${r[3]}</td></tr>`).join('');
+  return `<section class="sec card"><div class="sec-h"><h2>${etf ? '歷年配息' : '歷年股利'}</h2></div>${run ? `<div class="small val-note">${run}</div>` : ''}${Y.o ? `<div class="muted small val-note">${noteHTML(us, uf)}</div>` : ''}` +
     `<div class="tbl-wrap"><table class="tbl dv-tbl"><thead><tr><th>${etf ? '除息年度' : '除權息年度'}</th><th>${etf ? '配息' : '現金股利'}<br>（元）</th>${etf ? '' : '<th>配股<br>每千股</th>'}<th>次數</th></tr></thead><tbody>${tr}</tbody></table></div>` +
     `${rows.length > 5 ? `<button class="chip" id="dvyMore" style="margin-top:8px">顯示全部 ${rows.length} 年</button>` : ''}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
 }

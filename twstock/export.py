@@ -19,6 +19,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from math import prod                               # 第 125 輪 F124-2：多次分割的倍數累乘
 from decimal import ROUND_CEILING, ROUND_FLOOR   # 第 50 輪 F50-1：漲停價捨去、跌停價進位
 
 from . import db
@@ -40,6 +41,9 @@ YI = 1e8                       # 億
 INSTI_DAYS = 20                # 首頁官方三大法人走勢天數
 ADJ_MIN, ADJ_MAX = 0.02, 20     # 還原係數合理範圍；超出視為資料錯誤，不採用
 _SRC_RANK = {"TWTAUU": 0, "TWTB8U": 0}   # 同一列有多筆官方事件時優先（恢復買賣參考價已含同日除權）
+SPLIT_LO, SPLIT_HI = 0.7, 1.4   # 第 125 輪 F124-2：參考價 ÷ 前收在這之外的推測調整才當成分割、合併（同個股頁 R593）
+# 0050 分割早於本站日線起點：1 單位變 4 單位，2025-06-18 恢復買賣（證交所公告；https://technews.tw/?p=1396416、https://www.bnext.com.tw/article/82332/0050-etf-split）
+ETF_SPLITS = {"0050": ((date(2025, 6, 18), 4, 0),)}
 CAP_TYPES = ("權", "權息", "減", "面", "調")
 CAP_DAYS = 90
 # 升降單位（一般股票）：(價格上限, 單位)
@@ -901,6 +905,44 @@ def div_years(official):
     return [out[y] if out[y][1] is None else out[y][:4] for y in sorted(out)]
 
 
+def split_mult(p, r):
+    """第 125 輪 F124-2（R607）：1 股（單位）變幾股 = 前收 ÷ 參考價；參考價有升降單位捨入，和整數（合併則是整數分之一）差 1% 以內就用整數。"""
+    x = max(p / r, r / p)
+    x = round(x) if abs(x / round(x) - 1) < 0.01 else x
+    return x if p > r else 1 / x
+
+
+def stock_splits(ev, official):
+    """第 125 輪 F124-2（R606）：[(日期, 倍數, 1 = 推測)]。官方面額變更；上櫃沒有官方表，用 _price_events 反推的「調」中參考價 ÷ 前收 < SPLIT_LO 的（減資是往上調，不算）。"""
+    return sorted([(e["d"], split_mult(e["p"], e["r"]), 0) for e in official if e["t"] == "面"] +
+                  [(date.fromisoformat(e["d"]), split_mult(e["p"], e["r"]), 1) for e in ev if e["t"] == "調" and e["r"] / e["p"] < SPLIT_LO])
+
+
+def etf_splits(code, P, gx, ex):
+    """第 125 輪 F124-2（R606）：同 stock_splits。P = 個檔的 prices、gx = etf_gaps、ex = 官方除息日；日線起點之前的用 ETF_SPLITS，起點之後的只看推測，不會算兩次。"""
+    out = [s for s in ETF_SPLITS.get(code, ()) if str(s[0]) < P["d"][0]]
+    for g in gx:
+        i = P["d"].index(g)
+        p, r = P["c"][i - 1], round(P["c"][i] - (P["ch"][i] or 0), 2)
+        if g not in ex and not SPLIT_LO <= r / p <= SPLIT_HI:
+            out.append((date.fromisoformat(g), split_mult(p, r), 1))
+    return out
+
+
+def div_unit(official, sp):
+    """
+    第 125 輪 F124-2（R608）：分割、面額變更之前的股利換成目前的單位，蓋掉 dvy 的 y，並附 k = [[變更日, 倍數, 1 = 推測]]、
+    o = [[除息日, 原金額(, 權值＋息值)]]。每次股利 ÷ 之後各次倍數的乘積；配股每千股是比例，不換算。沒有要換算的 → {}（輸出和原本相同）。
+    """
+    n = lambda e: prod(m for d, m, _ in sp if e["d"] < d)
+    old = [e for e in official if e["t"] in ("息", "權息") and n(e) != 1]
+    if not old:
+        return {}
+    y = div_years([{**e, "a": (*(x and x / n(e) + 1e-9 for x in e["a"][:2]), e["a"][2])} for e in official])   # 1e-9：1.71 ÷ 8 = 0.21375 的浮點值略小，補回四捨五入（QA125-1）
+    return {"y": y, "k": [[str(d), m, g] for d, m, g in sp if d > old[0]["d"]],
+            "o": [[str(e["d"]), e["a"][1], *([e["a"][0]] if e["a"][1] is None else [])] for e in old]}
+
+
 def div_run(dvy, ly):
     """
     第 92 輪 F92-1（R465）：screen.json 的 dvs = 連續有現金股利年數，同 stock.js dvyHTML 的 n。dvy = div_years 的結果、ly = 資料日年份；沒有 dvy → None。
@@ -919,8 +961,8 @@ def div_run(dvy, ly):
 
 
 def etf_div_row(dv, today):
-    """第 36 輪 F36-3：ETF 列表的配息欄。最近一次同 div_screen；dvc = 近 365 天每單位配息合計。近 365 天沒有配息 → {}。"""
-    y = [r["c"] for r in dv if (today - date.fromisoformat(r["d"])).days <= 365]
+    """第 36 輪 F36-3：ETF 列表的配息欄。最近一次同 div_screen；dvc = 近 365 天每單位配息合計（m = 之後分割的倍數，第 125 輪）。近 365 天沒有配息 → {}。"""
+    y = [r["c"] / r.get("m", 1) for r in dv if (today - date.fromisoformat(r["d"])).days <= 365]
     if not y:
         return {}
     s = div_screen(dv, today)
@@ -2382,7 +2424,7 @@ def export_all() -> float:
             **({"pf": stock_perf(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))], p_days,
                                  idx_close[info["market"]], w52_start)} if d_[-1] == latest_date and any(x is not None for x in c) else {}),
             "dv": dividends(d_, c, ev, events.get(code, [])),      # 第 24 輪 F24-6：股利與填息（沒有紀錄是 []）
-            **({"dvy": {"f": str(ev_from), "y": dvy}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
+            **({"dvy": {"f": str(ev_from), "y": dvy, **div_unit(events.get(code, []), stock_splits(ev, events.get(code, [])))}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
             **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_]) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
@@ -2510,6 +2552,10 @@ def export_all() -> float:
             p = SITE_DATA_DIR / "etfp" / f"{code}.json"
             E = etf_export(code, name, m, epx[code], emg.get(code, {}), esb.get(code, {}), mlast.get(m), m5.get(m),
                            ds[-1] if ds else None, ds[-6] if len(ds) >= 6 else None, eev.get(code, ()))
+            sp = etf_splits(code, E["prices"], E.get("gx", []), {str(e[0]) for e in eev.get(code, ())})
+            for r in E.get("dv", []):
+                if (n := prod(m for d, m, _ in sp if r["d"] < str(d))) != 1:
+                    r["m"] = n                                 # 第 125 輪 F124-3（R609）：c、p 是原金額，近一年配息合計用 c ÷ m
             if code in nx_etf:
                 E["nx"] = nx_etf[code]                         # 第 40 輪 F40-2：下一次除權除息預告（放在最後；沒有就不輸出）
             if code in sh_etf:
@@ -2520,8 +2566,8 @@ def export_all() -> float:
                 E["dt"] = edt                                  # 第 55 輪 F55-4：當沖（分母 etf_daily.volume；放在最後）
                 if edt["r"] is not None:
                     dt_seen.append((m, code, edt["r"]))
-            if dvy := div_years([{"d": d, "t": "息", "src": "etf", "a": (None, float(x), None)} for d, _, _, x in eev.get(code, ())]):
-                E["dvy"] = {"f": str(ev_from), "y": dvy}            # 第 90 輪 D637：歷年配息（放在最後；沒有就不輸出）
+            if dvy := div_years(oe := [{"d": d, "t": "息", "src": "etf", "a": (None, float(x), None)} for d, _, _, x in eev.get(code, ())]):
+                E["dvy"] = {"f": str(ev_from), "y": dvy, **div_unit(oe, sp)}            # 第 90 輪 D637：歷年配息（放在最後；沒有就不輸出）
             _write(p, E)
             edv[code] = etf_div_row(E.get("dv", []), latest_date)
             if "dvc" in edv[code] and date.fromisoformat(E["prices"]["d"][0]) > date.fromisoformat(E["prices"]["d"][-1]) - timedelta(days=365):

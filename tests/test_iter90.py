@@ -84,14 +84,14 @@ def check_wire(src=EXP):
     ok = "\"dv\": dividends(d_, c, ev, events.get(code, []))" in ls[i - 1]
     ev = {"A": [E("2025-07-01", "息", TW, a=(5.0, 5.0, None))], "B": []}
     for code, want in (("A", {"dvy": {"f": "2021-01-04", "y": [[2025, 5.0, 0, 1]]}}), ("B", {})):
-        ns = {"div_years": f, "events": ev, "code": code, "ev_from": D("2021-01-04")}
+        ns = {"div_years": f, "events": ev, "code": code, "ev_from": D("2021-01-04"), "ev": [], "stock_splits": lambda *a: [], "div_unit": lambda *a: {}}
         exec("X = {\n" + ls[i] + "}", ns)
         ok = ok and ns["X"] == want
-    j, _ = _line(src, "if dvy := div_years([")
+    j, _ = _line(src, "if dvy := div_years(oe := [")
     ok = ok and _line(src, 'E["dt"] = edt')[0] < j and ls[j + 2] == "            _write(p, E)\n"
     eev = {"0056": [(D("2025-12-15"), 30.0, 29.0, 1.0), (D("2026-01-20"), 31.0, 30.2, 0.8)]}
     for code, want in (("0056", {"dvy": {"f": "2021-01-04", "y": [[2025, 1.0, 0, 1], [2026, 0.8, 0, 1]]}}), ("00940", {})):
-        ns = {"div_years": f, "eev": eev, "code": code, "E": {}, "ev_from": D("2021-01-04")}
+        ns = {"div_years": f, "eev": eev, "code": code, "E": {}, "ev_from": D("2021-01-04"), "sp": [], "div_unit": lambda *a: {}}
         exec(textwrap.dedent("".join(ls[j:j + 2])), ns)
         ok = ok and ns["E"] == want
     k, _ = _line(src, "ev_from = min(")
@@ -113,10 +113,10 @@ def test_export():
 F = "2021-01-04"
 SHORT = {False: "依除權息日歸年，同一年度的股利可能在不同年除權息；資料自 2021 年起", True: "依除息日歸年，同一年度的配息可能在不同年除息；資料自 2021 年起"}
 FULL = {False: "年度依除權息日，不是股利所屬年度：例如去年 12 月和今年 1 月的兩次現金股利分別算在兩年。現金股利是當年每次金額合計；次數是除息與除權息的次數。"
-               "配股是上櫃每千股無償配股的股數合計；上市的官方表沒有配股數，只寫「有」，上市除權息那一年的現金股利寫「--」（滑過可看權值＋息值合計）。只有現金增資的除權不列入。"
+               "配股是上櫃每千股無償配股的股數合計；上市的官方表沒有配股數，只寫「有」，上市除權息那一年的現金股利寫「--」（滑過可看權值＋息值合計）。只有現金增資的除權不列入。面額變更之前的金額換成目前的每股，並列出原金額；上櫃較早的面額變更沒有資料，無法換算。減資、配股不換算。"
                "現金股利照證交所、櫃買中心公告的每股金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。今年只算到資料日。本站除權息資料自 2021-01-04 起，已下市或改代號的不收錄。",
         True: "年度依除息日，不是股利所屬年度：例如去年 12 月和今年 1 月的兩次配息分別算在兩年。配息是當年每次金額合計；次數是除息的次數。"
-              "配息來源可能含收益平準金、資本利得，不等於獲利。配息照證交所、櫃買中心公告的每單位金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。今年只算到資料日。本站除權息資料自 2021-01-04 起，已下市或改代號的不收錄。"}
+              "配息來源可能含收益平準金、資本利得，不等於獲利。分割、合併之前的金額換成目前的單位，並列出原金額；上櫃 ETF 的分割沒有資料，無法換算。配息照證交所、櫃買中心公告的每單位金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。今年只算到資料日。本站除權息資料自 2021-01-04 起，已下市或改代號的不收錄。"}
 T_CASH = '<span title="上市除權息的官方表只有權值＋息值合計 1.503161 元，無法拆分現金與配股">--</span>'
 T_STK = '<span title="上市的官方表沒有配股數">有</span>'
 yrs = lambda ys, c=1: [[y, 3, 0, c] for y in ys]
@@ -250,7 +250,7 @@ def test_data():
 def test_contrast():
     i, ls = _line(EXP, '**({"dvy": {"f": str(ev_from)')
     dv_line, dvy_line = ls[i - 1], ls[i]
-    j, _ = _line(EXP, "if dvy := div_years([")
+    j, _ = _line(EXP, "if dvy := div_years(oe := [")
     etf2 = "".join(ls[j:j + 2])
     ins = next(ln for ln in STK.splitlines(keepends=True) if ln.startswith("  if (dvh && data.dvy)"))
     rows = [

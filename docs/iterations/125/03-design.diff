@@ -1,0 +1,537 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -164,6 +164,7 @@
+ python3 tests/test_iter122.py                    # 第 122 輪測試（搜尋的同義詞、補 3 條名詞、最近看過 8 檔）
+ python3 tests/test_iter123.py                    # 第 123 輪測試（債券 ETF 證交稅停徵到 2036/12/31、主動式自 2027/1/1 起、加掛外幣的債券 ETF）
+ python3 tests/test_iter124.py                    # 第 124 輪測試（ETF 走勢分頁的還原價、頁首 52 週高低、分割與合併、全部 ETF 獨立重算）
++python3 tests/test_iter125.py                    # 第 125 輪測試（歷年股利換成目前的單位、原金額、ETF 分割前配息的倍數）
+ python3 tests/test_iter126.py                    # 第 126 輪測試（月營收表固定最近 12 個月、營收月份跨年的寫法）
+ ```
+ 
+@@ -313,6 +314,7 @@
+ - 第 122 輪搜尋框：常見的說法也找得到名詞或工具頁（例如「配息率」列出「殖利率」、「證交稅」列出「交易成本」），排在名稱符合的後面，名詞與工具合計最多 3 筆，股票、ETF、族群的結果與順序不變。名詞說明加「新訊號與面向」「市場寬度」「最大跌幅、年化波動」，共 60 條；今日頁市場寬度卡的「名詞說明 →」改連到新的那一條。搜尋框空白時點一下（或按 ↓）列出最近看過的 8 檔，可按「清除」；只存在這個瀏覽器（`tw.seen`），不會送出、不放進網址，也不在自選的備份文字裡。平板的搜尋清單至少 360px 寬，看得到名稱。畫面還在捲動時就點股票或返回，新的一頁不會再停在上一頁的位置，上一檔／下一檔也會出現。不改匯出。
+ - 第 123 輪債券 ETF 證交稅：立法院 2026/12/22 三讀，停徵由 2026/12/31 延到 2036/12/31；主動式債券 ETF（代號 D 結尾）在 2026/12/31 以前照 0.1%，2027/1/1 起停徵；代號 C 結尾（債券 ETF 加掛外幣，00687C）同債券 ETF。試算、自選頁持股表、個股頁首同一個判斷（`holdKind`），日期到了自己換
+ - 第 124 輪 ETF 還原價：ETF 個股頁「走勢」分頁加「還原／原始」（和股票共用同一個選擇，預設還原），K 線、均線、MACD、週 K、月 K 跟著切換，頁首 52 週高低一律用還原價。還原 = 官方除息＋推測的價格調整，和報酬率比較頁同一套算法；分割、合併過的寫出日期與換算前後的收盤。成交量、融資融券、借券的張數不換算；上櫃 ETF 的分割無法辨識。本檔其他段落寫 ETF 的 K 線、52 週高低用原始價的地方，以這一行為準。
++- 第 125 輪歷年股利換算：分割、面額變更之前的現金股利（配息）除以之後各次倍數的乘積，換成目前的每股（單位），卡片上方寫出日期與倍數，展開或滑過金額看原金額。倍數來自官方面額變更、上櫃與上市 ETF 日線推測的調整（參考價 ÷ 前收 < 0.7，ETF 另含 > 1.4；標「推測」），0050 在 2025-06-18 的 1 變 4 早於日線起點，寫成常數 `ETF_SPLITS`。匯出：`dvy` 多 `k`（變更日、倍數、是否推測）與 `o`（原金額），只有換算過的檔才有；`etfp` 的 `dv` 在分割前的列多 `m`（倍數），ETF 列表的近一年配息用 `c ÷ m` 合計。「股利與填息」「配息與填息」、還原價、除權息試算照舊用原金額；配股每千股、減資不換算；上櫃在日線起點以前的面額變更沒有資料，無法換算。
+ - 第 126 輪月營收跨年：個股頁月營收「今年 vs 去年」的表格全年都列最近 12 個月（年月、營收、去年同期、月增、年增；第一筆資料之前的月份不列，中間缺的月份寫「--」），最後一列「N 年累計」只算最新資料那一年，並寫出月份範圍；圖不變。選股、排行、自選的營收月份和資料日不同年時寫「2026/11」，同年仍寫「11 月」；新訊號標籤的營收月份和旁邊的日期不同年時也這樣寫。只改網站，不改匯出。
+ - 第 128 輪重大訊息回看 14 天：`collect --catch-up` 依日期補抓的範圍由近 7 天改為近 14 個日曆日，農曆年這類長假後再收集也補得到假期前後的公告；平常每晚的請求數不變，隔越多天沒收集就多幾個請求（每次最多 14 個）。畫面說明與 `check` 的文字一起改
+ - 今日頁法人買超／賣超表與錢流標示「估算，不含 ETF」；三大法人卡的官方值含 ETF 與權證避險，兩者口徑不同。
+diff --git a/twstock/export.py b/twstock/export.py
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -19,6 +19,7 @@
+ from collections import Counter, defaultdict
+ from datetime import date, timedelta
+ from decimal import ROUND_HALF_UP, Decimal
++from math import prod                               # 第 125 輪 F124-2：多次分割的倍數累乘
+ from decimal import ROUND_CEILING, ROUND_FLOOR   # 第 50 輪 F50-1：漲停價捨去、跌停價進位
+ 
+ from . import db
+@@ -40,6 +41,9 @@
+ INSTI_DAYS = 20                # 首頁官方三大法人走勢天數
+ ADJ_MIN, ADJ_MAX = 0.02, 20     # 還原係數合理範圍；超出視為資料錯誤，不採用
+ _SRC_RANK = {"TWTAUU": 0, "TWTB8U": 0}   # 同一列有多筆官方事件時優先（恢復買賣參考價已含同日除權）
++SPLIT_LO, SPLIT_HI = 0.7, 1.4   # 第 125 輪 F124-2：參考價 ÷ 前收在這之外的推測調整才當成分割、合併（同個股頁 R593）
++# 0050 分割早於本站日線起點：1 單位變 4 單位，2025-06-18 恢復買賣（證交所公告；https://technews.tw/?p=1396416、https://www.bnext.com.tw/article/82332/0050-etf-split）
++ETF_SPLITS = {"0050": ((date(2025, 6, 18), 4, 0),)}
+ CAP_TYPES = ("權", "權息", "減", "面", "調")
+ CAP_DAYS = 90
+ # 升降單位（一般股票）：(價格上限, 單位)
+@@ -901,6 +905,44 @@
+     return [out[y] if out[y][1] is None else out[y][:4] for y in sorted(out)]
+ 
+ 
++def split_mult(p, r):
++    """第 125 輪 F124-2（R607）：1 股（單位）變幾股 = 前收 ÷ 參考價；參考價有升降單位捨入，和整數（合併則是整數分之一）差 1% 以內就用整數。"""
++    x = max(p / r, r / p)
++    x = round(x) if abs(x / round(x) - 1) < 0.01 else x
++    return x if p > r else 1 / x
++
++
++def stock_splits(ev, official):
++    """第 125 輪 F124-2（R606）：[(日期, 倍數, 1 = 推測)]。官方面額變更；上櫃沒有官方表，用 _price_events 反推的「調」中參考價 ÷ 前收 < SPLIT_LO 的（減資是往上調，不算）。"""
++    return sorted([(e["d"], split_mult(e["p"], e["r"]), 0) for e in official if e["t"] == "面"] +
++                  [(date.fromisoformat(e["d"]), split_mult(e["p"], e["r"]), 1) for e in ev if e["t"] == "調" and e["r"] / e["p"] < SPLIT_LO])
++
++
++def etf_splits(code, P, gx, ex):
++    """第 125 輪 F124-2（R606）：同 stock_splits。P = 個檔的 prices、gx = etf_gaps、ex = 官方除息日；日線起點之前的用 ETF_SPLITS，起點之後的只看推測，不會算兩次。"""
++    out = [s for s in ETF_SPLITS.get(code, ()) if str(s[0]) < P["d"][0]]
++    for g in gx:
++        i = P["d"].index(g)
++        p, r = P["c"][i - 1], round(P["c"][i] - (P["ch"][i] or 0), 2)
++        if g not in ex and not SPLIT_LO <= r / p <= SPLIT_HI:
++            out.append((date.fromisoformat(g), split_mult(p, r), 1))
++    return out
++
++
++def div_unit(official, sp):
++    """
++    第 125 輪 F124-2（R608）：分割、面額變更之前的股利換成目前的單位，蓋掉 dvy 的 y，並附 k = [[變更日, 倍數, 1 = 推測]]、
++    o = [[除息日, 原金額(, 權值＋息值)]]。每次股利 ÷ 之後各次倍數的乘積；配股每千股是比例，不換算。沒有要換算的 → {}（輸出和原本相同）。
++    """
++    n = lambda e: prod(m for d, m, _ in sp if e["d"] < d)
++    old = [e for e in official if e["t"] in ("息", "權息") and n(e) != 1]
++    if not old:
++        return {}
++    y = div_years([{**e, "a": (*(x and x / n(e) for x in e["a"][:2]), e["a"][2])} for e in official])
++    return {"y": y, "k": [[str(d), m, g] for d, m, g in sp if d > old[0]["d"]],
++            "o": [[str(e["d"]), e["a"][1], *([e["a"][0]] if e["a"][1] is None else [])] for e in old]}
++
++
+ def div_run(dvy, ly):
+     """
+     第 92 輪 F92-1（R465）：screen.json 的 dvs = 連續有現金股利年數，同 stock.js dvyHTML 的 n。dvy = div_years 的結果、ly = 資料日年份；沒有 dvy → None。
+@@ -919,8 +961,8 @@
+ 
+ 
+ def etf_div_row(dv, today):
+-    """第 36 輪 F36-3：ETF 列表的配息欄。最近一次同 div_screen；dvc = 近 365 天每單位配息合計。近 365 天沒有配息 → {}。"""
+-    y = [r["c"] for r in dv if (today - date.fromisoformat(r["d"])).days <= 365]
++    """第 36 輪 F36-3：ETF 列表的配息欄。最近一次同 div_screen；dvc = 近 365 天每單位配息合計（m = 之後分割的倍數，第 125 輪）。近 365 天沒有配息 → {}。"""
++    y = [r["c"] / r.get("m", 1) for r in dv if (today - date.fromisoformat(r["d"])).days <= 365]
+     if not y:
+         return {}
+     s = div_screen(dv, today)
+@@ -2382,7 +2424,7 @@
+             **({"pf": stock_perf(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))], p_days,
+                                  idx_close[info["market"]], w52_start)} if d_[-1] == latest_date and any(x is not None for x in c) else {}),
+             "dv": dividends(d_, c, ev, events.get(code, [])),      # 第 24 輪 F24-6：股利與填息（沒有紀錄是 []）
+-            **({"dvy": {"f": str(ev_from), "y": dvy}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
++            **({"dvy": {"f": str(ev_from), "y": dvy, **div_unit(events.get(code, []), stock_splits(ev, events.get(code, [])))}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
+             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
+             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
+             **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_]) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
+@@ -2510,6 +2552,10 @@
+             p = SITE_DATA_DIR / "etfp" / f"{code}.json"
+             E = etf_export(code, name, m, epx[code], emg.get(code, {}), esb.get(code, {}), mlast.get(m), m5.get(m),
+                            ds[-1] if ds else None, ds[-6] if len(ds) >= 6 else None, eev.get(code, ()))
++            sp = etf_splits(code, E["prices"], E.get("gx", []), {str(e[0]) for e in eev.get(code, ())})
++            for r in E.get("dv", []):
++                if (n := prod(m for d, m, _ in sp if r["d"] < str(d))) != 1:
++                    r["m"] = n                                 # 第 125 輪 F124-3（R609）：c、p 是原金額，近一年配息合計用 c ÷ m
+             if code in nx_etf:
+                 E["nx"] = nx_etf[code]                         # 第 40 輪 F40-2：下一次除權除息預告（放在最後；沒有就不輸出）
+             if code in sh_etf:
+@@ -2520,8 +2566,8 @@
+                 E["dt"] = edt                                  # 第 55 輪 F55-4：當沖（分母 etf_daily.volume；放在最後）
+                 if edt["r"] is not None:
+                     dt_seen.append((m, code, edt["r"]))
+-            if dvy := div_years([{"d": d, "t": "息", "src": "etf", "a": (None, float(x), None)} for d, _, _, x in eev.get(code, ())]):
+-                E["dvy"] = {"f": str(ev_from), "y": dvy}            # 第 90 輪 D637：歷年配息（放在最後；沒有就不輸出）
++            if dvy := div_years(oe := [{"d": d, "t": "息", "src": "etf", "a": (None, float(x), None)} for d, _, _, x in eev.get(code, ())]):
++                E["dvy"] = {"f": str(ev_from), "y": dvy, **div_unit(oe, sp)}            # 第 90 輪 D637：歷年配息（放在最後；沒有就不輸出）
+             _write(p, E)
+             edv[code] = etf_div_row(E.get("dv", []), latest_date)
+             if "dvc" in edv[code] and date.fromisoformat(E["prices"]["d"][0]) > date.fromisoformat(E["prices"]["d"][-1]) - timedelta(days=365):
+diff --git a/site/index.html b/site/index.html
+--- a/site/index.html
++++ b/site/index.html
+@@ -11,7 +11,7 @@
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="app.js?v=e927c78d" defer></script>
+-<script src="stock.js?v=98c670c6" defer></script>
++<script src="stock.js?v=8373abc3" defer></script>
+ <script src="tools.js?v=82960bd4" defer></script>
+ <script src="help.js?v=c6678b8f" defer></script>
+ <script src="compare.js?v=f1c3da20" defer></script>
+diff --git a/site/stock.js b/site/stock.js
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -115,22 +115,28 @@
+ 
+ // 第 90 輪 F87-8：歷年股利（Y.y = [年, 現金, 配股每千股（null = 上市有配股）, 次數, 權值＋息值（現金 null 時）]，舊到新；Y.f = 本站除權息資料起日）。
+ // 從第一個有紀錄的年逐年列到資料日年份（沒有紀錄寫 0 次）；新到舊，預設近 5 年；連續年數從資料日年份往回（今年還沒有就從去年）；不算殖利率（D638）
++// 第 125 輪 F124-2：Y.k = [變更日, 倍數, 1 = 推測]、Y.o = [除息日, 原金額（null = 沒有拆開）, 權值＋息值]；有 o 時 Y.y 的金額已換成目前的單位
+ function dvyHTML(Y, etf) {
+   const ly = +App.latest.date.slice(0, 4), fy = +Y.f.slice(0, 4), m = new Map(Y.y.map(r => [r[0], r])), rows = [], k = etf ? '配息' : '現金股利';
+   for (let y = Y.y[0][0]; y <= Math.max(ly, Y.y.at(-1)[0]); y++) rows.push(m.get(y) || [y, 0, 0, 0]);   // D648：事件日晚於資料日的年份也列出
+   let i = rows.length - (rows.at(-1)[3] ? 1 : 2), n = 0;
+   for (; i >= 0 && rows[i][3]; i--) n++;
+   const run = n <= 1 ? '' : i < 0 && rows[0][0] === fy ? `${fy} 起每年都有${k}（${n} 年）` : `連續 ${n} 年有${k}（${rows[i + 1][0]} 起）`;   // 用 <= 1：test_iter63 的反證改檔案中第一個「n 小於 2」字面
+-  const cash = r => r[1] == null ? `<span title="上市除權息的官方表只有權值＋息值合計 ${dfmt(r[4], 6)} 元，無法拆分現金與配股">--</span>` : dfmt(r[1]);
++  const u = etf ? '單位' : '股', org = y => (Y.o || []).filter(o => !y || +o[0].slice(0, 4) === y).map(o => `${o[0].replaceAll('-', '/')} ${o[1] == null ? '權值＋息值 ' : ''}${dfmt(o[1] ?? o[2], 6)} 元`).join('、');
++  const tip = r => org(r[0]) ? ` title="換算前的原金額：${org(r[0])}"` : '', card = etf ? '配息與填息' : '股利與填息';
++  const us = Y.o && Y.k.map(([d, m, g]) => `${d.replaceAll('-', '/')} ${g ? '推測' : ''}${etf ? (m < 1 ? '合併' : '分割') : '面額變更'}，${m < 1 ? dfmt(1 / m) : 1} ${u}變 ${m < 1 ? 1 : dfmt(m)} ${u}`).join('；') + `；之前的金額已換成目前的${etf ? '單位' : '每股'}`;
++  const uf = Y.o && `原金額：${org()}。換算 = 原金額 ÷ 之後每次變更的倍數${etf ? '' : '；配股每千股是比例，不換算'}。上方「${card}」列的是原金額。${Y.k.some(k => k[2]) ? '「推測」是本站由成交價和官方漲跌算出，沒有官方公告可核對。' : ''}`;
++  const cash = r => r[1] == null ? `<span title="上市除權息的官方表只有權值＋息值合計 ${dfmt(r[4], 6)} 元${org(r[0]) ? '（已換算）' : ''}，無法拆分現金與配股">--</span>` : dfmt(r[1]);
+   const stk = r => r[2] == null ? '<span title="上市的官方表沒有配股數">有</span>' : r[2] ? fmt(r[2], 2) : '--';
+   const short = `依${etf ? '除息日歸年，同一年度的配息可能在不同年除息' : '除權息日歸年，同一年度的股利可能在不同年除權息'}；資料自 ${fy} 年起`;
+   const full = `年度依${etf ? '除息日' : '除權息日'}，不是股利所屬年度：例如去年 12 月和今年 1 月的兩次${k}分別算在兩年。${k}是當年每次金額合計；次數是${etf ? '除息' : '除息與除權息'}的次數。` +
+     (etf ? '配息來源可能含收益平準金、資本利得，不等於獲利。' : '配股是上櫃每千股無償配股的股數合計；上市的官方表沒有配股數，只寫「有」，上市除權息那一年的現金股利寫「--」（滑過可看權值＋息值合計）。只有現金增資的除權不列入。') +
++    (etf ? '分割、合併之前的金額換成目前的單位，並列出原金額；上櫃 ETF 的分割沒有資料，無法換算。' : '面額變更之前的金額換成目前的每股，並列出原金額；上櫃較早的面額變更沒有資料，無法換算。減資、配股不換算。') +
+     `${k}照證交所、櫃買中心公告的每${etf ? '單位' : '股'}金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。` +   // 第 97 輪 Q92-1（R483）
+     `今年只算到資料日。本站除權息資料自 ${Y.f} 起，已下市或改代號的不收錄。`;
+   const tr = rows.slice().reverse().map((r, j) => `<tr class="dvy-r"${j >= 5 ? ' style="display:none"' : ''}><td>${r[0]}${r[0] === ly ? `<span>至 ${md(App.latest.date)}</span>` : ''}</td>` +
+-    `<td class="num">${cash(r)}</td>${etf ? '' : `<td class="num">${stk(r)}</td>`}<td class="num">${r[3]}</td></tr>`).join('');
+-  return `<section class="sec card"><div class="sec-h"><h2>${etf ? '歷年配息' : '歷年股利'}</h2></div>${run ? `<div class="small val-note">${run}</div>` : ''}` +
++    `<td class="num"${tip(r)}>${cash(r)}</td>${etf ? '' : `<td class="num">${stk(r)}</td>`}<td class="num">${r[3]}</td></tr>`).join('');
++  return `<section class="sec card"><div class="sec-h"><h2>${etf ? '歷年配息' : '歷年股利'}</h2></div>${run ? `<div class="small val-note">${run}</div>` : ''}${Y.o ? `<div class="muted small val-note">${noteHTML(us, uf)}</div>` : ''}` +
+     `<div class="tbl-wrap"><table class="tbl dv-tbl"><thead><tr><th>${etf ? '除息年度' : '除權息年度'}</th><th>${etf ? '配息' : '現金股利'}<br>（元）</th>${etf ? '' : '<th>配股<br>每千股</th>'}<th>次數</th></tr></thead><tbody>${tr}</tbody></table></div>` +
+     `${rows.length > 5 ? `<button class="chip" id="dvyMore" style="margin-top:8px">顯示全部 ${rows.length} 年</button>` : ''}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
+ }
+diff --git a/tests/test_iter125.py b/tests/test_iter125.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_iter125.py
+@@ -0,0 +1,183 @@
++"""第 125 輪測試（不連網、不連資料庫）：歷年股利換成目前的單位（R606～R611）、ETF 分割前的配息除以倍數再算配息率（R609）。
++export.py 的函式用造的資料執行，dvyHTML 在 node 執行；實際資料只讀 site/data，還沒重新匯出時略過。執行：python3 tests/test_iter125.py"""
++import json
++import re
++import sys
++from datetime import date
++from math import prod
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tests"))
++from twstock import export  # noqa: E402
++import test_iter90 as T90  # noqa: E402
++
++EXP, STK, README = T90.EXP, T90.STK, T90.README
++D, E, _node = date.fromisoformat, T90.E, T90._node
++NEW = ("split_mult", "stock_splits", "etf_splits", "div_unit", "div_years", "etf_div_row")
++
++
++def fns(src=EXP):
++    """改過的原始碼 → 可執行的函式（同一個命名空間，彼此呼叫得到）。"""
++    ns = dict(vars(export))
++    for k in ("SPLIT_LO, SPLIT_HI = ", "ETF_SPLITS = "):
++        exec(next(ln for ln in src.splitlines() if ln.startswith(k)), ns)
++    for n in NEW:
++        exec(T90._grab_py(src, n), ns)
++    return ns
++
++
++def ev(d, t, p, r):
++    return {"i": 0, "d": d, "t": t, "p": p, "r": r}
++
++
++def off(d, t, p=0, r=0, a=(None, None, None), k=None, src="TWT49U"):
++    return {**E(d, t, src, k, a), "p": p, "r": r}
++
++
++def check_mult(src=EXP):
++    f = fns(src)["split_mult"]
++    return ([f(*x) for x in ((546, 136.5), (199.5, 99.8), (145.5, 36.4), (245.3, 35.04), (214.75, 26.84), (100, 40), (5.18, 25.9))] == [4, 2, 4, 7, 8, 2.5, 0.2]
++            and type(f(199.5, 99.8)) is int)
++
++
++def check_splits(src=EXP):
++    n = fns(src)
++    a = n["stock_splits"]([ev("2026-08-10", "調", 720.0, 72.0), ev("2026-06-30", "調", 208.0, 360.0), ev("2026-05-01", "調", 100.0, 75.0), ev("2026-04-01", "權", 100.0, 50.0), ev("2025-08-25", "面", 546.0, 136.5)],
++                          [off("2025-08-25", "面", 546.0, 136.5), off("2022-10-31", "減", 268.0, 334.15), off("2024-08-15", "權", 745.0, 300.0)])
++    P = lambda d, c, ch: {"d": d, "c": c, "ch": ch}
++    G = P(["2025-10-30", "2025-11-26", "2026-04-22", "2026-05-04", "2026-06-01"], [245.3, 35.0, 175.0, 170.0, 34.0], [0, -0.04, None, -1.0, None])
++    e = n["etf_splits"]("0052", G, ["2025-11-26", "2026-04-22", "2026-05-04", "2026-06-01"], {"2026-06-01"})
++    return (a == [(D("2025-08-25"), 4, 0), (D("2026-08-10"), 10, 1)]                       # 減資、配股、小幅調整都不算；官方面額變更只算一次
++            and e == [(D("2025-11-26"), 7, 1), (D("2026-04-22"), 0.2, 1)]                  # 官方除息日不算；合併算
++            and n["etf_splits"]("0050", P(["2025-10-30"], [60.0], [0]), [], set()) == [(D("2025-06-18"), 4, 0)]
++            and n["etf_splits"]("0050", P(["2025-06-10", "2025-06-18"], [188.0, 47.0], [0, 0.0]), ["2025-06-18"], set()) == [(D("2025-06-18"), 4, 1)]   # 日線補到分割日以前也只算一次
++            and n["etf_splits"]("0056", P(["2025-10-30"], [60.0], [0]), [], set()) == [])
++
++
++def check_unit(src=EXP):
++    f = fns(src)["div_unit"]
++    sp = [(D("2025-06-18"), 4, 0), (D("2026-03-01"), 2, 1)]
++    e = [off("2024-07-16", "息", a=(1.0, 1.0, None)), off("2025-01-17", "息", a=(2.7, 2.7, None)), off("2025-06-18", "息", a=(0.36, 0.36, None)), off("2026-03-01", "息", a=(0.6, 0.6, None))]
++    q = [off("2024-07-09", "權息", a=(3.419608, None, None), k="s"), off("2024-08-01", "權息", a=(9.0, 2.15, 65.0), src="TPEX_EX")]
++    old = json.dumps([str(x) for x in e + q])
++    ok = (f(e, sp) == {"y": [[2024, 0.125, 0, 1], [2025, 0.5175, 0, 2], [2026, 0.6, 0, 1]], "k": [["2025-06-18", 4, 0], ["2026-03-01", 2, 1]],    # 兩次累乘；變更當天的不換算
++                        "o": [["2024-07-16", 1.0], ["2025-01-17", 2.7], ["2025-06-18", 0.36]]}
++          and f(q, sp[:1]) == {"y": [[2024, None, None, 2, 0.854902]], "k": [["2025-06-18", 4, 0]], "o": [["2024-07-09", None, 3.419608], ["2024-08-01", 2.15]]}
++          and f(q[1:], sp[:1])["y"] == [[2024, 0.5375, 65.0, 1]]                              # 配股每千股不換算
++          and f(e[2:], sp[:1]) == {} and f(e, []) == {} and f([off("2024-01-01", "權", k="s")], sp) == {} and f([], sp) == {}
++          and f(e[2:], sp)["k"] == [["2026-03-01", 2, 1]])
++    return ok and json.dumps([str(x) for x in e + q]) == old                               # 不改到傳進來的事件
++
++
++def check_row(src=EXP):
++    """ETF 配息率用的 dvc：分割前的 c ÷ m；c、p 不改。接線那幾行從 export_all 取出執行。"""
++    n = fns(src)
++    ls = src.splitlines()
++    i = next(k for k, ln in enumerate(ls) if ln.startswith("            sp = etf_splits(code"))
++    E_ = {"prices": {"d": ["2025-10-30", "2025-11-21", "2026-12-07", "2026-12-08"], "c": [140.0, 133.0, 214.75, 26.8], "ch": [0, 0, 1, -0.04]}, "gx": ["2025-11-21", "2026-12-08"],
++          "dv": [{"d": "2025-12-01", "t": "息", "c": 3.0, "p": 136.55, "r": 133.55}, {"d": "2026-12-08", "t": "息", "c": 0.2, "p": 26.0, "r": 25.8}]}
++    ns = {**n, "code": "0053", "E": E_, "eev": {"0053": [(D("2025-11-21"),)]}}
++    exec("\n".join(x[12:] for x in ls[i:i + 4]), ns)
++    dv = E_["dv"]
++    return (dv[0] == {"d": "2025-12-01", "t": "息", "c": 3.0, "p": 136.55, "r": 133.55, "m": 8} and "m" not in dv[1]
++            and n["etf_div_row"](dv, D("2026-12-08"))["dvc"] == 0.2 and n["etf_div_row"](dv, D("2026-12-01"))["dvc"] == 0.575
++            and "**div_unit(oe, sp)}" in src and "**div_unit(events.get(code, []), stock_splits(ev, events.get(code, [])))}}" in src)
++
++
++ETF = {"f": "2021-01-04", "y": [[2024, 1, 0, 2], [2025, 1.035, 0, 2], [2026, 1.6, 0, 2]], "k": [["2025-06-18", 4, 0]], "o": [["2024-01-17", 3], ["2024-07-16", 1], ["2025-01-17", 2.7]]}
++S = {"f": "2021-01-04", "y": [[2025, None, None, 1, 1.709804], [2026, 0.525, 0, 1]], "k": [["2026-08-31", 2.5, 1], ["2026-12-01", 0.2, 0]], "o": [["2025-07-09", None, 3.419608], ["2026-07-06", 19.995014]]}
++
++
++def check_card(stk=STK):
++    plain = {k: ETF[k] for k in "fy"}
++    a, b, c = _node(T90.JS_FN(stk) + "\nconst App = { latest: { date: '2026-12-23' } };\nconsole.log(JSON.stringify([" +
++                    ", ".join(f"dvyHTML({json.dumps(y)}, {e})" for y, e in ((ETF, "true"), (S, "false"), (plain, "true"))) + "]));")
++    su = lambda h: re.findall(r'<details class="note"><summary>(.*?)<i>說明</i></summary><div>(.*?)</div>', h)
++    ta, tb = su(a), su(b)
++    strip = re.sub(r' title="換算前[^"]*"', "", re.sub(r'<div class="muted small val-note">.*?</details></div>', "", a))
++    return (ta[0] == ("2025/06/18 分割，1 單位變 4 單位；之前的金額已換成目前的單位",
++                      "原金額：2024/01/17 3 元、2024/07/16 1 元、2025/01/17 2.7 元。換算 = 原金額 ÷ 之後每次變更的倍數。上方「配息與填息」列的是原金額。")
++            and '<td class="num" title="換算前的原金額：2024/01/17 3 元、2024/07/16 1 元">1</td>' in a and '<td class="num" title="換算前的原金額：2025/01/17 2.7 元">1.035</td>' in a
++            and '<td class="num">1.6</td>' in a
++            and tb[0][0] == "2026/08/31 推測面額變更，1 股變 2.5 股；2026/12/01 面額變更，5 股變 1 股；之前的金額已換成目前的每股"
++            and tb[0][1] == "原金額：2025/07/09 權值＋息值 3.419608 元、2026/07/06 19.995014 元。換算 = 原金額 ÷ 之後每次變更的倍數；配股每千股是比例，不換算。上方「股利與填息」列的是原金額。「推測」是本站由成交價和官方漲跌算出，沒有官方公告可核對。"
++            and "合計 1.709804 元（已換算），無法拆分" in b
++            and len(su(c)) == 1 and "換算前" not in c and strip == c)                         # 沒有換算的卡片和換算前的版面相同
++
++
++def check_data():
++    """site/data 已重新匯出時：每一筆原金額換算後相加 = 歷年表，次數與沒有 o 的年度不變；回傳核對檔數。"""
++    n = 0
++    for sub in ("stocks", "etfp"):
++        for p in sorted((ROOT / "site/data" / sub).glob("*.json")):
++            x = json.loads(p.read_text(encoding="utf-8"))
++            Y = x.get("dvy") or {}
++            assert ("o" in Y) == ("k" in Y), p.stem
++            if "o" not in Y:
++                continue
++            n += 1
++            mult = lambda d: prod(m for s, m, _ in Y["k"] if d < s)
++            assert all(mult(o[0]) != 1 for o in Y["o"]), p.stem
++            last = max(k[0] for k in Y["k"])
++            for y, cash, *_ in Y["y"]:
++                o = [r for r in Y["o"] if int(r[0][:4]) == y]
++                if o and cash is not None and y < int(last[:4]):                            # 整年都在最後一次變更之前
++                    assert abs(sum(r[1] / mult(r[0]) for r in o) - cash) < 1e-4 * len(o) + 1e-9, (p.stem, y)
++            for r in x.get("dv", []) if sub == "etfp" else ():
++                assert r.get("m", 1) == mult(r["d"]), (p.stem, r)
++    return n
++
++
++def test_export():
++    assert check_mult()
++    assert check_splits()
++    assert check_unit()
++    assert check_row()
++
++
++def test_card():
++    assert check_card()
++
++
++def test_data():
++    n = check_data()
++    print(f"  核對 {n} 檔有換算的歷年股利" if n else "  （site/data 還沒有換算的歷年股利：改前的匯出，略過）")
++
++
++def test_contrast():
++    rows = [("不取整數", check_mult, EXP, "x = round(x) if abs(x / round(x) - 1) < 0.01 else x", "pass"), ("2.5 倍也取整數", check_mult, EXP, "- 1) < 0.01 else x", "- 1) < 0.5 else x"), ("合併當分割", check_mult, EXP, "return x if p > r else 1 / x", "return x"),
++            ("減資也換算", check_splits, EXP, 'if e["t"] == "面"]', 'if e["t"] in ("面", "減")]'), ("上櫃往上調也換算", check_splits, EXP, 'e["r"] / e["p"] < SPLIT_LO', 'abs(e["r"] / e["p"] - 1) > 0.3'),
++            ("配股也換算", check_splits, EXP, 'if e["t"] == "調" and', 'if e["t"] in ("調", "權") and'), ("面額變更算兩次", check_splits, EXP, 'if e["t"] == "調" and', 'if e["t"] in ("調", "面") and'),
++            ("常數和推測算兩次", check_splits, EXP, 'if str(s[0]) < P["d"][0]]', "]"), ("官方除息當分割", check_splits, EXP, "if g not in ex and not", "if not"), ("0050 倍數錯", check_splits, EXP, "(date(2025, 6, 18), 4, 0)", "(date(2025, 6, 18), 5, 0)"),
++            ("0050 日期錯", check_splits, EXP, "(date(2025, 6, 18), 4, 0)", "(date(2025, 7, 22), 4, 0)"), ("小幅調整也算", check_splits, EXP, "SPLIT_LO, SPLIT_HI = 0.7, 1.4", "SPLIT_LO, SPLIT_HI = 0.98, 1.4"),
++            ("變更當天也換算", check_unit, EXP, 'for d, m, _ in sp if e["d"] < d)', 'for d, m, _ in sp if e["d"] <= d)'), ("只用最近一次", check_unit, EXP, 'n = lambda e: prod(m for d, m, _ in sp if e["d"] < d)', 'n = lambda e: ([m for d, m, _ in sp if e["d"] < d] or [1])[-1]'),
++            ("用乘的", check_unit, EXP, "x and x / n(e)", "x and x * n(e)"), ("配股也除", check_unit, EXP, 'for x in e["a"][:2]), e["a"][2])', 'for x in e["a"]),)'), ("原金額寫換算後", check_unit, EXP, '[[str(e["d"]), e["a"][1],', '[[str(e["d"]), e["a"][1] and e["a"][1] / n(e),'),
++            ("沒換算也輸出", check_unit, EXP, "    if not old:\n        return {}\n", ""), ("配息率不除", check_row, EXP, 'r["c"] / r.get("m", 1)', 'r["c"]'), ("ETF 沒接上", check_row, EXP, ", **div_unit(oe, sp)}", "}"), ("分割當天也標", check_row, EXP, 'if r["d"] < str(d)', 'if r["d"] <= str(d)'),
++            ("不寫推測", check_card, STK, "${g ? '推測' : ''}", ""), ("合併寫反", check_card, STK, "m < 1 ? dfmt(1 / m) : 1", "1"), ("看不到原金額", check_card, STK, '<td class="num"${tip(r)}>', '<td class="num">'), ("原金額不分年", check_card, STK, "!y || +o[0].slice(0, 4) === y", "true"),
++            ("合計沒寫已換算", check_card, STK, "'（已換算）'", "''"), ("沒換算也多一行", check_card, STK, "${Y.o ? `<div", "${true ? `<div")]
++    for name, f, src, a, b in rows:
++        assert src.count(a) == 1, (name, src.count(a))
++        try:
++            ok = f(src.replace(a, b))
++        except Exception:
++            ok = False
++        assert not ok, name
++    print(f"  反證 {len(rows)} 項都被擋下")
++
++
++def test_docs():
++    assert README.count("python3 tests/test_iter125.py ") == 1 and README.count("- 第 125 輪歷年股利換算：") == 1
++    d = ROOT / "docs/iterations/125"
++    s = "\n".join([T90._grab(STK, "dvyHTML"), *(T90._grab_py(EXP, n) for n in NEW), Path(__file__).read_text(encoding="utf-8"), *(ln for ln in README.splitlines() if "第 125 輪" in ln)] +
++                  [p.read_text(encoding="utf-8") for p in d.glob("*.md")])
++    assert T90.check_words(s) == [], T90.check_words(s)
++
++
++if __name__ == "__main__":
++    for n, f in list(globals().items()):
++        if n.startswith("test_") and callable(f):
++            print("==", n)
++            f()
++    print("OK")
+diff --git a/tests/test_iter56.py b/tests/test_iter56.py
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "98c670c6"), ("tools.js", "82960bd4"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "0a9730e8"), ("stock.js", "8373abc3"), ("tools.js", "82960bd4"),
+                                                       ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
+ 
+ 
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "98c670c6"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
++OTHER_V = (("app.js", "e927c78d"), ("app.css", "0a9730e8"), ("stock.js", "8373abc3"), ("tools.js", "82960bd4"), ("compare.js", "f1c3da20"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter60.py b/tests/test_iter60.py
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "98c670c6"), ("tools.js", "82960bd4"), ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
++                    for n, h in (("app.css", "0a9730e8"), ("stock.js", "8373abc3"), ("tools.js", "82960bd4"), ("help.js", "c6678b8f"), ("compare.js", "f1c3da20"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+diff --git a/tests/test_iter64.py b/tests/test_iter64.py
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=98c670c6", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20")))
++            and all(s in html for s in ("app.css?v=0a9730e8", "stock.js?v=8373abc3", "tools.js?v=82960bd4", "help.js?v=c6678b8f", "compare.js?v=f1c3da20")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=98c670c6", "tools.js?v=82960bd4", "help.js?v=c6678b8f")))
++            and all(s in html for s in ("app.js?v=e927c78d", "app.css?v=0a9730e8", "stock.js?v=8373abc3", "tools.js?v=82960bd4", "help.js?v=c6678b8f")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter67.py b/tests/test_iter67.py
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "98c670c6", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "8373abc3", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+diff --git a/tests/test_iter68.py b/tests/test_iter68.py
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "98c670c6", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "8373abc3", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+diff --git a/tests/test_iter70.py b/tests/test_iter70.py
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "98c670c6", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "8373abc3", "tools.js": "82960bd4", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+diff --git a/tests/test_iter71.py b/tests/test_iter71.py
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "98c670c6", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "8373abc3", "tools.js": "82960bd4", "help.js": "c6678b8f", "compare.js": "f1c3da20"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+diff --git a/tests/test_iter72.py b/tests/test_iter72.py
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "98c670c6", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "8373abc3", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+diff --git a/tests/test_iter73.py b/tests/test_iter73.py
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "0a9730e8", "stock.js": "98c670c6", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
++KEEP_V = {"app.css": "0a9730e8", "stock.js": "8373abc3", "tools.js": "82960bd4", "compare.js": "f1c3da20", "help.js": "c6678b8f"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+diff --git a/tests/test_iter90.py b/tests/test_iter90.py
+--- a/tests/test_iter90.py
++++ b/tests/test_iter90.py
+@@ -84,14 +84,14 @@
+     ok = "\"dv\": dividends(d_, c, ev, events.get(code, []))" in ls[i - 1]
+     ev = {"A": [E("2025-07-01", "息", TW, a=(5.0, 5.0, None))], "B": []}
+     for code, want in (("A", {"dvy": {"f": "2021-01-04", "y": [[2025, 5.0, 0, 1]]}}), ("B", {})):
+-        ns = {"div_years": f, "events": ev, "code": code, "ev_from": D("2021-01-04")}
++        ns = {"div_years": f, "events": ev, "code": code, "ev_from": D("2021-01-04"), "ev": [], "stock_splits": lambda *a: [], "div_unit": lambda *a: {}}
+         exec("X = {\n" + ls[i] + "}", ns)
+         ok = ok and ns["X"] == want
+-    j, _ = _line(src, "if dvy := div_years([")
++    j, _ = _line(src, "if dvy := div_years(oe := [")
+     ok = ok and _line(src, 'E["dt"] = edt')[0] < j and ls[j + 2] == "            _write(p, E)\n"
+     eev = {"0056": [(D("2025-12-15"), 30.0, 29.0, 1.0), (D("2026-01-20"), 31.0, 30.2, 0.8)]}
+     for code, want in (("0056", {"dvy": {"f": "2021-01-04", "y": [[2025, 1.0, 0, 1], [2026, 0.8, 0, 1]]}}), ("00940", {})):
+-        ns = {"div_years": f, "eev": eev, "code": code, "E": {}, "ev_from": D("2021-01-04")}
++        ns = {"div_years": f, "eev": eev, "code": code, "E": {}, "ev_from": D("2021-01-04"), "sp": [], "div_unit": lambda *a: {}}
+         exec(textwrap.dedent("".join(ls[j:j + 2])), ns)
+         ok = ok and ns["E"] == want
+     k, _ = _line(src, "ev_from = min(")
+@@ -113,10 +113,10 @@
+ F = "2021-01-04"
+ SHORT = {False: "依除權息日歸年，同一年度的股利可能在不同年除權息；資料自 2021 年起", True: "依除息日歸年，同一年度的配息可能在不同年除息；資料自 2021 年起"}
+ FULL = {False: "年度依除權息日，不是股利所屬年度：例如去年 12 月和今年 1 月的兩次現金股利分別算在兩年。現金股利是當年每次金額合計；次數是除息與除權息的次數。"
+-               "配股是上櫃每千股無償配股的股數合計；上市的官方表沒有配股數，只寫「有」，上市除權息那一年的現金股利寫「--」（滑過可看權值＋息值合計）。只有現金增資的除權不列入。"
++               "配股是上櫃每千股無償配股的股數合計；上市的官方表沒有配股數，只寫「有」，上市除權息那一年的現金股利寫「--」（滑過可看權值＋息值合計）。只有現金增資的除權不列入。面額變更之前的金額換成目前的每股，並列出原金額；上櫃較早的面額變更沒有資料，無法換算。減資、配股不換算。"
+                "現金股利照證交所、櫃買中心公告的每股金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。今年只算到資料日。本站除權息資料自 2021-01-04 起，已下市或改代號的不收錄。",
+         True: "年度依除息日，不是股利所屬年度：例如去年 12 月和今年 1 月的兩次配息分別算在兩年。配息是當年每次金額合計；次數是除息的次數。"
+-              "配息來源可能含收益平準金、資本利得，不等於獲利。配息照證交所、櫃買中心公告的每單位金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。今年只算到資料日。本站除權息資料自 2021-01-04 起，已下市或改代號的不收錄。"}
++              "配息來源可能含收益平準金、資本利得，不等於獲利。分割、合併之前的金額換成目前的單位，並列出原金額；上櫃 ETF 的分割沒有資料，無法換算。配息照證交所、櫃買中心公告的每單位金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。今年只算到資料日。本站除權息資料自 2021-01-04 起，已下市或改代號的不收錄。"}
+ T_CASH = '<span title="上市除權息的官方表只有權值＋息值合計 1.503161 元，無法拆分現金與配股">--</span>'
+ T_STK = '<span title="上市的官方表沒有配股數">有</span>'
+ yrs = lambda ys, c=1: [[y, 3, 0, c] for y in ys]
+@@ -250,7 +250,7 @@
+ def test_contrast():
+     i, ls = _line(EXP, '**({"dvy": {"f": str(ev_from)')
+     dv_line, dvy_line = ls[i - 1], ls[i]
+-    j, _ = _line(EXP, "if dvy := div_years([")
++    j, _ = _line(EXP, "if dvy := div_years(oe := [")
+     etf2 = "".join(ls[j:j + 2])
+     ins = next(ln for ln in STK.splitlines(keepends=True) if ln.startswith("  if (dvh && data.dvy)"))
+     rows = [
