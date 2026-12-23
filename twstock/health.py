@@ -774,7 +774,7 @@ def news_line(news, records, today: date, closed, *, days=None) -> str:
         line += f"；依日期補抓最後成功：{on}（{'、'.join(f'{k:%m/%d}' for k in got)}，共 {sum(days[k][1] for k in got):,} 筆）"
     gaps = [(mk, news_gaps(c, f, l, today - timedelta(days=29), closed)) for mk, (f, l, c, _) in sorted(mks.items(), key=lambda x: x[0] != "TWSE")]
     if any(x for _, x in gaps):
-        line += "；⚠️ 近 30 天漏收：" + "，".join(f"{label[mk]} " + "、".join(f"{d:%m/%d}" for d in x) for mk, x in gaps if x) + "，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
+        line += "；⚠️ 近 30 天漏收：" + "，".join(f"{label[mk]} " + "、".join(f"{d:%m/%d}" for d in x) for mk, x in gaps if x) + "，14 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
     prev = trading_days(today - timedelta(days=45), today - timedelta(days=1), closed)
     for mk, (f, l, c, _) in sorted(mks.items(), key=lambda x: x[0] != "TWSE"):
         lag = len(trading_days(l + timedelta(days=1), prev[-1], closed)) if prev else 0

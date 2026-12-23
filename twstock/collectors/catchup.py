@@ -51,7 +51,7 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     tdcc：{"latest": 表中最新資料日} 或 None（第 43 輪 F43-1：集保股權分散。share = share_state 的結果，None 或表不存在不排；
     表中最新一週早於 last_full_week、今天還沒抓過才排；比週不比日期，休市日也排）。
     news：待抓重大訊息的市場清單（第 53 輪 F53-3：news = 表是否存在；該市場沒有紀錄或最近一次成功的出表日期早於今天才排，休市日也排）。
-    news_days：[(發言日, 是否交易日)]（第 54 輪 F54-2：依日期補抓。max(今天 − 7, OpenAPI 最早收過的發言日) ～ 昨天還沒收過的日曆日，舊到新；
+    news_days：[(發言日, 是否交易日)]（第 54 輪 F54-2：依日期補抓。max(今天 − 14, OpenAPI 最早收過的發言日) ～ 昨天還沒收過的日曆日，舊到新；
     昨天只在這次不抓 OpenAPI 時排；表不存在或還沒有 OpenAPI 紀錄 → []）。
     dt_fix：[(日期, 市場)]（第 55 輪 F55-2：當沖重抓。dt = dt_state 的第 2 項，None 不排；評估範圍內 fin = 0，而且
     fetched_on 早於今天，或今天就是 T+2 而且已有今天的列；舊到新、同一天上市先）。
@@ -66,7 +66,7 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     plan["news"] = [mk for mk in ("TWSE", "TPEx") if news and (mk not in (state.get("news") or {}) or state["news"][mk][1] < now.date())]   # 第 53 輪：放在 if not days 之前
     seen, done, today = state.get("news_seen") or {}, state.get("news_days") or {}, now.date()      # 第 54 輪 F54-2：也放在 if not days 之前
     lo = min((x for v in seen.values() for x in v), default=None)
-    plan["news_days"] = [(x, is_trading_day(x, closed)) for x in (today - timedelta(days=k) for k in range(7, 0, -1))
+    plan["news_days"] = [(x, is_trading_day(x, closed)) for x in (today - timedelta(days=k) for k in range(14, 0, -1))
                          if news and lo is not None and x >= lo and (x < today - timedelta(days=1) or not plan["news"]) and not news_covered(x, seen, done)]
     plan["dt_fix"] = [(d, mk) for d in days for mk in ("TWSE", "TPEx") if dt and d in dt.get(mk, {}) and not dt[mk][d][0]
                       and (dt[mk][d][1] < today or (health.t2_day(d, closed) == today and today in dt[mk]))]     # 第 55 輪 F55-2：也放在 if not days 之前

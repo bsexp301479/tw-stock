@@ -39,10 +39,10 @@ EMPTY = json.loads((FIX / "t05st02_empty.json").read_text(encoding="utf-8"))
 URL = "https://mops.twse.com.tw/mops/api/t05st02"
 MARK = "# ─── 第 54 輪 F54-1"
 FULL = ("重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。"
-        "資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告；本站沒收到的日子，7 天內會改用公開資訊觀測站的依日期查詢補上，超過 7 天仍沒有收到的日子會繼續列為「沒有收到」；"
+        "資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告；本站沒收到的日子，14 天內會改用公開資訊觀測站的依日期查詢補上，超過 14 天仍沒有收到的日子會繼續列為「沒有收到」；"
         "「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。")
-TAIL = "。官方每次只提供一天的資料；7 天內沒收到的日子，本站下次收集時會依日期補抓"
-GAP_TAIL = "，7 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
+TAIL = "。官方每次只提供一天的資料；14 天內沒收到的日子，本站下次收集時會依日期補抓"
+GAP_TAIL = "，14 天內的由下次收集依日期補抓，更早的可用 history --only news 補"
 USAGE = ("  python -m twstock history --start 2026-10-28 --end 2026-11-26 --only news   只補重大訊息（依日期查公開資訊觀測站，每天 1 個請求、上市上櫃一起；"
          "不查今天；已收過的日子自動略過，--force 重查）\n")
 
@@ -178,7 +178,7 @@ def check_plan(cat=CAT, hea=HEA):
     p = lambda *a, **k: _plan(*a, cat=cat, hea=hea, **k)["news_days"]
     s1201 = both(D(11, 27), D(11, 29))
     s1207 = both(D(11, 27), D(11, 29), D(11, 30), D(12, 1), D(12, 2), D(12, 3))
-    week = [(D(11, 30) + timedelta(days=i), (D(11, 30) + timedelta(days=i)).weekday() < 5) for i in range(7)]
+    week = [(D(11, 23) + timedelta(days=i), (D(11, 23) + timedelta(days=i)).weekday() < 5) for i in range(14)]
     return (p(TM(12, 1, 18), s1201, recs=rec(D(11, 30))) == [(D(11, 28), False)]                                         # 二之二 D 的 12/01 例
             and p(TM(12, 7, 18), s1207, {D(11, 28): (D(12, 1), 9)}, rec(D(12, 4))) == [(D(12, 4), True), (D(12, 5), False)]    # 12/07 例
             and p(TM(12, 1, 18), s1201, recs=rec(D(12, 1))) == [(D(11, 28), False), (D(11, 30), True)]                       # 這次不抓 OpenAPI：昨天也排
@@ -186,7 +186,7 @@ def check_plan(cat=CAT, hea=HEA):
             and p(TM(12, 1, 18), None, recs=rec(D(11, 30))) == [] and p(TM(12, 1, 18), {}, recs=rec(D(11, 30))) == []
             and p(TM(12, 1, 18), {"TWSE": {D(11, 27), D(11, 29)}, "TPEx": {D(11, 27)}}, recs=rec(D(11, 30))) == [(D(11, 28), False), (D(11, 29), False)]
             and p(TM(12, 1, 18), s1201, {D(11, 28): (D(11, 30), 0)}, rec(D(11, 30))) == []
-            and p(TM(12, 7, 18), both(D(11, 1)), recs=rec(D(12, 7))) == week                                                # 最多 7 天、不含今天
+            and p(TM(12, 7, 18), both(D(11, 1)), recs=rec(D(12, 7))) == week                                                # 最多 14 天、不含今天（第 124 輪）
             and p(TM(12, 7, 18), both(D(12, 3)), recs=rec(D(12, 7))) == [x for x in week if x[0] > D(12, 3)]
             and dict(p(TM(12, 28, 18), both(D(12, 20)), recs=rec(D(12, 28)))) == {D(12, 21 + i): i not in (4, 5, 6) for i in range(7)})   # 12/25 休市也排
 
@@ -410,8 +410,8 @@ def test_screen_and_docs():
     assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
     r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))
     r54 = next(l for l in README.splitlines() if l.startswith("- 第 54 輪重大訊息補漏收："))
-    assert "（官方每次只提供一天的公告；依日期補抓見下一行）" in r53 and r53.endswith("；超過 7 天的漏收 `collect --catch-up` 無法補，要用 `history --only news`。")
-    for s in ("t05st02", "news_days", "7", "只新增、不覆蓋", "history --only news", "興櫃", "DR", "collect_runs", "⚠️", "check"):
+    assert "（官方每次只提供一天的公告；依日期補抓見下一行）" in r53 and r53.endswith("；超過 14 天的漏收 `collect --catch-up` 無法補，要用 `history --only news`。")
+    for s in ("t05st02", "news_days", "14", "只新增、不覆蓋", "history --only news", "興櫃", "DR", "collect_runs", "⚠️", "check"):
         assert s in r54, s
     assert not re.search(r"第 (?!54 輪)\d+ 輪", r54) and "python3 tests/test_iter54.py" in README and "- 第 54 輪（" in ITER
     sec = DBL[DBL.index("### material_news"):DBL.index("UQ_material_news")]
@@ -453,6 +453,7 @@ def test_contrast():
         ("不是 isolated", check_collect, NEWS, "json=body, isolated=True)", "json=body)"),
         ("交易日 0 筆也記錄", check_collect, NEWS, '"ok": not (trading and zero)}', '"ok": True}'),
         ("昨天不排除", check_plan, CAT, "(x < today - timedelta(days=1) or not plan[\"news\"])", "(x < today or not plan[\"news\"])"),
+        ("只回看 7 天", check_plan, CAT, "range(14, 0, -1)", "range(7, 0, -1)"),
         ("起點不設", check_plan, CAT, "lo is not None and x >= lo and ", ""),
         ("covered 只看一個市場", lambda h: check_plan(hea=h), HEA, 'all(d in seen.get(mk, ())', 'any(d in seen.get(mk, ())'),
         ("失敗不停", lambda c: check_isolation(c) == [], CAT, "            break\n        nd[\"new\"]", "            continue\n        nd[\"new\"]"),

@@ -922,7 +922,7 @@ ETF 除權息事件。約 1,224 筆。
 | 11 | `first_seen` | DATE |  |  | 第一次收到的日期（只在新增時寫） |
 | 12 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
 
-- OpenAPI 每次只提供一天；漏收的日子由 collect --catch-up 依日期補抓近 7 天，更早的用 history --only news。依日期補抓只新增、不更新既有列；只收上市、上櫃（不收興櫃、公開發行與 DR），只寫查詢日當天的發言。
+- OpenAPI 每次只提供一天；漏收的日子由 collect --catch-up 依日期補抓近 14 天，更早的用 history --only news。依日期補抓只新增、不更新既有列；只收上市、上櫃（不收興櫃、公開發行與 DR），只寫查詢日當天的發言。
 - 唯一鍵含主旨，因為同一秒可能有多則。
 
 **索引／條件約束**
