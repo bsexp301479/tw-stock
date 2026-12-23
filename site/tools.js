@@ -29,6 +29,8 @@ function tlTax(k, dt, today) {
   const [r, until] = TL_RULES.tax[k === 's' && dt ? 'dt' : k];
   return { r, until, over: !!until && today > until };
 }
+// 第 127 輪 F124-6（R616）：外幣計價的 ETF（代號 K、C 結尾；資料沒有幣別欄位）。持股列出但不併入合計，手續費不套最低金額
+const tlFx = (c, e) => !!e && /[KC]$/.test(c);
 // 一筆交易：b 買價、s 賣價（分），n 股數，k 商品（s 股票、e ETF、b 債券 ETF、d 存託憑證），dt 現股當沖，min 最低手續費；net 淨損益（分）
 function tlTrade(o) {
   const ba = o.b * o.n, sa = o.s * o.n, bf = tlFee(ba, o.dz, o.min), sf = tlFee(sa, o.dz, o.min), t = tlTax(o.k, o.dt, o.today);
@@ -357,7 +359,7 @@ function tlAcOut(st, I, today) {
   if (!(m >= 0)) msg.push('整股最低手續費請輸入 0 以上的整數');
   if (!(mo >= 0)) msg.push('零股最低手續費請輸入 0 以上的整數');
   if (hc && !(cur > 0)) msg.push('目前價格請填大於 0 的數字（小數最多 2 位），或留空');
-  const held = rows.some(x => x[3]), t = tlTax(st.k, false, today), note = tlNote([held ? '第 1 筆是你的持股，平均成本已含買入手續費，不再加計；改過第 1 筆就照一般買入計算。' : '',
+  const held = rows.some(x => x[3]), t = tlTax(st.k, false, today), note = tlNote([held ? '第 1 筆是帶入的持股，平均成本已含買入手續費，不再加計；改過第 1 筆就照一般買入計算。' : '',
     `手續費：成交金額 × 0.1425% × ${okd ? pfmt(d) : '--'} 折${okd && d < 10 ? '（以退還後計）' : ''}，元以下捨去；整股每筆最低 ${m >= 0 ? fmt(m) : '--'} 元、零股每筆最低 ${mo >= 0 ? fmt(mo) : '--'} 元（各券商不同，零股多數 1 元、部分 20 元）。股數不是 1,000 的倍數時，拆成整股與零股兩筆計算。`,
     tlTaxTxt(st.k, false, t), '平均成本含買入手續費，不含出售成本；兩平賣價與未實現損益已扣出售手續費與證交稅。',
     '本頁以全部持股一次出售計算，不含部分出售、當沖與融資；除權息後的現金股利與配股不調整成本，可到「除權息」分頁試算。',
@@ -412,23 +414,29 @@ const TL_FOOT = '試算僅供參考，不代表實際成交、扣款或核貸金
 
 // 網址帶代號時讀最新收盤（股票 data/stocks、ETF data/etfp）；不在 latest.json 的代號不發請求
 async function tlLoad(code) {
+  const fx = TL.keep, clear = () => {                                                  // 第 127 輪 QA115-3（R618）：不留上一檔的價格、種類與股利
+    Object.assign(TL.dt, { b: '', s: '', ref: '', k: 's' }); Object.assign(TL.pl, { p1: '', p2: '' }); TL.ac.k = 's'; TL.cp.y = '';
+    Object.assign(TL.dv, { mk: 'l', k: 's', p: '', c: '', s: '0', cost: '', y1: '' });
+  };
+  if (fx) { TL.dt.m = fx[0]; Object.assign(TL.ac, { m: fx[1] == null ? fx[0] : fx[1], mo: fx[2] }); TL.keep = null; }   // 第 127 輪（R617）：離開外幣 ETF，最低手續費換回原本的（QA127-1：平均成本頁自己改的也是）
   TL.code = TL.info = null;                                                            // 第 109 輪 F109-3：讀到才記代號，沒讀完或失敗時下次再讀
   for (let i = 0; i < 10; i++) TL.ac['p' + i] = TL.ac['n' + i] = '';                   // 第 41 輪 F41-2：換代號清空平均成本各列與目前價格（D98 = A）
   Object.assign(TL.ac, { r: '3', cur: '', h: '' });
   if (TL.hold) Object.assign(TL.dv, { n: '1000', cost: '' });                          // 第 115 輪：上一檔帶入的持股不留到下一檔
   TL.hold = '';
-  if (!code) return;
+  if (!code) return fx && clear();                                                     // QA127-2：外幣的價格沒有代號可以註明，不留
   const L = App.latest, E = !L.stocks[code] && L.etfs && L.etfs.rows && L.etfs.rows[code];
   let d = null;
   if (/^[0-9A-Za-z]{4,6}$/.test(code) && (L.stocks[code] || E)) try { d = await loadStock(code, E ? 'etfp' : 'stocks'); } catch (e) { if (e.net || e.miss) throw e; }
   TL.code = code;
   const P = d && d.prices, i = P ? P.c.map(c => c != null).lastIndexOf(true) : -1;
-  if (i < 0) { TL.info = { miss: code }; return; }
+  if (i < 0) { TL.info = { miss: code }; return clear(); }
   const c = String(P.c[i]), k = holdKind(code, L.stocks[code] || E, !!E), last = P.d[P.d.length - 1];
-  TL.info = { code, name: d.name, e: !!E, c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
+  TL.info = { code, name: d.name, e: !!E, fx: tlFx(code, E), c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
   Object.assign(TL.dt, { b: c, s: '', ref: c, k });   // 第 115 輪 F114-3：和持股表同一個判斷
   Object.assign(TL.pl, { p1: c, p2: '' });
   Object.assign(TL.ac, { cur: c, k });   // 第 41 輪：目前價格 = 最新收盤
+  if (TL.info.fx) { TL.keep = [TL.dt.m, TL.ac.m, TL.ac.mo]; TL.dt.m = '0'; Object.assign(TL.ac, { m: '0', mo: '0' }); }        // 第 127 輪：外幣 ETF 不套新台幣的最低手續費（不存進設定）
   TL.cp.y = TL.info.dy != null ? String(TL.info.dy) : '';
   const [o, h] = tlDvLoad(d, !!E);                                                     // 第 39 輪 F39-2；第 40 輪傳 ETF 旗標
   TL.info.dvh = h;
@@ -446,7 +454,7 @@ function tlHold() {
 function tlInfo(I) {
   if (!I) return '';
   if (I.miss) return `<span class="muted small">找不到 ${esc(I.miss)} 的資料，請自行輸入價格</span>`;
-  return `<span class="small"><a href="#/stock/${I.code}">${esc(I.name)} ${I.code}</a> ${md(I.d)} 收盤 <b class="num">${pfmt(I.c)}</b></span>${I.e ? '<span class="pill">ETF</span>' : ''}` +
+  return `<span class="small"><a href="#/stock/${I.code}">${esc(I.name)} ${I.code}</a> ${md(I.d)} 收盤 <b class="num">${pfmt(I.c)}</b></span>${I.e ? '<span class="pill">ETF</span>' : ''}${I.fx ? '<span class="pill">外幣</span><span class="muted small">價格是外幣，本頁的「元」不是新台幣</span>' : ''}` +
     I.al.map(a => a.t === 'disposal' ? `<span class="pill al-d">${a.s > App.latest.date ? `即將處置（${md(a.s)} 起）` : `處置中（至 ${md(a.e)}）`}</span>` : '<span class="pill al-n">注意</span>').join('');
 }
 function tlDraw(tab) {
@@ -460,7 +468,7 @@ function tlDraw(tab) {
     if (!k) return;
     st[k] = e.target.value;
     $('#tlOut').innerHTML = draw();
-    const d = tlNum(st.d, 2), m = tlNum(st.m, 0);
+    const d = tlNum(st.d, 2), m = tlNum(I && I.fx ? TL.keep[0] : st.m, 0);
     if (tab === 'dt' && (k === 'd' || k === 'm') && d > 0 && d <= 10 && m >= 0) localStore('fee', null, JSON.stringify({ d, m }));
   });
   $('#tlForm').addEventListener('click', e => {

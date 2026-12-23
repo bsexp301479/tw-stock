@@ -60,7 +60,7 @@ const S = {
   // 讀取失敗後重試仍會帶入
   async retry() { const T = open(); await T.go('ac', '2330'); T.run('BAD[2317] = 1'); await T.go('ac', '2317').catch(() => {}); const a = [T.dv(), T.ac()]; await T.go('ac', '2330'); return [...a, T.dv(), T.ac()]; },
   // 平均成本：持股不再加手續費，第 2 筆照算；改過第 1 筆就照一般買入；換一檔後自己填同樣的數字不算持股
-  async cost() { const T = open(), o = [], r = async c => { await T.go('ac', c); o.push(T.kv('買入手續費合計'), T.kv('平均成本（含手續費）'), T.view.innerHTML.includes('第 1 筆是你的持股')); }; await r('2330'); T.run("TL.ac.p1 = '1000'; TL.ac.n1 = '1000'"); await r('2330'); T.run("TL.ac.n0 = '2000'"); await r('2330');
+  async cost() { const T = open(), o = [], r = async c => { await T.go('ac', c); o.push(T.kv('買入手續費合計'), T.kv('平均成本（含手續費）'), T.view.innerHTML.includes('第 1 筆是帶入的持股')); }; await r('2330'); T.run("TL.ac.p1 = '1000'; TL.ac.n1 = '1000'"); await r('2330'); T.run("TL.ac.n0 = '2000'"); await r('2330');
     await T.go('ac', '2317'); T.run("TL.ac.p0 = '950'; TL.ac.n0 = '1000'"); await r('2317'); return o; },
   // 不進網址、不送出、不印出；localStorage 的內容不變
   async priv() { const T = open(), h = T.store.get('tw.hold'); for (const t of ['dt', 'ac', 'dv']) await T.go(t, '0050'); T.head('0050'); const s = JSON.stringify([T.urls, T.logs, T.run('location.hash')]); return [/1357|80\.?12/.test(s), T.logs.length, T.store.get('tw.hold') === h, [...T.store.keys()].join()]; },
