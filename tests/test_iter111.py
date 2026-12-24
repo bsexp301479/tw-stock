@@ -67,7 +67,7 @@ const R = { desk: go(false, { blJump: 0 }), mob: go(true, {}), deskJump: go(fals
 go(false, {}); hit.length = 0; purged = 0; seg.bvSeg('list'); R.toList = [...snap(0), purged]; R.keep = go(false, { blJump: 1 });
 seg.bvSeg('chart'); R.mobChart = go(true, { blJump: 1 });
 go(false, { blJump: 1 }); hit.length = 0; raf = []; App.blJump = 1; renderBubble(); view.innerHTML = ''; raf.forEach(f => f()); R.left = hit.join();
-R.cap = [(App.bubbleView = 'chart', renderBubble(), view.innerHTML.includes('顏色：漲跌幅（成分股依成交額加權）')), Object.keys(ls)];
+R.cap = [(App.bubbleView = 'chart', renderBubble(), view.innerHTML.includes('顏色：漲跌幅（成分股依市值加權）')), Object.keys(ls)];
 console.log(JSON.stringify(R));"""
 
 
@@ -84,7 +84,7 @@ def check_bubble(app=APP):
 
 
 def check_note(app=APP):
-    return "正 = 偏流入；漲跌 = 成分股依成交額加權；成交 = 成交額（億）" in _grab(app, "bubbleList") and "localStore('bubbleView'" not in app
+    return "正 = 偏流入；漲跌 = 成分股依市值加權，下面是漲跌家數；成交 = 成交額（億）" in _grab(app, "bubbleList") and "localStore('bubbleView'" not in app
 
 
 def test_sx():
@@ -125,7 +125,7 @@ def test_contrast():
         ("切換不記住", check_bubble, "App.bubbleView = v;", ""), ("不釋放泡泡圖", check_bubble, "if (window.Plotly && $('#bubble')) Plotly.purge('bubble'); renderBubble();", "renderBubble();"), ("切換後焦點不見", check_bubble, "$('#bvSeg .on').focus();", ""),
         ("圖不捲動", check_bubble, "$('#gTitle')?.closest('.card').scrollIntoView()", "0"), ("每次都捲", check_bubble, "if (App.blJump) { App.blJump = 0; requestAnimationFrame(() => $('#gTitle')", "if (1) { App.blJump = 0; requestAnimationFrame(() => $('#gTitle')"),
         ("捲動旗標沒清", check_bubble, "App.blJump = 0; requestAnimationFrame(() => $('#gTitle')", "requestAnimationFrame(() => $('#gTitle')"), ("換頁後出錯", check_bubble, "$('#gTitle')?.closest", "$('#gTitle').closest"),
-        ("圖沒寫加權", check_bubble, "漲跌幅（成分股依成交額加權）", "漲跌幅"), ("清單沒寫加權", check_note, "漲跌 = 成分股依成交額加權；", ""),
+        ("圖沒寫加權", check_bubble, "漲跌幅（成分股依市值加權）", "漲跌幅"), ("清單沒寫加權", check_note, "漲跌 = 成分股依市值加權，下面是漲跌家數；", ""),
     ]
     miss = []
     for name, f, a, b in rows:

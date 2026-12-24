@@ -172,7 +172,7 @@ def test_bubble_list_node():
 const App = { group: 'industry', blOpen: 'B', latest: { dates: ['2026-11-12', '2026-11-13'], flow_date: '2026-11-13',
   stocks: { 1101: { n: '台泥', c: 30, p: 1.2, n1: 0.5, n5: 2 } } } };
 const G = [{ name: 'B', quadrant: '退潮', frames: [null, [-3, -1, -0.5, 2000]], codes: [], net_5d: -3, streak: -2 },
-  { name: 'A', quadrant: '漲潮', frames: [null, [5, 1, 1.5, 100]], codes: ['1101'], net_5d: 5, streak: 2 },
+  { name: 'A', quadrant: '漲潮', frames: [null, [5, 1, 1.5, 100, 1, 0]], codes: ['1101'], net_5d: 5, streak: 2 },
   { name: 'C', quadrant: '輪動', frames: [[1, 1, 1, 1], null], codes: [], net_5d: 1, streak: 1 }];
 const h1 = bubbleList(G); App.blOpen = null; App.group = 'chain';
 console.log(JSON.stringify({ h1, h2: bubbleList(G) }));"""
@@ -182,7 +182,7 @@ console.log(JSON.stringify({ h1, h2: bubbleList(G) }));"""
     h = o["h1"]
     assert "<th>類股</th><th>近5日</th><th>日均差</th><th>漲跌</th><th>成交</th>" in h and "資料日 11/13" in h
     assert h.index('data-bl="A"') < h.index('data-bl="B"') and 'data-bl="C"' not in h       # 近 5 日由大到小；最新一天沒有值的不列
-    assert '<td class="num up">+5.0億</td><td class="num up">+1.0</td><td class="num up">+1.50%</td><td class="num">100</td>' in h
+    assert '<td class="num up">+5.0億</td><td class="num up">+1.0</td><td class="num up">+1.50%<div class="muted" style="font-size:11px;white-space:normal"><span class="nw">漲1</span> <span class="nw">跌0</span></div></td><td class="num">100</td>' in h
     assert '<tr data-bl="B" class="on">' in h and '<i style="color:var(--dn)">退潮</i>' in h
     assert '<tr class="bl-x"><td colspan="5">' in h and h.index('<tr class="bl-x">') > h.index('data-bl="B"')
     assert '<div class="tbl-wrap panel-list"><table class="tbl"><thead><tr><th>股票</th>' in h
@@ -197,7 +197,7 @@ def test_bubble_source():
     assert ".bl-x .tbl-wrap{width:0;min-width:100%}" in CSS                                        # 展開的表不撐寬清單
     tpl = re.search(r"hovertemplate: '(<b>%\{customdata\[0\]\}.*?)'", APP).group(1)
     assert ":+" not in tpl and ":," not in tpl and "%{customdata[1]}" in tpl                       # Plotly basic 不認得 +.1f
-    assert "return [g.name, amount(f[0]), sgn(Math.abs(f[1]) < 0.05 ? 0 : f[1], 1) + '億/天', sgn(f[2]) + '%', fmt(f[3]) + '億'];" in APP   # 近 5 日和泡泡上的字同一種格式
+    assert "return [g.name, amount(f[0]), sgn(Math.abs(f[1]) < 0.05 ? 0 : f[1], 1) + '億/天', sgn(f[2]) + `%（漲 ${f[4]} 跌 ${f[5]}）`, fmt(f[3]) + '億'];" in APP   # 近 5 日和泡泡上的字同一種格式
 
 
 # ─── D28-05、06：個股走勢分頁 ─────────────────────────────

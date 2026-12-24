@@ -11,6 +11,7 @@ import csv
 from ..config import DATA_DIR
 
 SHORT, LONG = 5, 20
+BIG = 50   # 市值占族群 % 以上才寫出來
 
 
 def quadrant(x: float, y: float) -> str:
@@ -47,27 +48,33 @@ def streak(values: list) -> int:
 def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
     """
     groups: {板塊: [代號...]}
-    daily:  {代號: {日期: {"net": 億, "turnover": 億, "pct": %}}}
+    daily:  {代號: {日期: {"net": 億, "turnover": 億, "pct": %（沒有成交是 None）, "cap": 漲跌前的市值 億}}}
     dates:  由舊到新的交易日（至少 replay + LONG - 1 天）
-    回傳每個板塊的最新指標，以及最近 replay 天的 (x, y, 漲跌%, 成交額) 供泡泡圖回放。
+    回傳每個板塊的最新指標（big：市值占一半以上的那一檔與占比 %，沒有就不輸出），以及最近 replay 天的 (x, y, 漲跌%, 成交額, 漲家數, 跌家數) 供泡泡圖回放。
     """
     out = []
     for name, codes in groups.items():
         codes = [c for c in codes if c in daily]
         if not codes:
             continue
-        net, turnover, pct = [], [], []
+        net, turnover, pct, side = [], [], [], []
         for d in dates:
-            n = t = w = 0.0
+            n = t = w = m = 0.0
+            up = dn = 0
             for c in codes:
                 r = daily[c].get(d)
                 if r:
                     n += r["net"]
                     t += r["turnover"]
-                    w += (r["pct"] or 0) * r["turnover"]
+                    p = r["pct"] or 0
+                    w += p * r["cap"]
+                    m += r["cap"]
+                    up += p > 0
+                    dn += p < 0
             net.append(n)
             turnover.append(t)
-            pct.append(w / t if t else 0.0)   # 成交金額加權漲跌幅
+            pct.append(w / m if m else 0.0)   # 市值加權漲跌幅（第 139 輪 R693，和類股指數同一種算法）
+            side.append([up, dn])
 
         frames = []
         for i in range(len(dates) - replay, len(dates)):
@@ -76,9 +83,12 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
                 continue
             x = sum(net[i - SHORT + 1:i + 1])
             y = x / SHORT - sum(net[i - LONG + 1:i + 1]) / LONG
-            frames.append([round(x, 2), round(y, 2), round(pct[i], 2), round(turnover[i], 1)])
+            frames.append([round(x, 2), round(y, 2), round(pct[i], 2), round(turnover[i], 1), *side[i]])
 
-        last = frames[-1] or [0, 0, 0, 0]
+        last = frames[-1] or [0, 0]
+        cap = {c: daily[c][dates[-1]]["cap"] for c in codes if dates[-1] in daily[c]}
+        top = max(cap, key=cap.get, default=None)
+        share = cap[top] / sum(cap.values()) * 100 if top and cap[top] else 0
         out.append({
             "name": name,
             "codes": codes,
@@ -91,6 +101,7 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
             "quadrant": quadrant(last[0], last[1]),
             "flows": [round(v, 2) for v in net[-LONG:]],
             "frames": frames,
+            **({"big": [top, round(share)]} if share >= BIG and len(codes) > 1 else {}),   # 第 139 輪 QA139-1：最新一天市值占一半以上的那一檔
         })
     out.sort(key=lambda g: g["net_5d"], reverse=True)
     return out

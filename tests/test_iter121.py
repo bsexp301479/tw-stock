@@ -28,7 +28,7 @@ function cols() { const T = open(); T.key = []; T.c.document.createElement = () 
   T.c.__k = i => T.key.push(i); T.run('keyCol = __k');
   T.run(`App.screen = { d: '2026-12-22', rmd: { 202611: 9 }, fqd: { 202603: 9 }, rows: { A: { pe: 30, r5: 1, cap: 1 }, B: { pe: null, r5: 9 }, C: { pe: 10, r5: -2 }, D: { pe: 20, r5: null } } };
     App.latest.stocks = { A: { n: '甲', c: 10, p: 1, tv: 5, n1: 1, n5: 1 }, B: { n: '乙', c: 10, p: 2, tv: 9, n1: 0, n5: 0 }, C: { n: '丙', c: 10, p: 3, tv: 1, n1: 1, n5: 3 }, D: { n: '丁', c: 10, p: 4, tv: 7, n1: 1, n5: 2 } };`);
-  T.g = "{ name: '族', codes: ['A', 'B', 'C', 'D', 'X'], quadrant: '漲潮', net_5d: 1, streak: 1 }"; T.html = () => T.run(`groupRows(${T.g})`);
+  T.g = "{ name: '族', codes: ['A', 'B', 'C', 'D', 'X'], quadrant: '漲潮', net_5d: 1, streak: 1, frames: [[1, 0, 0, 1, 0, 0]] }"; T.html = () => T.run(`groupRows(${T.g})`);
   T.ord = () => (T.key.length = 0, [...T.html().matchAll(/<tr data-code="(\w)"/g)].map(m => m[1]).join('') + (T.key.length ? ' ' + T.key.pop() : '')); T.th = () => [...T.html().matchAll(/<th(?: .*?)?>(.*?)<\/th>/g)].map(m => m[1]).join();
   T.click = (v, k) => { T.c.__e = { target: { closest: s => s.startsWith('#gColSeg') ? (v ? { dataset: { v } } : null) : k ? { dataset: { k } } : null } }; T.run('gDraw = () => {}; gClick(__e)'); }; return T; }
 const S = {

@@ -138,7 +138,7 @@ def check_bubble(app=APP):
 
 
 def check_text(app=APP):
-    return (app.count('<h2>資金象限</h2><span class="muted small">近 5 日</span><span class="sp"></span>${groupSeg()}') == 1
+    return (app.count('<h2>資金象限</h2><span class="muted small">近 5 日法人買賣超，不是股價漲跌</span><span class="sp"></span>${groupSeg()}') == 1
             and "輪動</b>：仍是淨流入，但日均比 20 日平均少 → 流入放緩</div>" in app and "觀望</b>：仍是淨流出，但日均比 20 日平均少 → 流出放緩</div>" in app
             and not any(w in app for w in ("接近尾聲", "轉往他處", "可能止跌", "留意回流")))
 
@@ -195,7 +195,7 @@ def test_contrast():
         ("滿一年也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && (hlFrom || 1))"), ("沒有配息也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && hlFrom)"), ("股票也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && hlFrom || !E)"),
         ("無成交也加字", check_card, STK, "if (E.c > 0) mtCards[1][3]", "if (1) mtCards[1][3]"), ("配息率不加字", check_card, STK, "'未滿一年；' + mtCards[1][3]", "mtCards[1][3]"),
         ("日均差仍寫 -0.0", check_bubble, APP, "Math.abs(dv) < 0.05 ? 0 : dv", "dv"), ("日均差門檻 0.5", check_bubble, APP, "Math.abs(dv) < 0.05 ? 0 : dv", "Math.abs(dv) < 0.5 ? 0 : dv"), ("顏色仍看原值", check_bubble, APP, "${cls(d1)}", "${cls(dv)}"),
-        ("象限沒有近 5 日", check_text, APP, '<span class="muted small">近 5 日</span><span class="sp">', '<span class="sp">'), ("輪動改回", check_text, APP, "少 → 流入放緩", "少 → 可能接近尾聲"), ("觀望改回", check_text, APP, "少 → 流出放緩", "少 → 可能止跌"),
+        ("象限沒有近 5 日", check_text, APP, '<span class="muted small">近 5 日法人買賣超，不是股價漲跌</span><span class="sp">', '<span class="sp">'), ("輪動改回", check_text, APP, "少 → 流入放緩", "少 → 可能接近尾聲"), ("觀望改回", check_text, APP, "少 → 流出放緩", "少 → 可能止跌"),
         ("權重欄不換行", check_active, APP, ' style="white-space:normal;min-width:15em"', ""), ("代號與權重會拆開", check_active, APP, '<span class="nw"><a href="#/etf/${x.e}">', '<span><a href="#/etf/${x.e}">'),
         ("app.js 版本沒更新", check_files, HTML, SHA(APP), "1d155a44"), ("stock.js 版本沒更新", check_files, HTML, SHA(STK), "bd584331"),
         ("README 少測試行", check_docs, README, README_T, ""), ("README 少一段", check_docs, README, "除以去年的絕對值", "除以去年"), ("輪次紀錄少一行", lambda s: check_docs(README, s), ITER, "- 第 84 輪（", "- 第 84 輪 "),

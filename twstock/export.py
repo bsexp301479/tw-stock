@@ -2314,10 +2314,11 @@ def export_all() -> float:
     for r in cur.execute("""
         SELECT s.stock_code, d.trade_date, d.open_price, d.high_price, d.low_price, d.close_price,
                d.volume, d.trade_value, d.change,
-               i.foreign_net, i.trust_net, i.dealer_net, i.total_net
+               i.foreign_net, i.trust_net, i.dealer_net, i.total_net, x.issued
         FROM daily_prices d
         JOIN stocks s ON s.stock_id = d.stock_id
         LEFT JOIN institutional_trades i ON i.stock_id = d.stock_id AND i.trade_date = d.trade_date
+        LEFT JOIN foreign_holdings x ON x.stock_id = d.stock_id AND x.trade_date = d.trade_date
         ORDER BY s.stock_code, d.trade_date"""):
         prices[r[0]].append(r[1:])
 
@@ -2446,7 +2447,7 @@ def export_all() -> float:
     window = set(dates)
     b_from = b_days[0]
     b_series, b_turnover = defaultdict(list), defaultdict(lambda: defaultdict(float))
-    daily = {}            # 板塊計算用：{代號: {日期: {net, turnover, pct}}}
+    daily = {}            # 板塊計算用：{代號: {日期: {net, turnover, pct, cap}}}
     snapshot = {}
     market = {m: {"up": 0, "down": 0, "flat": 0, "turnover": 0.0} for m in ("TWSE", "TPEx")}
     insti_total = {"foreign": 0.0, "trust": 0.0, "dealer": 0.0}
@@ -2467,7 +2468,7 @@ def export_all() -> float:
         info = stocks.get(code)
         if not info:
             continue
-        d_, o, h, l, c, v, tv, ch, fn, tn, dn, total = zip(*rows)
+        d_, o, h, l, c, v, tv, ch, fn, tn, dn, total, iss = zip(*rows)
 
         # 還原事件與係數（B1）；漲跌三分支（P14）
         ev, bad = _price_events(d_, c, ch, info["market"], events.get(code, []))
@@ -2557,12 +2558,15 @@ def export_all() -> float:
 
         # 板塊計算用的近 WINDOW 天
         net_value, f_value, t_value, d_value = [], [], [], []
+        px = ni = 0                                             # 第 139 輪 F139-1：最後成交價、最近一次的發行股數（當天還沒公布就沿用）
         for i, day in enumerate(d_):
             close = float(c[i]) if c[i] is not None else None
+            px, ni = close or px, iss[i] or ni
             net = (total[i] or 0) * close / YI if close else 0.0
             if day in window:
                 daily.setdefault(code, {})[day] = {
-                    "net": net, "turnover": (tv[i] or 0) / YI, "pct": _pct(c[i], chs[i])}
+                    "net": net, "turnover": (tv[i] or 0) / YI, "pct": _pct(c[i], chs[i]),
+                    "cap": (px - (chs[i] or 0)) * ni / YI}         # 漲跌前的市值：收盤 − 漲跌 ＝ 前收，除權息當天是參考價
             net_value.append(net)
             for arr, src in ((f_value, fn), (t_value, tn), (d_value, dn)):
                 arr.append((src[i] or 0) * close / YI if close else 0.0)
