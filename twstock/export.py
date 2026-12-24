@@ -68,6 +68,7 @@ CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視�
 SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "top",                                                                                 # 第 142 輪 F142-3：近 4 季 EPS 占六成以上的那一季
+               "kh4",                                                                                 # 第 150 輪 C148-4：持股超過 1,000 張比率 4 週增減（百分點）
                "dvs",                                                                                 # 第 92 輪 F92-1：連續有現金股利年數
                "dv5",                                                                                 # 第 140 輪 F139-5：近 5 個年度現金股利 [最少, 最多]
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
@@ -91,6 +92,7 @@ FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
 BT_QUARTERS = 12                # 第 75 輪 F75-2：個股 bt（ROE、負債比、每股淨值走勢）的季數
 FIN_TOP = 6                     # 第 142 輪 F142-3：近 4 季 EPS 有一季占這幾成以上就寫出來（D1306）
 SHARE_GAP = 1.9                 # 第 142 輪 F142-2：公司資料的股數和官方每日發行股數差到這個倍數以上，改用後者（D1304）
+SH_ADJ = 0.03                   # 第 150 輪 C148-4：兩週的集保庫存合計差到這個比例，千張比率的增減不比較（D1388）
 SH_WEEKS = 52                   # 第 43 輪 F43-2：集保股權分散匯出最近幾個資料日（D114-4）
 _TICKS = ((Decimal(10), Decimal("0.01")), (Decimal(50), Decimal("0.05")), (Decimal(100), Decimal("0.1")),
           (Decimal(500), Decimal("0.5")), (Decimal(1000), Decimal(1)), (Decimal("Infinity"), Decimal(5)))
@@ -1368,13 +1370,20 @@ def trust_share(t, e):
 
 
 def stock_active(holdings, tw):
-    """{股票代號: [主動 ETF 持有]}：各 ETF 最新持股日有持有的台股；張、權重（%）、1 日／5 日張數增減。"""
+    """{股票代號: [主動 ETF 持有]}：各 ETF 最新持股日有持有的台股；張、權重（%）、1 日／5 日張數增減。
+    第 149 輪 F148-2（R803）：最新沒有、但前 1 或前 5 個持股日有的也列，張數、權重 0，帶 out。"""
     out = defaultdict(list)
     for code, (dates, _, held) in sorted(holdings.items()):
         for r in holding_table(dates, held, tw)[0]:
             if r["tw"]:
                 out[r["c"]].append({"e": code, "d": str(dates[-1]), "l": r["l"], "w": r["pw"], "d1": r["d1"], "d5": r["d5"],
                                     **({"new": 1} if r.get("new") else {})})
+        lots = lambda c, ds: round(held[ds[0]][("ST", c)][1] / 1000) if ds and ("ST", c) in held[ds[0]] else 0
+        p1, p5 = dates[-2:-1], dates[-6:-5]
+        for c in {c for d in p1 + p5 for (kind, c) in held[d] if kind == "ST" and c in tw and (kind, c) not in held[dates[-1]]}:
+            r = {"e": code, "d": str(dates[-1]), "l": 0, "w": 0, "d1": -lots(c, p1), "d5": -lots(c, p5) if p5 else None, "out": 1}
+            if r["d1"] or r["d5"]:                              # 原本就不到半張的不列
+                out[c].append(r)
     return out
 
 
@@ -1384,14 +1393,15 @@ def active_rank(holdings, tw, close):
     每檔用自己的最新持股日；同一 delay 的 ETF 中最新持股日落後的（當天還沒收到）不列入，放進 stale。
     張數與 holding_table 相同（股 ÷ 1000 四捨五入）；估算金額 a、市值 v（億）= 張 × 1000 × 該 ETF 持股日收盤
     （無成交用最近收盤，close 回傳 None 的股票不進買賣超排行）。只有一個持股日的 ETF 只計入 held。
-    回傳 {etfs, stale: [{c, t, d}], buy, sell: [{c, n, a, l1, l5, e: [{e, d1, new|out}]}], held: [{c, n, k, l, v, e: [{e, w}]}]}。
+    第 149 輪 F148-3：buy5、sell5 = 和往前第 5 個持股日比，欄位相同，金額 a 用 5 日張數、e 裡是 d5；不到 6 個持股日的 ETF 不計入。
+    回傳 {etfs, stale: [{c, t, d}], buy, sell, buy5, sell5: [{c, n, a, l1, l5, e: [{e, d1|d5, new|out}]}], held: [{c, n, k, l, v, e: [{e, w}]}]}。
     """
     newest = {}
     for code, (dates, _, _) in holdings.items():
         k = HOLDINGS[code].delay
         newest[k] = max(newest.get(k, dates[-1]), dates[-1])
     etfs, stale, names = [], [], {}
-    flow = defaultdict(lambda: {"a": 0.0, "l1": 0, "l5": None, "e": [], "px": True})
+    flow = {k: defaultdict(lambda: {"a": 0.0, "l": None, "e": [], "px": True}) for k in ("d1", "d5")}
     held_by = defaultdict(lambda: {"k": 0, "l": 0, "v": 0.0, "e": []})
     for code, (dates, _, held) in sorted(holdings.items()):
         last = dates[-1]
@@ -1400,11 +1410,12 @@ def active_rank(holdings, tw, close):
             stale.append(info)
             continue
         etfs.append(info)
-        prev, d5 = dates[-2] if len(dates) > 1 else None, dates[-6] if len(dates) > 5 else None
-        lots = lambda c, d: round(held[d][("ST", c)][1] / 1000) if d and ("ST", c) in held[d] else 0
-        codes = {c for d in (last, prev) if d for (kind, c) in held[d] if kind == "ST" and c in tw}
-        for c in codes:
-            names.setdefault(c, (held[last].get(("ST", c)) or held[prev][("ST", c)])[0])
+        base = [(k, dates[-i]) for k, i in (("d1", 2), ("d5", 6)) if len(dates) >= i]
+        days = [last, *(d for _, d in base)]
+        lots = lambda c, d: round(held[d][("ST", c)][1] / 1000) if ("ST", c) in held[d] else 0
+        # 第 149 輪 F148-1（R800）：基準日有、最新沒有的也要算，2～5 天前出清的才不會漏
+        for c in {c for d in days for (kind, c) in held[d] if kind == "ST" and c in tw}:
+            names.setdefault(c, next(held[d][("ST", c)][0] for d in days if ("ST", c) in held[d]))
             now, px = lots(c, last), close(c, last)
             if now:
                 h = held_by[c]
@@ -1412,25 +1423,24 @@ def active_rank(holdings, tw, close):
                 h["l"] += now
                 h["v"] += now * 1000 * px / YI if px else 0
                 h["e"].append({"e": code, "w": _f(held[last][("ST", c)][2])})
-            if d5:                                              # 5 日：當天沒變動的 ETF 也要算（設計規則 5）
-                flow[c]["l5"] = (flow[c]["l5"] or 0) + now - lots(c, d5)
-            if not prev or now == lots(c, prev):
-                continue
-            before, f = lots(c, prev), flow[c]
-            d1 = now - before
-            f["l1"] += d1
-            if px:
-                f["a"] += d1 * 1000 * px / YI
-            else:
-                f["px"] = False
-            f["e"].append({"e": code, "d1": d1, **({"new": 1} if not before else {"out": 1} if not now else {})})
-    out = lambda c, f: {"c": c, "n": names[c], "a": _f(f["a"]), "l1": f["l1"], "l5": f["l5"], "e": f["e"]}
-    ok = [(c, f) for c, f in flow.items() if f["px"]]          # 排序、過濾用未四捨五入的金額（小額加減碼不會變成 0 而消失）
-    buy = [out(c, f) for c, f in sorted((x for x in ok if x[1]["a"] > 0), key=lambda x: (-x[1]["a"], x[0]))]
-    sell = [out(c, f) for c, f in sorted((x for x in ok if x[1]["a"] < 0), key=lambda x: (x[1]["a"], x[0]))]
+            for k, d in base:                                   # 5 日：當天沒變動的 ETF 也要算（設計規則 5）
+                f, n = flow[k][c], now - lots(c, d)
+                f["l"] = (f["l"] or 0) + n
+                if not n:
+                    continue
+                if px:
+                    f["a"] += n * 1000 * px / YI
+                else:
+                    f["px"] = False
+                f["e"].append({"e": code, k: n, **({"new": 1} if ("ST", c) not in held[d] else {"out": 1} if ("ST", c) not in held[last] else {})})
+
+    def top(k, sign):                                           # 排序、過濾用未四捨五入的金額（小額加減碼不會變成 0 而消失）
+        ok = sorted((-sign * f["a"], c) for c, f in flow[k].items() if f["px"] and sign * f["a"] > 0)[:ACTIVE_TOP]
+        return [{"c": c, "n": names[c], "a": _f(flow[k][c]["a"]), "l1": flow["d1"][c]["l"], "l5": flow["d5"][c]["l"], "e": flow[k][c]["e"]} for _, c in ok]
+
     held_rows = [{"c": c, "n": names[c], "k": h["k"], "l": h["l"], "v": _f(h["v"]), "e": h["e"]} for c, h in held_by.items()]
     held_rows.sort(key=lambda r: (-r["k"], -r["v"], r["c"]))
-    return {"etfs": etfs, "stale": stale, "buy": buy[:ACTIVE_TOP], "sell": sell[:ACTIVE_TOP], "held": held_rows[:ACTIVE_TOP]}
+    return {"etfs": etfs, "stale": stale, "buy": top("d1", 1), "sell": top("d1", -1), "buy5": top("d5", 1), "sell5": top("d5", -1), "held": held_rows[:ACTIVE_TOP]}
 
 
 def breadth_calc(series, days, turnover):
@@ -2306,6 +2316,21 @@ def screen_chip(fhr, sh, fhd, shd):
     return {"fh": (fhr or {}).get(fhd), "kh": sh["k"][-1] if sh and sh["d"] and sh["d"][-1] == shd else None}
 
 
+def week4(sh_stock, shd):
+    """第 150 輪 C148-4（R816）：全市場 4 週前的那一週（和 shd 差 28 天，前後 3 天內；同個股頁的「4週」）；那一週沒收到 → None。"""
+    return next((d for d in sorted({d for x in sh_stock.values() for d in x["d"]}) if abs((date.fromisoformat(shd) - date.fromisoformat(d)).days - 28) < 4), None)
+
+
+def share_d4(sh, d0, d1, t0, t1):
+    """
+    第 150 輪 C148-4（R816、R817）：screen.json 的 kh4 = 持股超過 1,000 張比率 d1 週 − d0 週（百分點，同個股頁的「4週」）。
+    任一週沒有資料（新上市、異常週）→ None；t0、t1 = 兩週的集保庫存合計，差 SH_ADJ 以上（面額變更、減資、增資、新股存入）→ None。
+    """
+    if not sh or not d0 or not {d0, d1} <= set(sh["d"]) or abs(t1 - t0) >= SH_ADJ * t0:
+        return None
+    return round(sh["k"][sh["d"].index(d1)] - sh["k"][sh["d"].index(d0)], 2)
+
+
 def screen_build(rows, head):
     """screen.json：欄式。rows：{代號: {SCREEN_KEYS…}}（依代號排序）；head：d、fd、md、sd（第 11 輪：各市場借券資料日）。rmd = 各營收月份的檔數。"""
     codes = sorted(rows)
@@ -2323,8 +2348,8 @@ def _load_breadth(cur, d):
 
 
 def _load_chains(cur):
-    """回傳 ({產業鏈: [代號...]}, {代號: [[產業鏈, 區段, [細項...]], ...]})。"""
-    groups, tags = defaultdict(list), defaultdict(dict)
+    """回傳 ({產業鏈: [代號...]}, {代號: [[產業鏈, 區段, [細項...]], ...]}, {產業鏈: {區段: {細項: [代號...]}}})；沒有細項的公司放在細項 ''。"""
+    groups, tags, tree = defaultdict(list), defaultdict(dict), defaultdict(dict)
     for chain, seg, sub, code in cur.execute("""
         SELECT chain_name, segment_name, sub_name, stock_code FROM industry_chains
         ORDER BY chain_id, segment_id, sub_id"""):
@@ -2334,7 +2359,18 @@ def _load_chains(cur):
         subs = tags[code].setdefault((chain, seg), [])
         if sub and sub not in subs:
             subs.append(sub)
-    return dict(groups), {c: [[ch, seg, subs] for (ch, seg), subs in t.items()] for c, t in tags.items()}
+        if code not in (cs := tree[chain].setdefault(seg, {}).setdefault(sub, [])):
+            cs.append(code)
+    return dict(groups), {c: [[ch, seg, subs] for (ch, seg), subs in t.items()] for c, t in tags.items()}, tree
+
+
+def chain_subs(flows, tree, live):
+    """第 153 輪 A148-5：產業鏈每一條加 sub = {區段: {細項: [codes 的序號...]}}，順序同官方；只放最新行情有的股票，沒有成分股的不輸出。"""
+    for g in flows:
+        at = {c: i for i, c in enumerate(g["codes"]) if c in live}
+        sub = {seg: {s: [at[c] for c in cs if c in at] for s, cs in m.items() if at.keys() & set(cs)} for seg, m in tree[g["name"]].items()}
+        g["sub"] = {seg: m for seg, m in sub.items() if m}
+    return flows
 
 
 def _load_futures(cur, commodity="TX"):
@@ -2459,7 +2495,7 @@ def export_all() -> float:
         revenue[r[0]].append([r[1], r[2], r[3], _f(r[4]), _f(r[5])])
         if r[6] is not None:
             rev_seen[r[0]][(r[1], r[2])] = r[6].date()       # 第 21 輪 F21-1：本站首次收錄日
-    chains, chain_of = _load_chains(cur)
+    chains, chain_of, chain_tree = _load_chains(cur)
     futures = _load_futures(cur)
     oi = load_oi(cur)
     futures_oi = _load_futures_oi(cur, oi)
@@ -2533,7 +2569,8 @@ def export_all() -> float:
     closed = load_closed(cur)                                  # 第 14 輪 F14-3：結算日推算用的休市日
     epx, emg, esb, esd = _load_etf_hist(cur)                   # 第 15 輪 F15-2：ETF 個股頁
     eev = _load_etf_events(cur)                                # 第 36 輪 F36-1：ETF 官方除息
-    sh_stock, sh_etf = share_export(_load_share(cur))          # 第 43 輪 F43-2：集保股權分散（表不存在時兩者皆空）
+    sh_rows = _load_share(cur)
+    sh_stock, sh_etf = share_export(sh_rows)                   # 第 43 輪 F43-2：集保股權分散（表不存在時兩者皆空）
     news = news_state(cur, latest_date - timedelta(days=45))   # 第 53 輪 F53-4：重大訊息（表不存在時 (False, {})）
     dtx = _load_dt(cur, min(rows[0][0] for rows in prices.values()))   # 第 55 輪 F55-4：當沖（表不存在時 None）；第 61 輪 F61-1：讀全期（ra）
     prof = _load_profile(cur)                                  # 第 59 輪 F59-3：公司基本資料（表不存在時 None）
@@ -2590,6 +2627,8 @@ def export_all() -> float:
     db_first = min(rows[0][0] for rows in prices.values())   # 全市場最早日線
     fh_d = {m: max((d for c, x in fh.items() if stocks.get(c, {}).get("market") == m for d in x), default=None) for m in ("TWSE", "TPEx")}   # 第 88 輪 F87-5b
     sh_d = max((x["d"][-1] for x in sh_stock.values() if x["d"]), default=None)
+    sh_d4 = sh_d and week4(sh_stock, sh_d)                      # 第 150 輪 C148-4
+    sh_tot = {(r[0], str(r[2])): r[18] for r in sh_rows}        # 集保庫存合計
     bs_all = {c: x for c, x in ((c, bs_stock(fin.get(c), (bal or {}).get(c), fin_meta.get(c, (None,))[0])) for c in prices if c in stocks) if x}   # 第 52 輪 F52-4
 
     hsp = {}                                                    # 第 132 輪 F130-4：持股換算提醒（latest.json 的 sp）
@@ -2786,6 +2825,7 @@ def export_all() -> float:
                         "dvs": div_run(dvy, latest_date.year),                              # 第 92 輪 F92-1（R465）：dvy = 上面個股 JSON 的 div_years 結果
                         "dv5": div_five(sj["dvy"]["y"], latest_date.year) if dvy else None,   # 第 140 輪 F139-5
                         **screen_chip(fh.get(code), sh_stock.get(code), fh_d[mkt], sh_d),                   # 第 88 輪 F87-5b
+                        "kh4": share_d4(sh_stock.get(code), sh_d4, sh_d, sh_tot.get((code, sh_d4)), sh_tot.get((code, sh_d))),   # 第 150 輪 C148-4
                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
 
     industries = defaultdict(list)
@@ -2884,7 +2924,7 @@ def export_all() -> float:
         "breadth": {m: {"o": official_breadth.get(m), **b} for m, b in breadth_calc(b_series, b_days, b_turnover).items()},
         "groups": {
             "industry": group_flows(industries, daily, dates, REPLAY),
-            "chain": group_flows(chains, daily, dates, REPLAY),
+            "chain": chain_subs(group_flows(chains, daily, dates, REPLAY), chain_tree, snapshot),
             "concept": group_flows(concepts, daily, dates, REPLAY),
         },
         "alerts": alert_board(alerts),                          # 第 16 輪 F16-3：今日頁處置／注意清單
@@ -2917,7 +2957,7 @@ def export_all() -> float:
     # screen.json 在 latest.json 之前寫：中途失敗時前端比對 d／fd 會顯示不同步
     S = screen_build(screen, {"d": str(latest_date), "fd": str(dates[-1]), "md": {m: str(d) for m, d in mlast.items()},
                               "sd": {m: str(d) for m, d in slast.items()}, "dtd": {m: [str(d), fin] for m, (d, fin, _) in dtm.items()},
-                              "fhd": {m: str(d) for m, d in fh_d.items() if d}, **({"shd": sh_d} if sh_d else {})})   # 第 88 輪 F87-5b
+                              "fhd": {m: str(d) for m, d in fh_d.items() if d}, **({"shd": sh_d} if sh_d else {}), **({"shd4": sh_d4} if sh_d4 else {})})   # 第 88 輪 F87-5b
     _write(SITE_DATA_DIR / "screen.json", S)
     _write(SITE_DATA_DIR / "latest.json", latest)
     size = (SITE_DATA_DIR / "latest.json").stat().st_size / 1024

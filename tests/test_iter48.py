@@ -68,7 +68,7 @@ def check_wiring(src=SRC):
 def test_wiring():
     assert check_wiring()
     assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "711fa2b7790c"
-    assert SRC.count("sh_stock") == 5 and SRC.count("sh_etf") == 3 and SRC.count('E["epf"] = epf') == 1
+    assert SRC.count("sh_stock") == 9 and SRC.count("sh_etf") == 3 and SRC.count('E["epf"] = epf') == 1
 
 
 def test_site_data():

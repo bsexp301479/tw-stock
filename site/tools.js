@@ -463,7 +463,7 @@ function tlInfo(I) {
   if (!I) return '';
   if (I.miss) return `<span class="muted small">找不到 ${esc(I.miss)} 的資料，請自行輸入價格</span>`;
   return `<span class="small"><a href="#/stock/${I.code}">${esc(I.name)} ${I.code}</a> ${md(I.d)} 收盤 <b class="num">${pfmt(I.c)}</b></span>${I.e ? '<span class="pill">ETF</span>' : ''}${I.fx ? '<span class="pill">外幣</span><span class="muted small">價格是外幣，本頁的「元」不是新台幣</span>' : ''}` +
-    I.al.map(a => a.t === 'disposal' ? `<span class="pill al-d">${a.s > App.latest.date ? `即將處置（${md(a.s)} 起）` : `處置中（至 ${md(a.e)}）`}</span>` : '<span class="pill al-n">注意</span>').join('');
+    I.al.map(a => a.t === 'disposal' ? `<span class="pill al-d">${dspTxt(a.s, a.e, App.latest.stocks[I.code]?.dsp?.[1])}</span>` : '<span class="pill al-n">注意</span>').join('');
 }
 function tlDraw(tab) {
   const [title, form, out] = TL_VIEW[tab], st = TL[tab], I = TL.info, draw = () => out(st, I, tlToday());

@@ -42,7 +42,7 @@ def _node(js):
     return json.loads(subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout)
 
 
-HELPERS = "\n".join(_grab(APP, n) for n in ("fmt", "pfmt", "esc", "cls", "md", "segHTML", "onSeg", "pageTabsHTML"))
+HELPERS = "\n".join(_grab(APP, n) for n in ("fmt", "pfmt", "esc", "cls", "md", "segHTML", "onSeg", "pageTabsHTML", "alertBadge"))
 LATEST = {"date": TODAY, "stocks": {"2330": {"n": "台積電"}, "2466": {"n": "冠西電"}, "4566": {"n": "時碩工業"}},
           "etfs": {"rows": {"0050": {"n": "元大台灣50"}}}}
 

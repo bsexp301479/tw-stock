@@ -158,7 +158,7 @@ def test_watch_event_card():
     names = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge", "hlTag",
              "segHTML", "onSeg", "flowNote", "wCtl", "stockTable", "spanSeg", "onEtfRow", "watchGestures", "renderWatch", "etfWatchTable"]
     st = {"c": 100, "p": 1.0, "tv": 1.5, "f1": 0, "t1": 0, "d1": 0, "n1": 0, "fs": 0, "ts": 0, "s": 0, "i": "電子"}
-    latest = {"date": "2026-11-13", "flow_date": "2026-11-13", "holdings": {},
+    latest = {"date": "2026-11-13", "nd": "2026-11-16", "flow_date": "2026-11-13", "holdings": {},
               "alerts": {"n": [["1709", "當日沖銷比率 63%"]]},
               "stocks": {"2360": {**st, "n": "致茂", "dsp": ["2026-11-09", "2026-11-13"]},
                          "3008": {**st, "n": "大立光", "dsp": ["2026-11-14", "2026-11-25"]},

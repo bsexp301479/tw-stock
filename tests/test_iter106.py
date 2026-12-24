@@ -100,14 +100,14 @@ def check_cards(app=APP):
 
 def check_active(app=APP):
     """短名去掉開頭的「主動」並跳脫；沒有名稱時只寫代號；持股日依日期歸組，新的在前，停更的照舊另列。"""
-    js = T28.HELPERS + "\n" + _grab(app, "actDates") + "\n" + "\n".join(_grab(app, n) for n in ("actEtfs", "actRows")) + """
+    js = T28.HELPERS + "\n" + _grab(app, "actDates") + "\n" + "\n".join(_grab(app, n) for n in ("actCnt", "actEtfs", "actRows")) + """
 const App = { latest: { holdings: { A1: { n: '主動復華<全球>50' }, A2: { n: '群益主動測試' } } } };
 const r = { c: '2330', n: '台積電', a: 1, l1: 2, l5: 3, e: [{ e: 'A1', d1: 1200, new: 1 }, { e: 'A2', d1: -3, out: 1 }, { e: 'A3', d1: 1 }] };
 console.log(JSON.stringify([actEtfs(r), actRows([r], true), actRows([r]), actDates({ etfs: [{ c: 'A1', d: '2026-12-21' }, { c: 'A2', d: '2026-12-22' }, { c: 'A3', d: '2026-12-21' }], stale: [{ c: 'A4', d: '2026-12-01' }] })]));"""
     o = _node(js)
     if o is None:
         return True
-    return (o != "ERR" and TXT(o[0]) == "A1 復華&lt;全球&gt;50 +1,200新、A2 群益主動測試 -3清、A3 +1" and o[0].count('<span style="white-space:nowrap"><a href="#/etf/A') == 3
+    return (o != "ERR" and TXT(o[0]) == "增 2 檔、減 1 檔：A1 復華&lt;全球&gt;50 +1,200新、A2 群益主動測試 -3清、A3 +1" and o[0].count('<span style="white-space:nowrap"><a href="#/etf/A') == 3
             and 'white-space:normal">' + o[0] in o[1] and "復華" not in o[2] and o[3] == "12/22：A2；12/21：A1、A3；未更新：A4（停在 12/01）")
 
 

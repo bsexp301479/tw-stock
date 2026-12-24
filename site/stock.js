@@ -246,10 +246,11 @@ const ETF_NOTE = (m, adj, sp, ev = true) => { const short = adj ? !ev ? `還原�
 const mgView = G => { const v = localStore('mgv', 'mb'); return v === 'sb' || (v === 'lb' && G?.lb) ? v : 'mb'; };
 // 第 42 輪 F42-3：產業、產業鏈、概念股標籤點了跳泡泡圖並展開該族群；名稱不在 groups 時維持原本不可點的 <span>
 const GRP_NM = { industry: '類股', concept: '概念股' };
-function grpTag(gk, gn, txt, t0 = '') {
+function grpTag(gk, gn, txt, t0 = '', seg, sub) {   // 第 153 輪 A148-5：seg、sub = 產業鏈的區段與子類別（標籤列了兩個以上子類別時只給區段）
   const c = gk === 'chain' ? 'pill chain' : 'pill';
-  if (!(App.latest.groups && App.latest.groups[gk] || []).some(g => g.name === gn)) return `<span class="${c}"${t0 ? ` title="${t0}"` : ''}>${txt}</span>`;
-  return `<a class="${c} grp" href="#/bubble" data-gk="${gk}" data-gn="${esc(gn)}" title="${gk === 'chain' ? `${t0}（點了看泡泡圖「${esc(gn)}」整條產業鏈）` : `看泡泡圖「${esc(gn)}」${GRP_NM[gk]}`}">${txt}</a>`;
+  const g = (App.latest.groups && App.latest.groups[gk] || []).find(g => g.name === gn), m = g?.sub?.[seg], gs = m && (!sub || m[sub]);
+  if (!g) return `<span class="${c}"${t0 ? ` title="${t0}"` : ''}>${txt}</span>`;
+  return `<a class="${c} grp" href="#/bubble" data-gk="${gk}" data-gn="${esc(gn)}"${gs ? ` data-gf="${esc(subKey(gn, seg, sub))}"` : ''} title="${gs ? `${t0}（點了看「${esc(sub || seg)}」的成分股）` : gk === 'chain' ? `${t0}（點了看泡泡圖「${esc(gn)}」整條產業鏈）` : `看泡泡圖「${esc(gn)}」${GRP_NM[gk]}`}">${txt}</a>`;
 }
 const tagFold = t => t.slice(0, 2).join('') + (t.length > 2 ? `<span class="tag-rest" hidden>${t.slice(2).join('')}</span><button class="pill more" id="tagMore" data-n="+${t.length - 2}">+${t.length - 2}</button>` : '');
 
@@ -401,11 +402,11 @@ window.renderStock = async function (code, sub) {
   const acHTML = !AC && !A ? '' : `<section class="sec card">
       <div class="sec-h"><h2>主動 ETF 持有</h2><span class="muted small">目前只含統一、群益、復華投信 12 檔主動 ETF</span></div>${actLine}` + (!AC ? '</section>' :
       `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ETF</th><th>張數</th><th>權重</th><th>1 日</th><th>5 日</th><th>持股日</th></tr></thead><tbody>` +
-      AC.map(a => `<tr><td class="nm"><a href="#/etf/${a.e}/${code}"><b>${esc(App.latest.holdings?.[a.e]?.n || a.e)}</b><span>${a.e}</span></a>${a.new ? '<i class="al al-new">新</i>' : ''}</td>
+      AC.map(a => `<tr><td class="nm"><a href="#/etf/${a.e}/${code}"><b>${esc(App.latest.holdings?.[a.e]?.n || a.e)}</b><span>${a.e}</span></a>${a.new ? '<i class="al al-new">新</i>' : a.out ? '<i class="al">清</i>' : ''}</td>
         <td class="num">${fmt(a.l)}</td><td class="num">${fmt(a.w, 2)}%</td>
         <td class="num ${cls(a.d1)}">${a.d1 == null ? '--' : sgn(a.d1, 0)}</td><td class="num ${cls(a.d5)}">${a.d5 == null ? '--' : sgn(a.d5, 0)}</td>
         <td class="num">${md(a.d)}</td></tr>`).join('') +
-      '</tbody></table></div><div class="muted small note-dup" style="margin-top:6px">' + noteHTML('張數增減包含申購贖回的影響，不一定代表看好', '張數增減包含申購贖回的影響：申購多的日子，經理人會用申購資金增持，不一定代表看好（可對照持股頁的「單位數 1 日」）。權重為占該 ETF 淨資產 %，含股價漲跌影響。') + '</div></section>');
+      '</tbody></table></div><div class="muted small note-dup" style="margin-top:6px">' + noteHTML('張數增減包含申購贖回的影響，不一定代表看好', '標「清」= 前一個或往前第 5 個持股日有持有，最新持股日已經沒有。張數增減包含申購贖回的影響：申購多的日子，經理人會用申購資金增持，不一定代表看好（可對照持股頁的「單位數 1 日」）。權重為占該 ETF 淨資產 %，含股價漲跌影響。') + '</div></section>');
 
   const IR = irUp(code);                                      // 第 143 輪 F142-4：近期法說會
   $('#view').innerHTML = `
@@ -421,12 +422,12 @@ window.renderStock = async function (code, sub) {
             ${!noTrade && s?.rel ? `<span class="muted small">相對 ${md(s.rel)} 收盤（前一交易日無成交）</span>` : ''}</div>${gone ? '' : '\n          ' + dayHTML(data.market, data.industry, !!E)}
           <div class="tags">
             ${(data.alerts || []).map(a => a.t === 'disposal'
-              ? `<span class="pill al-d" title="${esc(`處置期間 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）\n原因：${a.r || '--'}\n措施：${a.m || '--'}`)}">${a.s > App.latest.date ? `即將處置（${md(a.s)} 起）` : `處置中（至 ${md(a.e)}）`}</span>`
+              ? `<span class="pill al-d" title="${esc(`處置期間 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）\n原因：${a.r || '--'}\n措施：${a.m || '--'}`)}">${dspTxt(a.s, a.e, s?.dsp?.[1])}</span>`
               : `<span class="pill al-n" title="${esc(`${md(a.a)} 公布注意交易資訊\n${a.r || ''}`)}">注意</span>`).join('')}${nxTag(data.nx, code, E)}
             <span class="pill">${data.market === 'TWSE' ? '上市' : '上櫃'}</span>${E ? '<span class="pill">ETF</span>' : grpTag('industry', data.industry, esc(data.industry))}${data.dt?.ns ? `<a class="pill" href="#/stock/${code}/chip" title="${md(data.dt.d)} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），當天只能先買後賣的當沖">暫停先賣後買 ${md(data.dt.d)}</a>` : ''}
             ${E && App.latest.holdings?.[code] ? `<a class="pill hold" href="#/etf/${code}">持股 →</a>` : ''}${IR.length ? `<a class="pill-nx pill" href="#/stock/${code}/mn">法說會 ${md(IR[0][0])}</a>` : ''}${data.mn && s?.mnr ? `<a class="pill" href="#/stock/${code}/mn">近 7 天重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）→</a>` : ''}
             ${tagFold([...(data.chains || []).map(([chain, seg, subs]) => grpTag('chain', chain, `${esc(chain)} › ${esc(subs.length ? subs.slice(0, 2).join('、') + (subs.length > 2 ? '…' : '') : seg)}`,
-              `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`)),
+              `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`, seg, subs.length === 1 ? subs[0] : '')),
             ...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}
             <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，可能已停止買賣、下市或改代號，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
             ${E && App.latest.holdings && !App.latest.holdings[code] ? `<a class="muted small" href="#/etf/active">本站沒有這檔的持股資料，只收錄 ${Object.keys(App.latest.holdings).length} 檔主動 ETF →</a>` : ''}
@@ -533,7 +534,7 @@ window.renderStock = async function (code, sub) {
   $('#hlMore')?.addEventListener('click', e => e.currentTarget.parentElement.classList.add('open'));
   $('#tagMore')?.addEventListener('click', e => { const r = $('#view .tag-rest'), b = e.currentTarget; r.hidden = !r.hidden; b.textContent = r.hidden ? b.dataset.n : '收合'; });
   $('#view .s-head').addEventListener('click', e => { const a = e.target.closest('a[data-gk]');   // 第 42 輪 F42-3：切到該分組、展開該族群，再由連結跳 #/bubble
-    if (a) { setGroup(a.dataset.gk); localStore('focus', null, a.dataset.gn); Object.assign(App, { blOpen: a.dataset.gn, blAll: false, blJump: 1 }); } });
+    if (a) { setGroup(a.dataset.gk); localStore('focus', null, a.dataset.gf || a.dataset.gn); Object.assign(App, { blOpen: a.dataset.gn, blAll: false, blJump: 1 }); } });
   $('#starBtn')?.addEventListener('click', () => starAsk(code, $('#view .s-head'), () => {   // 第 114 輪 F114-2
     App.watch.has(code) ? App.watch.delete(code) : App.watch.add(code);
     saveWatch(); starShow();

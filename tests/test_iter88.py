@@ -117,7 +117,7 @@ console.log(JSON.stringify(out));"""
     pv, inst = [k for k, g in ids if g == "價量"], [k for k, g in ids if g == "法人"]
     return (o["c"] == want and o["help"] == [None, None, "fh", "big"] and o["cols"] == ["外資持股", "35.20%", "超過千張", "79.38%"]
             and o["dl"] == ["｜外資持股 12/16｜股權分散 12/11", "｜外資持股 12/16、12/15", ""]
-            and pv[:3] == ["cg", "cl", "p"] and inst[-3:] == ["n20", "fh", "kh"]
+            and pv[:3] == ["cg", "cl", "p"] and inst[-4:] == ["n20", "fh", "kh", "kh4"]
             and "${k === 'dy' || ['fh', 'kh', 'dv5'].includes(k) || ['s', 'fs', 'ts'," in tbl                                   # 兩欄不上漲跌色（D617）
             and "、上櫃 ${mdx(S.md.TPEx)}${S.fhd ?" in line and "${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 " in line
             and "['fh', '外資持股比率'," in HELP and "['big', '大戶、散戶'," in HELP)

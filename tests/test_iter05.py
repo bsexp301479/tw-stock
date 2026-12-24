@@ -390,7 +390,7 @@ def test_e24_export_and_active():
     assert H["sum"] == {"d": "2026-11-03", "nav": 2544.13, "nu": 24.87, "n": 51, "sw": 94.43, "fl": 679, "fa": 58.87}
     assert H["fund"] == "49YTW" and H["delay"] == 0 and H["dates"][-1] == "2026-11-03" and len(H["rows"]) == 3
     act = export.stock_active({"00981A": (DATES, summary, HELD)}, TW)
-    assert set(act) == {"2330", "1802"}                                            # 海外不進個股；出清的 3376 沒有卡片
+    assert set(act) == {"2330", "1802", "3376"} and act["3376"][0]["out"] == 1       # 海外不進個股；第 149 輪：出清的 3376 也列
     assert act["1802"] == [{"e": "00981A", "d": "2026-11-03", "l": 8479, "w": 0.23, "d1": 8479, "d5": 8479, "new": 1}]
     assert act["2330"][0]["d1"] == 736 and "new" not in act["2330"][0]
 
