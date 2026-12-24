@@ -2092,6 +2092,31 @@ def mn_recent(rows: dict, mn) -> dict:
     return {c: [r[0][0], n] for c, r in rows.items() if (n := sum(x[0] >= w for x in r))}
 
 
+IR_DROP = re.compile("取消(?!.{0,6}(?:交通|接駁)|.*改.{0,4}(?:線上|視訊))|停辦|終止|中止|暫停|撤銷|不克")   # 不再舉辦；只取消接駁、改線上舉辦的照常
+IR_MOVE = re.compile("延期|延後|順延|提前|改期|(?<!地點)改至")            # 換日子（地點改至…不算）
+IR_FIX = re.compile("更正|更新|變更|異動|取消|改至")                     # 可能換日子，也可能只改地點、連結
+
+
+def ir_export(rows, latest_date: date) -> dict:
+    """
+    第 143 輪 F142-4（R731～R735）：{代號: [[法說會日期, 發言日]]}，只留資料日之後的，依日期。rows = [(代號, 發言日, 事實發生日, 主旨)]，舊到新。
+    同一天多則算一場。取消、改期、更正：日期對得到先前的公告就改那一場；對不到就把先前的都拿掉（不知道是哪一場，寧可少列）。代子公司公告的不算。
+    """
+    out = defaultdict(dict)
+    for code, said, d, s in rows:
+        if re.match("(公告)?(本公司)?代", s):
+            continue
+        own, off = out[code], IR_DROP.search(s) or IR_MOVE.search(s)
+        if off and d in own:
+            del own[d]                                         # 改期公告仍寫原日期：新日期不明，也不列
+            continue
+        if off or IR_FIX.search(s) and d and d > said and d not in own:
+            own.clear()
+        if d and not IR_DROP.search(s):
+            own[d] = said
+    return {c: r for c, own in sorted(out.items()) if (r := [[str(d), str(t)] for d, t in sorted(own.items()) if d > latest_date])}
+
+
 def _load_dt(cur, since):
     """第 55 輪 F55-4：表不存在 → None；否則 ({市場: (最新當沖日, fin, 官方比重)}, {代號: {日期: (當沖股數, 買方, 賣方, 註記)}})，股票與 ETF 同一個 dict。"""
     if cur.execute("SELECT OBJECT_ID('day_trade_market')").fetchone()[0] is None:
@@ -2474,6 +2499,10 @@ def export_all() -> float:
     dt_seen = []
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
     mn_r = mn_recent(mn_rows, mn_latest)                       # 第 56 輪 F56-1：latest 股票列的近 7 天重大訊息
+    ir_rows = cur.execute("""
+        SELECT code, speak_date, fact_date, subject FROM material_news
+        WHERE speak_date >= ? AND (clause = N'第12款' OR subject LIKE N'%法人說明會%' OR subject LIKE N'%法說會%')
+        ORDER BY speak_date, speak_time, id""", latest_date - timedelta(days=366)).fetchall() if mn_latest else []   # 第 143 輪 F142-4：法說會（收集時事實發生日最遠 366 天）
     conn.close()
     mlast = {m: ds[-1] for m, ds in mdates.items()}
     m5 = {m: ds[-6] if len(ds) >= 6 else None for m, ds in mdates.items()}
@@ -2831,6 +2860,9 @@ def export_all() -> float:
         latest["ixr"] = {"d": str(latest_date), "pf": ixr_perf(p_days, ixr_close, w52_start)}   # 第 51 輪 F51-5：近期表現的加權報酬指數同期
     if mn_latest:
         latest["mn"] = mn_latest                                 # 第 53 輪 F53-4：今日卡的重大訊息（最新一個交易日發言日）
+    if ir := {c: r for c, r in ir_export(ir_rows, latest_date).items() if c in snapshot}:
+        latest["ir"] = ir                                       # 第 143 輪 F142-4：近期法說會（沒有就不輸出）；irx = 近 14 天有法說會公告、但沒有日期的發言日（依日期補抓的公告沒有日期）
+        latest["irx"] = sorted({str(said) for _, said, d, _ in ir_rows if d is None and said > latest_date - timedelta(days=14)})
     if dtm:
         latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}   # 第 55 輪 F55-4：官方比重
     if hsp:

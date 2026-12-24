@@ -26,7 +26,7 @@ APP, STK, HLP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "site/s
 SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
 _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
 OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
-KEEP_V = {"app.css": "d7d7177e", "stock.js": "d0f1439e", "tools.js": "1cc47792", "compare.js": "7f4ad851", "help.js": "3be38bf2"}
+KEEP_V = {"app.css": "d7d7177e", "stock.js": "3e535c00", "tools.js": "1cc47792", "compare.js": "7f4ad851", "help.js": "94b18bb0"}
 
 # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
 RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "

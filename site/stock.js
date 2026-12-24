@@ -406,10 +406,11 @@ window.renderStock = async function (code, sub) {
         <td class="num">${md(a.d)}</td></tr>`).join('') +
       '</tbody></table></div><div class="muted small note-dup" style="margin-top:6px">' + noteHTML('張數增減包含申購贖回的影響，不一定代表看好', '張數增減包含申購贖回的影響：申購多的日子，經理人會用申購資金增持，不一定代表看好（可對照持股頁的「單位數 1 日」）。權重為占該 ETF 淨資產 %，含股價漲跌影響。') + '</div></section>');
 
+  const IR = irUp(code);                                      // 第 143 輪 F142-4：近期法說會
   $('#view').innerHTML = `
     <section class="sec card">
       <div class="s-head">
-        <div>
+        <div style="flex:1 1 0;min-width:0">
           <div class="s-nm"><span class="s-name">${esc(data.name)}</span><span class="s-code">${code}</span></div>
           <div class="s-px"><span class="s-price num ${cls(change)}${!noTrade && !gxLast && s?.lm ? ' lm' : ''}">${pfmt(close)}</span>
             ${gone ? '<span class="s-chg flat">沒有最新行情</span>' : noTrade ? '<span class="s-chg flat">無成交</span>' : gxLast ? (dvLast ? '<span class="s-chg flat" title="除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息">不比價（今天除息）</span>'
@@ -422,7 +423,7 @@ window.renderStock = async function (code, sub) {
               ? `<span class="pill al-d" title="${esc(`處置期間 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）\n原因：${a.r || '--'}\n措施：${a.m || '--'}`)}">${a.s > App.latest.date ? `即將處置（${md(a.s)} 起）` : `處置中（至 ${md(a.e)}）`}</span>`
               : `<span class="pill al-n" title="${esc(`${md(a.a)} 公布注意交易資訊\n${a.r || ''}`)}">注意</span>`).join('')}${nxTag(data.nx, code, E)}
             <span class="pill">${data.market === 'TWSE' ? '上市' : '上櫃'}</span>${E ? '<span class="pill">ETF</span>' : grpTag('industry', data.industry, esc(data.industry))}${data.dt?.ns ? `<a class="pill" href="#/stock/${code}/chip" title="${md(data.dt.d)} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），當天只能先買後賣的當沖">暫停先賣後買 ${md(data.dt.d)}</a>` : ''}
-            ${E && App.latest.holdings?.[code] ? `<a class="pill hold" href="#/etf/${code}">持股 →</a>` : ''}${data.mn && s?.mnr ? `<a class="pill" href="#/stock/${code}/mn">近 7 天重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）→</a>` : ''}
+            ${E && App.latest.holdings?.[code] ? `<a class="pill hold" href="#/etf/${code}">持股 →</a>` : ''}${IR.length ? `<a class="pill-nx pill" href="#/stock/${code}/mn">法說會 ${md(IR[0][0])}</a>` : ''}${data.mn && s?.mnr ? `<a class="pill" href="#/stock/${code}/mn">近 7 天重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）→</a>` : ''}
             ${tagFold([...(data.chains || []).map(([chain, seg, subs]) => grpTag('chain', chain, `${esc(chain)} › ${esc(subs.length ? subs.slice(0, 2).join('、') + (subs.length > 2 ? '…' : '') : seg)}`,
               `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`)),
             ...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}
@@ -549,6 +550,7 @@ window.renderStock = async function (code, sub) {
   if (tab !== 'k') return;
   if (!E && data.mn) { $('#view').insertAdjacentHTML('beforeend', mnCard(data.mn, code)); $('#mnMore')?.addEventListener('click', mnShowAll); }   // 第 53 輪 F53-5：走勢分頁最下方
   if (mnGo) requestAnimationFrame(() => $('#view .card.mn')?.scrollIntoView());   // 第 79 輪 F79-3：route() 捲到頂端之後
+  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', `<div class="small" style="margin-bottom:6px">法說會、業績說明會：${IR.map(x => `<b>${md(x[0])}</b>（${md(x[1])} 公告）`).join('、')}<div class="muted">日期照公司公告，跨多日的只列第一天；本站的公告收到 ${md(App.latest.mn.d)} 為止，之後取消或改期請看原始公告</div></div>`);   // 第 143 輪 F142-4
   // 第 25 輪 D25-05：關鍵數字列在寬螢幕併進頁首卡、手機放到 K 線卡下方，主圖進第一屏
   if (matchMedia('(min-width:721px)').matches) $('#view .s-head').after($('#view .metrics.kv')); else $('#vC').after($('#view .metrics.kv'));   // 第 27 輪 D27-06：手機放在主圖下方；第 28 輪 D28-05：改到成交量之後，K 線和成交量相鄰、十字線不斷開
   $('#adjSeg').title = E ? '還原：依官方除息與推測的分割、合併調整歷史價格，最新收盤不變。頁首 52 週高低一律用還原價' : '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';

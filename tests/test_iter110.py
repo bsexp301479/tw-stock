@@ -75,8 +75,8 @@ def check_head(app=APP):
 def check_wire(app=APP):
     """R525：在處置／注意股前面；兩張卡的展開各自記住；切換只換清單（焦點留在按鈕）；名詞說明；近期除息的說明有連結。"""
     t = _grab(app, "renderToday")
-    return ("    ${nxBoard(L)}\n    ${alertBoard(L)}${newsBoard(L)}`" in t and "$('#view details.nx-box')?.addEventListener('toggle', e => { App.nxOpen = e.target.open; });" in t
-            and "$('#view details.al-box:not(.nx-box)')?.addEventListener('toggle', e => { App.alOpen" in t and re.search(r"onSeg\('nxSeg', v => \{ App\.nxK = v; [^\n]*b\.classList\.toggle\('on', b\.dataset\.v === v\)\); \$\('#nxL'\)\.innerHTML = nxList\(L\); \}\);\n", t) is not None
+    return ("    ${nxBoard(L)}\n    ${irBoard(L)}\n    ${alertBoard(L)}${newsBoard(L)}`" in t and "$('#view details.nx-box')?.addEventListener('toggle', e => { App.nxOpen = e.target.open; });" in t
+            and "$('#view details.al-box:not(.nx-box):not(.ir-box)')?.addEventListener('toggle', e => { App.alOpen" in t and re.search(r"onSeg\('nxSeg', v => \{ App\.nxK = v; [^\n]*b\.classList\.toggle\('on', b\.dataset\.v === v\)\); \$\('#nxL'\)\.innerHTML = nxList\(L\); \}\);\n", t) is not None
             and "即將除權息: 'nx'" in _grab(app, "HELP_S") and "(by === 'dv' ? '還沒除權息的預告見<a href=\"#/today/ov\"" in _grab(app, "renderRank"))
 
 
@@ -108,7 +108,7 @@ def test_contrast():
         ("除權寫成待公告", check_same, "amt = x == null ?", "amt = !x ?"), ("待公告沒寫", check_same, "amt = x == null ? '金額待公告'", "amt = x == null ? ''"), ("金額捨入", check_same, "dfmt(x, 8)} 元` : '';", "dfmt(x, 2)} 元` : '';"),
         ("ETF 寫現金股利", check_same, "s ? '現金股利' : '配息'} ${dfmt(x, 8)} 元` : ''", "'現金股利'} ${dfmt(x, 8)} 元` : ''"), ("過期的還在", check_head, " && L.nx[c][0] >= now", ""), ("當天的不見", check_head, "L.nx[c][0] >= now", "L.nx[c][0] > now"),
         ("用瀏覽器時區", check_head, "now = twParts(App.now()).date", "now = App.now().toISOString().slice(0, 10)"), ("7 天算成 6 天", check_head, "+ 7 * 864e5", "+ 6 * 864e5"), ("空卡", check_head, "return !W.length ? ''", "return !L.nx ? ''"),
-        ("預設展開", check_head, "App.nxOpen ? ' open'", "1 ? ' open'"), ("處置卡的展開記錯", check_wire, "details.al-box:not(.nx-box)", "details.al-box"), ("切換後整頁重畫", check_wire, "$('#nxL').innerHTML = nxList(L);", "renderToday();"),
+        ("預設展開", check_head, "App.nxOpen ? ' open'", "1 ? ' open'"), ("處置卡的展開記錯", check_wire, "details.al-box:not(.nx-box)", "details.al-box:not(.x)"), ("切換後整頁重畫", check_wire, "$('#nxL').innerHTML = nxList(L);", "renderToday();"),
         ("只剩一類時留著篩選", check_head, "  if (!S || S === W.length) App.nxK = 'all';", ""), ("切換檔數寫反", check_head, "`股票 ${S}`", "`股票 ${W.length - S}`"), ("重畫後按鈕回到全部", check_head, "App.nxK || 'all')", "'all')"),
         ("現金增資說明不見", check_head, "；除權的配股與現金增資條件見個股頁", ""), ("切換後按鈕樣式不變", check_wire, "b.classList.toggle('on', b.dataset.v === v)", "b"),
     ]

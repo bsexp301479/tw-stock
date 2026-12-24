@@ -268,7 +268,8 @@ function setupSearch() {
     ['#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9', '每年配息、金額穩定', '穩定配息、連續配息、穩定股利'],
     ['#/etf', 'ETF 配息率排行', '', 'all', 'dvr'],
     ['#/rank/n-', '法人賣超排行', ''], ['#/rank/f-', '外資賣超排行', ''], ['#/rank/t-', '投信賣超排行', ''], ['#/rank/fs', '外資連買排行', ''], ['#/rank/m-', '融資減少排行', ''],
-    ['#/rank/pe', '本益比最低排行', ''], ['#/rank/dv', '近期除息排行', ''], ['#/today/ov', '即將除權息', '即將除息']];
+    ['#/rank/pe', '本益比最低排行', ''], ['#/rank/dv', '近期除息排行', ''], ['#/today/ov', '即將除權息', '即將除息'],
+    ['#/today/ov', '近期法說會', '法人說明會、業績說明會、業績發表會、投資論壇'], ['#/help/chip', '籌碼名詞說明', '千張大戶']];   // 第 143 輪 F142-5（R741）
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
   const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
@@ -409,6 +410,7 @@ function renderToday(t) {
       </div>
     </section>
     ${nxBoard(L)}
+    ${irBoard(L)}
     ${alertBoard(L)}${newsBoard(L)}`,   // 第 53 輪 F53-6
     credit: `<section class="sec grid ${marginCard(L) && valCard(L) ? 'g2' : 'g-one'}">${marginCard(L)}${valCard(L)}</section>`,   // 信用交易、估值左右並排
     fut: fut.trim() || '<div class="empty">沒有期貨資料</div>',
@@ -460,7 +462,8 @@ function renderToday(t) {
   $('#alMore')?.addEventListener('click', () => { App.alertAll = !App.alertAll; renderToday(); });
   $('#view details.nx-box')?.addEventListener('toggle', e => { App.nxOpen = e.target.open; });   // 第 110 輪 F109-4
   if ($('#nxSeg')) onSeg('nxSeg', v => { App.nxK = v; document.querySelectorAll('#nxSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#nxL').innerHTML = nxList(L); });
-  $('#view details.al-box:not(.nx-box)')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });
+  $('#view details.ir-box')?.addEventListener('toggle', e => { App.irOpen = e.target.open; });   // 第 143 輪 F142-4
+  $('#view details.al-box:not(.nx-box):not(.ir-box)')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });
   mnWire();                                                              // 第 53 輪 F53-6
   $('#view').addEventListener('click', onRowClick);
   if (tab === 'fut') { drawFutures(L.futures); drawOI(L.futures_oi); }
@@ -684,6 +687,29 @@ function nxBoard(L) {
       <div class="w-nx" id="nxL">${nxList(L)}</div>
       <div class="muted small">預告，以公司或發行人公告為準。來自證交所、櫃買中心的除權除息預告表，每檔只列資料日之後的下一次；除權的配股與現金增資條件見個股頁。</div>
     </details></section>`;
+}
+
+// 第 143 輪 F142-4（R736～R739）：近期法說會（latest.ir = {代號: [[日期, 發言日]]}）。過了當天（台灣日期）就不列，不等資料更新
+const irUp = c => (App.latest?.ir?.[c] || []).filter(x => x[0] >= twParts(App.now()).date);
+// 依日期；同一天自選在前，再依代號
+function irRows(L, W) {
+  const k = ([d, c]) => d + (App.watch.has(c) ? 0 : 1) + c;
+  return W.flatMap(c => irUp(c).map(x => [x[0], c])).sort((a, b) => k(a) < k(b) ? -1 : 1).map(([d, c]) => `<div class="al-row"><a href="#/stock/${c}/mn"><span class="num">${md(d)}</span>　<b>${esc(L.stocks[c].n)}</b> <span class="muted small">${c}</span></a>` +
+    `${App.watch.has(c) ? '<span class="hi" role="img" aria-label="自選" title="自選">★</span>' : ''}</div>`);
+}
+const irGap = L => L.irx?.length ? `${L.irx.map(md).join('、')} 的公告沒有收到舉辦日期，那幾天公告的場次可能沒有列出。` : '';
+function irBoard(L) {
+  const R = irRows(L, Object.keys(L.ir || {})), D = Object.keys(L.ir || {}).flatMap(c => irUp(c).map(x => x[0])).sort();
+  return !R.length ? '' : `<section class="sec card"><details class="al-box ir-box"${App.irOpen ? ' open' : ''}>
+      <summary class="sec-h"><h2>近期法說會</h2><span class="muted small">${md(D[0])} ${D.lastIndexOf(D[0]) + 1} 場　已知 ${R.length} 場（到 ${md(L.mn.d)} 的公告）</span><span class="sp"></span><i></i></summary>
+      ${R.join('')}
+      <div class="muted small">重大訊息中的法人說明會、投資論壇、業績發表會等。日期照公司公告，跨多日的只列第一天；${md(L.mn.d)} 之後才取消或改期的還看不出來，以原始公告為準。${irGap(L)}點股票看公告主旨。</div>
+    </details></section>`;
+}
+// 自選頁的卡：放在「即將除權息」下面
+function watchIr() {
+  const L = App.latest, R = irRows(L, [...App.watch].filter(c => L.stocks[c]));
+  return !R.length ? '' : `<div class="card w-ir" style="margin-top:12px"><div class="sec-h"><h2>近期法說會</h2><span class="muted small">到 ${md(L.mn.d)} 的公告，之後可能取消或改期</span></div>${R.join('')}<div class="muted small">${irGap(L)}</div></div>`;
 }
 
 // 第 16 輪 F16-3：處置／注意清單（即將處置、處置中、今日注意）；注意預設 10 檔
@@ -2211,7 +2237,7 @@ function renderWatch() {
       ${stk ? `<div class="card">${list.length ? HV ? holdCap(HV, App.latest) + holdTable(HV.s, false, HV) : wc === 'flow' ? stockTable(list, span, true) : watchColTable(list, wc)
         : '<div class="empty">還沒有自選股。打開任一檔個股或 ETF，按名稱旁的「☆ 加入自選」；或在上方搜尋，按清單右側的 ☆ 直接加入。<div style="margin-top:10px"><button class="chip" id="watchFind">搜尋股票</button></div></div>'}</div>` : ''}
       ${etfs.length ? `${stk ? '<div class="sec-h" style="margin-top:12px"><h2>ETF</h2>' + (HV || ep ? '' : '<span class="muted small">當日行情；成交量為張</span>') + '</div>' : ''}
-      <div class="card">${HV ? (list.length ? '' : holdCap(HV, App.latest)) + holdTable(HV.e, true, HV) : ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)}</div>` : ''}${gone.length ? watchGone(gone) : ''}${App.latest.nx ? watchNx() : ''}
+      <div class="card">${HV ? (list.length ? '' : holdCap(HV, App.latest)) + holdTable(HV.e, true, HV) : ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)}</div>` : ''}${gone.length ? watchGone(gone) : ''}${App.latest.nx ? watchNx() : ''}${App.latest.ir ? watchIr() : ''}
       ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>${ev.map(([c, s]) => {
         const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
         return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] === App.latest.date ? '（最後一天）' : ''}</span>` : ''}` +

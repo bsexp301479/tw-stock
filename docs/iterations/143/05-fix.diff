@@ -1,0 +1,280 @@
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -2092,9 +2092,9 @@
+     return {c: [r[0][0], n] for c, r in rows.items() if (n := sum(x[0] >= w for x in r))}
+ 
+ 
+-IR_DROP = re.compile("取消|停辦|終止|中止|暫停")                       # 不再舉辦
+-IR_MOVE = re.compile("延期|延後|順延|提前|改期|改至")                    # 換日子
+-IR_FIX = re.compile("更正|更新|變更|異動")                               # 可能換日子，也可能只改地點、連結
++IR_DROP = re.compile("取消(?!.{0,6}(?:交通|接駁)|.*改.{0,4}(?:線上|視訊))|停辦|終止|中止|暫停|撤銷|不克")   # 不再舉辦；只取消接駁、改線上舉辦的照常
++IR_MOVE = re.compile("延期|延後|順延|提前|改期|(?<!地點)改至")            # 換日子（地點改至…不算）
++IR_FIX = re.compile("更正|更新|變更|異動|取消|改至")                     # 可能換日子，也可能只改地點、連結
+ 
+ 
+ def ir_export(rows, latest_date: date) -> dict:
+@@ -2104,7 +2104,7 @@
+     """
+     out = defaultdict(dict)
+     for code, said, d, s in rows:
+-        if s.startswith("代"):
++        if re.match("(公告)?(本公司)?代", s):
+             continue
+         own, off = out[code], IR_DROP.search(s) or IR_MOVE.search(s)
+         if off and d in own:
+--- a/site/app.js
++++ b/site/app.js
+@@ -701,7 +701,7 @@
+ function irBoard(L) {
+   const R = irRows(L, Object.keys(L.ir || {})), D = Object.keys(L.ir || {}).flatMap(c => irUp(c).map(x => x[0])).sort();
+   return !R.length ? '' : `<section class="sec card"><details class="al-box ir-box"${App.irOpen ? ' open' : ''}>
+-      <summary class="sec-h"><h2>近期法說會</h2><span class="muted small">${md(D[0])} ${D.lastIndexOf(D[0]) + 1} 場　共 ${R.length} 場（到 ${md(L.mn.d)} 的公告）</span><span class="sp"></span><i></i></summary>
++      <summary class="sec-h"><h2>近期法說會</h2><span class="muted small">${md(D[0])} ${D.lastIndexOf(D[0]) + 1} 場　已知 ${R.length} 場（到 ${md(L.mn.d)} 的公告）</span><span class="sp"></span><i></i></summary>
+       ${R.join('')}
+       <div class="muted small">重大訊息中的法人說明會、投資論壇、業績發表會等。日期照公司公告，跨多日的只列第一天；${md(L.mn.d)} 之後才取消或改期的還看不出來，以原始公告為準。${irGap(L)}點股票看公告主旨。</div>
+     </details></section>`;
+--- a/site/stock.js
++++ b/site/stock.js
+@@ -410,7 +410,7 @@
+   $('#view').innerHTML = `
+     <section class="sec card">
+       <div class="s-head">
+-        <div>
++        <div style="flex:1 1 0;min-width:0">
+           <div class="s-nm"><span class="s-name">${esc(data.name)}</span><span class="s-code">${code}</span></div>
+           <div class="s-px"><span class="s-price num ${cls(change)}${!noTrade && !gxLast && s?.lm ? ' lm' : ''}">${pfmt(close)}</span>
+             ${gone ? '<span class="s-chg flat">沒有最新行情</span>' : noTrade ? '<span class="s-chg flat">無成交</span>' : gxLast ? (dvLast ? '<span class="s-chg flat" title="除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息">不比價（今天除息）</span>'
+@@ -550,7 +550,7 @@
+   if (tab !== 'k') return;
+   if (!E && data.mn) { $('#view').insertAdjacentHTML('beforeend', mnCard(data.mn, code)); $('#mnMore')?.addEventListener('click', mnShowAll); }   // 第 53 輪 F53-5：走勢分頁最下方
+   if (mnGo) requestAnimationFrame(() => $('#view .card.mn')?.scrollIntoView());   // 第 79 輪 F79-3：route() 捲到頂端之後
+-  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', `<div class="small" style="margin-bottom:6px">法說會、業績說明會：${IR.map(x => `<b>${md(x[0])}</b>（${md(x[1])} 公告）`).join('、')}<div class="muted">日期照公司公告，跨多日的只列第一天；本站只收到 ${md(App.latest.mn.d)} 的公告，之後取消或改期請看原始公告</div></div>`);   // 第 143 輪 F142-4
++  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', `<div class="small" style="margin-bottom:6px">法說會、業績說明會：${IR.map(x => `<b>${md(x[0])}</b>（${md(x[1])} 公告）`).join('、')}<div class="muted">日期照公司公告，跨多日的只列第一天；本站的公告收到 ${md(App.latest.mn.d)} 為止，之後取消或改期請看原始公告</div></div>`);   // 第 143 輪 F142-4
+   // 第 25 輪 D25-05：關鍵數字列在寬螢幕併進頁首卡、手機放到 K 線卡下方，主圖進第一屏
+   if (matchMedia('(min-width:721px)').matches) $('#view .s-head').after($('#view .metrics.kv')); else $('#vC').after($('#view .metrics.kv'));   // 第 27 輪 D27-06：手機放在主圖下方；第 28 輪 D28-05：改到成交量之後，K 線和成交量相鄰、十字線不斷開
+   $('#adjSeg').title = E ? '還原：依官方除息與推測的分割、合併調整歷史價格，最新收盤不變。頁首 52 週高低一律用還原價' : '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,8 +10,8 @@
+ <link rel="stylesheet" href="app.css?v=d7d7177e">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=d8d5e9e9" defer></script>
+-<script src="stock.js?v=91b4f7b3" defer></script>
++<script src="app.js?v=c1b833bf" defer></script>
++<script src="stock.js?v=3e535c00" defer></script>
+ <script src="tools.js?v=1cc47792" defer></script>
+ <script src="help.js?v=94b18bb0" defer></script>
+ <script src="compare.js?v=7f4ad851" defer></script>
+--- a/tests/test_iter143.py
++++ b/tests/test_iter143.py
+@@ -40,7 +40,11 @@
+             and g(A, ("23", "2026-12-29", "(更正)" + M)) == [["2026-12-29", "2026-12-23"]]              # 更正成別天
+             and g(A, B, ("23", "2026-12-28", "更正法說會地點")) == [["2026-12-28", "2026-12-23"], b]
+             and g(("21", "2026-12-22", M), A, ("23", "2026-12-22", "更正法說會中英文簡報內容")) == [a]      # 更正已開過的，不影響之後的
+-            and g(A, ("23", "2026-12-23", "更正法說會簡報")) == [a])
++            and g(A, ("23", "2026-12-23", "更正法說會簡報")) == [a]
++            and all(g(A, B, ("23", "2026-12-28", s)) == [["2026-12-28", "2026-12-23"], b] and g(A, B, ("23", None, s)) == [a, b] and g(A, ("23", "2026-12-30", s)) == [["2026-12-30", "2026-12-23"]]
++                    for s in ("法人說明會取消現場舉辦，改為線上", "法說會取消交通接駁", "法說會地點改至台北"))                     # QA143-1：照常舉辦；日期不同就改列新日期
++            and all(g(A, B, ("23", "2026-12-28", s)) == [b] for s in ("取消線上法人說明會", "撤銷法人說明會公告", "因故不克參加法說會", "法人說明會改至116年1月5日"))
++            and [bool(g(("21", "2026-12-28", s))) for s in ("本公司代重要子公司甲公告召開法說會", "公告代子公司甲召開法說會", "本公司與子公司受邀參加聯合法說會")] == [False, False, True])   # QA143-2
+ 
+ 
+ def check_sql(src=EXP):
+@@ -63,14 +67,14 @@
+ 
+ def check_list(app=APP):
+     a = site("[ls(irBoard(L)), ls(watchIr()), irBoard(L).split('</summary>')[0].replace(/<[^>]+>/g, '').trim(), irBoard(L).includes('乙&lt;'), (irBoard(L).match(/aria-label=\"自選\"/g) || []).length, irBoard(L).includes('ir-box\" open') || irBoard(L).includes(' open>'), watchIr().includes('到 12/22 的公告'), irBoard(L).includes('以原始公告為準')]", app)
+-    return a is None or a == [["12/24 2330", "12/24 1101", "12/28 2356", "02/22 2330"], ["12/24 2330", "02/22 2330"], "近期法說會12/24 2 場　共 4 場（到 12/22 的公告）", True, 2, False, True, True]
++    return a is None or a == [["12/24 2330", "12/24 1101", "12/28 2356", "02/22 2330"], ["12/24 2330", "02/22 2330"], "近期法說會12/24 2 場　已知 4 場（到 12/22 的公告）", True, 2, False, True, True]
+ 
+ 
+ def check_gap(app=APP):
+     """有公告但沒有收到舉辦日期的發言日要寫出來；沒有就不寫。"""
+     G = "12/18、12/19 的公告沒有收到舉辦日期"
+     a = site(f"[irBoard(L), watchIr()].map(h => h.includes('{G}'))", app, lat={**LAT, "irx": ["2026-12-18", "2026-12-19"]})
+-    return a is None or a == [True, True] and site("[irBoard(L), watchIr()].map(h => h.includes('沒有收到'))", app) == [False, False]
++    return a is None or a == [True, True] and site("[irBoard(L), watchIr()].map(h => h.includes('沒有收到'))", app) == [False, False] == site("[irBoard(L), watchIr()].map(h => h.includes('沒有收到'))", app, lat={**LAT, "irx": []})
+ 
+ 
+ def check_day(app=APP):
+@@ -89,7 +93,8 @@
+     return ("    ${nxBoard(L)}\n    ${irBoard(L)}\n    ${alertBoard(L)}" in t and "$('#view details.ir-box')?.addEventListener('toggle', e => { App.irOpen = e.target.open; });" in t and "details.al-box:not(.nx-box):not(.ir-box)')" in t
+             and "${App.latest.ir ? watchIr() : ''}" in _grab(app, "renderWatch") and stk.count("const IR = irUp(code);") == 1
+             and "${IR.length ? `<a class=\"pill-nx pill\" href=\"#/stock/${code}/mn\">法說會 ${md(IR[0][0])}</a>` : ''}${data.mn && s?.mnr" in stk
+-            and stk.index("mnCard(data.mn, code)") < stk.index("  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', ") and "（${md(x[1])} 公告）" in stk and "之後取消或改期請看原始公告" in stk)
++            and stk.index("mnCard(data.mn, code)") < stk.index("  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', ") and "（${md(x[1])} 公告）" in stk and "本站的公告收到 ${md(App.latest.mn.d)} 為止，之後取消或改期請看原始公告" in stk
++            and '<div class="s-head">\n        <div style="flex:1 1 0;min-width:0">' in stk)   # QA143-3、QA143-4
+ 
+ 
+ # ── R741、R742：搜尋、名詞 ──
+@@ -147,13 +152,13 @@
+ def test_contrast():
+     assert not check_files(readme="") and not check_files(HTML.replace("help.js?v=", "help.js?v=0"))
+     R = [
+-        ("含資料日當天", check_export, EXP, "if d > latest_date]", "if d >= latest_date]"), ("子公司的也列", check_export, EXP, 's.startswith("代")', 's.startswith("X")'), ("取消字詞", check_export, EXP, "取消|停辦", "停辦"),
++        ("含資料日當天", check_export, EXP, "if d > latest_date]", "if d >= latest_date]"), ("子公司的也列", check_export, EXP, '(本公司)?代", s)', '(本公司)?X", s)'), ("取消字詞", check_export, EXP, "取消(?!", "甲(?!"), ("改線上也刪", check_export, EXP, "|.*改.{0,4}(?:線上|視訊))", ")"), ("接駁也刪", check_export, EXP, "(?:交通|接駁)", "(?:甲)"), ("地點改至也刪", check_export, EXP, "(?<!地點)改至", "改至"),
+         ("延期字詞", check_export, EXP, '"延期|延後', '"延後'), ("對得到也不刪", check_export, EXP, "            del own[d]  ", "            pass  "), ("對不到不清", check_export, EXP, "            own.clear()", "            pass"),
+         ("改地點也清", check_export, EXP, " and d not in own:", ":"), ("更正已開過的也清", check_export, EXP, "d and d > said and d not in own", "d and d not in own"), ("取消公告自己算一場", check_export, EXP, "if d and not IR_DROP.search(s)", "if d"),
+         ("沒有第 12 款", check_sql, EXP, "clause = N'第12款' OR ", ""), ("清單外的代號", check_sql, EXP, " if c in snapshot}", "}"),
+         ("過了還列", check_day, APP, ".filter(x => x[0] >= twParts(App.now()).date)", ""), ("用資料日", check_day, APP, ">= twParts(App.now()).date);\n// 依日期", "> App.latest.date);\n// 依日期"), ("當天就不列", check_day, APP, "x[0] >= twParts(App.now()).date);\n// 依", "x[0] > twParts(App.now()).date);\n// 依"),
+         ("自選沒在前", check_list, APP, "d + (App.watch.has(c) ? 0 : 1) + c", "d + c"), ("沒跳脫", check_list, APP, "　<b>${esc(L.stocks[c].n)}</b>", "　<b>${L.stocks[c].n}</b>"), ("沒寫資料日", check_list, APP, "場（到 ${md(L.mn.d)} 的公告）", "場"),
+-        ("總覽沒寫沒有日期的", check_gap, APP, "為準。${irGap(L)}點", "為準。點"), ("自選沒寫沒有日期的", check_gap, APP, "small\">${irGap(L)}<", "small\"><"), ("沒輸出沒有日期的", check_sql, EXP, "if d is None and said >", "if d is None and said <"),
++        ("總覽沒寫沒有日期的", check_gap, APP, "為準。${irGap(L)}點", "為準。點"), ("自選沒寫沒有日期的", check_gap, APP, "small\">${irGap(L)}<", "small\"><"), ("沒有缺日期也寫", check_gap, APP, "L.irx?.length ?", "L.irx ?"), ("沒輸出沒有日期的", check_sql, EXP, "if d is None and said >", "if d is None and said <"),
+         ("總覽沒接", check_wire, APP, "    ${irBoard(L)}\n", ""), ("自選沒接", check_wire, APP, "${App.latest.ir ? watchIr() : ''}", ""), ("處置卡的展開記錯", check_wire, APP, ":not(.nx-box):not(.ir-box)", ":not(.nx-box)"),
+         ("少千張大戶", check_search, APP, "'千張大戶']]", "'']]"), ("寫成判斷", check_help, HLP, "不表示股價會漲或跌", "表示股價會漲"),
+     ]
+--- a/tests/test_iter56.py
++++ b/tests/test_iter56.py
+@@ -258,7 +258,7 @@
+ def check_files(app=APP, html=HTML):
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "d7d7177e"), ("stock.js", "91b4f7b3"), ("tools.js", "1cc47792"),
++            and all(f"{n}?v={h}" in html for n, h in (("app.css", "d7d7177e"), ("stock.js", "3e535c00"), ("tools.js", "1cc47792"),
+                                                       ("help.js", "94b18bb0"), ("compare.js", "7f4ad851"))))
+ 
+ 
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "d8d5e9e9"), ("app.css", "d7d7177e"), ("stock.js", "91b4f7b3"), ("tools.js", "1cc47792"), ("compare.js", "7f4ad851"))
++OTHER_V = (("app.js", "c1b833bf"), ("app.css", "d7d7177e"), ("stock.js", "3e535c00"), ("tools.js", "1cc47792"), ("compare.js", "7f4ad851"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+--- a/tests/test_iter60.py
++++ b/tests/test_iter60.py
+@@ -187,7 +187,7 @@
+     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.css", "d7d7177e"), ("stock.js", "91b4f7b3"), ("tools.js", "1cc47792"), ("help.js", "94b18bb0"), ("compare.js", "7f4ad851"))))
++                    for n, h in (("app.css", "d7d7177e"), ("stock.js", "3e535c00"), ("tools.js", "1cc47792"), ("help.js", "94b18bb0"), ("compare.js", "7f4ad851"))))
+ 
+ 
+ def _new_text(exp=EXP, app=APP, readme=README):
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "d8d5e9e9"), ("app.css", "d7d7177e"), ("tools.js", "1cc47792"), ("help.js", "94b18bb0"), ("compare.js", "7f4ad851"))))
++                    for n, h in (("app.js", "c1b833bf"), ("app.css", "d7d7177e"), ("tools.js", "1cc47792"), ("help.js", "94b18bb0"), ("compare.js", "7f4ad851"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=d8d5e9e9", "app.css?v=d7d7177e", "tools.js?v=1cc47792",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=c1b833bf", "app.css?v=d7d7177e", "tools.js?v=1cc47792",
+                                                                                                          "help.js?v=94b18bb0", "compare.js?v=7f4ad851"))
+ 
+ 
+--- a/tests/test_iter64.py
++++ b/tests/test_iter64.py
+@@ -170,7 +170,7 @@
+ def check_files(html=HTML, app=APP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
+     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.css?v=d7d7177e", "stock.js?v=91b4f7b3", "tools.js?v=1cc47792", "help.js?v=94b18bb0", "compare.js?v=7f4ad851")))
++            and all(s in html for s in ("app.css?v=d7d7177e", "stock.js?v=3e535c00", "tools.js?v=1cc47792", "help.js?v=94b18bb0", "compare.js?v=7f4ad851")))
+ 
+ 
+ def check_words(app=APP, readme=README, it=ITER):
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=d8d5e9e9", "app.css?v=d7d7177e", "stock.js?v=91b4f7b3", "tools.js?v=1cc47792", "help.js?v=94b18bb0")))
++            and all(s in html for s in ("app.js?v=c1b833bf", "app.css?v=d7d7177e", "stock.js?v=3e535c00", "tools.js?v=1cc47792", "help.js?v=94b18bb0")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+--- a/tests/test_iter67.py
++++ b/tests/test_iter67.py
+@@ -18,7 +18,7 @@
+ APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d7d7177e", "stock.js": "91b4f7b3", "tools.js": "1cc47792", "help.js": "94b18bb0", "compare.js": "7f4ad851"}
++KEEP_V = {"app.css": "d7d7177e", "stock.js": "3e535c00", "tools.js": "1cc47792", "help.js": "94b18bb0", "compare.js": "7f4ad851"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+--- a/tests/test_iter68.py
++++ b/tests/test_iter68.py
+@@ -19,7 +19,7 @@
+ APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
+ _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
+ OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d7d7177e", "stock.js": "91b4f7b3", "tools.js": "1cc47792", "help.js": "94b18bb0", "compare.js": "7f4ad851"}
++KEEP_V = {"app.css": "d7d7177e", "stock.js": "3e535c00", "tools.js": "1cc47792", "help.js": "94b18bb0", "compare.js": "7f4ad851"}
+ 
+ # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
+ H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
+--- a/tests/test_iter70.py
++++ b/tests/test_iter70.py
+@@ -24,7 +24,7 @@
+ _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
+ WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
+ OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d7d7177e", "stock.js": "91b4f7b3", "tools.js": "1cc47792", "compare.js": "7f4ad851"}
++KEEP_V = {"app.css": "d7d7177e", "stock.js": "3e535c00", "tools.js": "1cc47792", "compare.js": "7f4ad851"}
+ 
+ # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
+ B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
+--- a/tests/test_iter71.py
++++ b/tests/test_iter71.py
+@@ -22,7 +22,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.LINK, T70.WORDS
+ OLD_A = "dc0333a9"                                             # 第 71 輪改前的 app.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d7d7177e", "stock.js": "91b4f7b3", "tools.js": "1cc47792", "help.js": "94b18bb0", "compare.js": "7f4ad851"}
++KEEP_V = {"app.css": "d7d7177e", "stock.js": "3e535c00", "tools.js": "1cc47792", "help.js": "94b18bb0", "compare.js": "7f4ad851"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A）──────────────────────────────────────────
+ P_CONST = ("const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],\n"
+--- a/tests/test_iter72.py
++++ b/tests/test_iter72.py
+@@ -26,7 +26,7 @@
+ SITE = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "site").glob("*.js"))} | {"index.html": HTML}
+ _grab, _node, _mut, SHA, NODE14, LINK, WORDS = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK, T70.WORDS
+ OLD_A, NEW_A, OLD_H, NEW_H = "4b48b91e", "c657f579", "6e078421", "7f0b4499"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
+-KEEP_V = {"app.css": "d7d7177e", "stock.js": "91b4f7b3", "tools.js": "1cc47792", "compare.js": "7f4ad851", "help.js": "94b18bb0"}
++KEEP_V = {"app.css": "d7d7177e", "stock.js": "3e535c00", "tools.js": "1cc47792", "compare.js": "7f4ad851", "help.js": "94b18bb0"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B）─────────────────────────────────────────
+ RK_L = ("  vr: 'vr', nh: 'nh', rs20: 'rs', to: 'to', dtr: 'dtr', ry: 'rev', dy: 'dy', dv: 'exd', pe: 'pe', 'm+': 'margin', 'm-': 'margin', mr: 'margin', "
+--- a/tests/test_iter73.py
++++ b/tests/test_iter73.py
+@@ -25,7 +25,7 @@
+                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
+ _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
+ OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
+-KEEP_V = {"app.css": "d7d7177e", "stock.js": "91b4f7b3", "tools.js": "1cc47792", "compare.js": "7f4ad851", "help.js": "94b18bb0"}
++KEEP_V = {"app.css": "d7d7177e", "stock.js": "3e535c00", "tools.js": "1cc47792", "compare.js": "7f4ad851", "help.js": "94b18bb0"}
+ 
+ # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
+ WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=d8d5e9e9" in html and "help.js?v=94b18bb0" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=c1b833bf" in html and "help.js?v=94b18bb0" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
