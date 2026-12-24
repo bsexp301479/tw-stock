@@ -245,6 +245,32 @@ index fb184cf..6682de6 100644
      ("ETF 也寫公司", TOOLS, "以${e ? '發行人' : '公司'}公告為準", "以公司公告為準", check_load),
      ("ex 不看 nx", TOOLS, "ex: d.nx ? d.nx[0].d : (d.dv", "ex: (d.dv", check_load),
      ("卡片 ETF 也寫公司", STK, "（預告，以${etf ? '發行人' : '公司'}公告為準）", "（預告，以公司公告為準）", check_card),
+diff --git a/tests/test_iter41.py b/tests/test_iter41.py
+index 4598e72..0938b21 100644
+--- a/tests/test_iter41.py
++++ b/tests/test_iter41.py
+@@ -434,7 +434,7 @@ NEW = ("tlLot", "tlAvg", "tlSell", "tlAcBreak", "tlAcN", "tlAcV", "tlAcOut", "tl
+ 
+ 
+ def test_unchanged_and_wiring():
+-    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "5e39f1b1cd38"   # 只呼叫、不修改
++    assert hashlib.sha1("".join(T._grab(TOOLS, n) for n in OLD).encode()).hexdigest()[:12] == "634d36467f84"   # 只呼叫、不修改
+     for f in ("tools.js", "app.js", "stock.js", "app.css"):
+         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
+         assert f'{f}?v={v}"' in HTML, f"site/index.html 的 {f}?v= 請改成 {v}"
+diff --git a/tests/test_iter49.py b/tests/test_iter49.py
+index 42485a3..7d3a190 100644
+--- a/tests/test_iter49.py
++++ b/tests/test_iter49.py
+@@ -66,7 +66,7 @@ def test_dv():
+     check_dv()
+     f = _grab(TOOLS, "tlDvLoad")
+     assert "md(from)" not in f and f.count(FROM) == 3 and "v.d > from" in f
+-    assert hashlib.sha1(f.replace(FROM, "${md(from)}").encode()).hexdigest()[:12] == "1c4414b5e20d"   # 其他字面與改前相同
++    assert hashlib.sha1(f.replace(FROM, "${md(from)}").encode()).hexdigest()[:12] == "62b7f4ba054e"   # 其他字面與改前相同
+ 
+ 
+ # ─── F47-10 成分股表（驗收 5～10）─────────────────────────────────
 diff --git a/tests/test_iter50.py b/tests/test_iter50.py
 index 055a7ac..82bb774 100644
 --- a/tests/test_iter50.py

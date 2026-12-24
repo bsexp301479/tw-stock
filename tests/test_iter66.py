@@ -18,7 +18,7 @@ APP, STK, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js",
 _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
 OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
 NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
-KEEP_V = {"app.css": "bf3ad7a7", "tools.js": "6e2dc499", "help.js": "ecb2dcff", "compare.js": "01827439"}
+KEEP_V = {"app.css": "bf3ad7a7", "tools.js": "246ff133", "help.js": "ecb2dcff", "compare.js": "01827439"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 A_PAIRS = [   # (改前, 改後)，site/app.js
@@ -125,9 +125,9 @@ def check_tag(stk=STK):
     txt = [[t for _, _, t in x] for x in o]
     pause = lambda x, code, d: [(c, at) for c, at, t in x if t.startswith("暫停")] == [("pill", {"href": f"#/stock/{code}/chip", "title": TITLE.format(d)})]
     head = stk[stk.index('<div class="tags">'):stk.index("${tagFold(")]
-    return (txt[0] == ["即將除息 12/08", "上市", "電子零組件", "暫停先賣後買 12/04"] and pause(o[0], "4912", "12/04")
+    return (txt[0] == ["即將除息 12/08・每股 5 元", "上市", "電子零組件", "暫停先賣後買 12/04"] and pause(o[0], "4912", "12/04")
             and txt[1] == ["上櫃", "半導體", "暫停先賣後買 12/01"] and pause(o[1], "4749", "12/01")
-            and txt[2] == ["即將除息 12/10", "上市", "半導體"] and txt[3] == txt[4] == ["上市", "半導體"]
+            and txt[2] == ["即將除息 12/10・每股 6 元", "上市", "半導體"] and txt[3] == txt[4] == ["上市", "半導體"]
             and txt[5] == ["上市", "ETF", "暫停先賣後買 12/04"] and pause(o[5], "00946", "12/04")
             and txt[6] == ["上市", "ETF", "暫停先賣後買 12/04", "持股 →"] and pause(o[6], "00981A", "12/04")
             and txt[7] == ["注意", "即將除權 12/07", "上櫃", "航運", "暫停先賣後買 12/04"]

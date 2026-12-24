@@ -278,6 +278,9 @@ function setupSearch() {
   // 第 146 輪 F145-16（R778）：其餘的排行直接用排行的名稱；都接在最後，原有結果不變
   const RS = { nh: '股價新高', to: '周轉率', dtr: '當沖率', ry: '月營收年增', dy: '高殖利率、高股息', lp: '借券餘額' };
   PAGES.push(...(typeof RANKS === 'undefined' ? [] : RANKS).filter(r => !PAGES.some(p => p[0] === '#/rank/' + r[0])).map(r => ['#/rank/' + r[0], r[1] + '排行', RS[r[0]] || '']), ['#/rank/screen?rh=1&tv=0.5&xd=1&xn=1&xc=1&o=tv', '營收創新高的股票', ''], ['#/watch', '備份、匯入', '備份匯入、匯出'], ['#/watch/dv', '持股的近一年股利', '領息']);
+  // 第 152 輪 A148-6（R850）：一般說法 → 站內已有的內容；都接在最後，原有結果不變。第 6 項 = 族群的分組，只比對說法的開頭（打「衛星」「科技」時族群本來就會列）
+  SYN.push(['mdd', '風險'], ['margin', '放空、做空'], ['eps', '財報、季報'], ['#/tools/cp', '定期定額', '複利']);
+  PAGES.push(['#/etf', '槓桿／反向 ETF', '槓桿、反向', 'lr'], ['#/bubble', '太空衛星科技', '低軌衛星', , , 'chain']);
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
   const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
@@ -322,7 +325,7 @@ function setupSearch() {
     const T = (typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]));
     hits = hits.concat(near([['industry', '類股'], ['chain', '產業鏈'], ['concept', '概念股']].flatMap(([gk, t]) => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t }]))),
       [...new Set([...near(T), ...SYN.filter(r => r[1].includes(q)).map(([u, , n]) => n ? [u, { n, t: '工具' }] : T.find(x => x[0] === '#/help/' + u)).filter(Boolean)])].slice(0, 3));
-    hits = hits.concat(PAGES.filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek, so]) => [u, { n, ek, so, t: '功能' }]));
+    hits = hits.concat(PAGES.filter(p => !p[5] || p[2].startsWith(q)).filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek, so, gk]) => [u, { n, ek, so, t: '功能', ...gk && { gk, t: '產業鏈' } }]));
     // 第 153 輪 A148-5（R867、R868）：產業鏈的區段與子類別，打兩個字以上才找，接在最後，最多 6 筆（同名最多 6 個）；只比對自己的名稱，列出時寫完整路徑
     if (q[1]) hits = hits.concat(like((App.latest.groups?.chain || []).flatMap(g => Object.entries(g.sub || {}).flatMap(([seg, m]) => [...new Set(['', ...Object.keys(m)])].map(b => ['#/bubble', { n: b || seg, gk: 'chain', gn: g.name, f: subKey(g.name, seg, b), t: '子類別' }])))).slice(0, 6).map(([u, s]) => [u, { ...s, n: subPath(s.f) }]));
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
@@ -1577,6 +1580,7 @@ async function renderRank(arg) {
     (by === 'dv' ? '還沒除權息的預告見<a href="#/today/ov" style="color:var(--blue)">今日總覽</a>的「即將除權息」卡（沒有預告時不顯示）。' : '') +   // 第 110 輪 F109-4
     (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
     (by === 'pe' ? '「占六成以上」「以外三季合計虧損」指近 4 季 EPS（本站季報）。' : '') +   // 第 142 輪 F142-3
+    (by === 'dy' || by === 'pe' ? DY1_NOTE : '') +
     (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +
     (S ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內<a href="#/help/cchg" style="color:var(--blue)">股本變動</a>的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
   $('#view').innerHTML = `<section class="sec">
@@ -1747,7 +1751,7 @@ const SCR_COLS = {
   ry: ['營收年增', x => x.ry, (v, x) => { const old = x.rm && String(x.rm) !== revMonth(), low = revLow(x);     // 第 14 輪：月份小字與基期低放第二行（欄寬）
     return spct(v) + (old || low ? `<span class="sub2">${old ? `（${mon(x.rm).replace(' ', '')}）` : ''}${low ? `<i class="al al-b" title="去年同月營收 ${fmt(x.rb)} 千元">基期低</i>` : ''}</span>` : ''); }],
   rc: ['累計年增', x => x.rc, spct], rh: ['營收新高(年)', x => x.rh, int0], r3: ['連3月年增', x => x.r3, v => v === 1 ? '✓' : '--'],
-  pe: ['本益比', x => x.pe, (v, x) => fmt(v, 2) + (x.top ? `<span class="sub2">${topTxt(x.top).replace(/ (以外)?/, '$&<br>')}</span>` : ''), 1], dy: ['殖利率', x => x.dy, (v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2
+  pe: ['本益比', x => x.pe, (v, x) => fmt(v, 2) + (x.top ? `<span class="sub2">${topTxt(x.top).replace(/ (以外)?/, '$&<br>')}</span>` : ''), 1], dy: ['殖利率', x => x.dy, (v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '') + (x.dy1 != null ? `<span class="sub2" title="近 365 天除息的現金股利合計 ÷ 收盤">近一年 ${fmt(x.dy1, 2)}%</span>` : '')],   // 第 83 輪 F82-2
   pb: ['淨值比', x => x.pb, v => fmt(v, 2), 1],
   pbp: ['淨值比位置', x => x.pbp, v => fmt(v) + '%', 1],
   eq: ['單季EPS', x => x.eq, (v, x) => fmt(v, 2) + finTag(x)], ey: ['EPS年增', x => x.ey, (v, x) => epsLow(v, x.eb) ? `基期低${finTag(x)}<span class="sub2">去年同季 ${fmt(x.eb, 2)} 元</span>` : spct(v) + finTag(x)],
@@ -1795,7 +1799,9 @@ function screenTable(list, cols, o = {}) {
 const scrGe = k => (x, v) => isNum(x[k]) && x[k] >= v;
 const scrPos = k => x => isNum(x[k]) && x[k] > 0;
 const valGuard = (x, st) => !st.xc || x.cap !== 1;
-const DV_NOTE = '股利條件只看近 365 天最近一次除息或除權息（純配股不算），季配、半年配只看最近一次：填息 = 除息當天起原始收盤回到除息前收盤，填息天數含除息當天；還沒填息就遇到除權、減資等股本變動，標「中斷」。股價資料起點以前的除息不在範圍內。殖利率用去年股利 ÷ 今天收盤，股價下跌時殖利率會變高。';
+// 第 152 輪 B148-4（R853、R854）：殖利率第二行「近一年 X%」（screen.json 的 dy1，差很多才有）；只加註，排序與條件仍用官方值
+const DY1_NOTE = '殖利率下方的「近一年」= 近 365 天除息的現金股利合計 ÷ 收盤，和官方值（用最近一個股利所屬年度）差 0.3 個百分點以上、而且差 15% 以上才寫；近一年有配股、減資等股本變動，或差距可能只是配息次數改變、還沒發完的不寫。';
+const DV_NOTE = '股利條件只看近 365 天最近一次除息或除權息（純配股不算），季配、半年配只看最近一次：填息 = 除息當天起原始收盤回到除息前收盤，填息天數含除息當天；還沒填息就遇到除權、減資等股本變動，標「中斷」。股價資料起點以前的除息不在範圍內。殖利率用最近一個股利所屬年度的現金股利 ÷ 今天收盤，股價下跌時殖利率會變高。' + DY1_NOTE;
 const DVS_TITLE = '依除權息日歸年，從今年往前數每年都有除息或除權息的年數，今年還沒有就從去年數起；上市除權息那一年（官方表現金和配股拆不開）也算，純配股不算；本站除權息資料自 2021 年起，年數最多數到 2021 年；和個股頁「歷年股利」卡同一算法';
 const DV_TITLE = '填息 = 除息後原始收盤回到除息前收盤；只看近 365 天最近一次，之後遇到除權、減資等股本變動就停止計算';
 const m5Base = x => isNum(x.m5) && isNum(x.mb) ? x.mb - x.m5 : null;
@@ -1978,6 +1984,7 @@ async function renderScreen(q) {
     const key = conds.map(c => c.id + '=' + st[c.id]).join('&'), codes = hits.map(x => x.code);
     const was = conds.some(c => c.g !== '排除') ? scrSeen(key, S.d, codes) : null, old = new Set(was?.[1].split(',').filter(Boolean));
     const nw = new Set(was ? codes.filter(c => !old.has(c)) : []), left = [...old].filter(c => !codes.includes(c));
+    if (App.scrNew !== key) App.scrNew = null;                      // QA151-2：換過條件就取消，改回來也不會自己恢復
     const nOn = App.scrNew === key && nw.size > 0, list = nOn ? hits.filter(x => nw.has(x.code)) : hits;
     const oName = o === 'p' ? '漲跌' : o === 'tv' ? '成交額' : o === 'ry' && M ? `營收年增（${mon(M)}）` : SCR_COLS[o][0];
     const cnt = c => {                                              // 單獨符合（排除類為排除檔數）；目前門檻、對全體計算
@@ -2389,7 +2396,8 @@ function watchColTable(list, wc, S = App.screen) {
   if (!S) { loadScreen().then(() => location.hash === '#/watch' && renderWatch());   // 第 146 輪 F145-17（R780）：下面先放看不見的同一張表，讀完時後面的卡片不會被推開
     return `<div style="height:0"><div class="empty">載入中…</div></div><div style="visibility:hidden" aria-hidden="true">${watchColTable(list, wc, { d: App.latest.date, rows: {} })}</div>`; }
   const mn = App.latest?.mn ? `；重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日` : '';   // 第 64 輪 F64-2
-  return `<div class="muted small tbl-cap">${wc === 'perf' ? `報酬、乖離為 ${md(S.d)} 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高`
+  const y1 = wc === 'fund' && list.some(([c]) => S.rows[c]?.dy1 != null) ? `<div class="muted small tbl-cap">${DY1_NOTE}</div>` : '';   // QA152-1
+  return y1 + `<div class="muted small tbl-cap">${wc === 'perf' ? `報酬、乖離為 ${md(S.d)} 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高`
     : `營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 目前淨值比在近一年高低之間的位置（0% 最低）；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}${mn}</div>` +
     screenTable(list.map(([c, s]) => screenRow(c, s, S)), WATCH_COLS[wc], { rm: true, cap: wc === 'fund' });
 }
@@ -2786,7 +2794,7 @@ function holdDvHTML(V) {
   const li = (a, f) => a.length ? `<div>${f(a.join('、'))}</div>` : '';
   return `<div class="sec-h"><h2>近一年股利</h2><span class="muted small">過去 365 天的除息紀錄 × 現在的股數，不是預估</span></div>` +
     (o.wait.length ? `<div class="muted small">讀取中，還有 ${o.wait.length} 檔</div>` : '') +
-    (o.sum ? `<div class="h-all">${o.wait.length ? '已讀取的' : ''}合計 <b class="num">${fmt(Number(o.sum))}</b> 元　<span class="nw">÷ 市值 ${pc(o.v)}</span>　<span class="nw">÷ 成本 ${pc(o.T)}</span></div>` : o.v && !o.wait.length ? '<div>近一年沒有現金股利</div>' : '') +
+    (o.sum ? `<div class="h-all">${o.wait.length ? '已讀取的' : ''}合計 <b class="num">${fmt(Number(o.sum))}</b> 元　<span class="nw">÷ 市值 ${pc(o.v)}</span>　<span class="nw">÷ 成本 ${pc(o.T)}</span></div>` : o.v && !o.wait.length ? '<div>計入的持股近一年沒有現金股利</div>' : '') +
     (o.sum || o.wait.length ? `<div class="dv-m">${o.m.map((a, i) => `<div><span>${i + 1} 月</span> <b class="num">${fmt(Number(a))}</b><i style="width:${Number(a * 100n / max)}%"></i></div>`).join('')}</div>` : '') +
     '<div class="small dv-l">' + li(o.low, t => `${y} 年每股現金比 ${y - 1} 年少（元）：${t}`) +
     li(o.hi, t => `近一年配息是前三年平均的 1.5 倍以上：${t}（共 ${fmt(Number(o.up))} 元，占合計 ${fmt(Number(o.up) / Number(o.sum) * 100, 1)}%）`) +
@@ -2801,10 +2809,11 @@ function holdDvHTML(V) {
       o.rows.length && `各檔金額（元）：${o.rows.map(r => `${r[0]} ${fmt(Number(r[1]))}`).join('、')}`].filter(Boolean).map(t => `<div>${t}</div>`).join(''))}</div>`;
 }
 function dvDraw() {
-  const el = $('#view .w-dv'), op = $('#view .w-dv details')?.open;
+  const el = $('#view .w-dv'), op = $('#view .w-dv details')?.open, fo = !!document.activeElement?.closest?.('.w-dv summary');
   if (!el) return;
   el.innerHTML = holdDvHTML(holdView()); el.hidden = !el.innerHTML;
   if (op && !el.hidden) $('#view .w-dv details').open = true;
+  if (fo) $('#view .w-dv summary')?.focus({ preventScroll: true });                        // QA151-4：讀取中重畫不丟焦點
 }
 // 同時最多讀 4 檔：一次全部送出時，排隊的檔會先碰到 20 秒沒有回應的限制。換頁後 getJSON 不再往下跑；換到別的欄位時讀完手上的就停
 async function dvLoad() {

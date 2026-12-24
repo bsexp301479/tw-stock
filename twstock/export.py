@@ -71,6 +71,7 @@ SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "n
                "kh4",                                                                                 # 第 150 輪 C148-4：持股超過 1,000 張比率 4 週增減（百分點）
                "dvs",                                                                                 # 第 92 輪 F92-1：連續有現金股利年數
                "dv5",                                                                                 # 第 140 輪 F139-5：近 5 個年度現金股利 [最少, 最多]
+               "dy1",                                                                                 # 第 152 輪 B148-4：近一年現金股利 ÷ 收盤（和官方殖利率差很多才有）
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
                "fh", "kh",                                                                            # 第 88 輪 F87-5b：外資持股比率、持股超過 1,000 張比率
                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
@@ -403,6 +404,21 @@ def div_screen(dv, today):
     y = [r for r in dv if r["t"] != "權" and (today - date.fromisoformat(r["d"])).days < 365]
     r = y[-1] if y else {}
     return {"dvd": r.get("d"), "dvp": r.get("p"), "dvn": r.get("n"), "dvx": (r.get("x") or [None, None])[1], "dvk": len(y)}
+
+
+def dy_year(dv, official, ev, close, dy, listed, today):
+    """
+    第 152 輪 B148-4（R853、R854）：近 365 天現金股利 ÷ 收盤 %（同 stock.js dvSumHTML），和官方殖利率 dy 差 0.3 個百分點以上、而且差 15% 以上才輸出，其餘 None。
+    比不出來的不輸出：近一年有配股、減資、面額變更、現增，官方表沒有拆開現金，上市（櫃）未滿一年。
+    差距可能只是次數造成的也不輸出：比前一年多次而較高（剛改成一年多次，會加到兩個年度的股利）、比前一年少次而較低（可能還沒發完）。
+    """
+    n = lambda d: (today - (d if isinstance(d, date) else date.fromisoformat(d))).days
+    y = [r.get("c") for r in dv if r["t"] != "權" and n(r["d"]) < 365]
+    if not (y and close and dy is not None and listed) or None in y or n(listed) < 365 or any(e["t"] != "息" and n(e["d"]) <= 365 for e in ev):
+        return None
+    r = round(sum(round(c + 1e-9, 4) for c in y) / close * 100, 2)
+    more = len(y) - sum(e["t"] in ("息", "權息") and 365 <= n(e["d"]) < 730 for e in official)
+    return r if abs(r - dy) >= max(0.3, 0.15 * dy) and more * (r - dy) <= 0 else None
 
 
 def amount_by_market(rows):
@@ -2824,6 +2840,7 @@ def export_all() -> float:
                         "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
                         "dvs": div_run(dvy, latest_date.year),                              # 第 92 輪 F92-1（R465）：dvy = 上面個股 JSON 的 div_years 結果
                         "dv5": div_five(sj["dvy"]["y"], latest_date.year) if dvy else None,   # 第 140 輪 F139-5
+                        "dy1": dy_year(sj["dv"], events.get(code, []), ev, snapshot[code]["c"], snapshot[code].get("dy"), listed.get(code), latest_date),   # 第 152 輪 B148-4
                         **screen_chip(fh.get(code), sh_stock.get(code), fh_d[mkt], sh_d),                   # 第 88 輪 F87-5b
                         "kh4": share_d4(sh_stock.get(code), sh_d4, sh_d, sh_tot.get((code, sh_d4)), sh_tot.get((code, sh_d))),   # 第 150 輪 C148-4
                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI

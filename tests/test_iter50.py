@@ -373,7 +373,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=6e2dc499", "help.js?v=ecb2dcff"):
+    for s in ("tools.js?v=246ff133", "help.js?v=ecb2dcff"):
         assert s in HTML, s
     assert "app.js?v=54952a23" not in HTML and "stock.js?v=28633954" not in HTML
     assert HTML.count("https://") == 2

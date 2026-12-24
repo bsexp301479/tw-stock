@@ -51,6 +51,14 @@ function perfHTML(pf, mkt, nt, etf = false) {
     `</tbody></table></div>${xr}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
 }
 
+// 第 152 輪 A148-7（R852）：近期表現表格下一行 52 週最大跌幅、年化波動。直接用比較頁的 cmpCalc，數字和 #/compare/代號/w 相同；52 週前還沒有成交、成交日太少、讀不到 ix.json 就不寫
+async function riskLine(sec, code, data) {
+  const ix = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(() => null));
+  const X = ix && cmpCalc(ix, [{ c: code, d_: data.prices.d, adj: cmpAdj(data) }], 'w'), r = X && X.rows[0], t = (n, v, i) => `<span class="nw">${n} <b class="num">${fmt(cmpR(v), 2)}%</b>（加權指數 <span class="num">${fmt(cmpR(i), 2)}%</span>）</span>`;
+  if (r && !X.late.length && r.vol != null) sec.querySelector('.tbl-wrap').insertAdjacentHTML('afterend',
+    `<div class="small pf-risk" style="margin-top:6px">${t('52 週最大跌幅', r.dd[0], X.ix.dd[0])}　${t('年化波動', r.vol, X.ix.vol)}　<a class="nw" style="color:var(--blue)" href="#/help/mdd">名詞說明 →</a></div>`);
+}
+
 // 第 59 輪 F59-6：公司資料卡（基本面分頁最上方；匯出端 co，沒有 co 不輸出）。官方文字一律 esc；網址只連 http／https 且主機名稱含「.」
 function coLink(w) {
   const h = /^https?:\/\//i.test(w) ? w : 'https://' + w;
@@ -150,7 +158,8 @@ function nxText(n, etf) {
   return `即將${n.t === '息' ? '除息' : n.t === '權' ? '除權' : '除權息'} ${md(n.d)}：${p.join('、')}（預告，以${etf ? '發行人' : '公司'}公告為準）`;
 }
 // 第 47 輪 F47-1b：頁頭「即將除息 12/03」標籤（nx 第一筆，連到除權息試算、只帶代號）；沒有 nx 輸出空字串
-const nxTag = (nx, code, etf) => nx && nx.length ? `<a class="pill pill-nx" href="#/tools/dv?c=${code}" title="${esc(nxText(nx[0], etf))}">即將${nxKind(nx[0].t)} ${md(nx[0].d)}</a>` : '';
+// 第 152 輪 A148-4（R849）：有公布現金的加「・每股 24.5 元」（ETF 每單位；同時配股、現增的寫「現金每股」），最多 4 位小數，同股利表
+const nxTag = (nx, code, etf) => nx && nx.length ? `<a class="pill pill-nx" href="#/tools/dv?c=${code}" title="${esc(nxText(nx[0], etf))}">即將${nxKind(nx[0].t)} ${md(nx[0].d)}${nx[0].c > 0 ? `・${nx[0].t === '息' ? '' : '現金'}每${etf ? '單位' : '股'} ${dfmt(nx[0].c)} 元` : ''}</a>` : '';
 const ETF_DIV_FULL = '填息日 = 除息日起（含當天）第一個收盤大於或等於除息前收盤的交易日，用原始價、不設期限；第 N 個交易日從除息日當天算第 1 天，無成交日也算。' +
   '除息日、配息與除息前收盤來自證交所、櫃買中心的除息表。上市 ETF 還沒填息就遇到推測的其他價格調整（多為分割）時，寫「不再比較」；上櫃 ETF 無法辨識分割，照常比較。' +
   '還差 = 除息前收盤 − 最新收盤，% 以最新收盤計算。ETF 的配息來源可能含收益平準金、資本利得，不等於獲利。';
@@ -522,6 +531,7 @@ window.renderStock = async function (code, sub) {
   if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend', data.nx.map(n => `<div class="small dv-nx">${esc(nxText(n, E))}</div>`).join(''));   // 第 40 輪 F40-3：卡片標題列下一行
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
   if (pfh) pfh.parentElement.insertAdjacentHTML('beforeend', `<span class="sp"></span><a class="small cmp-go" href="#/compare/${code}">比較 →</a>`);
+  if (pfh) riskLine(pfh.closest('section'), code, data);
   // 第 105 輪 F104-5（R507）：籌碼、基本面分頁列下方的卡片跳轉列（只列這檔有的卡，照畫面順序；捲到固定的分頁列下方，焦點移到卡片標題）
   const jh = tab === 'k' ? [] : [...document.querySelectorAll('#view .sec-h h2')];
   if (jh.length > 1) {

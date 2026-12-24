@@ -122,6 +122,7 @@ function tlDtOut(st, I, today) {
   if (!(n > 0)) msg.push('請輸入股數'); else if (dt && n % 1000) msg.push('現股當沖股數須為 1,000 的倍數（零股不能當沖）');
   if (!(d > 0 && d <= 10)) msg.push('手續費折扣請填大於 0、最多 10 的折數，小數最多 2 位（不打折為 10）');
   if (!(m >= 0)) msg.push('最低手續費請輸入 0 以上的整數');
+  const p1 = rev ? 'b' : 's'; if (String(st[p1] || '').trim() && !(tlC(st[p1]) > 0)) msg.push(`${rev ? '買' : '賣'}價請填大於 0 的數字（小數最多 2 位），或留空`);   // QA152-3
   const t = tlTax(st.k, dt, today), rules = tlNote([tlTaxTxt(st.k, dt, t),
     `手續費：成交金額 × 0.1425% × ${d > 0 && d <= 10 ? pfmt(d) : '--'} 折${d > 0 && d < 10 ? '（以退還後計）' : ''}，元以下捨去，每筆最低 ${m >= 0 ? fmt(m) : '--'} 元`,
     !dt && n > 0 && n % 1000 && m === TL_RULES.minFee ? '零股多數券商每筆最低 1 元，可在「最低手續費」改' : '',   // 第 38 輪 D72 = A：只提示、不改值
@@ -134,6 +135,7 @@ function tlDtOut(st, I, today) {
     rows = tlRow('買方金額', tlY(r.ba)) + tlRow('買方手續費', fmt(r.bf)) + tlRow('賣方金額', tlY(r.sa)) + tlRow('賣方手續費', fmt(r.sf)) +
       tlRow('證交稅', fmt(r.tax)) + tlRow('淨損益', tlS(r.net / 100, r.net % 100 ? 2 : 0) + ' 元', cls(r.net)) + tlRow('報酬率（÷ 買方金額）', tlS(r.net / r.ba * 100, 2) + '%', cls(r.net));
   }
+  else if (!dt) { const a = b * n, f = tlFee(a, o.dz, m); rows = tlRow('買方應付', tlY(a + f * 100) + ` 元<br><span class="small">含手續費 ${fmt(f)} 元</span>`); }   // 第 152 輪 A148-2（R848）：還沒填賣價時先寫一共要付多少；當沖買賣相抵，不寫
   const tk = tlTick(p0, e), pn = rev ? '賣價' : '買價';
   if (p0 % tk) out.push(`${pn} ${pfmt(p0 / 100)} 不在升降單位上（每檔 ${pfmt(tk / 100)} 元），無法算兩平`);
   else {
@@ -265,7 +267,7 @@ function tlDvOut(st, I) {
   if (msg.length) return tlMsg(msg) + hint + note;
   const E11 = 10n ** 11n, r = Number(tlExRef(P, C, S, tw, U)), lim = tlLimit(r, e), cash = n * C / (U * 100n), sh = n * S, w = sh / E11, fr = sh % E11;
   const after = ((n * E11 + sh) * BigInt(r) * U + n * C * E11 + U * 50n * E11) / (U * 100n * E11);   // (股數＋配股) × 參考價＋現金股利，四捨五入到元
-  const nhi = cash >= 20000n ? (e ? '最多 ' : '') + fmt(Number(((cash < 10000000n ? cash : 10000000n) * 211n + 5000n) / 10000n)) + (e ? ' 元（2.11%，整筆配息都計入時）' : ' 元（2.11%）') : '未達 2 萬元，不扣';
+  const nhi = cash >= 20000n ? (e ? '最多 ' : '') + fmt(Number(((cash < 10000000n ? cash : 10000000n) * 211n + 5000n) / 10000n)) + (e ? ' 元（2.11%）<br><span class="small">整筆配息都計入時</span>' : ' 元（2.11%）') : '未達 2 萬元，不扣';
   let rows = tlRow('除權息參考價', `<b class="tl-big">${fmt(r / 100, 2)}</b>`) +
     tlRow('下一交易日漲跌停', `漲停 ${tlPx(lim[0], e)}、跌停 ${tlPx(lim[1], e)}`) +
     tlRow('可領現金股利', fmt(Number(cash)) + ' 元');

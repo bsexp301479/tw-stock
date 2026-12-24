@@ -38,7 +38,7 @@ WIRE = ("        if code in fin:\n"
 ADJ, DYK = ', **({"adj": eadj} if eadj else {})}}', ' "dyk": dy_mark(ev, latest_date),   # 第 83 輪 F82-2'
 R_EXP = [(CONST, ""), (HEAD + _grab_py(EXP, "eps_jump") + _grab_py(EXP, "eps_rebase").split("# ─── 第 10 輪")[0], ""), (_grab_py(EXP, "dy_mark"), ""), (WIRE, ""), (ADJ, "}}"), (DYK, ""), ('"cap", "dyk", ', '"cap", ')]
 FOOT = "    (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +\n"
-COL = """(v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '')],   // 第 83 輪 F82-2\n """
+COL = """(v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '') + (x.dy1 != null ? `<span class="sub2" title="近 365 天除息的現金股利合計 ÷ 收盤">近一年 ${fmt(x.dy1, 2)}%</span>` : '')],   // 第 83 輪 F82-2\n """
 R_APP = [(FOOT, ""), (COL, "spct],"), (" && x.cap !== 1 && x.dyk !== 2,", " && x.cap !== 1,"), (" && (!st.xc || x.dyk !== 2)", "")]
 CARD = "fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy)"
 SUM = "  if (dvh && !E && data.dv) dvh.parentElement.insertAdjacentHTML('afterend', dvSumHTML(data.dv, data.ev, P.c.filter(isNum).at(-1)));   // 第 83 輪 F82-9\n"
@@ -276,7 +276,7 @@ def check_dy(app=APP):
     foot = _cut(app, "  if (!foot) foot = '金額 = ", "  $('#view').innerHTML = `<section class=\"sec\">\n      <div class=\"sec-h\">${modeSeg('rank')}")
     cond = [l for l in _grab(app, "SCREEN_CONDS").splitlines() if re.match(r"  \{ id: '(dy|pe|pb)'", l)]
     col = next(l for l in _grab(app, "SCR_COLS").splitlines() if "dy: ['殖利率'" in l).split("   //")[0]
-    o = _node("\n".join(_grab(app, n) for n in ("fmt", "sgn", "isNum", "spct", "valGuard")) + "\nconst revMonth = () => 0, MARGIN_BASE = 1, DV_NOTE = '', DT_RANK_NOTE = () => '';\n" + _grab(app, "RANK_FILTER")
+    o = _node("\n".join(_grab(app, n) for n in ("fmt", "sgn", "isNum", "spct", "valGuard")) + "\nconst revMonth = () => 0, MARGIN_BASE = 1, DV_NOTE = '', DY1_NOTE = '', DT_RANK_NOTE = () => '';\n" + _grab(app, "RANK_FILTER")
               + "\nconst C = [\n" + "\n".join(cond) + "\n], COLS = {\n" + col + "\n};\n" + r"""
 const X = [2, 1, null, undefined].map(dyk => ({ dy: 6, pe: 10, pb: 1, pbp: 1, cap: 0, ...(dyk === undefined ? {} : { dyk }) })), ft = by => { let foot; const S = null; """ + foot + r""" return foot; };
 const on = { xc: true }, off = { xc: false }, at = id => C.find(c => c.id === id), f = (id, st, x) => !!at(id).f(x, at(id).def, st);

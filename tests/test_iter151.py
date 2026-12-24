@@ -59,7 +59,7 @@ const S = {
   // 一檔卡住：其他照算
   async hang() { const T = mk(Q(['A', 'E'])); T.hang = ['A']; const p = T.run('dvLoad()'); await wait(); await wait(); const a = T.html(); T.go2(); await p; return [/讀取中，還有 1 檔\|已讀取的合計 \|?500\|? 元/.test(a), T.html().includes('已讀取的')]; },
   // 沒填持股整張不出現；有持股但沒有股利
-  none() { const T = mk({}), U = mk(Q(['0057'])); T.run('dvDraw()'); U.run('dvDraw()'); return [T.el.hidden, T.el.innerHTML, U.el.hidden, U.html().includes('|近一年沒有現金股利|'), U.html().includes('1 月')]; },
+  none() { const T = mk({}), U = mk(Q(['0057'])); T.run('dvDraw()'); U.run('dvDraw()'); return [T.el.hidden, T.el.innerHTML, U.el.hidden, U.html().includes('|計入的持股近一年沒有現金股利|'), U.html().includes('1 月')]; },
   // 占比：分母不含外幣、沒有收盤價；只有一檔、只有一種時不寫多餘的
   share() { const w = h => { const V = mk(h).run('holdView()'), f = x => x.w ? txt(x.w) : null; return [V.s.rows.concat(V.e.rows).map(f), f(V.s.sum), f(V.e.sum), f(V.all)]; };
     return [w({ A: [2000, 1], B: [1, 1], '0056': [2000, 1], '0058K': [9e6, 1], '0059B': [9e6, 1] }), w({ A: [1000, 1], '0058K': [1, 1] }), w({ A: [1000, 1], B: [2000, 1] }), (mk({ A: [1000, 1], B: [2000, 1] }).run('holdTable(holdView().s, false, holdView())').match(/占 [\d.]+%/g) || []).join()]; },
@@ -112,7 +112,7 @@ def good(k, v):
     if k == "calc":
         return isinstance(v, list) and ok_calc(v)
     if k == "nhi":
-        return isinstance(v, list) and v[0] == ["726 元（2.11%）", NOTE_S] and v[1][0] == "最多 726 元（2.11%，整筆配息都計入時）" and all(t in v[1][1] for t in ("依配息組成", "收益平準金、資本利得不計入", "以發行人的收益分配通知為準")) and "利息" not in v[1][1] and v[2] == "未達 2 萬元，不扣"
+        return isinstance(v, list) and v[0] == ["726 元（2.11%）", NOTE_S] and v[1][0] == '最多 726 元（2.11%）<br><span class="small">整筆配息都計入時</span>' and all(t in v[1][1] for t in ("依配息組成", "收益平準金、資本利得不計入", "以發行人的收益分配通知為準")) and "利息" not in v[1][1] and v[2] == "未達 2 萬元，不扣"
     if k == "real":
         return isinstance(v, dict) and not v["bad"] and v["sum"] == sum(v["m"])
     return v == WANT[k]

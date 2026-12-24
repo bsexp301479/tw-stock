@@ -153,7 +153,7 @@ def test_conds():
          {"code": "D", "dvk": 0, "dy": 0, "cap": 0},
          {"code": "E", "dva": 91, "dvd": "2026-08-20", "dvn": 5, "dvk": 1, "dy": None, "cap": 0},
          {"code": "F", "dva": 60, "dvd": "2026-09-20", "dvn": None, "dvk": 1, "dy": 5, "cap": 0}]
-    o = _node("\n".join(_grab(APP, n) for n in ("isNum", "valGuard", "DV_NOTE", "DV_TITLE")) + f"""
+    o = _node("\n".join(_grab(APP, n) for n in ("isNum", "valGuard", "DY1_NOTE", "DV_NOTE", "DV_TITLE")) + f"""
 const C = [{",".join(l.rstrip(",") for l in lines)}], X = {json.dumps(X)}, out = {{}};
 for (const c of C) for (const v of c.opts || [1]) out[c.id + v] = X.filter(x => c.f(x, v, {{ xc: 1 }})).map(x => x.code).join('');
 out.cols = C.map(c => c.cols.join());
@@ -184,7 +184,7 @@ def test_notes():
     assert "融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}</div></section>`;" in APP
     note = _grab(APP, "DV_NOTE")
     for s in ("只看近 365 天最近一次", "純配股不算", "原始收盤回到除息前收盤", "填息天數含除息當天", "標「中斷」", "股價資料起點以前的除息不在範圍內",
-              "殖利率用去年股利 ÷ 今天收盤，股價下跌時殖利率會變高"):
+              "殖利率用最近一個股利所屬年度的現金股利 ÷ 今天收盤，股價下跌時殖利率會變高"):
         assert s in note, s
 
 

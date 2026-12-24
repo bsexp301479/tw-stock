@@ -107,10 +107,10 @@ console.log(JSON.stringify([nxTag([n('2026-12-03', '息', 0.624652), n('2027-01-
     if o is None:
         return True
     head = stk[stk.index('<div class="tags">'):stk.index('id="starBtn"')]
-    return (o[0] == '<a class="pill pill-nx" href="#/tools/dv?c=1437" title="即將除息 12/03：現金股利 0.624652 元（預告，以公司公告為準）">即將除息 12/03</a>'
+    return (o[0] == '<a class="pill pill-nx" href="#/tools/dv?c=1437" title="即將除息 12/03：現金股利 0.624652 元（預告，以公司公告為準）">即將除息 12/03・每股 0.6247 元</a>'
             and o[1] == '<a class="pill pill-nx" href="#/tools/dv?c=00953B" title="即將除息 12/03：金額待公告（預告，以發行人公告為準）">即將除息 12/03</a>'
             and o[2] == '<a class="pill pill-nx" href="#/tools/dv?c=2345" title="即將除權 12/04：含現金增資，認購價尚未公告（預告，以公司公告為準）">即將除權 12/04</a>'
-            and o[3].endswith('>即將除權息 12/10</a>') and o[4] == o[5] == ''
+            and o[3].endswith('>即將除權息 12/10・現金每股 1 元</a>') and o[4] == o[5] == ''
             and "data-gk" not in _grab(stk, "nxTag") and -1 < head.find(".join('')}${nxTag(data.nx, code, E)}") < head.find("<span class=\"pill\">${data.market === 'TWSE'"))
 
 
