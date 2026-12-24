@@ -56,7 +56,7 @@ WANT = {"連買": ["#/help/hl", "#/rank/fs"], "配息率": ["#/help/dy", "#/etf"
         "月營收": ["#/help/rev"], "股票股利": ["#/help/exd"], "減資": ["#/help/cchg"], "手續費": ["#/tools/dt"], "證交稅": ["#/tools/dt"], "質押": ["#/tools/pl"], "複利": ["#/tools/cp"], "平均成本": ["#/tools/ac"],
         "新訊號": ["#/help/hl"], "市場寬度": ["#/help/brd"], "年化波動": ["#/help/mdd"],
         "配息": ["2887", "#/help/exd", "#/help/dy", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9", "#/etf"],                                        # 股票在前
-        "除權": ["#/help/nx", "#/help/exd", "#/help/dvs", "#/today/ov"], "股利": ["#/help/dvs", "#/help/exd", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9"],   # 名稱符合的先，不重複，最多 3 筆
+        "除權": ["#/help/nx", "#/help/exd", "#/help/dvs", "#/today/ov"], "股利": ["#/help/dvs", "#/help/exd", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9", "#/watch/dv"],   # 名稱符合的先，不重複，最多 3 筆
         "營收": ["#/help/rev", "#/rank/screen?rh=1&tv=0.5&xd=1&xn=1&xc=1&o=tv"], "股": ["00981A", "#/help/cchg", "#/help/holders", "#/help/sx"], "2330": ["2330"], "營益率": None}
 
 
@@ -73,7 +73,7 @@ def check_syn_ids(app=APP, hlp=HLP):
     fn = _grab(app, "setupSearch")
     rows = re.findall(r"\['([^']+)', '([^']+)'(?:, '([^']+)')?\]", fn[fn.index("const SYN = "):fn.index("]];", fn.index("const SYN = ")) + 2])
     ids, tabs = set(re.findall(r"^    \['(\w+)', '", hlp, re.M)), re.findall(r"\['(\w+)', '([^']+)'\]", re.search(r"const TL_TABS = .*", SRC("site/tools.js"))[0])
-    return len(rows) == 13 and all((u[8:], n) in tabs if n else u in ids for u, _, n in rows) and all(w == w.lower() and "臺" not in w for _, w, _ in rows)
+    return len(rows) == 14 and all((u[8:], n) in tabs if n else u in ids for u, _, n in rows) and all(w == w.lower() and "臺" not in w for _, w, _ in rows)
 
 
 # ── R583～R586：最近看過 ──

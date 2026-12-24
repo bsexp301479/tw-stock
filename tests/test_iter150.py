@@ -97,7 +97,7 @@ def check_draw(app=APP):
     """R820、R824：條件不含排序；只有排除條件時不記；新進由全部符合的檔數算（不是前 100 檔）；換條件就取消只看新進。"""
     return all(app.count(s) == 1 for s in (
         "const key = conds.map(c => c.id + '=' + st[c.id]).join('&'), codes = hits.map(x => x.code);", "conds.some(c => c.g !== '排除') ? scrSeen(key, S.d, codes) : null",
-        "const nOn = nKey === key && nw.size > 0, list = nOn ? hits.filter(x => nw.has(x.code)) : hits;", "screenTable(list.slice(0, 100), cols,", "${was ? `<div class=\"small\" id=\"scrDiff\"",
+        "const nOn = App.scrNew === key && nw.size > 0, list = nOn ? hits.filter(x => nw.has(x.code)) : hits;", "screenTable(list.slice(0, 100), cols,", "${was ? `<div class=\"small\" id=\"scrDiff\"",
         "${o.nw?.has(x.code) ? '<i class=\"al al-new\"", "<h2>符合 ${fmt(hits.length)} 檔</h2>")) and app.count("scrSeen") == 5
 
 
@@ -162,9 +162,9 @@ def test_contrast():
         ("缺週算 0", check_diff, E, "not {d0, d1} <= set(sh[\"d\"])", "False"), ("庫存欄位錯", check_wire, E, "r[18] for r in sh_rows", "r[17] for r in sh_rows"), ("沒有輸出", check_wire, E, '               "kh4",', "              "),
         ("沒連名詞", check_cond, A, " kh4: 'big',", ""), ("名稱沒寫級距", check_cond, A, "label: '持股超過 1,000 張比率 4 週增加", "label: '大戶比率 4 週增加"), ("空白也符合", check_cond, A, "f: scrGe('kh4')", "f: (x, v) => !(x.kh4 < v)"),
         ("重看洗掉新進", check_seen, A, "r.find(x => x[0] < d)", "r[0]"), ("倒退也寫", check_seen, A, "if (r[0]?.[0] > d) return was;", ""), ("沒有上限", check_seen, A, "if (ks.length > 20)", "if (0)"),
-        ("先丟每天在用的", check_seen, A, "ks.find(k => k !== key && M[k].length < 2) || ks[0]", "ks[0]"), ("丟掉現在這組", check_seen, A, "k !== key && M[k]", "M[k]"), ("壞掉就停", check_seen, A, "catch (e) { M = {}; }\n  const r", "catch (e) { return; }\n  const r"),
+        ("先丟每天在用的", check_seen, A, "ks.find(k => k !== key && !(M[k]?.length > 1)) || ks[0]", "ks[0]"), ("丟掉現在這組", check_seen, A, "k !== key && !(M[k]", "!(M[k]"), ("壞掉就停", check_seen, A, "catch (e) { M = {}; }\n  if (typeof M", "catch (e) { return; }\n  if (typeof M"),
         ("換排序當成另一組", check_draw, A, "const key = conds.map(c => c.id + '=' + st[c.id]).join('&')", "const key = scrQuery(st)"), ("只有排除也記", check_draw, A, "conds.some(c => c.g !== '排除') ? scrSeen", "1 ? scrSeen"),
-        ("換條件仍只看新進", check_draw, A, "nOn = nKey === key && nw", "nOn = nKey && nw"),
+        ("換條件仍只看新進", check_draw, A, "nOn = App.scrNew === key && nw", "nOn = App.scrNew && nw"),
         ("只比同一天", check_last, A, "e === end && e < App.latest.nd", "e === end && e === App.latest.date"), ("還有下一段也寫", check_last, A, "e === end && e < App", "e < App"), ("停牌也寫", check_last, A, "S[x[0]] && x[2] < L.nd", "x[2] < L.nd"),
         ("自選頁不一致", check_last, A, "d[1] < App.latest.nd ?", "d[1] === App.latest.date ?")]
     for name, fn, src, a, b in L:
@@ -177,6 +177,17 @@ def test_contrast():
     assert not check_files(readme="") and all(not check_files(HTML.replace(f"{n}?v=", f"{n}?v=0")) for n in ("app.js", "stock.js", "tools.js"))
     print(f"  反證 {len(L) + 6} 項都被擋下")
 
+
+
+def test_qa150_1():
+    """QA150-1：tw.scrSeen 是合法 JSON 但格式不對 → 當作沒有紀錄，不丟錯，之後照常記。"""
+    out = _node("""let box = {}; const localStore = (k, d, v) => v === undefined ? box[k] ?? d : (box[k] = v);
+""" + _grab(APP, "scrSeen") + """
+const o = []; for (const bad of ['5', '"abc"', '[]', 'null', '{"k":[null]}', '{"k":[["2026-12-20",null]]}', '{"k":5}']) {
+  box = { scrSeen: bad }; o.push([scrSeen('k', '2026-12-24', ['1']) ?? null, scrSeen('k', '2026-12-28', ['2'])]); }
+console.log(JSON.stringify(o));""")
+    if out is not None:
+        assert out == [[None, ["2026-12-24", "1"]]] * 7
 
 if __name__ == "__main__":
     for name, f in list(globals().items()):

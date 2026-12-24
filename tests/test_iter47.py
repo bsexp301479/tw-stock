@@ -162,7 +162,7 @@ def _watch(body, app=APP, stk=STK, tools=TOOLS):
 
 HEAD = '<div class="card w-nx"><div class="sec-h"><h2>即將除權息</h2><span class="muted small">預告，以公司或發行人公告為準</span></div>'
 FOOT = ('<div class="muted small">來自證交所、櫃買中心的除權除息預告表，只列資料日之後的下一次；除權息日當天起改看個股頁的股利卡。估計可領 = 持股股數 × 預告每股現金，元以下捨去；'
-        '未扣二代健保補充保費與匯費，配股不估算股數，以實際入帳為準。</div></div>')
+        '未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>')
 R6523 = '<div class="al-row"><a href="#/stock/6523"><b>達爾膚</b></a>　<span class="nw">11/26 除息</span>　<span class="nw">現金股利 4 元</span>　<a class="small" href="#/tools/dv?c=6523">試算 →</a></div>'
 R2345 = '<div class="al-row"><a href="#/stock/2345"><b>智邦</b></a>　<span class="nw">12/04 除權</span>　<a class="small" href="#/tools/dv?c=2345">試算 →</a></div>'
 EST = {"6523": (1000, "4,000"), "1437": (2500, "1,561"), "4414": (1000, "9"), "00901": (1000, "7,000"), "00930": (1500, "1,125"), "00958B": (333, "13"),
@@ -390,7 +390,7 @@ def test_pm_text():
     """畫面文字和 47/02-pm.md 二之一相同（PM 表格裡的字串出現在程式裡）。"""
     for s in ("即將除權息", "預告，以公司或發行人公告為準", "金額待公告", "估計可領", "試算 →", "自營 ", "含息報酬為 "):
         assert s in PM, s
-    assert FOOT[len('<div class="muted small">'):-len("</div></div>")] in PM
+    assert FOOT[len('<div class="muted small">'):-len("</div></div>")].replace("（ETF 依配息組成計算）", "") in PM
 
 
 # ─── 反證：原始碼改壞，對應的檢查要失敗 ─────────────────────────

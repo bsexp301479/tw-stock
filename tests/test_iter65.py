@@ -244,7 +244,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=9cee3e49", "app.css?v=f45181e7", "stock.js?v=0d6d4a49", "tools.js?v=a8c49888", "help.js?v=94b18bb0")))
+            and all(s in html for s in ("app.js?v=4ebc7caf", "app.css?v=bf3ad7a7", "stock.js?v=0d6d4a49", "tools.js?v=6e2dc499", "help.js?v=ecb2dcff")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):
