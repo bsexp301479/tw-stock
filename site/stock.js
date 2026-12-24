@@ -428,6 +428,7 @@ window.renderStock = async function (code, sub) {
               `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`)),
             ...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}
             <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，可能已停止買賣、下市或改代號，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
+            ${E && App.latest.holdings && !App.latest.holdings[code] ? `<a class="muted small" href="#/etf/active">本站沒有這檔的持股資料，只收錄 ${Object.keys(App.latest.holdings).length} 檔主動 ETF →</a>` : ''}
             ${dvLast ? `<span class="muted small">今天除息，每單位配息 ${dfmt(dvLast.c)} 元，除息前收盤 ${pfmt(dvLast.p)}</span>` : ''}
           </div>
           ${(data.alerts || []).map(a => `<div class="small al-txt"><div>${esc(a.t === 'disposal' ? `處置 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）：${a.m || '--'}。原因：${a.r || '--'}` : `注意（${md(a.a)} 公布）：${a.r || '--'}`)}</div><button class="pill more" type="button" aria-expanded="false" hidden>展開</button></div>`).join('')}

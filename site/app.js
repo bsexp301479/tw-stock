@@ -269,6 +269,8 @@ function setupSearch() {
     ['#/etf', 'ETF 配息率排行', '', 'all', 'dvr'],
     ['#/rank/n-', '法人賣超排行', ''], ['#/rank/f-', '外資賣超排行', ''], ['#/rank/t-', '投信賣超排行', ''], ['#/rank/fs', '外資連買排行', ''], ['#/rank/m-', '融資減少排行', ''],
     ['#/rank/pe', '本益比最低排行', ''], ['#/rank/dv', '近期除息排行', ''], ['#/today/ov', '即將除權息', '即將除息'],
+    // 第 144 輪 F142-6（R749）：沒有持股的 ETF 不會出現，名稱寫明主動 ETF
+    ['#/etf/active', '主動 ETF 彙總', 'etf持股、etf成分股、持股重疊、etf重疊'],
     ['#/today/ov', '近期法說會', '法人說明會、業績說明會、業績發表會、投資論壇'], ['#/help/chip', '籌碼名詞說明', '千張大戶']];   // 第 143 輪 F142-5（R741）
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
@@ -1087,6 +1089,8 @@ function onRowClick(e) {
   if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
   const tr = e.target.closest('tr[data-code]');
   if (tr) { if (!e.target.closest('a')) location.hash = '#/stock/' + tr.dataset.code; return; }   // QA113-3：前一頁留在 #view 的監聽不搶列內連結
+  const ov = e.target.closest('#hOv > summary');
+  if (ov) return holdOv(ov.parentNode);                                 // 第 144 輪 F142-6
   const g = e.target.closest('[data-group]');
   if (g) { localStore('focus', null, g.dataset.group); App.blOpen = g.dataset.group; App.blJump = 1; location.hash = '#/bubble'; }   // D28-04：手機清單展開這一列
 }
@@ -1113,6 +1117,14 @@ function bubbleList(groups) {
     '</tbody></table></div>';
 }
 
+// 第 144 輪 F142-7（R750～R752）：泡泡圖的顏色圖例，色階同 drawBubble 的 colorscale（深色底一樣 .82 不透明度）
+function bubbleLegend() {
+  const a = isDark() ? 'd1' : '';
+  return `<div class="small" id="bLeg" style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:2px 4px 6px">
+    <div class="num" style="flex:0 1 360px;display:flex;justify-content:space-between;padding:2px 8px;border-radius:4px;color:#fff;font-weight:700;background:linear-gradient(90deg,#17804a${a},#5d636b${a},#c23b3b${a})"><span>綠 跌 4% 以上</span><span>灰 0%</span><span>紅 漲 4% 以上</span></div>
+    <span class="muted">位置看法人買賣超，顏色看股價；漲跌幅的數字在「清單」</span></div>`;
+}
+
 function renderBubble() {
   const L = App.latest, groups = L.groups[App.group];
   const focus = localStore('focus', '');
@@ -1122,7 +1134,7 @@ function renderBubble() {
     <section class="sec">
       <div class="sec-h"><h2>板塊資金${list ? '' : '泡泡圖'}</h2><span class="muted small">${list ? '近 5 日法人淨流入由大到小' : 'X：近 5 日法人淨流入　Y：近 5 日日均比 20 日日均偏流入或偏流出　大小：成交額　顏色：漲跌幅（成分股依市值加權）'}</span>
         <span class="sp"></span>${segHTML('bvSeg', [['chart', '圖'], ['list', '清單']], list ? 'list' : 'chart')}${groupSeg()}</div>
-      ${list ? `<div class="card" id="blBox">${bubbleList(groups)}</div>` : '<div class="card" style="padding:6px"><div id="bubble"></div><div class="muted small" id="bNote"></div></div>'}
+      ${list ? `<div class="card" id="blBox">${bubbleList(groups)}</div>` : `<div class="card" style="padding:6px">${bubbleLegend()}<div id="bubble"></div><div class="muted small" id="bNote"></div></div>`}
     </section>
     <section class="sec grid g2">
       ${list ? '' : `<div class="card"><div class="sec-h"><h2 id="gTitle">點泡泡看成分股</h2><span class="sp"></span><span id="gMeta" class="muted small"></span></div>
@@ -2134,7 +2146,8 @@ function renderActive() {
   const head = '<thead><tr><th>股票</th><th>估算金額（億）</th><th>1 日張數</th><th>5 日張數</th><th>參與 ETF（張數增減）</th></tr></thead>';
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>主動 ETF 彙總（${actTitle(R)}）</h2><span class="muted small">${R.etfs.length} 檔</span><span class="sp"></span><a class="muted small" href="#/etf">← ETF 列表</a></div>
-      <div class="muted small">持股日：${actDates(R)}</div>${unitsLine(App.latest)}</section>
+      <div class="muted small">持股日：${actDates(R)}</div>
+      <div class="small">看各檔持股，以及和其他主動 ETF 的重疊：${Object.keys(App.latest.holdings || {}).sort().map(c => `<a href="#/etf/${c}" style="color:var(--blue)">${c}</a>`).join('、')}</div>${unitsLine(App.latest)}</section>
     ${[['合計增持', R.buy], ['合計減持', R.sell]].map(([t, list]) => `<section class="sec card"><div class="sec-h"><h2>${t}</h2></div>
       <div class="tbl-wrap"><table class="tbl">${head}<tbody>${actRows(list, true) || '<tr><td colspan="5" class="muted">無</td></tr>'}</tbody></table></div></section>`).join('')}
     <section class="sec card"><div class="sec-h"><h2>最多檔持有</h2><span class="muted small">市值為估算（億）</span></div>
@@ -2150,6 +2163,29 @@ function renderActive() {
 // E2-4：已支援持股的主動 ETF 可點；其他主動型（代號 A 結尾）標示尚未支援
 const holdTag = c => App.latest.holdings?.[c] ? `<a class="pill hold" href="#/etf/${c}">持股</a>`
   : /A$/.test(c) ? '<span class="pill muted">持股尚未支援</span>' : '';
+
+// 第 144 輪 F142-6（R744～R748）：重疊 = 兩檔都有的代號各取較小的權重後相加（占淨資產 %，不放大成 100%；期貨、現金不在 rows）
+function ovCalc(A, B) {
+  const M = new Map(B.rows.map(r => [r.c, r.pw || 0]));
+  const X = A.rows.filter(r => M.has(r.c)).map(r => ({ ...r, w2: M.get(r.c), m: Math.min(r.pw || 0, M.get(r.c)) })).sort((x, y) => y.m - x.m);
+  return { B, X, v: X.reduce((s, r) => s + r.m, 0) };
+}
+// 展開時才讀其他檔的持股；讀不到時收合再展開會重讀
+async function holdOv(d) {
+  if (d.open || d.dataset.ok) return;                                   // 點下去時還沒切換：open = 正要收合
+  const code = d.dataset.e, box = d.querySelector('div'), read = c => getJSON(`data/etfs/${c}.json`);
+  box.innerHTML = '<div class="muted small" role="status">載入中…</div>';
+  let A, R;
+  try { [A, ...R] = await Promise.all([code, ...Object.keys(App.latest.holdings).filter(c => c !== code)].map(read)); }
+  catch (e) { box.innerHTML = '<div class="small" role="alert">讀不到其他主動 ETF 的持股，請檢查網路；收合後再展開會重新讀取</div>'; return; }
+  const L = R.map(B => ovCalc(A, B)).sort((x, y) => y.v - x.v), no = L.filter(o => !o.X.length).map(o => o.B.code);
+  const row = r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}><td class="nm"><b>${esc(r.n)}</b><span>${esc(r.c)}${r.tw ? '' : '（海外）'}</span></td><td class="num">${fmt(r.pw, 2)}%</td><td class="num">${fmt(r.w2, 2)}%</td></tr>`;
+  box.innerHTML = L.filter(o => o.X.length).map(({ B, X, v }) => `<details class="al-box al-row"><summary><b>${B.code}</b> ${esc(B.n)}　<b class="num nw">重疊 ${fmt(v, 1)}%</b>　<span class="muted small nw">共同 ${X.length} 檔</span>${B.sum.d === A.sum.d ? '' : `　<span class="muted small nw">持股日 ${md(B.sum.d)}</span>`}　<i class="nw"></i></summary>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>共同持股${X.length > 10 ? '前 10 檔' : ''}</th><th>${code}</th><th><a href="#/etf/${B.code}" style="color:var(--blue)">${B.code} →</a></th></tr></thead><tbody>${X.slice(0, 10).map(row).join('')}</tbody></table></div>${
+      X.length > 10 ? `<div class="muted small">其餘 ${X.length - 10} 檔合計 ${fmt(X.slice(10).reduce((s, r) => s + r.m, 0), 1)}%</div>` : ''}</details>`).join('') +
+    `${no.length ? `<div class="small" style="padding:5px 0">沒有共同持股：${no.join('、')}</div>` : ''}<div class="muted small">重疊 = 兩檔都有的股票，各取較小的權重後相加；例如一檔占 10%、另一檔占 6%，算 6%。權重占淨資產，現金與期貨不算，也不放大成 100%，所以最多是兩檔中較低的股票權重合計。持有的 ETF 算一檔、不拆開；海外股票要代號與交易所都相同才算（在台灣和美國都掛牌的公司算不同檔）；權重不到 0.005% 的也算在檔數。各檔用自己最新的持股日，跨境 ETF 晚一個交易日，日期不同的另外註明。</div>`;
+  d.dataset.ok = code + A.sum.d; App.hOv = d;
+}
 
 const HOLD_SORT = [['pw', '權重'], ['d1', '1 日增減'], ['d20', '20 日增減'], ['w1', '權重變化']];
 
@@ -2187,6 +2223,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
   const row = r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}${tiny(r) ? ` class="hold-z${r.c === hit ? ' q-hit' : ''}"${App.holdAll ? '' : ' hidden'}` : r.c === hit ? ' class="q-hit"' : ''}><td class="nm">${name(r)}${r.new ? '<i class="al al-new">新</i>' : ''}</td>
         <td class="num">${fmt(r.l)} ${unit(r)}${line(r)}</td><td class="num">${fmt(r.pw, 2)}%</td>${chg(r.d1)}${chg(r.w1, 2).replace('class="', `class="${wc}`)}${chg(r.d5)}${chg(r.d20)}</tr>`;
   const zt = () => `另有 ${nz} 檔權重未滿 0.005%　${App.holdAll ? '收合 ▴' : '展開 ▾'}`;
+  const ov = App.hOv;                                                   // 換排序、看完個股返回時，重疊照原本展開的樣子放回
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>${esc(H.n)}</h2><span class="muted small">${code}　${H.m === 'TWSE' ? '上市' : '上櫃'}　持股日 ${md(S.d)}${H.delay ? '（跨境，晚一個交易日公布）' : ''}</span>
         <span class="sp"></span><a class="muted small" href="#/stock/${code}">行情 →</a>　<a class="muted small" href="#/etf">← ETF 列表</a></div>
@@ -2195,6 +2232,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
            ['單位數 1 日', S.u1 == null ? '--' : sgn(S.u1) + '%', prev ? `相對 ${md(prev)}` : ''],
            ['期貨', S.fl ? `${fmt(S.fl)} 口（${fmt(S.fa, 1)} 億）` : '無']].map(([l, v, sub]) => `<div class="card stat"><div class="l">${l}</div><div class="v num" style="font-size:16px">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`).join('')}
       </div></section>
+    <section class="sec card"><details class="al-box" id="hOv" data-e="${code}"><summary class="sec-h"><h2>和其他主動 ETF 的重疊</h2><span class="sp"></span><i></i></summary><div></div></details></section>
     <section class="sec card">
       <div class="sec-h"><h2>持股異動</h2><span class="muted small">${prev ? `${md(S.d)} 和前一個持股日 ${md(prev)} 相比` : ''}</span></div>
       <div class="small num">${moves}</div>
@@ -2211,6 +2249,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
         '</tbody></table></div>' : ''}
       <div class="muted small" style="margin-top:6px">資料來源：${esc(H.trust || '統一')}投信每日申購買回清單。台股為張（四捨五入，不到 1 張的變動看不出來）、海外為股；權重為占基金淨資產 %，權重變化為百分點。
         本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。1 日、5 日、20 日與小圖都數持股日（投信有公布持股清單的日子）；基準日沒有持有以 0 計，中途出清又再持有的看小圖；已出清的只在隔一個持股日列出。小圖由 0 畫起。股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}</div></section>`;
+  if (ov?.dataset.ok === code + S.d) $('#hOv').replaceWith(ov);
   $('#holdMore')?.addEventListener('click', e => { App.holdAll = !App.holdAll; e.target.textContent = zt(); e.target.setAttribute('aria-expanded', App.holdAll); $('#view').querySelectorAll('.hold-z').forEach(t => { t.hidden = !App.holdAll; }); });
   onSeg('holdSeg', v => { localStore('holdSort', null, v); renderHoldings(code, hit); });
   $('#view').addEventListener('click', onRowClick);

@@ -1,0 +1,37 @@
+--- a/tests/test_iter144.py
++++ b/tests/test_iter144.py
+@@ -69,7 +69,7 @@
+ def check_real(app=APP):
+     """實際的 etfs/*.json：兩兩都和另外算的一樣、交換結果相同、不超過較低的股票權重合計。"""
+     J = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((ROOT / "site/data/etfs").glob("*.json"))}
+-    slim = {c: {"code": c, "rows": [{k: r[k] for k in ("c", "pw")} for r in d["rows"]]} for c, d in J.items()}
++    slim = {c: {"code": c, "sum": d["sum"], "rows": [{k: r[k] for k in ("c", "pw")} for r in d["rows"]]} for c, d in J.items()}
+     o = _node(_grab(app, "ovCalc") + f"\nconst J = {json.dumps(slim)}, o = {{}}; for (const a in J) for (const b in J) if (a !== b) {{ const r = ovCalc(J[a], J[b]); o[a + b] = [r.X.length, r.v]; }} console.log(JSON.stringify(o));")
+     if o is None or o == "ERR":
+         return o is None
+@@ -85,7 +85,7 @@
+     h, c = _grab(app, "renderHoldings"), _grab(app, "onRowClick")
+     return (h.index('id="hOv" data-e="${code}"') < h.index("<h2>持股異動</h2>") and "const ov = App.hOv;" in h and "if (ov?.dataset.ok === code + S.d) $('#hOv').replaceWith(ov);" in h and "holdOv(" not in h
+             and "e.target.closest('#hOv > summary');\n  if (ov) return holdOv(ov.parentNode);" in c
+-            and "看各檔持股，以及和其他主動 ETF 的重疊：${Object.keys(App.latest.holdings || {}).sort().map(" in _grab(app, "renderActive"))
++            and "看各檔持股，以及和其他主動 ETF 的重疊：${Object.keys(App.latest.holdings || {}).sort().map(c => `<a href=\"#/etf/${c}\"" in _grab(app, "renderActive"))
+ 
+ 
+ # ── R749：沒有持股資料的 ETF、搜尋 ──
+@@ -115,7 +115,7 @@
+     G = [re.findall(r"#\w{6,8}", re.search(r"linear-gradient\(90deg,(.*?)\)", x)[1]) for x in o]
+     return (len(C) == 3 and G == [C, [c + "d1" for c in C]] and round(.82 * 255) == 0xd1 and "opacity: isDark() ? .82 : 1" in d and "cmin: -4, cmax: 4" in d
+             and re.findall(r"<span>(.*?)</span>", o[0]) == ["綠 跌 4% 以上", "灰 0%", "紅 漲 4% 以上"] and "位置看法人買賣超，顏色看股價；漲跌幅的數字在「清單」" in o[0]
+-            and r.count("${bubbleLegend()}<div id=\"bubble\"></div>") == 1 and "position" not in o[0])
++            and r.count("${bubbleLegend()}<div id=\"bubble\"></div>") == r.count("bubbleLegend()") == 1 and "position" not in o[0])
+ 
+ 
+ def check_files(html=HTML, readme=README):
+@@ -141,6 +141,7 @@
+         ("換排序就收合", check_wire, APP, "$('#hOv').replaceWith(ov);", ";"), ("換檔也放回", check_wire, APP, "ov?.dataset.ok === code + S.d", "ov"), ("彙總頁沒寫", check_wire, APP, "以及和其他主動 ETF 的重疊：", ""),
+         ("有持股的也寫", check_head, STK, "App.latest.holdings && !App.latest.holdings[code] ?", "App.latest.holdings ?"), ("股票也寫", check_head, STK, "${E && App.latest.holdings && !", "${App.latest.holdings && !"), ("搜尋少成分股", check_search, APP, "etf成分股、", ""),
+         ("圖例顏色不同", check_legend, APP, "90deg,#17804a", "90deg,#17804b"), ("紅綠寫反", check_legend, APP, "綠 跌 4% 以上", "綠 漲 4% 以上"), ("深色沒變", check_legend, APP, "isDark() ? 'd1' : ''", "''"), ("改了分級", check_legend, APP, "cmin: -4, cmax: 4", "cmin: -6, cmax: 6"), ("圖例沒放", check_legend, APP, "${bubbleLegend()}<div", "<div"),
++        ("放大成 100%", check_real, APP, "v: X.reduce((s, r) => s + r.m, 0) }", "v: X.reduce((s, r) => s + r.m, 0) / Math.min(A.sum.sw, B.sum.sw) * 100 }"), ("清單也放圖例", check_legend, APP, "${bubbleList(groups)}</div>`", "${bubbleLegend()}${bubbleList(groups)}</div>`"), ("彙總頁連到個股頁", check_wire, APP, ".sort().map(c => `<a href=\"#/etf/", ".sort().map(c => `<a href=\"#/stock/"),
+     ]
+     for name, f, src, a, b in L:
+         assert src.count(a) == 1, (name, src.count(a))

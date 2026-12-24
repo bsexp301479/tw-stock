@@ -73,7 +73,7 @@ console.log(JSON.stringify(R));"""
 
 def check_bubble(app=APP):
     """R527、R528：預設（桌機圖、手機清單）、切換與記住、捲到成分股只做一次、換頁後不出錯。"""
-    o = _node(_grab(app, "segHTML") + "\n" + _grab(app, "renderBubble") + BUB)
+    o = _node("const isDark = () => false;\n" + "\n".join(_grab(app, n) for n in ("segHTML", "bubbleLegend", "renderBubble")) + BUB)
     if o in (None, "ERR"):
         return o is None
     card = "#gTitle .card"

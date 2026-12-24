@@ -99,7 +99,7 @@ def check_ids(app=APP):
     P = re.findall(r"\['(#/[^']+)', '([^']+)', '([^']*)'(?:, '(\w+)')?(?:, '\w+')?\]", fn[fn.index("const PAGES = "):fn.index("]];", fn.index("const PAGES = ")) + 2])
     ranks = dict(re.findall(r"\['([^']+)', '([^']+)', '[^']+', -?1", _grab(app, "RANKS")))
     rk = [(u[7:], n) for u, n, _, _ in P if re.match(r"#/rank/..?$", u)]
-    return len(P) == 25 and len(rk) == 14 and all(ranks.get(c) == n[:-2] and n.endswith("排行") for c, n in rk) and all(not k or f"['{k}', '" in _grab(app, "ETF_KIND") for *_, k in P) and all(s == s.lower() and "臺" not in s for _, _, s, _ in P)
+    return len(P) == 26 and len(rk) == 14 and all(ranks.get(c) == n[:-2] and n.endswith("排行") for c, n in rk) and all(not k or f"['{k}', '" in _grab(app, "ETF_KIND") for *_, k in P) and all(s == s.lower() and "臺" not in s for _, _, s, _ in P)
 
 
 # ── R667～R669：小成交額、殖利率 ──
