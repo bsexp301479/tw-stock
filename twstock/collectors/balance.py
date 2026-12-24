@@ -80,11 +80,11 @@ def merge_balance(cursor, year: int, quarter: int, rows: list, first_seen) -> in
     return cursor.rowcount
 
 
-def collect_balance(year: int, quarter: int, first_seen=None, markets=("TWSE", "TPEx")) -> int:
-    """抓取並寫入一季（每個市場 1 個請求、各自 commit）；失敗往外丟（history --only balance 靠它停下）。回傳回應家數。"""
+def collect_balance(year: int, quarter: int, first_seen=None, markets=("TWSE", "TPEx"), fetch=None) -> int:
+    """抓取並寫入一季（每個市場 1 個請求、各自 commit）；失敗往外丟（history --only balance 靠它停下）。fetch 同 collect_financials。回傳回應家數。"""
     total = 0
     for market in markets:
-        got = fetch_balance(market, year, quarter)
+        got = (fetch or fetch_balance)(market, year, quarter)
         rows = [{"stock_code": c, **r} for c, r in got.items()]
         conn = db.connect()
         try:
@@ -100,12 +100,12 @@ def collect_balance(year: int, quarter: int, first_seen=None, markets=("TWSE", "
     return total
 
 
-def collect_balance_safe(year: int, quarter: int, first_seen=None, markets=("TWSE", "TPEx")) -> None:
+def collect_balance_safe(year: int, quarter: int, first_seen=None, markets=("TWSE", "TPEx"), fetch=None) -> None:
     """附掛在 collect_financials（R91）：每個市場各自攔例外，只印 ⚠️，不往外丟、不影響損益表。"""
     first = lambda e: (str(e).splitlines() or [""])[0][:120]
     for market in markets:
         try:
-            collect_balance(year, quarter, first_seen, (market,))
+            collect_balance(year, quarter, first_seen, (market,), fetch)
         except db.pyodbc.Error as e:
             print(f"    ⚠️  quarterly_balance 寫入失敗（請確認已執行 setup-db）：{first(e)}")
         except (FetchError, *PARSE_ERRORS) as e:

@@ -769,7 +769,7 @@ ETF 日成交。約 86,623 筆。
 | 3 | `fin_year` | INT |  |  | 財報年度（西元） |
 | 4 | `fin_quarter` | TINYINT |  |  | 季別 1～4 |
 | 5 | `industry_tbl` | NVARCHAR(10) |  |  | 解析來源表：ci 一般業、fh 金控、basi 銀行、bd 證券、ins 保險、mim 其他 |
-| 6 | `revenue` | BIGINT | Y |  | 營業收入（年初至今累計，千元） |
+| 6 | `revenue` | BIGINT | Y |  | 營業收入（年初至今累計，千元）；銀行、2026 年起的保險業是 NULL（OpenAPI 保險檔的「營業收入」不是收入，不存） |
 | 7 | `gross_profit` | BIGINT | Y |  | 營業毛利（累計，千元） |
 | 8 | `op_income` | BIGINT | Y |  | 營業利益（累計，千元） |
 | 9 | `net_income` | BIGINT | Y |  | 本期淨利（累計，千元） |
@@ -777,6 +777,8 @@ ETF 日成交。約 86,623 筆。
 | 11 | `first_seen` | DATE | Y |  | 日常收集第一次收到的日期（補抓為 NULL） |
 | 12 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
 | 13 | `updated_at` | DATETIME |  | GETDATE() | 更新時間（容器 GETDATE()，UTC） |
+
+- 來源：每晚收集從第 148 輪起用證交所 `t187ap06_L_{業別}`、櫃買 `mopsfin_t187ap06_O_{業別}`（只有最新一季），手動回補用 mopsov `ajax_t163sb04`。
 
 **索引／條件約束**
 
@@ -802,6 +804,7 @@ ETF 日成交。約 86,623 筆。
 | 11 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
 | 12 | `updated_at` | DATETIME |  | GETDATE() | 更新時間（容器 GETDATE()，UTC） |
 
+- 來源：每晚收集從第 148 輪起用證交所 `t187ap07_L_{業別}`、櫃買 `mopsfin_t187ap07_O_{業別}`，手動回補用 mopsov `ajax_t163sb05`。
 - 不存業別，業別看同一季的 `quarterly_financials.industry_tbl`。
 - 匯出的 ROE、負債比由這張表與 `quarterly_financials` 計算，不存表。
 

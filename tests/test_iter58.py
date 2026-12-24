@@ -156,7 +156,7 @@ class BalCursor(t3.FakeCursor):
 
 @contextlib.contextmanager
 def _env(w, cat=None):
-    with mock.patch.object(t3.FakeConn, "cursor", lambda self: BalCursor(self.w)), t3.env(w), contextlib.ExitStack() as st:
+    with mock.patch.object(t3.FakeConn, "cursor", lambda self: BalCursor(self.w)), mock.patch.object(catchup, "collect_balance", balance.collect_balance), t3.env(w), contextlib.ExitStack() as st:
         if cat:
             fns = _fns(catchup, cat, ("make_plan", "plan_is_empty", "execute_plan", "_run_locked"))
             st.enter_context(mock.patch.object(catchup, "_run_locked", fns[3]))

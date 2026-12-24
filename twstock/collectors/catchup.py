@@ -19,16 +19,15 @@ from ..health import (REVENUE_DONE_RATIO, Row, due_days, evaluate, fin_done, fin
 from ..tradingcal import (add_adhoc, is_adhoc_closure, is_trading_day, last_full_week, load_closed, remove_adhoc, trading_days,
                           update_calendar, warn_uncovered, week_of)
 from .alerts import collect_alerts
-from .balance import collect_balance
 from .chains import chains_age_days, update_chains
 from .daily import DAY_KEYS, PARSE_ERRORS, collect_daytrade, collect_for_date, collect_tpex_index
 from .events import LOOKBACK_DAYS, collect_events
-from .financials import collect_financials
 from .futures import collect_futures, collect_futures_institutional
 from .industry import update_industry
 from .news import collect_news, collect_news_day, fill_ir_dates
 from .newlisting import collect_newlisting
 from .notices import collect_notices
+from .openfin import collect_balance, collect_financials      # 第 148 輪：每晚改用 OpenAPI；history 仍用 mopsov
 from .profile import RESULT as PROFILE
 from .revenue import collect_monthly_revenue, revenue_month_for
 from .tdcc import collect_tdcc
@@ -107,6 +106,10 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
         plan["financials"] = fq
     if fq and not plan["financials"] and state.get("financials_on") != now.date() and state.get("balance_on") != now.date() and bal:
         plan["balance"] = (*fq, bal)                # 第 58 輪 F58-1
+    last = state.get("financials_on")               # 第 148 輪 D1375：收齊後每月再收 1 次最近一季（後來才上市的公司、更正）；官方只有最新一季，換季後就拿不到
+    if last and fin_counts is not None and not plan["financials"] and not plan.get("balance") and month_key(last) != month_key(now.date()) \
+            and (not fq or fin_done(fin_counts, *fq, now.date(), closed)):
+        plan["financials"] = health.fin_latest_quarter(now.date())[:2]
     return plan
 
 
@@ -203,7 +206,8 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
     if plan["revenue"] and not no_revenue:
         if all([_guard("revenue", errors, collect_monthly_revenue, y, m) for y, m in plan["revenue"]]):
             undated["revenue"] = str(now.date())
-    if plan.get("financials") and _guard("financials", errors, collect_financials, *plan["financials"], now.date()):
+    if plan.get("financials") and _guard("financials", errors, collect_financials, *plan["financials"],
+                                               now.date() if fin_quarter_for(now.date()) else None):   # 窗口外補收不記首次收錄日（和手動回補相同，不當成今天的新消息）
         undated["financials"] = str(now.date())     # 0 家（窗口剛開始）也算成功：同一天不再抓
     if plan.get("balance"):         # 第 58 輪 F58-1：單獨補抓資產負債表（失敗算異常；附掛在季報的仍只 ⚠️）
         y, q, n = plan["balance"]

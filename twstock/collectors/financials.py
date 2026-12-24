@@ -105,14 +105,15 @@ def merge_financials(cursor, year: int, quarter: int, rows: list, first_seen) ->
     return cursor.rowcount
 
 
-def collect_financials(year: int, quarter: int, first_seen=None, markets=("TWSE", "TPEx")) -> int:
+def collect_financials(year: int, quarter: int, first_seen=None, markets=("TWSE", "TPEx"), fetch=None, bal_fetch=None) -> int:
     """
     抓取並寫入一季（每個市場 1 個請求）。first_seen：日常收集傳今天、補抓傳 None。
+    fetch、bal_fetch：另一個來源的抓取函式（第 148 輪：每晚收集傳 openfin 的；None = mopsov，手動回補用）。
     回傳回應家數（含 stocks 沒有的公司；0 = 還沒有公司公布，不是錯誤）。
     """
     total = 0
     for market in markets:
-        got = fetch_financials(market, year, quarter)
+        got = (fetch or fetch_financials)(market, year, quarter)
         rows = [{"stock_code": c, **r} for c, r in got.items()]
         conn = db.connect()
         try:
@@ -127,5 +128,5 @@ def collect_financials(year: int, quarter: int, first_seen=None, markets=("TWSE"
               + (f"，略過 {len(skipped)} 家（stocks 沒有：{'、'.join(skipped[:5])}{'…' if len(skipped) > 5 else ''}）" if skipped else ""))
         total += len(got)
     from .balance import collect_balance_safe          # 第 52 輪 F52-1（函式內匯入：balance 匯入本模組的 _cells）
-    collect_balance_safe(year, quarter, first_seen, markets)   # 兩個市場的損益表都寫完才抓資產負債表；失敗只 ⚠️，回傳值不變
+    collect_balance_safe(year, quarter, first_seen, markets, bal_fetch)   # 兩個市場的損益表都寫完才抓資產負債表；失敗只 ⚠️，回傳值不變
     return total

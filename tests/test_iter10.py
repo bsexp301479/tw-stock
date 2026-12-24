@@ -213,7 +213,7 @@ def test_f101_make_plan():
 
 
 def test_f101_window_requests():
-    """第 3 季窗口（10/15～12/06）每天 18:00 跑一次 catch-up：每天最多 2 個請求；收齊後 0 次。"""
+    """第 3 季窗口（10/15～12/06）每天 18:00 跑一次 catch-up：每天最多 1 次；收齊後每月 1 次。"""
     def published(day):                     # 前一晚收到的總家數、金融業家數
         n = 0 if day < D(10, 20) else min(1950, 60 + (day - D(10, 20)).days * 70)
         return n, (38 if day >= D(11, 28) else 31)
@@ -225,7 +225,7 @@ def test_f101_window_requests():
         if got:
             planned.append(d)
         d += timedelta(days=1)
-    assert planned[0] == D(10, 15) and planned[-1] == D(11, 28) and len(planned) * 2 == 90   # 11/29 起已齊（金融業 38）
+    assert planned[0] == D(10, 15) and planned[-2:] == [D(11, 28), D(12, 1)] and len(planned) == 46   # 11/29 起已齊（金融業 38）；12/1 是第 148 輪的每月補收 1 次
 
 
 def test_f101_zero_rows_is_success():

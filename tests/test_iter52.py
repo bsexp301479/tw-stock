@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from twstock import db, export  # noqa: E402
-from twstock.collectors import balance, catchup, daily, financials, history  # noqa: E402
+from twstock.collectors import balance, catchup, daily, financials, history, openfin  # noqa: E402
 from twstock.fetch import FetchError, SchemaError  # noqa: E402
 import test_iter03 as W3  # noqa: E402
 import test_iter34 as T  # noqa: E402
@@ -239,7 +239,7 @@ def check_attach(src=FIN):
 
 def test_attach():
     assert check_attach()
-    assert sha(re.sub(r"\n    from \.balance.*\n    collect_balance_safe.*", "", re.search(r"^def collect_financials\(.*", FIN, re.M | re.S).group(0))) == "9360e93c10ad"
+    assert sha(re.sub(r"\n    from \.balance.*\n    collect_balance_safe.*", "", re.search(r"^def collect_financials\(.*", FIN, re.M | re.S).group(0))) == "c8e7d70eec06"
     assert {n: sha(_grab_py(FIN, n)) for n in ("parse_financials", "merge_financials", "fetch_financials")} == {
         "parse_financials": "9e48f0761021", "merge_financials": "6e435358742f", "fetch_financials": "75033da1478c"}
     assert "from .daily import PARSE_ERRORS" in BAL and balance.PARSE_ERRORS is daily.PARSE_ERRORS
@@ -264,7 +264,7 @@ def check_isolation(src=BAL):
 def test_isolation():
     assert check_isolation()
     plan = {"by_date": [], "futures": None, "futures_oi": None, "tpex_months": [], "alerts": False, "events": None, "revenue": [], "financials": (2026, 3)}
-    with mock.patch.object(balance, "collect_balance", side_effect=FetchError("x")), mock.patch.object(financials, "fetch_financials", lambda *a: {}), \
+    with mock.patch.object(balance, "collect_balance", side_effect=FetchError("x")), mock.patch.object(openfin, "fetch_financials", lambda *a: {}), \
             mock.patch.object(db, "connect", lambda: Conn([])), contextlib.redirect_stdout(io.StringIO()):
         written, errors, undated = catchup.execute_plan(plan, W3.T(11, 27))
     assert errors == {} and undated == {"financials": "2026-11-27"}
@@ -546,7 +546,7 @@ def test_contrast():
         ("母公司權益欄列為必要", check_abnormal, BAL, 'any(col[k] is None for k in NEED)', 'any(i is None for i in col.values())'),
         ("封鎖頁當成 0 家", check_abnormal, BAL, '        if "SECURITY" in text.upper():\n            raise FetchError("mopsov 回傳封鎖頁面（SECURITY）")\n', ""),
         ("資產負債表放在每個市場損益表之後", check_attach, FIN, "        total += len(got)\n", "        total += len(got)\n        from .balance import collect_balance_safe\n        collect_balance_safe(year, quarter, first_seen, (market,))\n"),
-        ("資產負債表家數算進回傳值", check_attach, FIN, "    collect_balance_safe(year, quarter, first_seen, markets)", "    total += collect_balance_safe(year, quarter, first_seen, markets) or 2"),
+        ("資產負債表家數算進回傳值", check_attach, FIN, "    collect_balance_safe(year, quarter, first_seen, markets, bal_fetch)", "    total += collect_balance_safe(year, quarter, first_seen, markets) or 2"),
         ("不攔 pyodbc.Error", check_isolation, BAL, "except db.pyodbc.Error as e:", "except ZeroDivisionError as e:"),
         ("只抓第一個市場", check_isolation, BAL, "    for market in markets:\n        try:", "    for market in markets[:1]:\n        try:"),
         ("回補用關鍵字參數", check_history, HIS, "            collect_balance(y, q, None, (m,))", "            collect_balance(y, q, first_seen=None, markets=(m,))"),

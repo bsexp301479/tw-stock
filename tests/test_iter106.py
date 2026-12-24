@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,7 +142,7 @@ def test_real_data():
         got = [int((re.search(k + r" (\d+) 檔：", t) or [0, 0])[1]) for k in ("新進", "增持", "減持", "出清")]
         assert got == (want if two else [0] * 4), (h["code"], got, want)
         for a, b in ab:
-            assert not two or not a or b == a or f"（{(b / a - 1) * 100:+,.2f}%）" in t, (h["code"], a, b)
+            assert not two or not a or b == a or f"（{Decimal((b - a) * 100 / a).quantize(Decimal('0.01'), ROUND_HALF_UP):+,}%）" in t, (h["code"], a, b)
         assert x[0].count('<td class="nm">') == len(h["rows"]) + len(h["out"]), h["code"]
     print(f"  {len(hs)} 檔持股頁和每日數量一致")
 
