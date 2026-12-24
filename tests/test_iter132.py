@@ -152,7 +152,7 @@ def test_contrast():
     if shutil.which("node"):
         for name, k, a, b in [("不看界線", "quiet", "h[1] > s[0] * 105", "true"), ("沒留手續費", "quiet", "s[0] * 105", "s[0] * 100"), ("合併沒看最低價", "say", "k > 1 ? h[1] > s[0] * 105 :", "1 ? h[1] > s[0] * 105 :"), ("只算最後一次", "say", "E.reduce((a, x) => a * x[1], 1)", "E[E.length - 1][1]"),
                               ("改一格就再乘一次", "step", "const q1 = near(h[0], b[0], k)", "const q1 = false"), ("先改成本就消失", "step", "(q1 ? p1 : !p1 && !hit)", "(q1 ? p1 : !hit)"), ("沒記住已換算", "old", "q1 && hit ? d : undefined", "undefined"),
-                              ("差一點就不算改好", "typo", "Math.abs(Math.log(x / y / m)) < Math.abs(Math.log(x / y))", "Math.abs(x / y / m - 1) < 0.1"), ("重新整理就忘記", "typo", "set(q1 ? d + 'q' : undefined)", "0"), ("改回來還提醒", "typo", "Q[c] === id ||", ""), ("刪除後還記得", "typo", "if (was !== d) set(); return", "return"),
+                              ("差一點就不算改好", "typo", "Math.abs(Math.log(x / y / m)) < Math.abs(Math.log(x / y))", "Math.abs(x / y / m - 1) < 0.1"), ("重新整理就忘記", "typo", "set(q1 ? d + 'q' : undefined)", "0"), ("改回來還提醒", "typo", "Q[c] === id ||", ""), ("刪除後還記得", "typo", "set(); return ''", "return"),
                               ("新的變更也不提醒", "old", "was === d ||", "/^[^q]*$/.test(was ?? 'q') ||"), ("沒寫合計不準", "text", "V.all.q ? '合計", "0 ? '合計"), ("外幣也寫合計不準", "text", "V.all.q ? '合計", "1 ? '合計"), ("今日頁沒寫", "text", "${V.q ?", "${0 ?"), ("頁首沒寫", "text", "(x.sp ? `<div", "(0 ? `<div")]:
             assert APP.count(a) == 1, (name, APP.count(a))
             if run(APP.replace(a, b), [k]).get(k) == WANT[k]:

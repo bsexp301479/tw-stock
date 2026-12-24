@@ -45,7 +45,7 @@ def check_val(src=EXP):
 
 def check_leg(stk=STK):
     js = T134.cut(stk, "  const md0 = (i, j) =>", "</b></span>`;")
-    o = _node(f"const T = ['2025-11-24', '2025-12-31', '2026-12-22', '2026-12-23']; {js} console.log(JSON.stringify([md0(3, 0), md0(3, 2), md0(3, 3), md0(0, 0), day(3, 1)]));")
+    o = _node(f"const T = ['2025-11-24', '2025-12-31', '2026-12-22', '2026-12-23'], last = 3, data = {{ pub: '2026-12-23' }}; {js} console.log(JSON.stringify([md0(3, 0), md0(3, 2), md0(3, 3), md0(0, 0), day(3, 1)]));")
     return (o is None or o == ["2025/11/24", "12/22", "12/23", "11/24", "<span><b>2025/12/31</b></span>"]) and stk.count('`<span class="muted">${md0(i, j)}</span>`') == 2
 
 
@@ -80,7 +80,7 @@ def test_contrast():
         except Exception:  # noqa: BLE001
             ok = False
         assert not ok, name
-    for name, a, b in (("跨年沒寫年份", "T[j].slice(0, 4) === T[i].slice(0, 4) ? T[j].slice(5) : T[j])", "T[j].slice(5))"), ("同一年也寫年份", "T[j].slice(0, 4) === T[i].slice(0, 4) ? T[j].slice(5) : T[j])", "T[j])")):
+    for name, a, b in (("跨年沒寫年份", "? T[j].slice(5) : T[j]).replace(/-/g", "? T[j].slice(5) : T[j].slice(5)).replace(/-/g"), ("同一年也寫年份", "? T[j].slice(5) : T[j]).replace(/-/g", "? T[j] : T[j]).replace(/-/g")):
         assert STK.count(a) == 1, name
         assert _node("console.log(1)") is None or not check_leg(STK.replace(a, b)), name
     print(f"  反證 {len(tbl) + 2} 項都被擋下")

@@ -257,7 +257,7 @@ def test_contrast():
         ("起點之前也列", check_etf, EXP, "if d < d_[0]:", "if False:"), ("起點當天不算", check_etf, EXP, "if d < d_[0]:", "if d <= d_[0]:"),
         ("停牌也算填息", check_etf, EXP, "if i == len(d_) or d_[i] != d:\n            continue\n        for j in range(i, len(d_)):\n            if j in stop:",
          "if i == len(d_):\n            continue\n        for j in range(i, len(d_)):\n            if j in stop:"),
-        ("金額沒有取 4 位", check_years, EXP, "round(r[1] + round(cash, 4), 4)", "r[1] + cash"),
+        ("金額沒有取 4 位", check_years, EXP, "round(r[1] + round(cash + 1e-9, 4), 4)", "r[1] + cash"),
         ("看目前市場", check_years, EXP, 'e["src"] == "TWT49U" and', 'official[-1]["src"] == "TWT49U" and'),
         ("現增也列", check_years, EXP, "((stock or 0) > 0 or twse_s)", "True"), ("純配股算次數", check_years, EXP, 'if t != "權":', "if True:"),
         ("上市權息不寫 null", check_years, EXP, "(None, round(r[4] + (total or 0), 6)) if cash is None", "(r[1], r[4]) if cash is None"),

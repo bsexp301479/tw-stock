@@ -10,11 +10,13 @@
   etfs/{代號}.json   主動 ETF 持股：近 HOLD_DAYS 個持股日的張數與權重、最新一天的增減
   etfp/{代號}.json   ETF 個股頁（第 15 輪）：完整日線（原始價）、推測的價格調整日（gx）、融資融券、借券
 """
+import html
 import json
 import os
 import re
 import statistics
 import time
+import unicodedata
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from datetime import date, timedelta
@@ -82,6 +84,7 @@ BAND_TOL = (0.005, 0.012)       # 反推值和這一段的值相差超過 max(0.
 BAND_SEG_MAX = 24               # 段數超過此值（反推雜訊）→ 不輸出該指標
 UNIT_MIN = 0.15                # 第 131 輪 F130-3：參考價變動達這個比例的股本變動才檢查官方值有沒有換算；第 134 輪 F131-1 由 20% 改 15%（再低，少算那些天的誤差比單位不同還大）
 UNIT_LOW = 0.1                 # 第 137 輪 F136-1：變動 10%～15% 只處理可以可靠換算的，其他照舊列入
+HALT_TOL = 0.03                # 第 145 輪 F145-29：停牌後第一筆成交，參考價變動和發行股數變動的容差（升降單位、恢復當天的買賣價）
 UNIT_DUE = 100                 # 官方最晚在變動那一季結束後幾天內換用該季財報（年報 3/31 ＋ 幾天）
 UNIT_TOL = 0.05                # 第 136 輪 F134-1：發行股數的倍數和參考價變動、同期其他股數變動的容差（可轉債轉換、限制型股票等小幅變動）
 FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
@@ -232,12 +235,14 @@ def rights_kind(t, p, r, dr):
     return "s" if abs(dr - r) < 0.005 else "c" if abs(dr - p) < 0.005 else "sc"
 
 
-def _price_events(d_, c, ch, market, official):
+def _price_events(d_, c, ch, market, official, iss=()):
     """
     個股的價格調整事件（舊到新）：[{i, d, t, p, r}]。i = 生效的資料列索引（事件日當天或之後第一列），
     d = 該列日期字串，t = 類型，p = 事件前收盤，r = 參考價，k = 除權類型（rights_kind，有值才有）。另回傳因係數不合理而略過的 [(日期, 係數)]。
     官方事件在第一筆資料之前或最後一筆之後的略過；上櫃另以「收盤 − 官方漲跌」反推（類型「調」），
     只在前一列有成交、漲跌有數值時計算，與官方事件同一列時以官方為準。
+    第 145 輪 F145-29（R753、R754）：上櫃前一列沒有成交時，和最後一次成交比：官方每日發行股數 iss 變動 10% 以上，而且參考價 ÷ 前收和股數倒數相差 3% 以內才算
+    （3085 減資恢復交易那天沒有成交）；沒有成交的隔天參考價本來就可能照買賣價調整，只看價格會誤判。
     """
     at, bad = {}, []
 
@@ -253,10 +258,18 @@ def _price_events(d_, c, ch, market, official):
         if 0 < i < len(d_) and i not in at:
             add(i, e["t"], e["p"], e["r"], e.get("k"))
     if market == "TPEx":
-        for i in range(1, len(d_)):
-            if i in at or c[i] is None or c[i - 1] is None or ch[i] is None:
+        j = None                                                # 最後一次成交的列
+        for i in range(len(d_)):
+            if c[i] is None:
                 continue
-            p, r = float(c[i - 1]), round(float(c[i]) - float(ch[i]), 2)
+            j, b = i, j
+            if b is None or i in at or ch[i] is None:
+                continue
+            p, r = float(c[b]), round(float(c[i]) - float(ch[i]), 2)
+            if b < i - 1:
+                k = iss[b] / iss[i] if iss and iss[b] and iss[i] else 1
+                if abs(k - 1) < UNIT_LOW or abs(r / p / k - 1) > HALT_TOL or any(x in at for x in range(b + 1, i)):
+                    continue
             if abs(r - p) >= 0.005:
                 add(i, "調", p, r)
     return [at[i] for i in sorted(at)], bad
@@ -575,6 +588,16 @@ def unit_season(e, m, bal):
     return a > 0 and abs(b / a - m) < abs(b / a - 1)
 
 
+def unit_wait(ev, jumps, bal, issued):
+    """第 145 輪 F145-22（R760）：官方本益比、淨值比還沒反映配股 → 除權日，其他 None。條件：最近一次純配股讓參考價少 10% 以上、發行股數已增加 10% 以上，
+    而且目前發行股數 ÷ 最近一季的季底股數（權益 ÷ 每股淨值）仍等於那個倍數（季報沒有把新股算進去；2528）。只供網站加說明，不改數字。"""
+    e, r = next((e for e in reversed(ev) if e.get("k") == "s" and e["p"] - e["r"] >= UNIT_LOW * e["p"]), None), bal and bal[max(bal)]
+    if not (e and issued and r and r[4] and bs_equity(r)):
+        return None
+    m = max((x for d, x in jumps if str(d) >= e["d"]), default=1)
+    return e["d"] if m >= 1 + UNIT_LOW and abs(issued * float(r[4]) / float(bs_equity(r)) / 1000 / m - 1) <= UNIT_TOL else None
+
+
 def unit_valuation(rows, ev, val, band, jumps=(), bal=None):
     """第 131 輪 F130-3（R643、R644）：unit_gaps 的日子不列入一年位置、範圍與河流圖（那一段的線斷開）；最後一天還沒換算 → 該指標不輸出。
     第 136 輪 F134-1：有可靠倍數（unit_factor）的那一段改成換算後列入，vu 那一筆多第 4 個值 = 倍數。
@@ -746,15 +769,21 @@ def margin_series(d_, rows, conv, srows=None):
 
 
 # ─── 市值、週轉率（第 12 輪 B11；目前股數）────────────────────
-def unit_shares(n, rows, ev):
+def unit_shares(n, rows, ev, held=None):
     """
     第 142 輪 F142-2（R720、R721）：和股價同一種單位的股數。n = 公司資料的股數，rows = 一檔的日線（舊到新，最後一欄是官方每日發行股數），ev = 官方事件。
     兩者差 SHARE_GAP 倍以上 → 用最後一根日線那天的發行股數：面額變更還沒換發（7734）、存託憑證（公司資料是母公司的總股數）；換發那天股價與發行股數一起變，自動接上。
     大比例配股除權後、新股上市前，發行股數還是舊的（6669），照舊用 n；沒有發行股數 → n。
+    第 145 輪 F145-7（R756、R757）：集保庫存合計 held 和 n 相差 10% 以內 → n 是對的（大量私募、現金增資，官方每日股數還沒更新），不換；
+    最後一天沒有發行股數、而且之後股價已經差到 SHARE_GAP 倍（換發當天剛好缺）→ n，不拿前一天的舊股數乘新股價。
     """
     x = [(str(r[0]), r[-1]) for r in rows if r[-1]]
-    if not x or 1 / SHARE_GAP < n / x[-1][1] < SHARE_GAP:
+    if not x or 1 / SHARE_GAP < n / x[-1][1] < SHARE_GAP or held and abs(held / n - 1) <= 0.1:
         return n
+    if not rows[-1][-1]:
+        a, b = (next((float(r[4]) for r in reversed(rows) if r[4] is not None and str(r[0]) <= d), 0) for d in (x[-1][0], str(rows[-1][0])))
+        if a and not 1 / SHARE_GAP < a / b < SHARE_GAP:
+            return n
     wait = any(e["t"] in ("權", "權息") and e["p"] >= SHARE_GAP * e["r"]
                and x[-1][1] < SHARE_GAP * next((k for d, k in reversed(x) if d < str(e["d"])), 0) for e in ev)
     return n if wait else x[-1][1]
@@ -1009,7 +1038,7 @@ def div_years(official):
         r = out.setdefault(e["d"].year, [e["d"].year, 0, 0, 0, 0])
         if t != "權":
             r[3] += 1
-            r[1], r[4] = (None, round(r[4] + (total or 0), 6)) if cash is None else (r[1] if r[1] is None else round(r[1] + round(cash, 4), 4), r[4])
+            r[1], r[4] = (None, round(r[4] + (total or 0), 6)) if cash is None else (r[1] if r[1] is None else round(r[1] + round(cash + 1e-9, 4), 4), r[4])   # 第 145 輪 F145-8：1.90885 的浮點值略小，補回四捨五入
         r[2] = None if twse_s or r[2] is None else round(r[2] + (stock or 0), 2)
     return [out[y] if out[y][1] is None else out[y][:4] for y in sorted(out)]
 
@@ -1062,7 +1091,7 @@ def div_unit(official, sp):
     old = [e for e in official if e["t"] in ("息", "權息") and n(e) != 1]
     if not old:
         return {}
-    y = div_years([{**e, "a": (*(x and x / n(e) + 1e-9 for x in e["a"][:2]), e["a"][2])} for e in official])   # 1e-9：1.71 ÷ 8 = 0.21375 的浮點值略小，補回四捨五入（QA125-1）
+    y = div_years([{**e, "a": (*(x and x / n(e) for x in e["a"][:2]), e["a"][2])} for e in official])   # 1.71 ÷ 8 = 0.21375 的浮點值略小，div_years 會補回四捨五入（QA125-1、第 145 輪 F145-8）
     return {"y": y, "k": [[str(d), m, g] for d, m, g in sp if d > old[0]["d"]],
             "o": [[str(e["d"]), e["a"][1], *([e["a"][0]] if e["a"][1] is None else [])] for e in old]}
 
@@ -1204,7 +1233,7 @@ def share_export(rows) -> tuple:
     股票總人數 1 的週（減資換發等，全部登記在一戶）同沒有列（第 142 輪 F142-1，R719）。
     rows = (code, is_etf, data_date, s1..s15, s_total, n1, n12..n15, n_total)。比例 % = 該組股數 ÷ 17 級股數 × 100（R48，自算，不用官方比例）：
     b = 12～15 級（超過 400 張）、k = 15 級（超過 1,000 張）、m = 9～11 級（超過 50 至 400 張）、r = 1～8 級（50 張以下）；
-    n = 總人數、bn = 12～15 級人數、z = 1 級（未滿 1 張）人數。
+    n = 總人數、bn = 12～15 級人數、z = 1 級（未滿 1 張）人數。第 145 輪 F145-10（R759）：最近一週因此不列時，個股加 x = 那一週的日期。
     """
     keep, out = set(sorted({r[2] for r in rows})[-SH_WEEKS:]), ({}, {})
     for code, etf, d, *v in sorted((r for r in rows if r[2] in keep and (r[1] or r[-1] > 1)), key=lambda r: (r[0], r[2])):
@@ -1213,6 +1242,10 @@ def share_export(rows) -> tuple:
         for k, val in (("d", str(d)), ("b", share_pct(sum(s[11:15]), t)), ("k", share_pct(s[14], t)), ("m", share_pct(sum(s[8:11]), t)),
                        ("r", share_pct(sum(s[:8]), t)), ("n", n), ("bn", sum(nb)), ("z", z)):
             x[k].append(val)
+    last = max(keep, default=None)
+    for code, etf, d, *v in rows:
+        if d == last and not etf and v[-1] <= 1 and code in out[0]:
+            out[0][code]["x"] = str(d)
     return out
 
 
@@ -1682,7 +1715,7 @@ def highlights(d_, adj, tv, pct, net, trust, days, flow_days, idx):
             continue                                   # 只從窗口前一個資料列開始算
         st = price_stats(d_[:i + 1], adj[:i + 1], tv[:i + 1], days[:bisect_right(days, d_[i])], idx)
         vr, a20, fl = st["vr"] or 0, st["a20"], d_[i] <= f_to
-        t5 = _f(sum(trust[max(0, i - 4):i + 1]))
+        t5 = _f(sum(trust[bisect_left(d_, flow_days[max(0, bisect_right(flow_days, d_[i]) - 5)]):i + 1]))     # 第 145 輪 F145-9：最近 5 個交易日，停牌的日子不往前補
         now = {"nh": st["nh"] >= 60 and vr >= 1.5,
                "vu": vr >= 2 and pct[i] is not None and pct[i] >= 3,
                "s3": fl and streak(net[:i + 1][-30:]) >= 3,
@@ -2045,9 +2078,18 @@ def _load_news(cur, since):
                        "ORDER BY speak_date DESC, speak_time DESC, code, id", since).fetchall()
 
 
+def unescape(s: str) -> str:
+    """第 145 輪 F145-3（R755）：官方文字裡的 &#12040; 這類代碼換回字；部首字（⼈、⾦）與 ㇐ 換成一般字，網站搜尋與法說會比對才對得到。
+    只換有分號、認得的代碼，只解一次；< > 等符號由網站輸出時跳脫。資料庫照存原文。"""
+    def one(m):
+        c = html.unescape(m[0])
+        return {"\xa0": " ", "\u200e": "", "\u31d0": "一"}.get(c, unicodedata.normalize("NFKC", c) if "\u2e80" <= c <= "\u2fdf" else c)
+    return re.sub(r"&(?:#\d+|#[xX][0-9a-fA-F]+|[A-Za-z]+);", one, s)
+
+
 def mn_line(s: str) -> str:
     """第 53 輪 QA53-01：去掉官方主旨的排版換行（\\r\\n）；英數字之間留一個空白，其他直接接上。資料庫照存原文。"""
-    return re.sub(r"\s*[\r\n]+\s*", "", re.sub(r"(?<=[A-Za-z0-9])\s*[\r\n]+\s*(?=[A-Za-z0-9])", " ", s))
+    return re.sub(r"\s*[\r\n]+\s*", "", re.sub(r"(?<=[A-Za-z0-9])\s*[\r\n]+\s*(?=[A-Za-z0-9])", " ", unescape(s))).strip()
 
 
 def mn_export(rows, mks: dict, latest_date: date, closed) -> tuple:
@@ -2288,6 +2330,7 @@ def _load_chains(cur):
         ORDER BY chain_id, segment_id, sub_id"""):
         if code not in groups[chain]:
             groups[chain].append(code)
+        seg, sub = unescape(seg or ""), unescape(sub or "")     # 第 145 輪 F145-3
         subs = tags[code].setdefault((chain, seg), [])
         if sub and sub not in subs:
             subs.append(sub)
@@ -2473,7 +2516,8 @@ def export_all() -> float:
     nx_stock, nx_etf = notice_export(cur.execute("""
         SELECT code, market, is_etf, ex_date, event_type, cash_div, stock_ratio, sub_ratio, sub_price, last_seen
         FROM dividend_notices WHERE ex_date > ?""", latest_date).fetchall(), {m: d for m, (d, _) in state["notices"].items()}, latest_date)   # 第 40 輪 F40-2
-    shares = {c: unit_shares(n, prices.get(c, ()), events.get(c, ())) for c, n in shares.items()}     # 第 142 輪 F142-2：市值、週轉率、借券占股本、加權本益比共用
+    held = dict(cur.execute("SELECT code, s_total FROM share_distribution WHERE is_etf = 0 AND n_total > 1 AND data_date = (SELECT MAX(data_date) FROM share_distribution)").fetchall()) if share_exists(cur) else {}   # 第 145 輪 F145-7：最近一週的集保庫存合計（股東只有 1 人的異常週不用）
+    shares = {c: unit_shares(n, prices.get(c, ()), events.get(c, ()), held.get(c)) for c, n in shares.items()}     # 第 142 輪 F142-2：市值、週轉率、借券占股本、加權本益比共用
     valuation, stock_val, val_date, stock_band, val_rows = _load_valuation(cur, shares)      # F9-4；第 12 輪加 wpe；第 37 輪加河流圖
     fin, fin_meta, fin_counts, fin_seen = _load_financials(cur)   # 第 10 輪 B5；第 22 輪加收錄日
     bal = _load_balance(cur)                                   # 第 52 輪 F52-4：資產負債表（資料表不存在時 None）
@@ -2500,9 +2544,10 @@ def export_all() -> float:
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
     mn_r = mn_recent(mn_rows, mn_latest)                       # 第 56 輪 F56-1：latest 股票列的近 7 天重大訊息
     ir_rows = cur.execute("""
-        SELECT code, speak_date, fact_date, subject FROM material_news
-        WHERE speak_date >= ? AND (clause = N'第12款' OR subject LIKE N'%法人說明會%' OR subject LIKE N'%法說會%')
+        SELECT code, speak_date, fact_date, subject, clause FROM material_news
+        WHERE speak_date >= ? AND (clause = N'第12款' OR subject LIKE N'%法人說明會%' OR subject LIKE N'%法說會%' OR subject LIKE N'%&#%;%')
         ORDER BY speak_date, speak_time, id""", latest_date - timedelta(days=366)).fetchall() if mn_latest else []   # 第 143 輪 F142-4：法說會（收集時事實發生日最遠 366 天）
+    ir_rows = [(c, said, d, t) for c, said, d, s, k in ir_rows if (t := unescape(s)) and (k == "第12款" or re.search("法人說明會|法說會", t))]   # 第 145 輪 F145-3：「法&#12040;說明會」解碼後才對得到
     conn.close()
     mlast = {m: ds[-1] for m, ds in mdates.items()}
     m5 = {m: ds[-6] if len(ds) >= 6 else None for m, ds in mdates.items()}
@@ -2556,7 +2601,7 @@ def export_all() -> float:
         d_, o, h, l, c, v, tv, ch, fn, tn, dn, total, iss = zip(*rows)
 
         # 還原事件與係數（B1）；漲跌三分支（P14）
-        ev, bad = _price_events(d_, c, ch, info["market"], events.get(code, []))
+        ev, bad = _price_events(d_, c, ch, info["market"], events.get(code, []), iss)
         af = _adj_factors(len(d_), ev)
         chs, rel, miss = _changes(d_, c, ch, info["market"], ev)
         bad_all += [(code, *x) for x in bad]
@@ -2611,6 +2656,7 @@ def export_all() -> float:
             # F9-4：估值一年位置；股本變動（cap）時官方值可能尚未調整，不輸出；只有窗口最後一天有官方值的股票才有
             **({"val": {"d": str(val_date), **stock_val[code]}} if stock_val.get(code) and not cap else {}),
             **({"band": {"d": str(val_date), **stock_band[code]}} if stock_band.get(code) and not cap else {}),   # 第 37 輪 F37-1：同 val 不輸出股本變動
+            **({"uw": uw} if not cap and (uw := unit_wait(ev, jumps.get(code) or (), (bal or {}).get(code), next((x for x in reversed(iss) if x), None))) else {}),   # 第 145 輪 F145-22：官方本益比、淨值比還沒反映的配股日
             **({"vu": vu} if vu and not cap else {}),             # 第 131 輪 F130-3：官方值還沒換算、不列入 val 與 band 的日期
             **({"alerts": alerts[code]} if code in alerts else {}),
             # 該市場有融資融券資料時才有 margin；null = 不在信用交易清單（無信用交易）
@@ -2675,6 +2721,7 @@ def export_all() -> float:
         k = max(i for i, day in enumerate(d_) if day <= dates[-1]) if d_[0] <= dates[-1] else None
         n = k + 1 if k is not None else 0
         net_value, f_value, t_value, d_value = net_value[:n], f_value[:n], t_value[:n], d_value[:n]
+        n5, n20 = (bisect_left(d_[:n], dates[-w]) for w in (5, 20))     # 第 145 輪 F145-9（R758）：市場最近 5、20 個交易日的起點；停牌過的股票不往前多加幾天
         if n:
             insti_total["foreign"] += f_value[-1]
             insti_total["trust"] += t_value[-1]
@@ -2702,10 +2749,10 @@ def export_all() -> float:
             **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5))) else {}),   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1
             "v": round((v[-1] or 0) / 1000), "tv": _f((tv[-1] or 0) / YI),
             "n1": _f(net_value[-1]) if net_value else None,
-            "n5": _f(sum(net_value[-5:])), "n20": _f(sum(net_value[-20:])),
+            "n5": _f(sum(net_value[n5:])), "n20": _f(sum(net_value[n20:])),
             # 外資 f、投信 t、自營 d 的 1 日 / 5 日買賣超（億）
             **({"f1": _f(f_value[-1]), "t1": _f(t_value[-1]), "d1": _f(d_value[-1]),
-                "f5": _f(sum(f_value[-5:])), "t5": _f(sum(t_value[-5:])), "d5": _f(sum(d_value[-5:])),
+                "f5": _f(sum(f_value[n5:])), "t5": _f(sum(t_value[n5:])), "d5": _f(sum(d_value[n5:])),
                 "fs": streak(f_value[-30:]), "ts": streak(t_value[-30:])} if n else {}),
             "s": streak(net_value[-30:]),
             "h52": _f(max(x[0] for x in w52)) if w52 else None,

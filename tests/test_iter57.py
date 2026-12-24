@@ -136,7 +136,7 @@ def test_page():
 
 
 # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
-OTHER_V = (("app.js", "9c2d887f"), ("app.css", "d7d7177e"), ("stock.js", "5860c971"), ("tools.js", "1cc47792"), ("compare.js", "7f4ad851"))
+OTHER_V = (("app.js", "a0b28308"), ("app.css", "f45181e7"), ("stock.js", "d75a9b51"), ("tools.js", "1cc47792"), ("compare.js", "01827439"))
 KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
 
 
@@ -209,7 +209,7 @@ def test_contrast():
         ("helpHTML 改了程式", check_files, _m(HELP, ("名詞說明只描述算法與定義", "名詞說明只描述算法"))),
         ("help.js?v= 沒更新", lambda h: check_files(html=h), _m(HTML, ("help.js?v=" + V, "help.js?v=5c260c9a"))),
         ("https:// 多 1 個", lambda h: check_files(html=h), _m(HTML, ("</body>", '<a href="https://x.test/">x</a></body>'))),
-        ("其他 ?v= 被改", lambda h: check_files(html=h), _m(HTML, ("app.css?v=d7d7177e", "app.css?v=00000000"))),
+        ("其他 ?v= 被改", lambda h: check_files(html=h), _m(HTML, ("app.css?v=f45181e7", "app.css?v=00000000"))),
         ("README 行缺 49 個名詞", lambda r: check_docs(r), _m(README, ("49 個名詞", "48 個名詞"))),
         ("README 行寫到別的輪次", lambda r: check_docs(r), _m(README, ("- 第 57 輪名詞說明補齊：", "- 第 57 輪名詞說明補齊：同第 45 輪，"))),
         ("README 沒有測試指令", lambda r: check_docs(r), _m(README, (README_TEST, "python3 tests/test_iter57.py"))),

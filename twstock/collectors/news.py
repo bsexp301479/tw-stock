@@ -5,7 +5,8 @@
 """
 import re
 import unicodedata
-from datetime import time
+from datetime import time, timedelta
+from html import unescape
 
 import pyodbc
 
@@ -180,3 +181,69 @@ def collect_news_day(d, seen, trading) -> dict:
     if trading and zero:
         print(f"  ⚠️  依日期補抓重大訊息 {d} 是交易日，但{'、'.join(zero)} 0 筆，先不記錄，下次執行再查")
     return {"n": a + b, "new": new, "ok": not (trading and zero)}
+
+
+# ─── 第 147 輪：依日期補抓的公告沒有條款與事實發生日；法說會的公告逐則查詳細資料，只補這兩欄 ─────
+_IR_SUBJECT = re.compile("法人說明會|法說會|受邀|邀請參加|投資論壇|投資人說明會|投資人會議|法人投資說明會|法人座談會|業績發表會|Roadshow", re.I)      # 主旨先解碼（&#12040; 這類字）再比對
+_DETAIL_TITLES = ["序號", "發言日期", "發言時間", "發言人", "發言人職稱", "發言人電話", "主旨", "符合條款", "事實發生日", "說明"]
+
+
+def parse_mops_detail(data) -> tuple:
+    """一則公告的詳細資料 → (條款, 事實發生日)，寫法同 parse_news；格式不符 → SchemaError。發言人、電話、說明不讀、不存。"""
+    res = data.get("result") if isinstance(data, dict) and data.get("code") == 200 else None
+    tt, rows = (res.get("titles"), res.get("data")) if isinstance(res, dict) else (None, None)
+    if not isinstance(tt, list) or [t.get("main") if isinstance(t, dict) else None for t in tt] != _DETAIL_TITLES or not isinstance(rows, list) or not rows \
+            or not isinstance(rows[0], list) or len(rows[0]) != 10 or not (c := str(rows[0][7] or "").strip()).isdigit():
+        raise SchemaError("重大訊息詳細資料格式不符")
+    sd, fd = roc_date(rows[0][1]), roc_date(rows[0][8])
+    return f"第{int(c)}款", fd if fd is not None and sd is not None and (fd - sd).days <= 366 else None
+
+
+def fill_ir_dates(today, days=14) -> int:
+    """近 days 天依日期補抓、沒有條款的法說會公告：每個發言日查 1 次清單、每則查 1 次詳細資料，補 clause、fact_date。回傳補了幾則。
+    每則各自寫入；某一則格式不符先跳過、最後才丟出；連線失敗立刻丟出。已補的留著，之後有收重大訊息的那次（通常是隔天）只查剩下的。資料庫錯誤包成 RuntimeError（_guard 只印 ⚠️）。"""
+    try:
+        return _fill_ir_dates(today, days)
+    except pyodbc.Error as e:
+        raise RuntimeError(f"material_news 讀寫失敗：{str(e).splitlines()[0][:120]}") from e
+
+
+def _fill_ir_dates(today, days) -> int:
+    conn, bad = db.connect(), None
+    try:
+        cur = conn.cursor()
+        need = {}
+        for i, mk, code, sd, st, s in cur.execute("SELECT id, market, code, speak_date, speak_time, subject FROM material_news WHERE clause IS NULL AND speak_date >= ? ORDER BY speak_date, id",
+                                                  today - timedelta(days=days)).fetchall():
+            if _IR_SUBJECT.search(unicodedata.normalize("NFKC", unescape(s))):
+                need.setdefault(sd, {})[(mk, code, st, unicodedata.normalize("NFKC", s.strip()).casefold())] = i
+        conn.rollback()
+        n = 0
+        for d, want in need.items():
+            data = request("POST", _MOPS_URL, json={"year": str(d.year - 1911), "month": f"{d.month:02d}", "day": f"{d.day:02d}"}, isolated=True)
+            parse_mops_day(d, data)                                 # 檢查格式
+            for r in data["result"]["data"]:
+                if not isinstance(r, list) or len(r) != 6 or not isinstance(r[5], dict) or r[5].get("apiName") != "t05st02_detail" or roc_date(r[0]) != d:
+                    continue
+                q = r[5].get("parameters") or {}
+                i = want.pop((_MOPS_MARKET.get(q.get("marketKind")), str(r[2]).strip(), _time(r[1]), unicodedata.normalize("NFKC", str(r[4]).strip()).casefold()), None)
+                if i is None:
+                    continue
+                x = request("POST", _MOPS_URL + "_detail", json=q, isolated=True)
+                try:
+                    clause, fd = parse_mops_detail(x)
+                    if str(x["result"].get("companyId") or q.get("companyId")) != str(r[2]).strip():
+                        raise SchemaError(f"重大訊息詳細資料不是 {r[2]} 的")
+                except SchemaError as e:
+                    bad = e
+                    continue
+                cur.execute("UPDATE material_news SET clause = ?, fact_date = ? WHERE id = ? AND clause IS NULL AND fact_date IS NULL", clause, fd, i)
+                conn.commit()
+                n += 1
+    finally:
+        conn.close()
+    if need:
+        print(f"  📰 補法說會日期 {n:,} 則" + (f"，{k:,} 則在官方清單找不到" if (k := sum(map(len, need.values()))) else ""))
+    if bad:
+        raise bad
+    return n

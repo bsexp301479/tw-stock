@@ -57,7 +57,7 @@ WANT = {"連買": ["#/help/hl", "#/rank/fs"], "配息率": ["#/help/dy", "#/etf"
         "新訊號": ["#/help/hl"], "市場寬度": ["#/help/brd"], "年化波動": ["#/help/mdd"],
         "配息": ["2887", "#/help/exd", "#/help/dy", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9", "#/etf"],                                        # 股票在前
         "除權": ["#/help/nx", "#/help/exd", "#/help/dvs", "#/today/ov"], "股利": ["#/help/dvs", "#/help/exd", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9"],   # 名稱符合的先，不重複，最多 3 筆
-        "營收": ["#/help/rev"], "股": ["00981A", "#/help/cchg", "#/help/holders", "#/help/sx"], "2330": ["2330"], "營益率": None}
+        "營收": ["#/help/rev", "#/rank/screen?rh=1&tv=0.5&xd=1&xn=1&xc=1&o=tv"], "股": ["00981A", "#/help/cchg", "#/help/holders", "#/help/sx"], "2330": ["2330"], "營益率": None}
 
 
 def check_syn(app=APP, hlp=HLP):
@@ -208,7 +208,7 @@ def test_contrast():
         ("不去重複", check_seen, ".filter(x => x !== c)]", "]"), ("記 9 檔", check_seen, ".filter(x => x !== c)].slice(0, 8)", ".filter(x => x !== c)].slice(0, 9)"), ("舊的在前", check_seen, "[c, ...seen().map(h => h[0]).filter(x => x !== c)]", "[...seen().map(h => h[0]).filter(x => x !== c), c]"),
         ("沒有的代號也記", check_seen, "App.seen = c => { if (row(c)) ", "App.seen = c => { "), ("認得內建屬性", check_seen, "/^\\d/.test(c) && ", ""), ("漏掉沒有行情的", check_seen, " || L?.gone?.[c]); };", "); };"), ("漏掉 ETF", check_seen, "(L?.stocks[c] || L?.etfs?.rows[c] ", "(L?.stocks[c] "),
         ("有字時也列", check_seen, "if (!input.value && list.hidden) show(); });", "if (list.hidden) show(); });"), ("沒有標題", check_seen, "<span>最近看過</span>", "<span></span>"), ("刪到空白不列", check_seen, "document.activeElement === input) return show();", "0) return show();"),
-        ("↓ 不打開", check_keys, "      if (!input.value && list.hidden) show();\n", ""), ("收起後仍進入", check_keys, "if (!input.value) active = -1; };", "};"), ("沒選取就進入", check_keys, "hits = seen(); active = -1; draw(); };", "hits = seen(); active = 0; draw(); };"),
+        ("↓ 不打開", check_keys, "      if (!input.value && list.hidden) show();\n", ""), ("收起後仍進入", check_keys, "list.hidden = true; active = -1; };", "list.hidden = true; };"), ("沒選取就進入", check_keys, "hits = seen(); active = -1; draw(); };", "hits = seen(); active = 0; draw(); };"),
         ("Esc 後又打開", check_escape, " && document.activeElement === input) return show();", ") return show();"),
         ("清除沒刪", check_clear, "localStorage.removeItem('tw.seen');", ""), ("清除只刪清單", check_clear, "localStorage.removeItem('tw.seen')", "localStorage.setItem('tw.seen', '[]')"), ("焦點不見", check_clear, " input.focus(); show();", " show();"), ("清除後清單還在", check_clear, " input.focus(); show();", " input.focus();"),
         ("留在變數裡", check_clear, "JSON.parse(localStore('seen', '[]'))", "(App.sn = App.sn || JSON.parse(localStore('seen', '[]')))"),

@@ -53,7 +53,7 @@ def check_norm(app=APP):
     if o is None:
         return True
     c = [codes(h) for h in o] if o != "ERR" else []
-    return (o != "ERR" and all(x == ["2330"] for x in c[:7]) and c[7] == c[8] == c[10] == ["0050"] and c[9] == [] and c[11] == c[12] == ["2834"] and c[13] == ["00739"] and c[14] == ["00981A"]
+    return (o != "ERR" and all(x == ["2330"] for x in c[:7]) and c[7] == c[8] == c[9] == c[10] == ["0050"] and c[11] == c[12] == ["2834"] and c[13] == ["00739"] and c[14] == ["00981A"]
             and ">臺企銀<" in o[11] and ">元大MSCI A股<" in o[13] and "找不到「.tw」" in o[15] and "找不到「2330.t」" in o[16] and o[17] == "")
 
 

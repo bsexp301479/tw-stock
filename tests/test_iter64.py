@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=d7d7177e", "stock.js?v=5860c971", "tools.js?v=1cc47792", "help.js?v=94b18bb0", "compare.js?v=7f4ad851")))
+            and all(s in html for s in ("app.css?v=f45181e7", "stock.js?v=d75a9b51", "tools.js?v=1cc47792", "help.js?v=94b18bb0", "compare.js?v=01827439")))
 
 
 def check_words(app=APP, readme=README, it=ITER):
@@ -240,7 +240,7 @@ def test_contrast():
         ("改了 renderWatch", check_src, APP, "if ($('#wcolSeg')) onSeg('wcolSeg', v => { App.watchCols = v; renderWatch(); });",
          "if ($('#wcolSeg')) onSeg('wcolSeg', v => { App.watchCols = v; renderWatch(); }); "),
         ("node 14 不支援 ??=", check_src, APP, "  const mn = App.latest?.mn ?", "  App.x ??= 1; const mn = App.latest?.mn ?"),
-        ("watchColTable 用 localStore", check_src, APP, "  const S = App.screen;\n  if (!S) { loadScreen()", "  const S = App.screen; localStore('wc');\n  if (!S) { loadScreen()"),
+        ("watchColTable 用 localStore", check_src, APP, "  if (!S) { loadScreen()", "  localStore('wc');\n  if (!S) { loadScreen()"),
         ("ETF 表改動", check_same, APP, "function etfWatchTable(", "function etfWatchTable(x0, "),
         ("?v= 沒更新", lambda h: check_files(h), HTML, f"app.js?v={SHA(APP)}", f"app.js?v={OLD_V}"),
         ("用詞（清單中的任一詞）", lambda s: check_words(s) == [], APP, "（欄定義沿用 SCR_COLS）", f"（欄定義沿用 SCR_COLS）{sorted(WORDS)[0]}"),

@@ -50,7 +50,7 @@ def check_export(src=EXP):
 def check_sql(src=EXP):
     i = src.index("    ir_rows = cur.execute(")
     q = src[i:src.index("    conn.close()", i)]
-    return (all(x in q for x in ("SELECT code, speak_date, fact_date, subject FROM material_news", "clause = N'第12款' OR subject LIKE N'%法人說明會%' OR subject LIKE N'%法說會%'", "ORDER BY speak_date, speak_time, id", "days=366", "if mn_latest else []"))
+    return (all(x in q for x in ("SELECT code, speak_date, fact_date, subject, clause FROM material_news", "clause = N'第12款' OR subject LIKE N'%法人說明會%' OR subject LIKE N'%法說會%'", "ORDER BY speak_date, speak_time, id", "days=366", "if mn_latest else []"))
             and 'if ir := {c: r for c, r in ir_export(ir_rows, latest_date).items() if c in snapshot}:\n        latest["ir"] = ir ' in src
             and 'latest["irx"] = sorted({str(said) for _, said, d, _ in ir_rows if d is None and said > latest_date - timedelta(days=14)})' in src)
 

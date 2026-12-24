@@ -26,7 +26,7 @@ from .events import LOOKBACK_DAYS, collect_events
 from .financials import collect_financials
 from .futures import collect_futures, collect_futures_institutional
 from .industry import update_industry
-from .news import collect_news, collect_news_day
+from .news import collect_news, collect_news_day, fill_ir_dates
 from .newlisting import collect_newlisting
 from .notices import collect_notices
 from .profile import RESULT as PROFILE
@@ -198,6 +198,8 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
         if got[0]["ok"]:
             nd["days"][str(d)] = {"n": got[0]["n"], "new": got[0]["new"]}
         undated["news_days"] = nd
+    if todo or plan.get("news"):        # 第 147 輪：補抓的法說會公告查舉辦日期；失敗只印 ⚠️，下次收重大訊息時只查剩下的
+        _guard("news_dates", errors, lambda: fill_ir_dates(now.date()))
     if plan["revenue"] and not no_revenue:
         if all([_guard("revenue", errors, collect_monthly_revenue, y, m) for y, m in plan["revenue"]]):
             undated["revenue"] = str(now.date())

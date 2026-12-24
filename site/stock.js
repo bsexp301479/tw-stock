@@ -306,6 +306,7 @@ window.renderStock = async function (code, sub) {
   // 第 10 輪 P24：淨值比卡也標資料日（cap = false：股本變動註記照舊只在本益比、殖利率卡）
   const fundSub = (v, cap = true) => [v == null && fund.date ? '官方未提供' : '', fund.date ? '資料 ' + md(fund.date) : '', cap ? capSub : ''].filter(Boolean).join('；');
   // 第 9 輪 F9-4（B7）：估值一年位置；股本變動、虧損、無股利、新上市時匯出沒有該欄
+  const uw = data.uw ? `官方本益比、淨值比還沒反映 ${md(data.uw)} 的配股` : '';   // 第 145 輪 F145-22：只加說明，不改數字
   const VAL = data.val;
   const valSub = (k, v) => { const x = VAL?.[k]; if (!x || v == null) return '';
     const [p, lo, hi] = x, f = n => fmt(n, 2) + (k === 'dy' ? '%' : '');
@@ -364,7 +365,7 @@ window.renderStock = async function (code, sub) {
   const kvCards = [
          [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
          [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],
-         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
+         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, uw)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
   const slCards = !SL ? [] : [['借券賣出餘額', fmt(SL.lb) + ' 張', '', subs(`1日 ${sgn(SL.l1, 0)}　5日 ${SL.l5 == null ? '--' : sgn(SL.l5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'lb', SL.d), '增', '減'))],
     ...E ? [] : [['借券占股本', SL.lp == null ? '--' : fmt(SL.lp, 2) + '%', '', SL.lx == null ? '' : `融券的 ${fmt(SL.lx, 1)} 倍`]]];
   // 第 28 輪 D28-01：籌碼分頁分三組，日期寫在組標題一次；每組下方是同主題的時間序列圖（張），區間共用
@@ -445,14 +446,14 @@ window.renderStock = async function (code, sub) {
     ${pageTabsHTML('stockTabSeg', E ? ETF_TABS : STOCK_TABS, tab)}
     ${tab === 'chip' ? '' : `<section class="sec metrics${tab === 'k' ? ' kv' : ' m3'}">
       ${cardsHTML(tab === 'k' ? kvCards
-        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
+        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
          ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy))]])}
     </section>`}
     ${tab === 'chip' ? `<div class="sec chip-rng"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}</div>
     ${chipSec('法人買賣超', `${fd}，億，估算（張數 × 收盤）`, inCards, chLeg(E ? '收盤（原始價）' : '收盤（還原）', 'cpC', 64) + `<div class="chip-inv">${segHTML('chipInv', CHIP_I, chipI)}</div>` + chLeg('每日買賣超（張，未還原）', 'ciC', 120) +
       chLeg('<span id="cuCT">區間累計（張）</span>', 'cuC', 72), '<div class="muted small val-note">累計線的高度取決於起算日，看斜率不看高度；最近每天的買賣看上方柱狀圖。</div>' +
       (FH ? chLeg('外資及陸資持股比率（%，以當日發行股數為分母，增資、減資時會跳動）', 'fhC', 90) : ''))}
-    ${SH ? chipSec('股權分散', `資料日 ${md(SH.d[shN - 1])}（每週一次，集保結算所）`, shCards(SH, E), shN >= 2 ? chLeg('持股比例（%，每週）', 'shC', 110) +
+    ${SH ? chipSec('股權分散', `資料日 ${md(SH.d[shN - 1])}（每週一次，集保結算所）${SH.x ? `；${md(SH.x)} 官方資料異常，不列入` : ''}`, shCards(SH, E), shN >= 2 ? chLeg('持股比例（%，每週）', 'shC', 110) +
       chLeg(`${E ? '受益' : '股東'}人數（人，每週）`, 'snC', 90) : `<div class="muted small">自 ${md(SH.d[0])} 起收錄，累積 2 週後顯示走勢。</div>`,
       `<div class="muted small val-note">${SH_NOTE[E ? 1 : 0]}</div>`) : ''}
     ${chipSec('信用交易', MG ? md(MG.d) : '', mgCards, data.mg ? chLeg(`融資餘額（張${GK}）`, 'cmC', 110) : '')}
@@ -541,6 +542,7 @@ window.renderStock = async function (code, sub) {
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
   if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1
+  if (tab === 'fund' && F) renderGap(F, data.revenue);                                // 第 145 輪 F145-26
   if (tab === 'fund' && F) renderMargin(F);                                           // 第 112 輪 F109-6：EPS 柱圖可切換毛利率、營益率、稅後淨利率
   if (tab === 'fund' && data.band) { renderBand(data, bandView(data));                // 第 37 輪 F37-3：本益比／淨值比切換
     onSeg('bandSeg', v => { localStore('bandV', null, v); document.querySelectorAll('#bandSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); renderBand(data, v); }); }
@@ -600,7 +602,8 @@ function aggregate(data, mode, adj) {
   const gk = d => adj && G?.k ? G.k.reduce((a, x) => x.d > d ? a * x.k : a, 1) : 1;
   const sc = (a, i) => a?.[i] == null ? null : Math.round(a[i] * gk(P.d[i]));
   const mgAt = i => ({ mb: sc(G?.mb, i), sb: sc(G?.sb, i), lb: sc(G?.lb, i) });   // 第 11 輪：借券（lb）同樣依官方換算
-  const evAt = Object.fromEntries(ev.map(e => [e.d, e])), gx = new Set(data.gx || []);   // 第 15 輪：ETF 推測的價格調整日
+  const evAt = Object.fromEntries(ev.map(e => [e.d, e])), gx = new Set(data.gx || []),   // 第 15 輪：ETF 推測的價格調整日
+    sp = Object.fromEntries(gx.size ? cmpEvents(data).filter(e => gx.has(e.d) && (e.r / e.p < 0.7 || e.r / e.p > 1.4)).map(e => [e.d, e.r < e.p ? '分割' : '合併']) : []);   // 第 145 輪 F145-21：和頁首同一個判斷
   // 無成交的日子（開高低收為 --）以前一個收盤價畫一字線，時間軸保持連續；上市前的空值略過
   const rows = [];
   let prevC = null, lastD = null;
@@ -617,7 +620,7 @@ function aggregate(data, mode, adj) {
       rows.push({ d, o: P.o[i] * k, h: P.h[i] * k, l: P.l[i] * k, c: P.c[i] * k, v: P.v[i],
         ch: ch == null ? null : ch * k,                                         // 還原後的漲跌（元）
         pc: ch == null || P.c[i] === ch ? null : ch / (P.c[i] - ch) * 100,       // 漲跌幅以原始價計算（不受係數影響）
-        rel, ev: e, gx: gx.has(d) && !e.length ? (ch == null ? '息?' : '調?') : '', ...inst, ...mgAt(i), nt: false });   // 第 36 輪：官方除息日不標推測
+        rel, ev: e, gx: gx.has(d) && !e.length ? (ch == null ? '息?' : '調?') : '', ...sp[d] && !e.length && { gx: '調?', gn: sp[d] }, ...inst, ...mgAt(i), nt: false });   // 第 36 輪：官方除息日不標推測
       prevC = P.c[i] * k; lastD = d;
     } else if (prevC != null) {
       rows.push({ d, o: prevC, h: prevC, l: prevC, c: prevC, v: P.v[i] ?? 0, ch: null, pc: null, rel: null, ev: e, ...inst, ...mgAt(i), nt: true });
@@ -637,7 +640,7 @@ function aggregate(data, mode, adj) {
     else {
       g.h = Math.max(g.h, r.h); g.l = Math.min(g.l, r.l); g.c = r.c; g.v += r.v; g.ev = g.ev.concat(r.ev);
       g.nt = g.nt && r.nt;   // 整週/整月都沒成交才算一字線
-      g.gx = g.gx || r.gx;
+      g.gx = g.gx || r.gx; g.gn = g.gn || r.gn;
       for (const k of ['f', 't', 'dl', 'net']) if (r[k] != null) g[k] = (g[k] ?? 0) + r[k];
       for (const k of ['mb', 'sb', 'lb']) if (r[k] != null) g[k] = r[k];   // 融資融券、借券：期間最後一個有值的餘額
     }
@@ -869,7 +872,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
       (mode === '日' && raw[i].rel ? `<span class="muted">相對 ${md(raw[i].rel)} 收盤</span>` : '') +
       raw[i].ev.map(e => `<span class="ev-note"${e.t === '調' ? ' title="依櫃買官方漲跌反推的參考價調整（減資、面額變更等）"' : /c/.test(e.k || '') ? ` title="${CASH_INC_TIP}"` : ''}>` +
         `${mode === '日' ? '' : md(e.d) + ' '}${evName(e)}　前收 ${pfmt(e.p)}　參考價 ${pfmt(e.r)}</span>`).join('') +
-      (raw[i].gx ? `<span class="ev-note" title="只是推測，可能是除息、分割或合併">${mode === '日' ? '' : '期間含'}${raw[i].gx === '息?' ? '推測除息（官方不比價）' : '推測價格調整（參考價改變）'}</span>` : '') +
+      (raw[i].gx ? `<span class="ev-note" title="只是推測，可能是除息、分割或合併">${mode === '日' ? '' : '期間含'}${raw[i].gx === '息?' ? '推測除息（官方不比價）' : `推測${raw[i].gn || '價格調整'}（參考價改變）`}</span>` : '') +
       `<span>量 <b>${fmt(V[i])}</b> 張</span>` +
       (N[i] != null ? `<span>法人 <b class="${cls(N[i])}">${sgn(N[i], 0)}</b> 張</span>` : '') +
       ma('MA5', ma5[i], '#888780') + ma('MA20', ma20[i], '#EF9F27') + ma('MA60', ma60[i], '#7F77DD');
@@ -898,8 +901,10 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     const inRange = p.time !== undefined && i >= 0 && i < raw.length;
     anchors.forEach(([dst, ser, val]) => {
       if (dst === src) return;
-      if (inRange && val(i) != null) dst.setCrosshairPosition(val(i), T[i], ser);
-      else dst.clearCrosshairPosition();
+      try {      // 第 145 輪 F145-1：剛建立、還沒畫第一次的圖會丟 Value is null；不接住的話 crossSyncing 不會還原，圖例停在最後一天
+        if (inRange && val(i) != null) dst.setCrosshairPosition(val(i), T[i], ser);
+        else dst.clearCrosshairPosition();
+      } catch (e) { /* 下一次移動再同步 */ }
     });
     showLegend(inRange ? i : raw.length - 1);
     crossSyncing = false;
@@ -911,7 +916,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   kc.timeScale().setVisibleLogicalRange({ from: Math.max(0, raw.length - VIEW), to: raw.length - 1 + 3 });
 }
 
-// 第 43 輪 F43-3：集保股權分散 4 張卡（i = 最新一週；1週、4週 = 和上一筆、往前第 4 筆有資料的週比，沒有那一筆寫 --）
+// 第 43 輪 F43-3：集保股權分散 4 張卡（i = 最新一週；1週、4週 = 和日期最接近 1 週、4 週前的那一筆比，差 4 天以上寫 --）
 function shCards(sh, etf) {
   const i = sh.d.length - 1, w = (a, k, nd) => { const j = sh.d.findIndex(d => Math.abs(Date.parse(sh.d[i]) - Date.parse(d) - k * 6048e5) < 3456e5);   // 第 142 輪 F142-1：照日期找 k 週前（差 4 天內），中間缺週不會拿更早的比
     return j < 0 ? '--' : sgn((Math.round((a[i] - a[j]) * 100) + 0) / 100, nd); };
@@ -963,7 +968,7 @@ function buildChip(data, E) {
   const line = (c, vals, color, w = 2, f = lots) => { const s = c.addLineSeries({ color, lineWidth: w, priceFormat: f, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     s.setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v })); return s; };
   const at = (a, i) => { let j = i; if (i === last) while (j > 0 && a[j] == null) j--; return j; };    // 最新一天還沒有資料時，圖例改顯示最近有資料的那天
-  const md0 = (i, j) => (T[j].slice(0, 4) === T[i].slice(0, 4) ? T[j].slice(5) : T[j]).replace(/-/g, '/');    // 第 137 輪 F136-2：最近一筆不是同一年時寫年份
+  const md0 = (i, j) => (T[j].slice(0, 4) === T[i].slice(0, 4) && (data.pub || T[last]).slice(0, 4) === T[last].slice(0, 4) ? T[j].slice(5) : T[j]).replace(/-/g, '/');    // 第 137 輪 F136-2：最近一筆不是同一年時寫年份；第 145 輪 F145-19：圖停在去年的（6747）也寫
   const day = (i, j) => `<span><b>${md0(i, j)}</b></span>`;
   const anchors = [], legs = [];
   if ($('#cpC')) {
@@ -1020,7 +1025,7 @@ function buildChip(data, E) {
     if (busy) return;
     busy = true;
     const i = p.logical == null ? -1 : Math.round(p.logical), ok = p.time !== undefined && i >= 0 && i <= last;
-    anchors.forEach(([dst, ser, v]) => { if (dst === src) return; if (ok && v[i] != null) dst.setCrosshairPosition(v[i], T[i], ser); else dst.clearCrosshairPosition(); });
+    anchors.forEach(([dst, ser, v]) => { if (dst === src) return; try { if (ok && v[i] != null) dst.setCrosshairPosition(v[i], T[i], ser); else dst.clearCrosshairPosition(); } catch (e) { /* 第 145 輪 F145-1：同走勢分頁 */ } });
     show(ok ? i : last);
     busy = false;
   }));
@@ -1148,6 +1153,13 @@ function renderAdj(F, B) {
     x ? `${qName(x[0])} 的單季 EPS 和淨利正負相反（可能是股數變動），這一季與之前各季的 EPS 不顯示` : '',
     B && B.bvp != null && A.some(a => a[0] > B.q - 100) ? '每股淨值沒有換算，不能直接和去年同季比較' : ''].filter(Boolean).join('；');
   if (t) [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`);
+}
+
+// ─── 第 145 輪 F145-26：最近一季季報營收和三個月月營收合計差 1 億以上、而且差到季報營收的一半以上時加一行（2425）；兩個都是官方值，原因沒有查證，只寫數字 ───
+function renderGap(F, rows) {
+  const L = F.q.at(-1), y = Math.floor(L[0] / 100), m0 = L[0] % 100 * 3, M = rows.filter(r => r[0] === y && r[1] > m0 - 3 && r[1] <= m0 && r[2] != null), s = M.reduce((a, r) => a + r[2], 0), g = Math.abs(s - L[5]);
+  if (L[5] == null || M.length < 3 || g < 1e5 || g < Math.abs(L[5]) / 2) return;
+  [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${qName(L[0])} 季報營收 ${fmt(L[5] / 1e5, 2)} 億，和三個月的月營收合計 ${fmt(s / 1e5, 2)} 億差很多；兩個都是官方值</div>`);
 }
 
 // ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───

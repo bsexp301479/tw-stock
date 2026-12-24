@@ -83,7 +83,7 @@ def check_real(app=APP):
 
 def check_wire(app=APP):
     h, c = _grab(app, "renderHoldings"), _grab(app, "onRowClick")
-    return (h.index('id="hOv" data-e="${code}"') < h.index("<h2>持股異動</h2>") and "const ov = App.hOv;" in h and "if (ov?.dataset.ok === code + S.d) $('#hOv').replaceWith(ov);" in h and "holdOv(" not in h
+    return (h.index('id="hOv" data-e="${code}"') < h.index("<h2>持股異動</h2>") and "const ov = [App.hOv, $('#hOv')].find(o => o?.dataset && (o.dataset.ok === code + S.d || o.dataset.n === code + App.nav));" in h and "if (ov) $('#hOv').replaceWith(ov);" in h and "holdOv(" not in h
             and "e.target.closest('#hOv > summary');\n  if (ov) return holdOv(ov.parentNode);" in c
             and "看各檔持股，以及和其他主動 ETF 的重疊：${Object.keys(App.latest.holdings || {}).sort().map(c => `<a href=\"#/etf/${c}\"" in _grab(app, "renderActive"))
 
@@ -138,7 +138,7 @@ def test_contrast():
         ("日期不同沒寫", check_flow, APP, "B.sum.d === A.sum.d ? ''", "1 ? ''"), ("收合也讀", check_flow, APP, "if (d.open || d.dataset.ok) return;", "if (d.dataset.ok) return;"), ("每次都重讀", check_flow, APP, "if (d.open || d.dataset.ok) return;", "if (d.open) return;"),
         ("讀不到沒說明", check_flow, APP, "收合後再展開會重新讀取", ""), ("海外可點", check_flow, APP, "${r.tw ? ` data-code=\"${esc(r.c)}\"` : ''}><td class=\"nm\"><b>${esc(r.n)}</b>", "${` data-code=\"${esc(r.c)}\"`}><td class=\"nm\"><b>${esc(r.n)}</b>"), ("名稱沒跳脫", check_flow, APP, "${esc(B.n)}　<b", "${B.n}　<b"),
         ("沒寫沒有共同的", check_flow, APP, "沒有共同持股：${no.join('、')}", ""), ("其餘算錯", check_flow, APP, "X.slice(10).reduce", "X.slice(9).reduce"), ("沒接點擊", check_wire, APP, "if (ov) return holdOv(ov.parentNode);", ""),
-        ("換排序就收合", check_wire, APP, "$('#hOv').replaceWith(ov);", ";"), ("換檔也放回", check_wire, APP, "ov?.dataset.ok === code + S.d", "ov"), ("彙總頁沒寫", check_wire, APP, "以及和其他主動 ETF 的重疊：", ""),
+        ("換排序就收合", check_wire, APP, "$('#hOv').replaceWith(ov);", ";"), ("換檔也放回", check_wire, APP, "o.dataset.ok === code + S.d", "1"), ("彙總頁沒寫", check_wire, APP, "以及和其他主動 ETF 的重疊：", ""),
         ("有持股的也寫", check_head, STK, "App.latest.holdings && !App.latest.holdings[code] ?", "App.latest.holdings ?"), ("股票也寫", check_head, STK, "${E && App.latest.holdings && !", "${App.latest.holdings && !"), ("搜尋少成分股", check_search, APP, "etf成分股、", ""),
         ("圖例顏色不同", check_legend, APP, "90deg,#17804a", "90deg,#17804b"), ("紅綠寫反", check_legend, APP, "綠 跌 4% 以上", "綠 漲 4% 以上"), ("深色沒變", check_legend, APP, "isDark() ? 'd1' : ''", "''"), ("改了分級", check_legend, APP, "cmin: -4, cmax: 4", "cmin: -6, cmax: 6"), ("圖例沒放", check_legend, APP, "${bubbleLegend()}<div", "<div"),
         ("放大成 100%", check_real, APP, "v: X.reduce((s, r) => s + r.m, 0) }", "v: X.reduce((s, r) => s + r.m, 0) / Math.min(A.sum.sw, B.sum.sw) * 100 }"), ("清單也放圖例", check_legend, APP, "${bubbleList(groups)}</div>`", "${bubbleLegend()}${bubbleList(groups)}</div>`"), ("彙總頁連到個股頁", check_wire, APP, ".sort().map(c => `<a href=\"#/etf/", ".sort().map(c => `<a href=\"#/stock/"),

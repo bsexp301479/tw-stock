@@ -54,7 +54,7 @@ console.log(JSON.stringify([f(['2026-11-20', '2026-11-27', '2026-12-04', '2026-1
 def check_shares(src=EXP):
     """R720、R721：差 1.9 倍以上才改用官方每日股數；換發那天自動接上；配股新股還沒上市不改；停牌用最後一根日線那天的股數。"""
     f = _fn(src, "unit_shares")
-    R = lambda *n: [(D0 + timedelta(days=i), "x", k) for i, k in enumerate(n)]
+    R = lambda *n: [(D0 + timedelta(days=i), "x", 1, 1, 1, k) for i, k in enumerate(n)]
     ev = lambda t, i, p, r: [{"t": t, "d": D0 + timedelta(days=i), "p": p, "r": r}]
     return ([f(112, R(28, 28), []), f(112, R(28, 112), []), f(1045, R(154), []), f(80.7, R(110.9), []), f(141, R(100), []), f(25, R(72), []), f(10, R(100, 100), ev("面", 1, 100, 10))]
             == [28, 112, 154, 80.7, 141, 72, 100]
@@ -98,7 +98,7 @@ def check_text(app=APP, stk=STK):
 
 def check_wire(src=EXP, stk=STK):
     """四個數字共用同一個股數；股本變動 90 天內、沒有本益比不寫 top；DR 的說明。"""
-    a, b = src.index("shares = {c: unit_shares(n, prices.get(c, ()), events.get(c, ())) for c, n in shares.items()}"), src.index("= _load_valuation(cur, shares)")
+    a, b = src.index("shares = {c: unit_shares(n, prices.get(c, ()), events.get(c, ()), held.get(c)) for c, n in shares.items()}"), src.index("= _load_valuation(cur, shares)")
     js = _node("const T = name => { const data = { name };\n" + re.search(r"^  const drT = .*?;(?=   //)", stk, re.M).group(0) + "\nreturn drT('收盤 × 目前發行股數'); };\nconsole.log(JSON.stringify([T('泰金寶-DR'), T('台積電')]));")
     return (src.index("events[code].append(") < a < b and src.count("shares.get(code)") == 3 and src.count("shares[code]") == 1
             and "top = fin_top(fin.get(code, {})) if not cap and code in fund and fund[code][0] else None" in src
@@ -152,7 +152,7 @@ def test_contrast():
          ("面額變更也等", check_shares, EXP, 'any(e["t"] in ("權", "權息") and', "any("), ("從不改用", check_swap, EXP, "return n if wait else x[-1][1]", "return n"),
          ("門檻用大於", check_top, EXP, "v * 10 < t * FIN_TOP", "v * 10 <= t * FIN_TOP"), ("虧損也寫", check_top, EXP, "None if t <= 0 or", "None if"), ("不分虧損", check_top, EXP, "(-1 if v > t else 1)", "1"),
          ("只看三季", check_top, EXP, "range(4 if k else 0)", "range(3 if k else 0)"),
-         ("沒有季別", check_text, APP, "}Q${Math.abs(t) % 100} `", "}`"), ("卡片沒接上", check_text, STK, "subs(fundSub(fund.pe), peTop, ", "subs(fundSub(fund.pe), "),
+         ("沒有季別", check_text, APP, "}Q${Math.abs(t) % 100} `", "}`"), ("卡片沒接上", check_text, STK, "subs(fundSub(fund.pe), peTop, uw, valSub", "subs(fundSub(fund.pe), uw, valSub"),
          ("股本變動也寫", check_wire, EXP, "if not cap and code in fund", "if code in fund"), ("加權本益比沒用到", check_wire, EXP, "    shares = {c: unit_shares(", "    shares2 = {c: unit_shares("), ("沒有傳日線", check_wire, EXP, "unit_shares(n, prices.get(c, ())", "unit_shares(n, ()"), ("DR 沒寫", check_wire, STK, "endsWith('-DR')", "endsWith('-XX')")]
     n = 0
     for name, f, src, a, b in R:

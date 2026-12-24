@@ -21,13 +21,13 @@ function localStore(key, fallback, value) {
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 第 133 輪 F130-7（R667）：tvf = 成交額 tv（億，匯出到 0.01 億）不到 0.1 億改寫萬；有成交量 v 但 tv 是 0（不到 0.005 億）寫「不到50萬」。d = 其他金額的小數位
-const fmt = (n, d = 0) => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d }),
+const fmt = (n, d = 0) => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-(?=[0.]+$)/, ''),   // 第 145 輪 F145-20：四捨五入後是 0 的負數不寫「-0.0」
   tvf = (tv, v, d) => tv > 0 && tv < 0.1 ? fmt(tv * 1e4) + '萬' : tv === 0 && v > 0 ? '不到50萬' : fmt(tv, d) + '億';
 // 股價最多兩位小數，尾數的 0 不顯示（2,415、90.9、12.35）
 const pfmt = n => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 const psgn = n => n == null ? '--' : (n > 0 ? '+' : '') + pfmt(n);                 // 價差：+1.2、-10
-// QA111-1：匯出的 -0.0 不寫成「-0.00」
-const sgn = (n, d = 2) => n == null ? '--' : (n > 0 ? '+' : '') + fmt(n === 0 ? 0 : n, d);
+// QA111-1：匯出的 -0.0 不寫成「-0.00」（第 145 輪起由 fmt 處理）
+const sgn = (n, d = 2) => n == null ? '--' : (n > 0 ? '+' : '') + fmt(n, d);
 const cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : 'flat';
 // 表格的漲跌欄；今天無成交的股票顯示「無成交」（收盤價為最後成交日）；前一交易日無成交時 tooltip 註明相對日期
 // 第 50 輪 F50-1（R73）：有成交且收在漲停價／跌停價（匯出的 lm = 1／-1）時，百分比下面加小字「漲停」「跌停」
@@ -120,7 +120,7 @@ function watchChanged() {
   watchDraw();
 }
 function watchDraw() {
-  if (!App.watchLate || App.watchEdit || document.activeElement?.matches('#view input') || $('#view [aria-invalid="true"]') || App.bak) return;   // App.bak：貼上的文字還沒匯入
+  if (!App.watchLate || App.watchEdit || document.activeElement?.matches('#view input') || document.activeElement?.matches('#view textarea') || $('#view [aria-invalid="true"]') || App.bak) return;   // App.bak：貼上的文字還沒匯入
   App.watchLate = false;
   const page = location.hash.split('/')[1] || 'today';
   const op = $('.h-cap details')?.open;                                 // QA114-5：說明維持展開
@@ -144,10 +144,12 @@ function starAsk(c, el, go) {
   $('.star-ask').addEventListener('click', e => {
     e.stopPropagation();                                                // 搜尋清單不關
     if (!e.target.closest('button')) return;
+    if (!App.touch) el.closest?.('.search')?.querySelector('input').focus({ preventScroll: true });   // 第 146 輪 F145-13：搜尋清單的回到搜尋框（觸控不聚焦，會跳出鍵盤）
     el.querySelector('#starBtn')?.focus({ preventScroll: true });       // QA114-6：焦點回到 ★
     $('.star-ask').remove();
     document.addEventListener('click', x => { if (x.detail > 1) { x.preventDefault(); x.stopPropagation(); } }, { capture: true, once: true });   // QA114-3：連按兩下時，第二下不點到移上來的內容
     if (e.target.matches('[data-ok]') && App.watch.has(c)) { go(); holdLoad(); }
+    if (e.target.matches('[data-ok]') && !App.watch.has(c)) holdSwap(c);   // 第 146 輪 F145-4（R776）
   });
 }
 function setGroup(g) { App.group = g; localStore('group', null, g); }
@@ -198,7 +200,8 @@ async function route() {
   const [, page = 'today', arg, sub] = location.hash.split('/');
   const k = history.state?.k;
   // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從自選、選股、排行、新訊號、族群進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
-  const w = App.wOn = page !== 'stock' ? null : k ? scrollAt['w' + k] : App.wOn && (App.wStep || App.stockCode === arg) ? App.wOn : listNow();
+  const w = App.wOn = page !== 'stock' ? null : k ? scrollAt['w' + k] : App.wOn && (App.wStep || App.stockCode === arg) ? App.wOn : App.slow && App.wOn || listNow(), nk = k || Date.now() + Math.random();
+  scrollAt['w' + nk] = w; if (w && !k) history.replaceState({ k: nk }, '');   // 第 146 輪 F145-17（R781）：還在讀取就去別頁，返回時也要有那一列；App.slow = 前一檔還沒畫好，畫面上仍是那張清單
   App.gHit = App.page === 'stock' ? App.gCode : App.page === page ? App.gHit : null; App.gCode = arg;   // 第 121 輪（R577）：從個股頁到泡泡圖時標示那一檔；QA121-1：用網址的代號（沒讀到檔案的也算），原頁重畫（換色調、重新載入）時留著
   App.page = page;
   scrollKey = null;                                                     // 換頁中（內容長度改變）的捲動不記
@@ -206,7 +209,7 @@ async function route() {
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
   App.watchLate = false;
-  if (page !== 'watch') App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
+  if (page !== 'watch') App.dr = App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
   // 第 27 輪 D27-10：瀏覽器分頁標題帶頁面名稱（個股頁由 renderStock 換成「名稱 代號」）
   document.title = ({ today: '今日', bubble: '泡泡圖', rank: { hl: '新訊號', screen: '選股' }[String(arg).split('?')[0]] || '排行',
     etf: arg === 'active' ? '主動 ETF 彙總' : arg ? arg + ' 持股' : 'ETF', watch: '自選', tools: '工具', help: '名詞說明', compare: '報酬率比較' }[page] || (page === 'stock' ? arg : '今日')) + '｜台股資金流';
@@ -226,8 +229,8 @@ async function route() {
   }
   App.slow = clearTimeout(App.slow);                                    // undefined = 沒有在換頁
   window.scrollTo(0, k && scrollAt[k] || 0);
-  scrollKey = k || Date.now() + Math.random();
-  scrollAt['w' + scrollKey] = w; App.wStep = null;
+  scrollKey = nk;
+  App.wStep = null;
   if (App.hop !== App.nav && history.state?.k !== scrollKey) history.replaceState({ k: scrollKey }, '');   // 不帶網址：保留各頁補正後的網址
 }
 // QA28-01：同一頁切換分頁、期間、條件時會用 replaceState(null, …) 改網址，順便清掉這筆紀錄的鍵。
@@ -272,12 +275,15 @@ function setupSearch() {
     // 第 144 輪 F142-6（R749）：沒有持股的 ETF 不會出現，名稱寫明主動 ETF
     ['#/etf/active', '主動 ETF 彙總', 'etf持股、etf成分股、持股重疊、etf重疊'],
     ['#/today/ov', '近期法說會', '法人說明會、業績說明會、業績發表會、投資論壇'], ['#/help/chip', '籌碼名詞說明', '千張大戶']];   // 第 143 輪 F142-5（R741）
+  // 第 146 輪 F145-16（R778）：其餘的排行直接用排行的名稱；都接在最後，原有結果不變
+  const RS = { nh: '股價新高', to: '周轉率', dtr: '當沖率', ry: '月營收年增', dy: '高殖利率、高股息', lp: '借券餘額' };
+  PAGES.push(...(typeof RANKS === 'undefined' ? [] : RANKS).filter(r => !PAGES.some(p => p[0] === '#/rank/' + r[0])).map(r => ['#/rank/' + r[0], r[1] + '排行', RS[r[0]] || '']), ['#/rank/screen?rh=1&tv=0.5&xd=1&xn=1&xc=1&o=tv', '營收創新高的股票', ''], ['#/watch', '備份、匯入', '備份匯入、匯出']);
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
   const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
   App.seen = c => { if (row(c)) localStore('seen', null, JSON.stringify([c, ...seen().map(h => h[0]).filter(x => x !== c)].slice(0, 8))); };
   const show = () => { hits = seen(); active = -1; draw(); };           // 搜尋框空白時的清單；沒有看過的就不顯示
-  const hide = () => { list.hidden = true; if (!input.value) active = -1; };   // 最近看過收起後，按 Enter 不進入看不到的那一列
+  const hide = App.qHide = () => { list.hidden = true; active = -1; };   // 收起後，按 Enter 不進入看不到的那一列
   const go = (c, s) => {   // F104-3（R505）：c 是代號，或族群、名詞的網址；族群的做法同個股頁的族群標籤（F42-3）
     if (s?.ek) { localStore('etfKind', null, s.ek); localStore('etfMkt', null, 'all'); App.etfQ = ''; }   // 第 133 輪：清掉其他篩選，才看得到這一類的全部
     if (s?.so) { localStore('etfSort', null, s.so); App.etfCols = 'flow'; }
@@ -309,6 +315,8 @@ function setupSearch() {
     const pick = all => { const rest = all.filter(([c]) => !c.toLowerCase().startsWith(q));   // 代號轉小寫：00981A
       return all.filter(([c]) => c.toLowerCase().startsWith(q)).concat(rest.filter(([, s]) => nm(s).startsWith(q)).sort(byTv), rest.filter(([, s]) => !nm(s).startsWith(q) && nm(s).includes(q)).sort(byTv)); };
     hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {}))).slice(0, 12);   // 第 99 輪 F82-10
+    const ws = input.value.trim().split(/\s+/).map(norm);                // 第 146 輪 F145-16：連在一起找不到時，每個詞都有的也算（元大 50 → 元大台灣50）
+    if (!hits.length && ws[1]) hits = [App.latest.stocks, App.latest.etfs?.rows || {}].flatMap(o => Object.entries(o).filter(([, s]) => ws.every(w => nm(s).includes(w))).sort(byTv)).slice(0, 12);
     // 第 104 輪 F104-3：後面接族群、名詞各最多 3 筆（只比對名稱；符合的位置越前、名稱越短越先）
     const near = all => all.filter(([, s]) => nm(s).includes(q)).sort(([, a], [, b]) => nm(a).indexOf(q) - nm(b).indexOf(q) || a.n.length - b.n.length).slice(0, 3);
     const T = (typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]));
@@ -347,7 +355,13 @@ function setupSearch() {
         starShow();   // 第 115 輪：頁首持股那一行也同步
       });
     } else if (e.target.closest('[data-clr]')) { try { localStorage.removeItem('tw.seen'); } catch (err) { /* 忽略 */ } input.focus(); show();   // 第 122 輪（R585）
-    } else if (a) { e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
+    } else if (a) {
+      const s = hits[a.dataset?.x]?.[1];
+      if (e.metaKey || e.ctrlKey || e.shiftKey) {                       // 第 146 輪 F145-15（R779）：開新分頁、新視窗交給瀏覽器；類型、排序、分組照 go 先存好，新分頁才看得到
+        Object.entries({ ...s?.ek && { etfKind: s.ek, etfMkt: 'all' }, ...s?.so && { etfSort: s.so }, ...s?.gk && { group: s.gk, focus: s.n } }).forEach(([q, v]) => localStore(q, null, v));
+        return;
+      }
+      e.preventDefault(); go(...(hits[a.dataset?.x] || [a.getAttribute('href').split('/')[2]])); }
   });
   document.addEventListener('click', e => { if (!e.target.closest('.search')) hide(); });
 }
@@ -467,6 +481,9 @@ function renderToday(t) {
   $('#view details.ir-box')?.addEventListener('toggle', e => { App.irOpen = e.target.open; });   // 第 143 輪 F142-4
   $('#view details.al-box:not(.nx-box):not(.ir-box)')?.addEventListener('toggle', e => { App.alOpen = e.target.open; });
   mnWire();                                                              // 第 53 輪 F53-6
+  // 第 146 輪 F145-23（R773）：展開後很長的卡片，最下面也能收合；收合後標題留在畫面上
+  $('#view').querySelectorAll('details.al-box').forEach(d => { d.insertAdjacentHTML('beforeend', '<button type="button" class="chip" data-fold style="margin-top:8px">收合</button>');
+    d.lastElementChild.onclick = () => { d.open = false; d.parentNode.scrollIntoView({ block: 'nearest' }); d.firstElementChild.focus({ preventScroll: true }); }; });
   $('#view').addEventListener('click', onRowClick);
   if (tab === 'fut') { drawFutures(L.futures); drawOI(L.futures_oi); }
 }
@@ -1083,7 +1100,8 @@ function onRowClick(e) {
     else if (App.watchUndo) { App.watch = new Set([...App.watchUndo, ...App.watch]); App.watchUndo = null; }
     saveWatch();
     const [c, h] = App.holdUndo || [], H = holdLoad();                   // 第 114 輪（R545）：移除時持股一起刪，復原時一起放回；要在存好自選之後，不然又會被清掉
-    if (h && !App.watch.has(c)) { delete H[c]; holdSave(H); } else if (h && r && !H[c]) { H[c] = h; holdSave(H); }
+    if (h && !App.watch.has(c)) { App.holdUndo[2] = holdOk()[c]; holdSwap(c); }   // 第 146 輪 F145-4（R776）
+    if (h && !App.watch.has(c)) { delete H[c]; holdSave(H); } else if (h && r && !H[c]) { H[c] = h; holdSave(H); holdMark(c, App.holdUndo[2]); }
     return renderWatch(); }
   const m = e.target.closest('.w-ev .nw');
   if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
@@ -1122,6 +1140,7 @@ function bubbleLegend() {
   const a = isDark() ? 'd1' : '';
   return `<div class="small" id="bLeg" style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:2px 4px 6px">
     <div class="num" style="flex:0 1 360px;display:flex;justify-content:space-between;padding:2px 8px;border-radius:4px;color:#fff;font-weight:700;background:linear-gradient(90deg,#17804a${a},#5d636b${a},#c23b3b${a})"><span>綠 跌 4% 以上</span><span>灰 0%</span><span>紅 漲 4% 以上</span></div>
+    <span class="nw"><i style="display:inline-block;box-sizing:border-box;width:14px;height:14px;border:2.5px solid;border-radius:50%;vertical-align:-2px"></i> 粗框 = 跌</span>
     <span class="muted">位置看法人買賣超，顏色看股價；漲跌幅的數字在「清單」</span></div>`;
 }
 
@@ -1291,7 +1310,8 @@ function drawBubble(groups, dates) {
         color: gs.map(g => g.frames[k][2]), cmin: -4, cmax: 4,
         // 色彩壓深，白字才看得清楚
         colorscale: [[0, '#17804a'], [0.5, '#5d636b'], [1, '#c23b3b']],
-        line: { width: 1, color: 'rgba(255,255,255,.45)' }, opacity: isDark() ? .82 : 1,   // D27-04：淺色底不透明，白字對比 ≥ 4.5
+        line: { width: gs.map(g => g.frames[k][2] < 0 ? 2.5 : 1), color: gs.map(g => g.frames[k][2] < 0 ? text : 'rgba(255,255,255,.45)') },   // 第 146 輪 F145-2（R770）：跌的用文字色粗框，不靠紅綠也分得出來
+        opacity: isDark() ? .82 : 1,   // D27-04：淺色底不透明，白字對比 ≥ 4.5
       },
     };
     return [dot,
@@ -1894,7 +1914,7 @@ async function renderScreen(q) {
   const X = screenRows(), M = revMonth();
   const mdx = d => d ? md(d) : '--';
   const notes = [S.d !== L.date || S.fd !== L.flow_date
-    ? `<div class="flow-note">選股資料（行情 ${md(S.d)}）與網站資料（${md(L.date)}）不同步，請在收集資料的電腦執行 python3 -m twstock export</div>` : '',
+    ? `<div class="flow-note">選股資料（行情 ${md(S.d)}）與網站資料（${md(L.date)}）不同步${atHome() ? '，請在收集資料的電腦執行 python3 -m twstock export' : ''}</div>` : '',
     flowNote(),
     ...[...new Set(Object.values(S.md).filter(d => d < S.d))].map(d => `<div class="flow-note">融資融券尚未更新：信用條件與欄位為 ${md(d)} 的資料</div>`)].join('');
   const save = () => localStore('screen', null, JSON.stringify(st));
@@ -1951,8 +1971,8 @@ async function renderScreen(q) {
         : '<div class="empty">沒有同時符合所有條件的股票。參考各條件的「單獨」檔數，放寬最少的那一個。</div>'}</div>
       <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}</div></section>`;
     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
-    const changed = () => { const { c, v } = document.activeElement.dataset; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
-      $(`#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件
+    const changed = () => { const { id, dataset: { c, v } } = document.activeElement; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
+      $(id === 'scrQ' ? '#scrQ' : `#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件
     onModeSeg();
     $('#view').querySelectorAll('[data-ps]').forEach(b => b.addEventListener('click', () => {
       st = { ...scrParse(SCREEN_PRESETS.find(p => p[0] === b.dataset.ps)[2]), xd: 1, xn: 1, xc: 1, o: 'tv', ps: b.dataset.ps };
@@ -1967,7 +1987,12 @@ async function renderScreen(q) {
     $('#view').querySelectorAll('[data-v]').forEach(el => el.addEventListener('change', () => {
       if (el.value === '' || isNaN(el.value)) return;
       st[el.dataset.v] = Number(el.value);                              // 改門檻即啟用該條件
-      changed();
+      if (!App.down || App.down === el) return changed();
+      // 第 146 輪 F145-14（R785）：改了數字直接去點別的地方時，等這一下點完再重畫，不然按鈕會被換掉、點不到。已換頁或已重畫過（el 不在畫面上）就不用
+      delete st.ps; save();
+      if (App.slow) return;
+      history.replaceState(null, '', '#/rank/screen?' + scrQuery(st));
+      addEventListener('mouseup', () => setTimeout(() => { if (el.isConnected && !App.slow && location.hash.startsWith('#/rank/screen')) { open = det.open; changed(); } }), { once: true });
     }));
     $('#view').querySelectorAll('th.sort').forEach(el => el.addEventListener('click', () => {
       const k = el.dataset.k;
@@ -1992,8 +2017,8 @@ async function renderScreen(q) {
     $('#scrClear').addEventListener('click', e => { e.preventDefault(); st = { ...SCREEN_DEFAULT }; save(); draw(); });   // P23：回到預設（保留共同排除）
     $('#scrCopy').addEventListener('click', e => {
       e.preventDefault();
-      const b = e.currentTarget;
-      navigator.clipboard?.writeText(location.href).then(() => { b.textContent = '已複製'; setTimeout(() => { b.textContent = '複製條件連結'; }, 1500); })
+      const say = t => { if ($('#scrCopy')) $('#scrCopy').textContent = t; };   // 按下後可能剛好重畫
+      navigator.clipboard?.writeText(location.href).then(() => { say('已複製'); setTimeout(say, 1500, '複製條件連結'); })
         .catch(() => prompt('複製這個連結', location.href)) ?? prompt('複製這個連結', location.href);
     });
   };
@@ -2043,7 +2068,7 @@ function etfPerfHTML(list, ix) {
 function renderEtf() {
   const E = App.latest.etfs;
   if (!E) {
-    $('#view').innerHTML = '<div class="empty">尚無 ETF 資料：請在收集資料的電腦執行 python3 -m twstock history --start 2025-10-30 --only etf margin</div>';
+    $('#view').innerHTML = `<div class="empty">尚無 ETF 資料${atHome() ? '：請在收集資料的電腦執行 python3 -m twstock history --start 2025-10-30 --only etf margin' : ''}</div>`;
     return;
   }
   const by = localStore('etfSort', 'tv'), mkt = localStore('etfMkt', 'all'), kind = ETF_KIND.find(x => x[0] === localStore('etfKind', 'all')) || ETF_KIND[0];
@@ -2175,6 +2200,7 @@ async function holdOv(d) {
   if (d.open || d.dataset.ok) return;                                   // 點下去時還沒切換：open = 正要收合
   const code = d.dataset.e, box = d.querySelector('div'), read = c => getJSON(`data/etfs/${c}.json`);
   box.innerHTML = '<div class="muted small" role="status">載入中…</div>';
+  d.dataset.n = code + App.nav;                                         // 第 146 輪 F145-12：讀取中換排序也放回這一張，讀完照樣寫進來；換過頁的不會再寫，不放回
   let A, R;
   try { [A, ...R] = await Promise.all([code, ...Object.keys(App.latest.holdings).filter(c => c !== code)].map(read)); }
   catch (e) { box.innerHTML = '<div class="small" role="alert">讀不到其他主動 ETF 的持股，請檢查網路；收合後再展開會重新讀取</div>'; return; }
@@ -2223,7 +2249,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
   const row = r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}${tiny(r) ? ` class="hold-z${r.c === hit ? ' q-hit' : ''}"${App.holdAll ? '' : ' hidden'}` : r.c === hit ? ' class="q-hit"' : ''}><td class="nm">${name(r)}${r.new ? '<i class="al al-new">新</i>' : ''}</td>
         <td class="num">${fmt(r.l)} ${unit(r)}${line(r)}</td><td class="num">${fmt(r.pw, 2)}%</td>${chg(r.d1)}${chg(r.w1, 2).replace('class="', `class="${wc}`)}${chg(r.d5)}${chg(r.d20)}</tr>`;
   const zt = () => `另有 ${nz} 檔權重未滿 0.005%　${App.holdAll ? '收合 ▴' : '展開 ▾'}`;
-  const ov = App.hOv;                                                   // 換排序、看完個股返回時，重疊照原本展開的樣子放回
+  const ov = [App.hOv, $('#hOv')].find(o => o?.dataset && (o.dataset.ok === code + S.d || o.dataset.n === code + App.nav));                                                   // 換排序、看完個股返回時，重疊照原本展開的樣子放回
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>${esc(H.n)}</h2><span class="muted small">${code}　${H.m === 'TWSE' ? '上市' : '上櫃'}　持股日 ${md(S.d)}${H.delay ? '（跨境，晚一個交易日公布）' : ''}</span>
         <span class="sp"></span><a class="muted small" href="#/stock/${code}">行情 →</a>　<a class="muted small" href="#/etf">← ETF 列表</a></div>
@@ -2249,7 +2275,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
         '</tbody></table></div>' : ''}
       <div class="muted small" style="margin-top:6px">資料來源：${esc(H.trust || '統一')}投信每日申購買回清單。台股為張（四捨五入，不到 1 張的變動看不出來）、海外為股；權重為占基金淨資產 %，權重變化為百分點。
         本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。1 日、5 日、20 日與小圖都數持股日（投信有公布持股清單的日子）；基準日沒有持有以 0 計，中途出清又再持有的看小圖；已出清的只在隔一個持股日列出。小圖由 0 畫起。股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}</div></section>`;
-  if (ov?.dataset.ok === code + S.d) $('#hOv').replaceWith(ov);
+  if (ov) $('#hOv').replaceWith(ov);
   $('#holdMore')?.addEventListener('click', e => { App.holdAll = !App.holdAll; e.target.textContent = zt(); e.target.setAttribute('aria-expanded', App.holdAll); $('#view').querySelectorAll('.hold-z').forEach(t => { t.hidden = !App.holdAll; }); });
   onSeg('holdSeg', v => { localStore('holdSort', null, v); renderHoldings(code, hit); });
   $('#view').addEventListener('click', onRowClick);
@@ -2301,9 +2327,9 @@ function renderWatch() {
 }
 // 第 32 輪 F32-1：自選頁的「表現」「基本面」欄位組（沿用選股結果表的欄位定義；screen.json 第一次用到時才載入）
 const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   // 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）
-function watchColTable(list, wc) {
-  const S = App.screen;
-  if (!S) { loadScreen().then(() => location.hash === '#/watch' && renderWatch()); return '<div class="empty">載入中…</div>'; }
+function watchColTable(list, wc, S = App.screen) {
+  if (!S) { loadScreen().then(() => location.hash === '#/watch' && renderWatch());   // 第 146 輪 F145-17（R780）：下面先放看不見的同一張表，讀完時後面的卡片不會被推開
+    return `<div style="height:0"><div class="empty">載入中…</div></div><div style="visibility:hidden" aria-hidden="true">${watchColTable(list, wc, { d: App.latest.date, rows: {} })}</div>`; }
   const mn = App.latest?.mn ? `；重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日` : '';   // 第 64 輪 F64-2
   return `<div class="muted small tbl-cap">${wc === 'perf' ? `報酬、乖離為 ${md(S.d)} 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高`
     : `營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 目前淨值比在近一年高低之間的位置（0% 最低）；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}${mn}</div>` +
@@ -2389,10 +2415,11 @@ function bakWire(el) {
     if (shown !== was) return box.insertAdjacentHTML('afterbegin', '<div><b>自選或持股剛改過，請再看一次</b></div>');
     const all = [...P.add, ...P.upd];
     all.forEach(([c]) => App.watch.add(c)); saveWatch();                  // 先存自選再存持股（R545）
-    const H = holdLoad(); all.forEach(([c, h]) => { if (h) H[c] = h; });
+    const H = holdLoad(); all.forEach(([c, h]) => { if (!h) return; holdSwap(c, H[c], h); H[c] = h; if (App.dr) delete App.dr[c]; });   // 這次匯入的以匯入的為準，不放回填到一半的
     const ok = holdSave(H) && watchRaw === JSON.stringify([...App.watch]);
     App.bak = ''; App.watchLate = false; renderWatch();
     $('#view .w-bak').lastElementChild.textContent = ok ? `已加入 ${P.add.length} 檔、更新 ${P.upd.length} 檔${P.bad.length ? `；看不懂的 ${P.bad.length} 行沒有匯入` : ''}` : '這個瀏覽器無法儲存（可能是私密視窗或封鎖網站資料），重新整理後會消失';
+    if (App.kb) $('#wBak').focus({ preventScroll: true });
   });
 }
 // 自選頁每列：「✕」移除（走 onRowClick 的 data-unwatch，可復原）、「≡」拖曳排序；兩顆鈕只在編輯模式顯示
@@ -2408,7 +2435,7 @@ function saveWatchOrder(tb) {
 function watchGestures(sec) {
   if (!sec) return;
   $('#watchEdit')?.addEventListener('click', e => {
-    App.watchEdit = sec.classList.toggle('editing');
+    App.watchEdit = sec.classList.toggle('editing'); if (!App.watchEdit) App.dr = null;   // QA146-1：在別的欄位組按完成也不留
     e.currentTarget.textContent = App.watchEdit ? '完成' : '編輯';
   });
   // 編輯模式：點表格列不進個股頁（「✕」照常交給 onRowClick）
@@ -2532,10 +2559,8 @@ function holdSp(L, c, h, e) {
   const s = L.sp?.[c], B = holdSp.b ||= {}, Q = holdSp.q ||= {};
   if (!s) return '';
   const E = s.slice(1), k = E.reduce((a, x) => a * x[1], 1), d = E[E.length - 1][0];
-  let ok = null;
-  try { ok = JSON.parse(localStore('holdOk', null)); } catch (err) { /* 壞值當作沒有存 */ }
-  const was = ok?.[c], set = v => { if (was !== v) localStore('holdOk', null, JSON.stringify({ ...ok, [c]: v })); };
-  if (!h) { delete B[c]; if (was !== d) set(); return ''; }
+  const was = holdOk()[c], set = v => holdMark(c, v);
+  if (!h) { delete B[c]; set(); return ''; }                              // 第 146 輪 F145-4：刪掉持股就忘掉「已改好」
   const b = B[c] ||= was === d + 'q' ? [h[0] / k, h[1]] : h, near = (x, y, m) => Math.abs(Math.log(x / y / m)) < Math.abs(Math.log(x / y));
   const q1 = near(h[0], b[0], k), p1 = near(h[1], b[1], 1 / k), hit = k > 1 ? h[1] > s[0] * 105 : h[1] < s[0] * 95, id = h + d;
   if (was === d || Q[c] === id || (q1 ? p1 : !p1 && !hit)) { if (was !== d) set(q1 && hit ? d : undefined); delete B[c]; Q[c] = id; return ''; }
@@ -2545,6 +2570,19 @@ function holdSp(L, c, h, e) {
   return E.map(([t, m, g]) => `${t.replaceAll('-', '/')} ${g === 2 ? '配股' : (g ? '推測' : '') + (e ? m < 1 ? '合併' : '分割' : '面額變更')}，${m < 1 ? x(1 / m) : 1} 股變 ${m < 1 ? 1 : x(m)} 股`).join('；') +
     `。如果${y.map(v => v[0]).join('、')}是變更前的數字，應改為${y.map(v => v[1]).join('、')}${E.some(v => v[2] === 2) ? '（配股入帳後再改）' : ''}。`;
 }
+// 第 146 輪 F145-4（R776、R777）：這檔的持股要換成別的（匯入）或移除時，「已改好」的紀錄不能沿用。o = 原本的、h = 新的（沒有就是移除）
+// 有原本的就把它換回變更前的數字當比較基準：匯入換算後的數字不提醒，匯入變更前的照樣提醒
+function holdSwap(c, o, h) {
+  const L = App.latest, s = L.sp?.[c], e = !L.stocks[c];
+  if (!s) return;
+  if (o) holdSp(L, c, o, e);
+  const was = holdOk()[c], k = s.slice(1).reduce((a, x) => a * x[1], 1);
+  if (!o) delete holdSp.b?.[c]; else if (was) holdSp.b[c] = [o[0] / k, was.endsWith('q') ? o[1] : o[1] * k];
+  holdMark(c);
+  if (h) holdSp(L, c, h, e);
+}
+const holdOk = () => { try { return JSON.parse(localStore('holdOk', null)) || {}; } catch (e) { return {}; } };   // 壞值當作沒有存
+const holdMark = (c, v) => { const ok = holdOk(); if (ok[c] !== v) localStore('holdOk', null, JSON.stringify({ ...ok, [c]: v })); };
 function holdCalc(L, codes, H, fee, today) {
   const f = tlFeePref(fee), o = { dz: Math.round(f.d * 100), m: +f.m, mo: 1 }, R = (L.etfs && L.etfs.rows) || {};
   const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100), fx = !!h && tlFx(c, e), sp = holdSp(L, c, h, e);
@@ -2618,6 +2656,10 @@ function holdWire(sec) {
   });
   sec.addEventListener('change', e => { const c = e.target.dataset.hq || e.target.dataset.hc; if (c) { holdMob(sec, true); holdEdit(sec, c); holdMob(sec); } });
   $('#watchEdit').addEventListener('click', () => holdMob(sec));
+  // 第 146 輪 F145-18（R782）：編輯中因為匯入、移除別檔、換欄位而重畫時，填到一半、還沒存的格子放回來（App.dr，holdEdit 記下）
+  if (!App.watchEdit) App.dr = null;
+  Object.entries(App.dr || {}).forEach(([c, v]) => { const q = v && sec.querySelector(`[data-hq="${c}"]`);
+    if (q) { q.value = v[0]; sec.querySelector(`[data-hc="${c}"]`).value = v[1]; q.dispatchEvent(new Event('change', { bubbles: true })); } });
   holdMob(sec);
 }
 function holdEdit(sec, c) {
@@ -2625,11 +2667,15 @@ function holdEdit(sec, c) {
   const a = qi.value.trim(), b = ki.value.trim(), q = tlNum(a, 0), k = tlC(b), nm = `${x.n} ${c}`, box = qi.closest('.tbl-wrap').nextElementSibling;
   const m = !a !== !b ? `${nm}：請同時填股數與平均成本；兩格都清空即刪除這檔持股` : a && !(q > 0) ? `${nm}：股數請填正整數`
     : b && !(k > 0) ? `${nm}：平均成本請填大於 0 的數字，小數最多 2 位` : '';
+  (App.dr ||= {})[c] = m && App.watchEdit && [a, b];                   // QA146-1：按完成或離開頁面後才輪到這裡時不留
   const bad = (el, on) => on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
   bad(qi, m && (!a || !(q > 0))); bad(ki, m && (!b || !(k > 0)));
   let ok = true;
   if (!m && a && !App.watch.has(c)) { App.watch.add(c); saveWatch(); }              // 第 114 輪（R544）：編輯中被其他分頁移除，填了持股就放回自選
   if (!m) { const H = holdLoad(); if (a) H[c] = [q, k]; else delete H[c]; ok = holdSave(H); qi.defaultValue = qi.value; ki.defaultValue = ki.value; }
+  // 第 146 輪 D1371（R788）：同 F145-14，填完直接去點別的地方時先存檔，等這一下點完再重算畫面，不然下方的「試算 →」會被換掉、點不到
+  if (App.down && App.down !== qi && App.down !== ki)
+    return addEventListener('mouseup', () => setTimeout(() => { if (qi.isConnected) { holdMob(sec, true); holdEdit(sec, c); holdMob(sec); } }), { once: true });
   const line = (id, t) => { const d = box.querySelector(`[data-m="${id}"]`); if (d) d.remove(); if (t) box.insertAdjacentHTML('beforeend', `<div data-m="${id}">${esc(t)}</div>`); };
   line(c, m); line('_', ok ? '' : '這個瀏覽器無法儲存持股（可能是私密視窗或封鎖網站資料），重新整理後會消失');
   const V = holdView();
@@ -2677,6 +2723,8 @@ function watchToday(L, rows) {
 }
 
 // ─── 資料新鮮度（S4）────────────────────────────────────
+// 第 146 輪 F145-24（R774）：執行指令只給在自己電腦上看的人，公開網站不顯示
+const atHome = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const FRESH_HOUR = 18;              // 交易日 18:00 後才要求有當天資料
 App.now = () => new Date();         // 測試可替換：App.now = () => new Date('2026-11-02T18:30:00+08:00')
 App.checkedAt = 0;
@@ -2709,7 +2757,7 @@ function renderStatus() {
   const L = App.latest, when = (L.updated_at || '').slice(0, 16).replace('T', ' ');
   $('#dateBar').innerHTML = `<span class="nw">資料日 ${esc(L.date)}</span><span class="nw${L.flow_date === L.date ? ' fd-eq' : ''}">　法人資料 ${esc(L.flow_date)}</span>　<span class="nw">更新於 ${esc(when)}` +
     (L.status?.collected_src === 'db' ? '（依資料寫入時間）' : '') + '</span>';   // 第 13 輪 F13-5：每段不在中間斷行；D27-10 手機上法人資料日和資料日相同時不重複（.fd-eq）
-  const lines = freshLines(L, App.now()).map(x => `<div>${esc(x)}</div>`);
+  const lines = freshLines(L, App.now()).map(x => `<div>${esc(atHome() ? x : x.replace(/。請在收集資料的電腦執行 .*/, ''))}</div>`);
   if (App.newDate) lines.push(`<div>網站資料已更新（資料日 ${md(App.newDate)}）<button id="reloadBtn">重新整理</button></div>`);
   const bar = $('#freshBar');
   bar.innerHTML = lines.join('');
@@ -2806,10 +2854,25 @@ const rowsOf = p => [...p.children].filter(r => r.matches(ROW) && r.offsetParent
 function rowTabs() {                                                    // 畫面更新後補；F109-9（R539）：切換鈕與主選單的選取狀態也在這裡補
   new Set([...$('#view').querySelectorAll(ROW)].map(r => r.parentNode)).forEach(p => { const R = rowsOf(p), s = R.find(r => r.tabIndex === 0) || R[0]; if (s) { [...p.children].forEach(r => { if (r !== s && r.tabIndex === 0) r.tabIndex = -1; }); s.tabIndex = 0; } });   // QA113-1：篩選時藏起來的舊停靠點也要取消
   $('#view').querySelectorAll('.seg button, [data-rk], [data-ps], #starBtn').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
+  $('#view').querySelectorAll('th.sort').forEach(t => { t.tabIndex = 0; });   // 第 146 輪 F145-13（R784）
   document.querySelectorAll('[data-tab]').forEach(a => a.setAttribute('aria-current', a.classList.contains('on') ? 'page' : 'false'));
+}
+// 第 146 輪 F145-13（R783、R784）：用鍵盤按了會重畫的按鈕、選單、欄名，重畫後焦點放回同一個；它不見了就放到同類的下一個。不捲動；滑鼠、觸控、輸入框不管
+function focMark(e) {
+  const el = e.target.closest?.('#view button, #view select, #view th.sort, #view a[data-add]');
+  if (!App.kb || !el) return;
+  const n = [...el.attributes].find(a => a.name.startsWith('data-'))?.name, id = el.parentNode.closest('[id]').id, any = `${id === 'view' ? '' : '#' + id + ' '}${el.localName}[${n}]`;
+  App.foc = el.id ? { s: '#' + el.id } : n ? { any, s: any.slice(0, -1) + `="${CSS.escape(el.getAttribute(n))}"]`, i: [...document.querySelectorAll(any)].indexOf(el) } : null;
+}
+function focBack() {
+  const foc = App.foc;
+  if (!foc || document.activeElement !== document.body) return;
+  const ok = s => [...$('#view').querySelectorAll(s)].filter(x => x.offsetParent && !x.disabled), near = foc.any ? ok(foc.any) : [];
+  (ok(foc.s)[0] || near[Math.min(foc.i, near.length - 1)] || ok('#watchUndo, #watchEdit, #wBak, #cmpQ')[0] || ok('.cmp-x').pop())?.focus({ preventScroll: true });
 }
 function rowKey(e) {
   const t = e.target, d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (t.localName === 'th' && !e.defaultPrevented && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); }   // 今日頁的類股指數表自己處理過了
   if (!t.matches(ROW)) return;                                          // 焦點在列內的連結、按鈕、輸入框：照原本
   if (e.key === 'Enter' || e.key === ' ' && t.dataset.bl) { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: e.metaKey, ctrlKey: e.ctrlKey })); }
   if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -2829,7 +2892,7 @@ function tipHide() { App.tipEl = null; $('#tip')?.remove(); }
 function tipTap(e) {
   const t = App.touch && !e.target.closest('a, button, label, input, select, summary') && e.target.closest('[title]:not([title=""])');
   if (!t) return;
-  e.stopPropagation(); $('#qList').hidden = true;                       // 在表格列裡：不進個股頁；開著的搜尋清單照樣收起（QA119-2）
+  e.stopPropagation(); $('#qList').hidden = true; App.qHide?.();                       // 在表格列裡：不進個股頁；開著的搜尋清單照樣收起（QA119-2）
   if (t === App.tipOld) return;                                         // 再點一下：tipDown 已收起
   document.body.insertAdjacentHTML('beforeend', `<div id="tip" role="status">${esc(t.title)}</div>`);
   App.tipEl = t;
@@ -2850,6 +2913,7 @@ function askEsc(e) {                                                    // QA114
 async function init(again) {
   if (again !== true) {                                                 // 第 109 輪 F109-3：latest.json 讀不到時按「重新載入」再跑一次
     setupTheme();
+    new MutationObserver(() => { $('#pageH').textContent = document.title.split('｜')[0]; }).observe($('title'), { childList: true });   // 第 146 輪 F145-24（R775）：第一層標題（index.html，畫面上看不到），文字同瀏覽器分頁
     setupSearch();
     document.addEventListener('click', e => { if (e.target.closest('[data-retry]')) App.latest ? route() : init(true); });
     // QA109-2：換頁還沒畫好時，舊畫面的切換按鈕與選單不作用（不然會把網址改回舊的那一頁）
@@ -2859,7 +2923,7 @@ async function init(again) {
   try {
     App.latest = await getJSON('data/latest.json');
   } catch (e) {
-    $('#view').innerHTML = e.net ? failHTML(e) : '<div class="empty">找不到 data/latest.json，請先執行 <code>python3 -m twstock export</code></div>';
+    $('#view').innerHTML = !atHome() || e.net ? failHTML(e) : '<div class="empty">找不到 data/latest.json，請先執行 <code>python3 -m twstock export</code></div>';
     return;
   }
   renderStatus();
@@ -2876,6 +2940,11 @@ async function init(again) {
   new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1
   new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2
   new MutationObserver(rowTabs).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class', 'hidden'] });   // 第 113 輪
+  new MutationObserver(focBack).observe($('#view'), { childList: true, subtree: true });     // 要在 rowTabs 之後：欄名要先能停
+  document.addEventListener('keydown', () => { App.kb = true; App.foc = null; }, true); document.addEventListener('pointerdown', () => { App.kb = false; App.foc = null; }, true);
+  ['click', 'change'].forEach(t => document.addEventListener(t, focMark, true));
+  document.addEventListener('mousedown', e => { App.down = e.target; }, true); document.addEventListener('mouseup', () => { App.down = null; }, true);   // F145-14
+  ['contextmenu', 'dragend'].forEach(t => document.addEventListener(t, () => App.down && document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })), true));   // QA146-2：按右鍵、拖曳連結沒有 mouseup，也算放開，畫面才會重算
   document.addEventListener('keydown', rowKey); ['mousedown', 'click', 'auxclick'].forEach(t => document.addEventListener(t, rowNewTab, true));
   document.addEventListener('pointerdown', tipDown, true); $('#view').addEventListener('click', tipTap, true); document.addEventListener('keydown', askEsc, true);   // 第 119 輪
   document.addEventListener('scroll', tipHide, { passive: true, capture: true }); ['resize', 'hashchange'].forEach(t => addEventListener(t, tipHide));

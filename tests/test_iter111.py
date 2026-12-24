@@ -119,7 +119,7 @@ def test_contrast():
         ("最低只列 4 個", check_sx, "val.slice(-5)", "val.slice(-4)"), ("最高最低寫反", check_sx, "o.d < 0 ? ['最高', '最低']", "o.d > 0 ? ['最高', '最低']"),
         ("說明列位置", check_sx, "cut && i === 4 ? gap", "cut && i === 5 ? gap"), ("沒有說明列", check_sx, "cut && i === 4 ? gap", "false ? gap"), ("個數算錯", check_sx, "${S.r.length - 10} 個", "${S.r.length} 個"),
         ("跨欄不對", check_sx, 'sx-gap" style="cursor:auto"><td colspan="5"', 'sx-gap" style="cursor:auto"><td colspan="4"'), ("N 少算沒有值的", check_sx, "${S.r.length - 10} 個", "${val.length - 10} 個"),
-        ("同值順序反", check_sx, "|| a[1] - b[1]; });\n  const val", "|| b[1] - a[1]; });\n  const val"), ("負零", check_sx, "fmt(n === 0 ? 0 : n, d)", "fmt(n, d)"),
+        ("同值順序反", check_sx, "|| a[1] - b[1]; });\n  const val", "|| b[1] - a[1]; });\n  const val"), ("負零", check_sx, ".replace(/^-(?=[0.]+$)/, '')", ""),
         ("全部也切", check_sx, "!App.sxAll && val", "val"), ("10 個有值也切", check_sx, "val.length > 10", "val.length > 9"),
         ("桌機預設清單", check_bubble, "(mob ? 'list' : 'chart')", "'list'"), ("手機預設圖", check_bubble, "(mob ? 'list' : 'chart')", "'chart'"), ("桌機沒有切換", check_bubble, "${segHTML('bvSeg'", "${mob && segHTML('bvSeg'"),
         ("切換不記住", check_bubble, "App.bubbleView = v;", ""), ("不釋放泡泡圖", check_bubble, "if (window.Plotly && $('#bubble')) Plotly.purge('bubble'); renderBubble();", "renderBubble();"), ("切換後焦點不見", check_bubble, "$('#bvSeg .on').focus();", ""),

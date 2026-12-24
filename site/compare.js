@@ -60,7 +60,7 @@ function cmpCalc(ix, S, k) {
     rows: S.map(s => Object.assign({ c: s.c }, cmpLine(D, s.d_, s.adj, b))), ix: cmpLine(D, D, ix.TAIEX, b) };
 }
 // 第 107 輪 F104-8（R513）：近一年配息 ÷ 收盤，不跟期間切換。ETF 用 latest 的 ETF 列（數字同 ETF 列表）；股票同個股頁「以收盤計算」（dvSumHTML）：
-// 有股本變動、官方沒拆開現金與配股時不算。Y = 365 天（毫秒）。{ r 配息率 % 或 null, s 第二行小字, d 最近除息, f 填息狀態 }
+// 有股本變動、官方沒拆開現金與配股時不算；第 146 輪 F145-5（R786）：原因用個股頁殖利率的同一個註記（x.dyk，loadStock）。Y = 365 天（毫秒）。{ r 配息率 % 或 null, s 第二行小字, d 最近除息, f 填息狀態 }
 function cmpDiv(c, x, L) {
   const Y = 31536e6, t = Date.parse(L.date), P = x.prices, st = (n, brk) => n != null ? n + ' 天填息' : brk ? '中斷' : '未填息';
   const out = (sum, px, no, d, f) => ({ r: !no && sum > 0 && px > 0 ? sum / px * 100 : null, s: no || (t - Date.parse(P.d[0]) < Y ? '未滿一年' : ''), d, f });
@@ -68,7 +68,7 @@ function cmpDiv(c, x, L) {
   const y = x.dv ? dvYear(x.dv).y.filter(r => r.t !== '權') : [], l = y[y.length - 1];
   if (!l) return { r: null, s: '' };
   const chg = (x.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < Y);
-  return out(y.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0), P.c.filter(v => v != null).pop(), y.some(r => r.c == null) ? '未拆現金' : chg ? '股本變動' : '', l.d, st(l.n, l.x));
+  return out(y.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0), P.c.filter(v => v != null).pop(), y.some(r => r.c == null) ? '未拆現金' : chg && x.dyk || (chg ? '股本變動' : ''), l.d, st(l.n, l.x));
 }
 // 搜尋（同頂欄 pick）：代號開頭 → 名稱開頭 → 名稱包含（後兩組依成交額），排除已選的
 function cmpPick(all, q, skip) {
@@ -123,7 +123,7 @@ window.renderCompare = async (arg, sub) => {
   const go = (l, v) => { history.replaceState(null, '', l.length ? cmpUrl(l, v) : '#/compare//' + v); return window.redrawKeepScroll?.(); };   // 第 109 輪：和換頁同一個流程（載入中、失敗、以最後一次為準）
   const X = ix && S.length ? cmpCalc(ix, S, k) : null, col = j => `var(--cmp${j + 1})`, full = list.length >= CMP_MAX;
   // 第 51 輪 F51-4（D195、R84）：加權報酬指數（含息）點線。ixr.json 讀不到 → 不輸出任何新東西；長度或最後一天和 ix.json 不同、起點或終點沒有值 → 不畫，寫一行原因
-  const ixr = X && (App.cmpIxr || (App.cmpIxr = await getJSON('data/ixr.json').catch(() => null)));
+  const ixr = X && (App.cmpIxr || (Date.now() - App.ixrBad < 60000 ? null : App.cmpIxr = await getJSON('data/ixr.json').catch(() => { App.ixrBad = Date.now(); return null; })));   // 第 146 輪 F145-25（R787）：讀不到後 1 分鐘內不再讀，換期間不用每次等 20 秒
   const miss = ixr && (ixr.d.length !== ix.d.length || ixr.d[ixr.d.length - 1] !== X.end ? X.b : [X.b, X.end].find(d => ixr.TAIEXR[ix.d.indexOf(d)] == null));
   const XR = ixr && !miss ? cmpLine(ix.d, ix.d, ixr.TAIEXR, X.b) : null, ring = 'background:none;box-shadow:inset 0 0 0 1.5px var(--text2)';
   const st = c => !!L.stocks[c], same = c => list.every(x => st(x) === st(c));   // F114-10（R553）：已選的都是 ETF（或都是股票）時，同類的排前面
@@ -182,7 +182,7 @@ window.renderCompare = async (arg, sub) => {
       draw(); e.preventDefault();
     } else if (e.key === 'Enter') { e.preventDefault();
       const q = App.norm(input.value), h = hits[on] || hits.filter(([c]) => c.toLowerCase() === q)[0];
-      if (h) go(list.concat(h[0]), k)?.then(() => { if (matchMedia('(hover:hover) and (pointer:fine)').matches) $('#cmpQ')?.focus({ preventScroll: true }); });   // 第 113 輪 D867：觸控裝置不聚焦（會跳出鍵盤）
+      if (h) go(list.concat(h[0]), k)?.then(() => { if (matchMedia('(hover:hover) and (pointer:fine)').matches) $('#cmpQ')?.focus({ preventScroll: true }); if ($('#cmpQ')?.disabled && App.kb) [...document.querySelectorAll('.cmp-x')].pop()?.focus({ preventScroll: true }); });   // 第 113 輪 D867：觸控裝置不聚焦（會跳出鍵盤）
     } else if (e.key === 'Escape') { box.hidden = true; input.blur(); }
   });
   box.addEventListener('mousedown', e => e.preventDefault());           // 點清單時輸入框不失焦，點其他地方才關閉

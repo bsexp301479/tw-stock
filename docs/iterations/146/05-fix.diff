@@ -1,0 +1,161 @@
+diff --git a/site/app.js b/site/app.js
+--- a/site/app.js
++++ b/site/app.js
+@@ -209,7 +209,7 @@
+   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
+   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
+   App.watchLate = false;
+-  if (page !== 'watch') App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
++  if (page !== 'watch') App.dr = App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
+   // 第 27 輪 D27-10：瀏覽器分頁標題帶頁面名稱（個股頁由 renderStock 換成「名稱 代號」）
+   document.title = ({ today: '今日', bubble: '泡泡圖', rank: { hl: '新訊號', screen: '選股' }[String(arg).split('?')[0]] || '排行',
+     etf: arg === 'active' ? '主動 ETF 彙總' : arg ? arg + ' 持股' : 'ETF', watch: '自選', tools: '工具', help: '名詞說明', compare: '報酬率比較' }[page] || (page === 'stock' ? arg : '今日')) + '｜台股資金流';
+@@ -2435,7 +2435,7 @@
+ function watchGestures(sec) {
+   if (!sec) return;
+   $('#watchEdit')?.addEventListener('click', e => {
+-    App.watchEdit = sec.classList.toggle('editing');
++    App.watchEdit = sec.classList.toggle('editing'); if (!App.watchEdit) App.dr = null;   // QA146-1：在別的欄位組按完成也不留
+     e.currentTarget.textContent = App.watchEdit ? '完成' : '編輯';
+   });
+   // 編輯模式：點表格列不進個股頁（「✕」照常交給 onRowClick）
+@@ -2667,7 +2667,7 @@
+   const a = qi.value.trim(), b = ki.value.trim(), q = tlNum(a, 0), k = tlC(b), nm = `${x.n} ${c}`, box = qi.closest('.tbl-wrap').nextElementSibling;
+   const m = !a !== !b ? `${nm}：請同時填股數與平均成本；兩格都清空即刪除這檔持股` : a && !(q > 0) ? `${nm}：股數請填正整數`
+     : b && !(k > 0) ? `${nm}：平均成本請填大於 0 的數字，小數最多 2 位` : '';
+-  (App.dr ||= {})[c] = m && [a, b];
++  (App.dr ||= {})[c] = m && App.watchEdit && [a, b];                   // QA146-1：按完成或離開頁面後才輪到這裡時不留
+   const bad = (el, on) => on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
+   bad(qi, m && (!a || !(q > 0))); bad(ki, m && (!b || !(k > 0)));
+   let ok = true;
+@@ -2944,6 +2944,7 @@
+   document.addEventListener('keydown', () => { App.kb = true; App.foc = null; }, true); document.addEventListener('pointerdown', () => { App.kb = false; App.foc = null; }, true);
+   ['click', 'change'].forEach(t => document.addEventListener(t, focMark, true));
+   document.addEventListener('mousedown', e => { App.down = e.target; }, true); document.addEventListener('mouseup', () => { App.down = null; }, true);   // F145-14
++  ['contextmenu', 'dragend'].forEach(t => document.addEventListener(t, () => App.down && document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })), true));   // QA146-2：按右鍵、拖曳連結沒有 mouseup，也算放開，畫面才會重算
+   document.addEventListener('keydown', rowKey); ['mousedown', 'click', 'auxclick'].forEach(t => document.addEventListener(t, rowNewTab, true));
+   document.addEventListener('pointerdown', tipDown, true); $('#view').addEventListener('click', tipTap, true); document.addEventListener('keydown', askEsc, true);   // 第 119 輪
+   document.addEventListener('scroll', tipHide, { passive: true, capture: true }); ['resize', 'hashchange'].forEach(t => addEventListener(t, tipHide));
+diff --git a/site/index.html b/site/index.html
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=f45181e7">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=9dbe44bf" defer></script>
++<script src="app.js?v=a0b28308" defer></script>
+ <script src="stock.js?v=d75a9b51" defer></script>
+ <script src="tools.js?v=1cc47792" defer></script>
+ <script src="help.js?v=94b18bb0" defer></script>
+diff --git a/tests/test_iter146.py b/tests/test_iter146.py
+--- a/tests/test_iter146.py
++++ b/tests/test_iter146.py
+@@ -150,7 +150,7 @@
+     o = node("class Event { constructor(t) { this.t = t; } } const f = (edit, dr) => { const log = [], el = {}, App = { watchEdit: edit, dr }, sec = { querySelector: q => q.includes('9999') ? null : el[q] ??= { dispatchEvent: e => log.push(e.t) } };\n" + s
+              + " return [App.dr, Object.fromEntries(Object.entries(el).map(([k, v]) => [k, v.value])), log.length]; }; const d = { 2330: ['300', ''], 9999: ['1', ''], 2317: null }; return [f(true, d), f(false, d), f(true, null)];")
+     k = [{"2317": None, "2330": ["300", ""], "9999": ["1", ""]}, {'[data-hq="2330"]': "300", '[data-hc="2330"]': ""}, 1]
+-    return "(App.dr ||= {})[c] = m && [a, b];" in _grab(app, "holdEdit") and "if (App.dr) delete App.dr[c];" in app and (o is None or o == [k, [None, {}, 0], [None, {}, 0]])
++    return "(App.dr ||= {})[c] = m && App.watchEdit && [a, b];" in _grab(app, "holdEdit") and "if (App.dr) delete App.dr[c];" in app and "App.dr = App.bak = " in _grab(app, "route") and "toggle('editing'); if (!App.watchEdit) App.dr = null;" in app and (o is None or o == [k, [None, {}, 0], [None, {}, 0]])
+ 
+ 
+ # ── R783、R784：鍵盤焦點 ──
+@@ -195,10 +195,17 @@
+       return [await f(null), await f('q'), await f('k'), await f({}), await f({}, false)];""")
+     e = _grab(app, "holdEdit")
+     return (o is None or o == ["draw"] * 3 + ["mouseuptrue,up,mobtrue,edit2330,mobfalse", "mouseuptrue,up"]) and 0 < e.index("ok = holdSave(H)") < e.index("if (App.down && App.down !== qi") < e.index("const V = holdView();")
++
++
++def check_up(app=APP):                                                         # QA146-2：按右鍵、拖曳連結沒有 mouseup，也要算放開
++    seg = cut(app, "  document.addEventListener('mousedown', e => { App.down", "\n") + cut(app, "  ['contextmenu', 'dragend']", "\n")
++    o = node("""const h = {}, App = {}, log = [], fire = t => h[t]?.({ target: 1 }), document = { addEventListener: (t, g) => { h[t] = g; }, dispatchEvent: e => { log.push(e.t + e.o.bubbles); fire(e.t); } };
++      class MouseEvent { constructor(t, o) { this.t = t; this.o = o; } }\n""" + seg + " for (const t of ['contextmenu', 'dragend']) { fire(t); fire('mousedown'); fire(t); log.push(App.down); } return log;")
++    return o is None or o == ["mouseuptrue", None] * 2
+ 
+ 
+ def test_edit():
+-    assert check_edit()
++    assert check_edit() and check_up()
+ 
+ 
+ # ── R786、R787：比較頁 ──
+@@ -324,6 +331,7 @@
+         ("草稿不見", check_draft, A, "if (q) { q.value = v[0];", "if (0) { q.value = v[0];"), ("完成後還留著", check_draft, A, "  if (!App.watchEdit) App.dr = null;\n", "  if (!App.watchEdit) App.dr = null;\n".replace("!App", "0 && App")), ("匯入的被蓋掉", check_draft, A, "if (App.dr) delete App.dr[c];", ""),
+         ("滑鼠也移焦點", check_focus, A, "if (!App.kb || !el) return;", "if (!el) return;"), ("會捲動", check_focus, A, "ok('.cmp-x').pop())?.focus({ preventScroll: true });", "ok('.cmp-x').pop())?.focus({});"), ("移除後不見", check_focus, A, " || near[Math.min(foc.i, near.length - 1)]", ""), ("別塊的同名鈕", check_focus, A, "id === 'view' ? '' : '#' + id + ' '", "''"),
+         ("改數字先重畫", check_num, A, "if (!App.down || App.down === el) return changed();", "return changed();"), ("換頁了還畫", check_num, A, "el.isConnected && !App.slow && location.hash.startsWith('#/rank/screen')", "el.isConnected"),
++        ("離開後還留著", check_draft, A, "toggle('editing'); if (!App.watchEdit) App.dr = null;", "toggle('editing');"), ("右鍵不算放開", check_up, A, "['contextmenu', 'dragend'].forEach", "['dragend'].forEach"),
+         ("填完先重算", check_edit, A, "if (App.down && App.down !== qi && App.down !== ki)", "if (0)"), ("不在畫面上還算", check_edit, A, "if (qi.isConnected) { holdMob", "if (1) { holdMob"),
+         ("含配股寫成股本變動", check_cmp, C, "chg && x.dyk || ", ""), ("沒有變動也寫", check_cmp, C, "chg && x.dyk || ", "x.dyk || "), ("每次都等", check_cmp, C, "Date.now() - App.ixrBad < 60000", "0"), ("不再重試", check_cmp, C, "< 60000 ?", "< 6e9 ?"),
+         ("選股檔多一欄", gap_keys, EXP, 'SCREEN_KEYS = (', 'SCREEN_KEYS = ("mnr", '), ("3 次也寫等", gap_fail, HEA, 'ts[:3]) + (f" 等 {len(ts)} 次" if len(ts) > 3', 'ts[:3]) + (f" 等 {len(ts)} 次" if len(ts) >= 3'), ("家數寫死", gap_plan, CAT, "(*fq, bal)", "(*fq, 3)"),
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "9dbe44bf"), ("app.css", "f45181e7"), ("stock.js", "d75a9b51"), ("tools.js", "1cc47792"), ("compare.js", "01827439"))
++OTHER_V = (("app.js", "a0b28308"), ("app.css", "f45181e7"), ("stock.js", "d75a9b51"), ("tools.js", "1cc47792"), ("compare.js", "01827439"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "9dbe44bf"), ("app.css", "f45181e7"), ("tools.js", "1cc47792"), ("help.js", "94b18bb0"), ("compare.js", "01827439"))))
++                    for n, h in (("app.js", "a0b28308"), ("app.css", "f45181e7"), ("tools.js", "1cc47792"), ("help.js", "94b18bb0"), ("compare.js", "01827439"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=9dbe44bf", "app.css?v=f45181e7", "tools.js?v=1cc47792",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=a0b28308", "app.css?v=f45181e7", "tools.js?v=1cc47792",
+                                                                                                          "help.js?v=94b18bb0", "compare.js?v=01827439"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=9dbe44bf", "app.css?v=f45181e7", "stock.js?v=d75a9b51", "tools.js?v=1cc47792", "help.js?v=94b18bb0")))
++            and all(s in html for s in ("app.js?v=a0b28308", "app.css?v=f45181e7", "stock.js?v=d75a9b51", "tools.js?v=1cc47792", "help.js?v=94b18bb0")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=9dbe44bf" in html and "help.js?v=94b18bb0" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=a0b28308" in html and "help.js?v=94b18bb0" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
+diff --git a/docs/iterations/README.md b/docs/iterations/README.md
+--- a/docs/iterations/README.md
++++ b/docs/iterations/README.md
+@@ -129,7 +129,7 @@
+ - 第 138 輪（2026-12-24，使用者同意）。`138/`：Q125-2 查櫃買中心面額變更清單（1 次請求），7 檔上櫃公司（6613、6548、5536、3093、6763、5278、5314）較早的面額變更寫成常數，歷年股利換成目前的每股；改匯出與說明文字，不寫資料庫，已重新匯出。D1258＝A；改舊測試內容 3 行、版號 11 行。
+ - 第 139 輪（2026-12-24，授權照預設）。`139/`：族群漲跌幅由成交額加權改為市值加權（近 20 天和證交所類股指數方向相反 66 筆 → 10 筆），加漲跌家數、一檔占市值一半以上時寫出占比，「漲潮」註明看法人買賣超。D1259～D1273、D1280～D1285＝A；QA 重算 1,740 筆相符；占比與第 140 輪一起匯出。
+ - 第 140 輪（2026-12-24，授權照預設）。`140/`：ETF 近一年配息達前三年平均 1.5 倍以上時寫出倍數（38 檔），選股加「近 5 年股利金額穩定」條件與預設組合，搜尋「穩定配息」等詞找得到。D1274～D1278、D1286～D1291＝A；Q140-1（近一年多算一天）併入第 141 輪；QA140-3 只記錄。
+-- 第 141 輪（2026-12-24，授權照預設）。`141/`：個股頁股價下方加今天的大盤與同類股漲跌，總覽加今天漲跌最多的類股；近一年配息改為 365 天內（不含去年同一天），5 檔 ETF 不再多算一次。D1292～D1301＝A；和第 140 輪衝突的倍數界線採 385 天；QA141-2、QA141-3 只記錄。
++- 第 141 輪（2026-12-24，授權照預設）。`141/`：個股頁股價下方加今天的大盤與同類股漲跌，總覽加今天漲跌最多的類股；近一年配息改為 365 天內（不含去年同一天），5 檔 ETF 不再多算一次（只有剛好滿 365 天的那一次不再算；今年除息日比去年早時，季配仍可能算成 5 次，QA141-2）。D1292～D1301＝A；和第 140 輪衝突的倍數界線採 385 天；QA141-2、QA141-3 只記錄。
+ - 第 142 輪（2026-12-24，照預設）。`142/`：全站自算數字稽核後的修正：集保只有 1 戶的週不列（4 檔）、市值等改用官方每日發行股數（7 檔）、近 4 季 EPS 一季占六成以上時寫出來（280 檔）。D1302～D1307、D1313～D1318、D1325～D1330＝A；QA142-2～QA142-6 列待辦。
+ - 第 143 輪（2026-12-24，照預設）。`143/`：總覽、個股頁首、自選列出近期法說會（33 檔、35 場），寫明哪幾天的公告沒有舉辦日期；搜尋「法說會」找得到，融資說明加一句。D1308、D1309、D1312、D1319～D1324、D1331～D1336＝A；QA143-6（主旨出現 `&#…;` 代碼）列待辦。
+ - 第 144 輪（2026-12-24，照預設）。`144/`：主動 ETF 持股頁加和其他 11 檔的重疊，沒有持股資料的 ETF 註明，泡泡圖加紅漲綠跌圖例；只改網站。D1310、D1311、D1337～D1346＝A；QA144-1、QA144-2（籌碼分頁滑鼠停在圖上時 `Value is null`，第 143 輪以前就有，下一輪優先）列待辦。

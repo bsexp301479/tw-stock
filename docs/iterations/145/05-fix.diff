@@ -1,0 +1,53 @@
+--- a/twstock/collectors/news.py
++++ b/twstock/collectors/news.py
+@@ -184,7 +184,7 @@
+ 
+ 
+ # ─── 第 147 輪：依日期補抓的公告沒有條款與事實發生日；法說會的公告逐則查詳細資料，只補這兩欄 ─────
+-_IR_SUBJECT = re.compile("法人說明會|法說會|受邀|邀請參加|投資論壇|投資人說明會|投資人會議")      # 主旨先解碼（&#12040; 這類字）再比對
++_IR_SUBJECT = re.compile("法人說明會|法說會|受邀|邀請參加|投資論壇|投資人說明會|投資人會議|法人投資說明會|法人座談會|業績發表會|Roadshow", re.I)      # 主旨先解碼（&#12040; 這類字）再比對
+ _DETAIL_TITLES = ["序號", "發言日期", "發言時間", "發言人", "發言人職稱", "發言人電話", "主旨", "符合條款", "事實發生日", "說明"]
+ 
+ 
+@@ -201,9 +201,16 @@
+ 
+ def fill_ir_dates(today, days=14) -> int:
+     """近 days 天依日期補抓、沒有條款的法說會公告：每個發言日查 1 次清單、每則查 1 次詳細資料，補 clause、fact_date。回傳補了幾則。
+-    每則各自寫入；中途失敗會丟出例外，已補的留著，下次執行只查剩下的。"""
+-    conn = db.connect()
++    每則各自寫入；某一則格式不符先跳過、最後才丟出；連線失敗立刻丟出。已補的留著，下次執行只查剩下的。資料庫錯誤包成 RuntimeError（_guard 只印 ⚠️）。"""
+     try:
++        return _fill_ir_dates(today, days)
++    except pyodbc.Error as e:
++        raise RuntimeError(f"material_news 讀寫失敗：{str(e).splitlines()[0][:120]}") from e
++
++
++def _fill_ir_dates(today, days) -> int:
++    conn, bad = db.connect(), None
++    try:
+         cur = conn.cursor()
+         need = {}
+         for i, mk, code, sd, st, s in cur.execute("SELECT id, market, code, speak_date, speak_time, subject FROM material_news WHERE clause IS NULL AND speak_date >= ? ORDER BY speak_date, id",
+@@ -222,7 +229,14 @@
+                 i = want.pop((_MOPS_MARKET.get(q.get("marketKind")), str(r[2]).strip(), _time(r[1]), unicodedata.normalize("NFKC", str(r[4]).strip()).casefold()), None)
+                 if i is None:
+                     continue
+-                clause, fd = parse_mops_detail(request("POST", _MOPS_URL + "_detail", json=q, isolated=True))
++                x = request("POST", _MOPS_URL + "_detail", json=q, isolated=True)
++                try:
++                    clause, fd = parse_mops_detail(x)
++                    if str(x["result"].get("companyId") or q.get("companyId")) != str(r[2]).strip():
++                        raise SchemaError(f"重大訊息詳細資料不是 {r[2]} 的")
++                except SchemaError as e:
++                    bad = e
++                    continue
+                 cur.execute("UPDATE material_news SET clause = ?, fact_date = ? WHERE id = ? AND clause IS NULL AND fact_date IS NULL", clause, fd, i)
+                 conn.commit()
+                 n += 1
+@@ -230,4 +244,6 @@
+         conn.close()
+     if need:
+         print(f"  📰 補法說會日期 {n:,} 則" + (f"，{k:,} 則在官方清單找不到" if (k := sum(map(len, need.values()))) else ""))
++    if bad:
++        raise bad
+     return n
