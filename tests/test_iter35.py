@@ -63,8 +63,8 @@ def test_div_screen():
     none = dict(dvd=None, dvp=None, dvn=None, dvx=None, dvk=0)
     assert export.div_screen([], T) == none
     assert export.div_screen([r("2026-08-01", "權", k="s")], T) == none                        # 純配股不算
-    assert export.div_screen([r("2025-11-18", f="2025-11-20", n=3)], T) == none                 # 第 366 天：不算
-    assert export.div_screen([r("2025-11-19", f="2025-11-20", n=2)], T) == dict(dvd="2025-11-19", dvp=100.0, dvn=2, dvx=None, dvk=1)   # 第 365 天：算
+    assert export.div_screen([r("2025-11-19", f="2025-11-20", n=2)], T) == none                 # 第 365 天（去年同一天）：不算
+    assert export.div_screen([r("2025-11-20", f="2025-11-20", n=1)], T) == dict(dvd="2025-11-20", dvp=100.0, dvn=1, dvx=None, dvk=1)   # 第 364 天：算
     # 季配：只看最近一次；次數算近 365 天的息、權息（不含權）
     dv = [r("2025-10-31", f="2025-11-03", n=2), r("2026-03-17", f="2026-03-17", n=1), r("2026-06-11", "權", k="s"),
           r("2026-06-12", "權息", 50.5, k="sc", c=1.0), r("2026-09-16", p=80.0)]

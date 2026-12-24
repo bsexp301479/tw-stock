@@ -125,8 +125,8 @@ def test_data():
         if "dvm" not in r:
             continue
         ev = {d: x for d, x in ((e["d"], e["c"] / e.get("m", 1)) for e in json.loads(SRC(f"site/data/etfp/{c}.json")).get("dv", []))}
-        near = [x for d, x in ev.items() if (D(L["date"]) - D(d)).days <= 365 and (D(max(ev)) - D(d)).days < 345]
-        assert abs(sum(near) - r["dvc"]) < 1e-5 or len(near) < sum((D(L["date"]) - D(d)).days <= 365 for d in ev), c       # 近一年 = dvc，或同一季算到兩次時少一筆
+        near = [x for d, x in ev.items() if (D(L["date"]) - D(d)).days < 365 and (D(max(ev)) - D(d)).days < 345]
+        assert abs(sum(near) - r["dvc"]) < 1e-5 or len(near) < sum((D(L["date"]) - D(d)).days < 365 for d in ev), c       # 近一年 = dvc，或同一季算到兩次時少一筆
         n += 1
     k = 0
     for c, v, s in zip(S["codes"], S["dv5"], S["dvs"]):

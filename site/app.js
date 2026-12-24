@@ -398,7 +398,7 @@ function renderToday(t) {
   const body = {
     ov: `${tab === 'ov' ? watchToday(L, rows) : ''}${sumStrip(L)}<section class="sec grid g-stats g-mk">
       <div class="mk-pair"><div class="mk-cards">${mk('TWSE', '上市')}${mk('TPEx', '上櫃')}</div>
-      ${L.breadth?.TWSE?.o || L.breadth?.TPEx?.o ? '<div class="muted small">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}${dtLine(L)}</div>
+      ${L.breadth?.TWSE?.o || L.breadth?.TPEx?.o ? '<div class="muted small">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}${dtLine(L)}${groupDay(L)}</div>
       ${breadthCard(L)}
     </section>
 
@@ -440,6 +440,8 @@ function renderToday(t) {
     ${body[tab]}`;
 
   $('#view .quads')?.addEventListener('click', e => { App.blQ = e.target.closest('[data-q]')?.dataset.q; });   // 第 30 輪 D30-06
+  $('#gDay')?.addEventListener('click', e => { const n = e.target.closest('a')?.dataset.gn;   // 第 141 輪 F139-8：切到類股、展開這一類，再由連結跳 #/bubble（同個股頁的族群標籤）
+    if (n) { setGroup('industry'); localStore('focus', null, n); Object.assign(App, { blOpen: n, blAll: false, blJump: 1 }); } });
   $('#view .w-hold')?.addEventListener('click', () => { App.watchCols = 'hold'; });   // 第 42 輪 F42-2：點持股一行直接看持股表
   onSeg('todayTabSeg', v => { localStore('todayTab', null, App.todayTab = v); history.replaceState(null, '', '#/today/' + v); disposeFuturesChart(); renderToday(); });
   if ($('#grpSeg')) onSeg('grpSeg', v => { setGroup(v); renderToday(); });
@@ -462,6 +464,14 @@ function renderToday(t) {
   mnWire();                                                              // 第 53 輪 F53-6
   $('#view').addEventListener('click', onRowClick);
   if (tab === 'fut') { drawFutures(L.futures); drawOI(L.futures_oi); }
+}
+
+// 第 141 輪 F139-8（R716、R717）：總覽「今天類股漲跌」，漲、跌最多各 3 個；數字同泡泡圖清單的類股（chg_1d、漲跌家數）
+function groupDay(L) {
+  const a = (L.groups.industry || []).filter(g => g.frames?.at(-1)).sort((x, y) => y.chg_1d - x.chg_1d);
+  const one = (t, r) => `<div class="card stat"><div class="l">今天${t}最多的類股</div>${r.slice(0, 3).map(g => `<a class="s num" href="#/bubble" data-gn="${esc(g.name)}" style="display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:6px;padding:3px 0">
+        <span style="color:var(--blue);margin-right:auto">${esc(g.name)}</span><b class="${cls(g.chg_1d)}">${sgn(g.chg_1d)}%</b><span style="min-width:84px;text-align:right">漲 ${g.frames.at(-1)[4]} 跌 ${g.frames.at(-1)[5]}</span></a>`).join('') || `<div class="s">今天沒有${t}的類股</div>`}</div>`;
+  return !a.length ? '' : `<div class="mk-cards" id="gDay">${one('漲', a.filter(g => g.chg_1d > 0))}${one('跌', a.filter(g => g.chg_1d < 0).reverse())}</div><div class="muted small">本站類股（含上櫃），成分股依市值加權；點了看成分股</div>`;
 }
 
 // 第 25 輪 D25-03：總覽最上方的大盤摘要。數字和口徑沿用各分頁的卡片（官方法人、期貨法人大台淨額、價差、股票融資），點了切到該分頁
@@ -1962,7 +1972,7 @@ const EX_TIP = '除息日的開盤參考價扣掉配息，收盤減前一日收�
 const etfPct = (r, d) => r.c != null && !r.p && r.dvd === d ? `<td class="num flat" title="${EX_TIP}">除息</td>`
   : `<td class="num ${cls(r.ch)}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`;
 const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷ 今日收盤，用過去的配息，不代表未來；股價下跌時配息率會變高。最近除息的第二行：填息 = 除息當天起原始收盤回到除息前收盤，只看最近一次；上市 ETF 填息前遇到推測的其他價格調整（多為分割）標「中斷」。除息資料來自證交所、櫃買中心的除息表。' +
-  '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
+  '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；和「近一年配息」欄（資料日往前 365 天）的期間不完全相同，除息日前後幾天次數可能不同，相除會不一樣；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
 // 第 140 輪 F139-4（R706、R708）：配息率下面的小字，ETF 列表、比較、個股頁共用；舊 latest.json 沒有 dvm 就不寫
 const dvmTxt = r => r.y1 ? '' : r.dvm === null ? '配息未滿三年' : r.dvm >= 1.5 ? `前三年平均的 ${fmt(r.dvm, 1)} 倍` : '';
 const dvmSub = r => dvmTxt(r) && `<span class="sub2" style="white-space:normal;max-width:72px;margin-left:auto${r.dvm ? ';color:var(--amber)" title="近一年配息是前三年平均每年配息的幾倍' : ''}">${dvmTxt(r).replace(' 倍', '&nbsp;倍')}</span>`;

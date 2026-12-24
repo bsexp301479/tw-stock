@@ -83,7 +83,7 @@ def check_row(src=EXP):
     exec("\n".join(x[12:] for x in ls[i:i + 4]), ns)
     dv = E_["dv"]
     return (dv[0] == {"d": "2025-12-01", "t": "息", "c": 3.0, "p": 136.55, "r": 133.55, "m": 8} and "m" not in dv[1]
-            and n["etf_div_row"](dv, D("2026-12-08"))["dvc"] == 0.2 and n["etf_div_row"](dv, D("2026-12-01"))["dvc"] == 0.575
+            and n["etf_div_row"](dv, D("2026-12-08"))["dvc"] == 0.2 and n["etf_div_row"](dv, D("2026-11-30"))["dvc"] == 0.575
             and "**div_unit(oe, sp)}" in src and "**div_unit(events.get(code, []), [*(s for s in STOCK_SPLITS.get(code, ()) if s[0] < d_[0]), *stock_splits(ev, events.get(code, []))])}}" in src)
 
 

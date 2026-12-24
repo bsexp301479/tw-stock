@@ -393,11 +393,11 @@ console.log(JSON.stringify(out));""" % json.dumps({k: v for k, v in H.items() if
 
 
 # ─── 驗收 15：族群標籤 ───────────────────────────────────────
-TAG_ON = re.search(r"  \$\('#view \.tags'\)\.addEventListener.*?\} \}\);\n", STK, re.S)
+TAG_ON = re.search(r"  \$\('#view \.s-head'\)\.addEventListener.*?\} \}\);\n", STK, re.S)
 
 
 def check_tags(stk=STK):
-    on = re.search(r"  \$\('#view \.tags'\)\.addEventListener.*?\} \}\);\n", stk, re.S)
+    on = re.search(r"  \$\('#view \.s-head'\)\.addEventListener.*?\} \}\);\n", stk, re.S)
     assert on, "找不到標籤監聽"
     js = "\n".join(T32._grab(APP, n) for n in ("esc",)) + "\n" + "\n".join(T32._grab(stk, n) for n in ("GRP_NM", "grpTag", "tagFold")) + r"""
 const App = { latest: { groups: { industry: [{ name: '半導體' }], chain: [{ name: '半導體' }], concept: [{ name: 'IC設計' }] } } }, store = {};
@@ -430,7 +430,7 @@ def test_group_tags():
     check_tags()
     assert "${E ? '<span class=\"pill\">ETF</span>' : grpTag('industry', data.industry, esc(data.industry))}" in STK
     assert "...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}" in STK and "data-group" not in T32._grab(STK, "grpTag")
-    assert STK.count("$('#view .tags').addEventListener('click'") == 1 and "onRowClick" not in TAG_ON.group(0)
+    assert STK.count("$('#view .s-head').addEventListener('click'") == 1 and "onRowClick" not in TAG_ON.group(0)
     assert "a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color:var(--blue);outline:none}" in CSS
 
 

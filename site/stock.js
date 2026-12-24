@@ -111,7 +111,7 @@ function dvSumHTML(dv, ev, lc) {
   const { y } = dvYear(dv), c = y.filter(r => r.t !== '權'), t = Date.parse(App.latest.date);
   if (!c.length) return '';
   if (c.some(r => r.c == null)) return '<div class="small val-note">近一年有除權息的官方表沒有拆開現金與配股，不計算現金股利合計</div>';
-  const chg = (ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) <= 365 * 864e5), sum = c.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0);
+  const chg = (ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < 365 * 864e5), sum = c.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0);
   return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（近 365 天現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
 }
 
@@ -252,6 +252,15 @@ function grpTag(gk, gn, txt, t0 = '') {
   return `<a class="${c} grp" href="#/bubble" data-gk="${gk}" data-gn="${esc(gn)}" title="${gk === 'chain' ? `${t0}（點了看泡泡圖「${esc(gn)}」整條產業鏈）` : `看泡泡圖「${esc(gn)}」${GRP_NM[gk]}`}">${txt}</a>`;
 }
 const tagFold = t => t.slice(0, 2).join('') + (t.length > 2 ? `<span class="tag-rest" hidden>${t.slice(2).join('')}</span><button class="pill more" id="tagMore" data-n="+${t.length - 2}">+${t.length - 2}</button>` : '');
+
+// 第 141 輪 F139-7（R713～R715）：頁首股價下面一行「今天」的大盤與同類股（上市、ETF 用加權指數，上櫃用櫃買指數；類股同泡泡圖清單）。只列數字，不寫原因
+function dayHTML(mkt, ind, etf) {
+  const L = App.latest, tw = etf || mkt === 'TWSE', X = L.index?.[tw ? 'TAIEX' : 'TPEX'], v = p => `<b class="${cls(p)}">${sgn(p)}%</b>`;
+  const g = !etf && (L.groups?.industry || []).find(g => g.name === ind), f = g && g.frames.at(-1);
+  return `<div class="small num" id="sDay">今天　<span class="nw">${tw ? '加權指數' : '櫃買指數'} ${X?.date === L.date ? v(X.p) : '尚未更新'}</span>` + (!f ? '' :
+    `　<span class="nw"><a href="#/bubble" data-gk="industry" data-gn="${esc(ind)}" style="color:var(--blue)" title="本站類股（含上櫃），成分股依市值加權；點了看成分股">${esc(ind)}</a> ${v(g.chg_1d)}</span> ` +
+    `<span class="nw muted">漲${f[4]} 跌${f[5]}</span>${g.big ? ` <span class="nw muted">${esc(L.stocks[g.big[0]]?.n || g.big[0])}占 ${g.big[1]}%</span>` : ''}`) + '</div>';
+}
 
 // 第 42 輪 F42-4：ETF 頁頭的配息、成交額卡（數字同 ETF 列表，來源 latest.json 的 etfs.rows；近一年配息為 0 或沒有時不顯示配息三張）
 const etfCards = (E, code) => [...E.dvc ? [['近一年配息', E.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 }) + ' 元', '', '每單位，近 365 天合計' + (dvmTxt(E) && `；${dvmTxt(E)}`)],
@@ -405,7 +414,7 @@ window.renderStock = async function (code, sub) {
               : '<span class="s-chg flat" title="官方漲跌為 0、收盤和前一日收盤不同：推測是除息等價格調整">不比價（推測價格調整）</span>')
               : `<span class="s-chg num ${cls(change)}">${change > 0 ? '▲' : change < 0 ? '▼' : ''} ${pfmt(Math.abs(change ?? 0))} (${sgn(pct)}%)</span>`}
             ${!noTrade && !gxLast && s?.lm ? `<span class="small ${s.lm > 0 ? 'up' : 'dn'}" style="white-space:nowrap" title="收盤等於本站依參考價推算的${s.lm > 0 ? '漲停價' : '跌停價'}">${s.lm > 0 ? '收在漲停價' : '收在跌停價'}</span>` : ''}
-            ${!noTrade && s?.rel ? `<span class="muted small">相對 ${md(s.rel)} 收盤（前一交易日無成交）</span>` : ''}</div>
+            ${!noTrade && s?.rel ? `<span class="muted small">相對 ${md(s.rel)} 收盤（前一交易日無成交）</span>` : ''}</div>${gone ? '' : '\n          ' + dayHTML(data.market, data.industry, !!E)}
           <div class="tags">
             ${(data.alerts || []).map(a => a.t === 'disposal'
               ? `<span class="pill al-d" title="${esc(`處置期間 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）\n原因：${a.r || '--'}\n措施：${a.m || '--'}`)}">${a.s > App.latest.date ? `即將處置（${md(a.s)} 起）` : `處置中（至 ${md(a.e)}）`}</span>`
@@ -518,7 +527,7 @@ window.renderStock = async function (code, sub) {
   onSeg('stockTabSeg', v => { App.ptStuck = $('#view .s-head').getBoundingClientRect().bottom <= topH(); localStore('stockTab', null, v); history.replaceState(null, '', `#/stock/${code}/${v}`); window.disposeStockCharts(); window.renderStock(code); });
   $('#hlMore')?.addEventListener('click', e => e.currentTarget.parentElement.classList.add('open'));
   $('#tagMore')?.addEventListener('click', e => { const r = $('#view .tag-rest'), b = e.currentTarget; r.hidden = !r.hidden; b.textContent = r.hidden ? b.dataset.n : '收合'; });
-  $('#view .tags').addEventListener('click', e => { const a = e.target.closest('a[data-gk]');   // 第 42 輪 F42-3：切到該分組、展開該族群，再由連結跳 #/bubble
+  $('#view .s-head').addEventListener('click', e => { const a = e.target.closest('a[data-gk]');   // 第 42 輪 F42-3：切到該分組、展開該族群，再由連結跳 #/bubble
     if (a) { setGroup(a.dataset.gk); localStore('focus', null, a.dataset.gn); Object.assign(App, { blOpen: a.dataset.gn, blAll: false, blJump: 1 }); } });
   $('#starBtn')?.addEventListener('click', () => starAsk(code, $('#view .s-head'), () => {   // 第 114 輪 F114-2
     App.watch.has(code) ? App.watch.delete(code) : App.watch.add(code);

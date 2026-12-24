@@ -164,7 +164,7 @@ def test_files():
 def test_contrast():
     rows = [
         ("純配股也算", check_div, CMP, ".filter(r => r.t !== '權')", ""), ("股本變動照算", check_div, CMP, "chg ? '股本變動' : ''", "''"), ("現金增資也擋", check_div, CMP, " && e.k !== 'c'", ""),
-        ("一年以前的變動也擋", check_div, CMP, " && t - Date.parse(e.d) <= Y", ""), ("沒拆開現金照算", check_div, CMP, "y.some(r => r.c == null) ? '未拆現金' : ", ""), ("用未成交的收盤", check_div, CMP, ".filter(v => v != null).pop()", ".pop()"),
+        ("一年以前的變動也擋", check_div, CMP, " && t - Date.parse(e.d) < Y", ""), ("沒拆開現金照算", check_div, CMP, "y.some(r => r.c == null) ? '未拆現金' : ", ""), ("用未成交的收盤", check_div, CMP, ".filter(v => v != null).pop()", ".pop()"),
         ("沒有未滿一年", check_div, CMP, "'未滿一年'", "''"), ("ETF 無成交沒寫", check_div, CMP, "'無成交'", "''"), ("沒有中斷", check_div, CMP, "brk ? '中斷'", "false ? '中斷'"), ("每次沒有四捨五入", check_div, CMP, "Math.round(r.c * 1e4 + 1e-6) / 1e4", "r.c"),
         ("最近除息取最舊", check_div, CMP, "l = y[y.length - 1]", "l = y[0]"),
         ("指數列少兩格", check_page, CMP, "${td(X.ix)}${no2}", "${td(X.ix)}"), ("含息指數列少兩格", check_page, CMP, "${td(XR)}${no2}", "${td(XR)}"), ("各檔配息同一檔", check_page, CMP, "tdv(S[j].dv,", "tdv(S[0].dv,"),

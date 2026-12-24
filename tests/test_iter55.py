@@ -458,7 +458,7 @@ def check_app(app=APP):
     bad = []
     for s in ("  ['dtr', '當沖比率', 'dtr', -1, 'x'],", "RANK_GROUPS[1][1].push('dtr');", "dtr: x => isNum(x.dtl) && x.dtl >= 1000 };", "dtr: ['dtr', 'dtr20', 'dtl'] };",
               "dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],",
-              "'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20',", "    (by === 'dtr' ? DT_RANK_NOTE(S) : '') +", "'<div class=\"muted small\">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}${dtLine(L)}</div>", COND):
+              "'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20',", "    (by === 'dtr' ? DT_RANK_NOTE(S) : '') +", "'<div class=\"muted small\">家數為官方（股票）；成交額為網站自算，不含 ETF</div>' : ''}${dtLine(L)}${groupDay(L)}</div>", COND):
         if s not in app:
             bad.append(s[:30])
     js = "\n".join(_grab(app, n) for n in ("fmt", "md", "isNum", "dtLine", "DT_RANK_NOTE")) + "\nconst G = " + _grab(app, "RANK_GROUPS").split("=", 1)[1] + \
@@ -482,7 +482,7 @@ def test_screen_and_docs():
     import hashlib
     for f in ("app.js", "stock.js", "help.js"):
         assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
-    assert all(s in HTML for s in ("app.css?v=d7d7177e", "tools.js?v=1cc47792", "compare.js?v=741980ac")) and HTML.count("https://") == 2
+    assert all(s in HTML for s in ("app.css?v=d7d7177e", "tools.js?v=1cc47792", "compare.js?v=7f4ad851")) and HTML.count("https://") == 2
     assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
             "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
     line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))

@@ -1,0 +1,103 @@
+diff --git a/site/app.js b/site/app.js
+index 2c5cfd1..b2785ce 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -1972,7 +1972,7 @@ const EX_TIP = '除息日的開盤參考價扣掉配息，收盤減前一日收
+ const etfPct = (r, d) => r.c != null && !r.p && r.dvd === d ? `<td class="num flat" title="${EX_TIP}">除息</td>`
+   : `<td class="num ${cls(r.ch)}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`;
+ const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷ 今日收盤，用過去的配息，不代表未來；股價下跌時配息率會變高。最近除息的第二行：填息 = 除息當天起原始收盤回到除息前收盤，只看最近一次；上市 ETF 填息前遇到推測的其他價格調整（多為分割）標「中斷」。除息資料來自證交所、櫃買中心的除息表。' +
+-  '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
++  '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；和「近一年配息」欄（資料日往前 365 天）的期間不完全相同，除息日前後幾天次數可能不同，相除會不一樣；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
+ // 第 140 輪 F139-4（R706、R708）：配息率下面的小字，ETF 列表、比較、個股頁共用；舊 latest.json 沒有 dvm 就不寫
+ const dvmTxt = r => r.y1 ? '' : r.dvm === null ? '配息未滿三年' : r.dvm >= 1.5 ? `前三年平均的 ${fmt(r.dvm, 1)} 倍` : '';
+ const dvmSub = r => dvmTxt(r) && `<span class="sub2" style="white-space:normal;max-width:72px;margin-left:auto${r.dvm ? ';color:var(--amber)" title="近一年配息是前三年平均每年配息的幾倍' : ''}">${dvmTxt(r).replace(' 倍', '&nbsp;倍')}</span>`;
+diff --git a/site/index.html b/site/index.html
+index d8af55c..e910e09 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=d7d7177e">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=6a8958e0" defer></script>
++<script src="app.js?v=05200e49" defer></script>
+ <script src="stock.js?v=1cce648b" defer></script>
+ <script src="tools.js?v=1cc47792" defer></script>
+ <script src="help.js?v=98bd23a9" defer></script>
+diff --git a/tests/test_iter141.py b/tests/test_iter141.py
+index 3e1234a..0987ee4 100644
+--- a/tests/test_iter141.py
++++ b/tests/test_iter141.py
+@@ -105,6 +105,7 @@ def test_data():
+ 
+ 
+ def test_docs():
++    assert _grab(APP, "ETF_DIV_NOTE").count("和「近一年配息」欄（資料日往前 365 天）的期間不完全相同，除息日前後幾天次數可能不同，相除會不一樣；") == 1        # QA141-1
+     assert README.count("python3 tests/test_iter141.py ") == 1 and README.count("- 第 141 輪今天漲跌：") == 1
+     assert HLP.count("成交額 = 當天成交的金額（億元，不到 0.1 億寫萬），") == 1
+     assert all(f'{n}?v={hashlib.sha1(s.encode()).hexdigest()[:8]}"' in HTML for n, s in (("app.js", APP), ("stock.js", STK), ("compare.js", CMP), ("help.js", HLP)))
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+index 1d1f4f5..1c5f84f 100644
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@ def test_page():
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "6a8958e0"), ("app.css", "d7d7177e"), ("stock.js", "1cce648b"), ("tools.js", "1cc47792"), ("compare.js", "7f4ad851"))
++OTHER_V = (("app.js", "05200e49"), ("app.css", "d7d7177e"), ("stock.js", "1cce648b"), ("tools.js", "1cc47792"), ("compare.js", "7f4ad851"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+index 69bd320..ee87f16 100644
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "6a8958e0"), ("app.css", "d7d7177e"), ("tools.js", "1cc47792"), ("help.js", "98bd23a9"), ("compare.js", "7f4ad851"))))
++                    for n, h in (("app.js", "05200e49"), ("app.css", "d7d7177e"), ("tools.js", "1cc47792"), ("help.js", "98bd23a9"), ("compare.js", "7f4ad851"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+index 4499ed9..4bf0103 100644
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@ def test_page():
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=6a8958e0", "app.css?v=d7d7177e", "tools.js?v=1cc47792",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=05200e49", "app.css?v=d7d7177e", "tools.js?v=1cc47792",
+                                                                                                          "help.js?v=98bd23a9", "compare.js?v=7f4ad851"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+index 3e51570..6e88b96 100644
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@ def test_pure_page():
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=6a8958e0", "app.css?v=d7d7177e", "stock.js?v=1cce648b", "tools.js?v=1cc47792", "help.js?v=98bd23a9")))
++            and all(s in html for s in ("app.js?v=05200e49", "app.css?v=d7d7177e", "stock.js?v=1cce648b", "tools.js?v=1cc47792", "help.js?v=98bd23a9")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+index 50689c0..995941d 100644
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@ def check_card(stk=STK):
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=6a8958e0" in html and "help.js?v=98bd23a9" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=05200e49" in html and "help.js?v=98bd23a9" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):

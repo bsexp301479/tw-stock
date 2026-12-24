@@ -67,7 +67,7 @@ function cmpDiv(c, x, L) {
   if (!L.stocks[c]) { const e = L.etfs.rows[c]; return e.dvd ? out(e.dvc, e.c, e.c > 0 ? '' : '無成交', e.dvd, st(e.dvn, e.dvx)) : { r: null, s: '' }; }
   const y = x.dv ? dvYear(x.dv).y.filter(r => r.t !== '權') : [], l = y[y.length - 1];
   if (!l) return { r: null, s: '' };
-  const chg = (x.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) <= Y);
+  const chg = (x.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < Y);
   return out(y.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0), P.c.filter(v => v != null).pop(), y.some(r => r.c == null) ? '未拆現金' : chg ? '股本變動' : '', l.d, st(l.n, l.x));
 }
 // 搜尋（同頂欄 pick）：代號開頭 → 名稱開頭 → 名稱包含（後兩組依成交額），排除已選的

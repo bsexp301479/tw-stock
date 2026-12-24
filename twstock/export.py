@@ -379,10 +379,10 @@ def dividends(d_, c, ev, official):
 def div_screen(dv, today):
     """
     第 35 輪 F35-1：screen.json 的股利欄。dv = dividends() 的結果（舊到新）；today = 資料日。
-    只看近 365 天（含第 365 天）的「息」「權息」，純配股的「權」不算：
+    只看近 365 天（第 141 輪 R718：去年同一天不算，季配才不會算成 5 次）的「息」「權息」，純配股的「權」不算：
     dvd 最近一次除息日、dvp 除息前收盤、dvn 填息天數（未填、中斷 = None）、dvx 中斷原因、dvk 次數。
     """
-    y = [r for r in dv if r["t"] != "權" and (today - date.fromisoformat(r["d"])).days <= 365]
+    y = [r for r in dv if r["t"] != "權" and (today - date.fromisoformat(r["d"])).days < 365]
     r = y[-1] if y else {}
     return {"dvd": r.get("d"), "dvp": r.get("p"), "dvn": r.get("n"), "dvx": (r.get("x") or [None, None])[1], "dvk": len(y)}
 
@@ -1069,7 +1069,7 @@ def div_run(dvy, ly):
 
 def etf_div_row(dv, today):
     """第 36 輪 F36-3：ETF 列表的配息欄。最近一次同 div_screen；dvc = 近 365 天每單位配息合計（m = 之後分割的倍數，第 125 輪）。近 365 天沒有配息 → {}。"""
-    y = [r["c"] / r.get("m", 1) for r in dv if (today - date.fromisoformat(r["d"])).days <= 365]
+    y = [r["c"] / r.get("m", 1) for r in dv if (today - date.fromisoformat(r["d"])).days < 365]
     if not y:
         return {}
     s = div_screen(dv, today)
