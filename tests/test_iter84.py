@@ -110,7 +110,7 @@ console.log(JSON.stringify(O));""")
 def check_card(stk=STK):
     i = stk.index("  if (E && E.dvc && hlFrom)")
     line = stk[i:stk.index("\n", i)]
-    js = "\n".join(_grab(APP, n) for n in ("fmt", "md")) + "\n" + _grab(stk, "etfCards") + f"""
+    js = "\n".join(_grab(APP, n) for n in ("fmt", "md", "dvmTxt")) + "\n" + _grab(stk, "etfCards") + f"""
 const F = (E, hlFrom) => {{ const hlSub = hlFrom ? '自 ' + hlFrom.split('-').join('/') : '', mtCards = E ? etfCards(E) : [['市值', '--', '', 'a'], ['週轉率', '--', '', 'b']];
 {line}
   return mtCards.map(c => c[3]); }};

@@ -438,7 +438,7 @@ def test_group_tags():
 def check_etf(app=APP, stk=STK):
     E = LATEST["etfs"]["rows"]
     js = "\n".join(T32._grab(app, n) for n in ("fmt", "pfmt", "sgn", "esc", "cls", "md", "wCtl", "holdTag", "EX_TIP", "etfPct", "etfDiv", "etfWatchTable"))
-    js += "\n" + T32._grab(stk, "etfCards") + "\nconst App = { latest: %s };\n" % json.dumps(LATEST, ensure_ascii=False) + r"""
+    js += "\n" + T32._grab(APP, "dvmTxt") + "\n" + T32._grab(stk, "etfCards") + "\nconst App = { latest: %s };\n" % json.dumps(LATEST, ensure_ascii=False) + r"""
 const R = App.latest.etfs.rows, X = Object.assign({}, R['0056'], { ch: -0.5 });
 const pct = [etfPct(R['0056'], '%s'), etfPct(R['00679B'], '%s'), etfPct(R['00632R'], '%s'), etfPct(R['00679B'], '2026-11-19')];
 console.log(JSON.stringify({ cards: ['0056', '00878', '00679B', '00632R'].map(c => etfCards(R[c])), x: etfCards(X), dvr: etfDiv(Object.assign({}, X), '%s').dvr,
@@ -469,7 +469,7 @@ console.log(JSON.stringify({ cards: ['0056', '00878', '00679B', '00632R'].map(c 
 
 def etf_nt():
     """今天無成交（c null）而有配息：配息率 --、小字「今天無成交」。"""
-    js = T32._grab(APP, "fmt") + "\n" + T32._grab(APP, "md") + "\n" + T32._grab(STK, "etfCards") + \
+    js = T32._grab(APP, "fmt") + "\n" + T32._grab(APP, "md") + "\n" + T32._grab(APP, "dvmTxt") + "\n" + T32._grab(STK, "etfCards") + \
         "\nconsole.log(JSON.stringify(etfCards({ c: null, dvc: 1.2, dvd: '2026-10-01', dvn: 3, tv: null })));"
     r = T._node(js)
     return r == [["近一年配息", "1.2 元", "", "每單位，近 365 天合計"], ["配息率", "--", "", "今天無成交"], ["最近除息", "10/01", "", "3 天填息"], ["成交額", "--", "", "當日"]]

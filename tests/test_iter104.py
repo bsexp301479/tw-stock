@@ -99,8 +99,8 @@ def check_groups(app=APP):
 
 def check_order(app=APP):
     """點第 14 列（索引 13）要對到產業鏈的半導體；沒有 groups、沒有 HELP 時照舊。"""
-    o = _run(app, """s('半導'); click(13); const a = [App.blOpen, log[0]]; delete App.latest.groups; return [a, s('本益比'), s('2330')];""", help_=False)
-    return o is None or o != "ERR" and o[0] == ["半導體", "chain"] and o[1] == '<div class="qnone">找不到「本益比」，可輸入代號、名稱、族群或名詞的一部分；本站沒有留存資料的代號不在清單內</div>' and codes(o[2]) == ["2330"]
+    o = _run(app, """s('半導'); click(13); const a = [App.blOpen, log[0]]; delete App.latest.groups; return [a, s('河流圖'), s('2330')];""", help_=False)
+    return o is None or o != "ERR" and o[0] == ["半導體", "chain"] and o[1] == '<div class="qnone">找不到「河流圖」，可輸入代號、名稱、族群或名詞的一部分；本站沒有留存資料的代號不在清單內</div>' and codes(o[2]) == ["2330"]
 
 
 def check_filters(app=APP):

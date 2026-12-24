@@ -1,0 +1,140 @@
+diff --git a/twstock/export.py b/twstock/export.py
+--- a/twstock/export.py
++++ b/twstock/export.py
+@@ -1091,11 +1091,11 @@
+ def etf_div_mult(ev, sp, today):
+     """
+     第 140 輪 F139-4（R705～R707）：ETF 列表的 dvm = 近一年配息 ÷ 前三年平均每年配息。ev = [(除息日, 配息)]（舊到新）、sp 同 div_unit。
+-    一年 = 365 天，從最近一次除息往回算；留 20 天，除息日前後差幾天時同一季不會一年算到兩次或零次；離資料日超過 365 天的不算近一年（同 dvc）。
++    一年 = 365 天，從最近一次除息往回算；留 20 天，除息日前後差幾天時同一季不會一年算到兩次或零次；離資料日超過 385 天的不算近一年（QA140-1：今年比去年晚幾天除息時，倍數不會先掉下來）。
+     第一次配息在前三年之後 → None（未滿三年）；前三年都沒有配息 → {}。
+     """
+     ev = [(d, x / prod(m for s, m, _ in sp if d < s)) for d, x in ev if d <= today]
+-    k = lambda d: max(((ev[-1][0] - d).days + 20) // 365, int((today - d).days > 365))
++    k = lambda d: max(((ev[-1][0] - d).days + 20) // 365, int((today - d).days > 385))
+     y = [sum(x for d, x in ev if k(d) == i) for i in range(4)]
+     return {"dvm": None} if k(ev[0][0]) < 3 else {"dvm": round(y[0] * 3 / sum(y[1:]), 2)} if any(y[1:]) else {}
+ 
+diff --git a/site/app.js b/site/app.js
+--- a/site/app.js
++++ b/site/app.js
+@@ -1965,7 +1965,7 @@
+   '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
+ // 第 140 輪 F139-4（R706、R708）：配息率下面的小字，ETF 列表、比較、個股頁共用；舊 latest.json 沒有 dvm 就不寫
+ const dvmTxt = r => r.y1 ? '' : r.dvm === null ? '配息未滿三年' : r.dvm >= 1.5 ? `前三年平均的 ${fmt(r.dvm, 1)} 倍` : '';
+-const dvmSub = r => dvmTxt(r) && `<span class="sub2"${r.dvm ? ' style="color:var(--amber)" title="近一年配息是前三年平均每年配息的幾倍"' : ''}>${dvmTxt(r)}</span>`;
++const dvmSub = r => dvmTxt(r) && `<span class="sub2" style="white-space:normal;max-width:72px;margin-left:auto${r.dvm ? ';color:var(--amber)" title="近一年配息是前三年平均每年配息的幾倍' : ''}">${dvmTxt(r).replace(' 倍', '&nbsp;倍')}</span>`;
+ 
+ // ETF 列（tr[data-etf]）→ ETF 個股頁；列內的「持股」小標（<a>）照舊連到持股頁。第 20 輪：ETF 列表與自選頁共用
+ const onEtfRow = e => { const tr = e.target.closest('tr[data-etf]'); if (tr && !e.target.closest('a,button')) location.hash = '#/stock/' + tr.dataset.etf; };
+diff --git a/site/index.html b/site/index.html
+--- a/site/index.html
++++ b/site/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="app.css?v=d7d7177e">
+ <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+ <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async></script>
+-<script src="app.js?v=174c54c4" defer></script>
++<script src="app.js?v=ab252f8f" defer></script>
+ <script src="stock.js?v=85667a42" defer></script>
+ <script src="tools.js?v=1cc47792" defer></script>
+ <script src="help.js?v=c6678b8f" defer></script>
+diff --git a/tests/test_iter57.py b/tests/test_iter57.py
+--- a/tests/test_iter57.py
++++ b/tests/test_iter57.py
+@@ -136,7 +136,7 @@
+ 
+ 
+ # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
+-OTHER_V = (("app.js", "174c54c4"), ("app.css", "d7d7177e"), ("stock.js", "85667a42"), ("tools.js", "1cc47792"), ("compare.js", "741980ac"))
++OTHER_V = (("app.js", "ab252f8f"), ("app.css", "d7d7177e"), ("stock.js", "85667a42"), ("tools.js", "1cc47792"), ("compare.js", "741980ac"))
+ KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+ 
+ 
+diff --git a/tests/test_iter61.py b/tests/test_iter61.py
+--- a/tests/test_iter61.py
++++ b/tests/test_iter61.py
+@@ -276,7 +276,7 @@
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
+             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
+-                    for n, h in (("app.js", "174c54c4"), ("app.css", "d7d7177e"), ("tools.js", "1cc47792"), ("help.js", "c6678b8f"), ("compare.js", "741980ac"))))
++                    for n, h in (("app.js", "ab252f8f"), ("app.css", "d7d7177e"), ("tools.js", "1cc47792"), ("help.js", "c6678b8f"), ("compare.js", "741980ac"))))
+ 
+ 
+ README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"
+diff --git a/tests/test_iter63.py b/tests/test_iter63.py
+--- a/tests/test_iter63.py
++++ b/tests/test_iter63.py
+@@ -236,7 +236,7 @@
+ def check_files(stk=STK, html=HTML):
+     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
+     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
+-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=174c54c4", "app.css?v=d7d7177e", "tools.js?v=1cc47792",
++    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=ab252f8f", "app.css?v=d7d7177e", "tools.js?v=1cc47792",
+                                                                                                          "help.js?v=c6678b8f", "compare.js?v=741980ac"))
+ 
+ 
+diff --git a/tests/test_iter65.py b/tests/test_iter65.py
+--- a/tests/test_iter65.py
++++ b/tests/test_iter65.py
+@@ -244,7 +244,7 @@
+ def check_files(html=HTML, cmp=CMP):
+     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
+     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
+-            and all(s in html for s in ("app.js?v=174c54c4", "app.css?v=d7d7177e", "stock.js?v=85667a42", "tools.js?v=1cc47792", "help.js?v=c6678b8f")))
++            and all(s in html for s in ("app.js?v=ab252f8f", "app.css?v=d7d7177e", "stock.js?v=85667a42", "tools.js?v=1cc47792", "help.js?v=c6678b8f")))
+ 
+ 
+ def check_words(cmp=CMP, readme=README, it=ITER):
+diff --git a/tests/test_iter91.py b/tests/test_iter91.py
+--- a/tests/test_iter91.py
++++ b/tests/test_iter91.py
+@@ -298,7 +298,7 @@
+ 
+ def check_files(html=HTML, stk=STK):
+     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
+-    return v == SHA(stk) != OLD_STK and "app.js?v=174c54c4" in html and "help.js?v=c6678b8f" in html
++    return v == SHA(stk) != OLD_STK and "app.js?v=ab252f8f" in html and "help.js?v=c6678b8f" in html
+ 
+ 
+ def check_docs(readme=README, main=MAIN):
+diff --git a/tests/test_iter140.py b/tests/test_iter140.py
+--- a/tests/test_iter140.py
++++ b/tests/test_iter140.py
+@@ -41,7 +41,8 @@
+             and g(q, sp=((D("2026-06-01"), 4, 0),)) == {"dvm": round((0.5 * 2 + 4) / 1, 2)}                            # 分割前 ÷ 4
+             and g(q[4:]) == {"dvm": None} and g(q[2:]) == {"dvm": round(8 * 3 / 10, 2)}                                 # 第一次配息：未滿三年；三年多（最早一年只有兩次）
+             and g([("2021-10-21", 1), ("2026-10-21", 1)]) == {}                                                         # 前三年都沒有
+-            and g([("2023-02-01", 1), ("2024-02-01", 1), ("2025-02-01", 1), ("2025-12-01", 5), ("2026-10-20", 1)], "2026-12-23") == {"dvm": round(3 / 8, 2)})   # 超過 365 天的不算近一年
++            and g([("2023-02-01", 1), ("2024-02-01", 1), ("2025-02-01", 1), ("2025-12-01", 5), ("2026-10-20", 1)], "2026-12-23") == {"dvm": round(3 / 8, 2)}   # 超過 385 天的不算近一年
++            and [g(q[:-4] + Q(2026, 2)[:n], t) for n, t in ((3, "2026-10-17"), (3, "2026-10-20"), (4, "2026-10-25"))] == [{"dvm": 1.91}] * 2 + [{"dvm": 2.0}])   # QA140-1：去年 10/17 那次滿 365 天、今年還沒除息，倍數不會先掉到 1.5
+ 
+ 
+ def check_wire(src=EXP):
+@@ -67,14 +68,14 @@
+ const A = [{ dvm: 14.59 }, { dvm: 1.5 }, { dvm: 1.49 }, { dvm: null }, { dvm: null, y1: 1 }, {}];
+ console.log(JSON.stringify([A.map(dvmTxt), A.slice(2).map(dvmSub).map(s => s.replace(/<.*?>/g, '')), dvmSub(A[0]), [A[0], A[2]].map(r => etfCards({ ...r, dvc: 6.46, c: 27.9, tv: 1, v: 1 }, '00892')[0][3])]));""")
+     return o is None or o == [["前三年平均的 14.6 倍", "前三年平均的 1.5 倍", "", "配息未滿三年", "", ""], ["", "配息未滿三年", "", ""],
+-                              '<span class="sub2" style="color:var(--amber)" title="近一年配息是前三年平均每年配息的幾倍">前三年平均的 14.6 倍</span>', ["每單位，近 365 天合計；前三年平均的 14.6 倍", "每單位，近 365 天合計"]]
++                              '<span class="sub2" style="white-space:normal;max-width:72px;margin-left:auto;color:var(--amber)" title="近一年配息是前三年平均每年配息的幾倍">前三年平均的 14.6&nbsp;倍</span>', ["每單位，近 365 天合計；前三年平均的 14.6 倍", "每單位，近 365 天合計"]]
+ 
+ 
+ def check_list(app=APP):
+     """ETF 列表：配息率那一格；沒有 dvm（還沒重新匯出）時和原本相同。"""
+     o = T133._etf("""const cell = () => [...view.innerHTML.matchAll(/<td class="num">([\\d.]+%[^]*?)<\\/td>/g)].map(m => m[1].replace(/<.*?>/g, '|')); renderEtf(); out.push(cell());
+       Object.assign(ROWS['00679B'], { dvm: 2 }); Object.assign(ROWS['00982D'], { dvm: null, y1: 1 }); renderEtf(); out.push(cell(), view.innerHTML.includes('1.5 倍以上才寫'));""", app)
+-    return o is None or o == [["10.00%", "20.00%"], ["10.00%|前三年平均的 2.0 倍|", "20.00%|未滿一年|"], True]
++    return o is None or o == [["10.00%", "20.00%"], ["10.00%|前三年平均的 2.0&nbsp;倍|", "20.00%|未滿一年|"], True]
+ 
+ 
+ def check_cmp(cmp=CMP):
+@@ -149,7 +150,7 @@
+ 
+ 
+ def test_contrast():
+-    R = [("沒留 20 天", check_mult, EXP, "days + 20) // 365", "days) // 365"), ("用資料日切", check_mult, EXP, "((ev[-1][0] - d).days + 20)", "((today - d).days + 20)"), ("超過 365 天也算", check_mult, EXP, ", int((today - d).days > 365))", ", 0)"),
++    R = [("沒留 20 天", check_mult, EXP, "days + 20) // 365", "days) // 365"), ("用資料日切", check_mult, EXP, "((ev[-1][0] - d).days + 20)", "((today - d).days + 20)"), ("超過 385 天也算", check_mult, EXP, ", int((today - d).days > 385))", ", 0)"), ("滿 365 天就不算", check_mult, EXP, "days > 385))", "days > 365))"),
+          ("分割沒換", check_mult, EXP, "x / prod(m for s, m, _ in sp if d < s)) for d, x in ev if", "x) for d, x in ev if"), ("算到資料日之後", check_mult, EXP, " for d, x in ev if d <= today]", " for d, x in ev]"),
+          ("未滿三年也算", check_mult, EXP, "if k(ev[0][0]) < 3 else", "if k(ev[0][0]) < 1 else"), ("沒接上", check_wire, EXP, "edv[code].update(etf_div_mult(", "dict(etf_div_mult("),
+          ("今年沒發完也算", check_five, EXP, "if n(ly) >= max(n(ly - 1), 1) else", "if n(ly) else"), ("少一年也算", check_five, EXP, "len(w) == 5 and None", "len(w) > 3 and None"),

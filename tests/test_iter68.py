@@ -19,7 +19,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
 _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
 OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
-KEEP_V = {"app.css": "d7d7177e", "stock.js": "ec58ebd7", "tools.js": "1cc47792", "help.js": "c6678b8f", "compare.js": "8423e4e4"}
+KEEP_V = {"app.css": "d7d7177e", "stock.js": "85667a42", "tools.js": "1cc47792", "help.js": "c6678b8f", "compare.js": "741980ac"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",
@@ -33,7 +33,7 @@ SC = {"to": "to", "lm": "lm", "r5": "adj", "r20": "adj", "r60": "adj", "ma": "bi
       "m5d": "margin", "m5u": "margin", "sr": "sr", "mu": "mu", "lp": "sbl", "l5": "sbl", "ry": "rev", "rc": "rev", "rh": "rev", "r3": "rev", "ey": "eps", "gmy": "rev",
       "e4": "eps", "eh": "eps", "ed": "eps", "et": "eps", "roe": "roe", "dr": "roe", "pe": "pe", "dy": "dy", "dvk": "exd", "dvf": "fill", "dvu": "fill", "dvr": "exd", "dvs": "dvs",
       "nxd": "nx", "mnd": "mn", "pb": "pb", "pbp": "pos", "xd": "alert", "xt": "alert", "tv": "tv", "a20": "tv", "mc": "mc", "p": "lm", "lyr": "ld", "xc": "cchg", "xm": "mstop"}
-NO_SC = {"mk", "xn", "cg", "cl"}
+NO_SC = {"mk", "xn", "cg", "cl", "dv5"}
 LINK = lambda i: f'<a class="muted small nw" href="#/help/{i}">名詞說明 →</a>'
 HELPA = "const helpA = id => `<a class=\"muted small nw\" href=\"#/help/${id}\">名詞說明 →</a>`;\n"
 OBS = "  new MutationObserver(helpLinks).observe($('#view'), { childList: true, subtree: true });   // 第 68 輪 F68-1\n"
@@ -121,7 +121,7 @@ def check_map(app=APP, stk=STK, hlp=HLP, fut="台指期近月"):
             and all(f'<div class="l">{p}' in nol or f"['{p}', " in nol or f"'{p}" in nol for p, _ in hl)
             and all(v in terms and v not in groups for v in vals)
             and set(rk) <= ranks and ranks == set(rk) and len(ranks) == 32
-            and set(sc) <= set(conds) and set(conds) - set(sc) == NO_SC and len(conds) == 70)
+            and set(sc) <= set(conds) and set(conds) - set(sc) == NO_SC and len(conds) == 71)
 
 
 # ─── helpLinks（驗收 12～17）：簡易 DOM 替身在 node 執行 ─────────────────────

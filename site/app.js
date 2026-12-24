@@ -262,8 +262,13 @@ function setupSearch() {
   const SYN = [['hl', '法人連買、投信連買'], ['exd', '配息、股票股利'], ['dy', '配息率'], ['basis', '台指期'], ['near', '台指期'], ['ixr', '加權指數'], ['eps', '每股盈餘'], ['rev', '月營收'], ['cchg', '減資'],
     ['#/tools/dt', '交易成本、手續費、證交稅、零股、升降單位', '交易成本'], ['#/tools/pl', '股票質借、質押', '股票質借'], ['#/tools/cp', '複利', '複利'], ['#/tools/ac', '平均成本', '平均成本']];
   // 第 133 輪 F130-6（R664、R665）：[網址, 名稱, 其他說法, ETF 類型]；打兩個字以上才找，排在所有結果的最後面，最多 3 筆
+  // 第 140 輪 F139-6（R712）：新的都接在最後，原有結果不變；第 5 項 = ETF 列表的排序
   const PAGES = [['#/rank/screen', '選股', '條件選股、篩選'], ['#/watch', '自選', '自選股、持股'], ['#/bubble', '泡泡圖', '資金流'], ['#/compare', '報酬率比較', ''], ['#/etf', 'ETF 列表', ''], ['#/etf', '債券 ETF', '', 'b'],
-    ['#/rank/n+', '法人買超排行', ''], ['#/rank/f+', '外資買超排行', ''], ['#/rank/t+', '投信買超排行', ''], ['#/rank/p+', '漲幅排行', ''], ['#/rank/p-', '跌幅排行', ''], ['#/rank/tv', '成交額排行', ''], ['#/rank/m+', '融資增加排行', '']];
+    ['#/rank/n+', '法人買超排行', ''], ['#/rank/f+', '外資買超排行', ''], ['#/rank/t+', '投信買超排行', ''], ['#/rank/p+', '漲幅排行', ''], ['#/rank/p-', '跌幅排行', ''], ['#/rank/tv', '成交額排行', ''], ['#/rank/m+', '融資增加排行', ''],
+    ['#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9', '每年配息、金額穩定', '穩定配息、連續配息、穩定股利'],
+    ['#/etf', 'ETF 配息率排行', '', 'all', 'dvr'],
+    ['#/rank/n-', '法人賣超排行', ''], ['#/rank/f-', '外資賣超排行', ''], ['#/rank/t-', '投信賣超排行', ''], ['#/rank/fs', '外資連買排行', ''], ['#/rank/m-', '融資減少排行', ''],
+    ['#/rank/pe', '本益比最低排行', ''], ['#/rank/dv', '近期除息排行', ''], ['#/today/ov', '即將除權息', '即將除息']];
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
   const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
@@ -272,6 +277,7 @@ function setupSearch() {
   const hide = () => { list.hidden = true; if (!input.value) active = -1; };   // 最近看過收起後，按 Enter 不進入看不到的那一列
   const go = (c, s) => {   // F104-3（R505）：c 是代號，或族群、名詞的網址；族群的做法同個股頁的族群標籤（F42-3）
     if (s?.ek) { localStore('etfKind', null, s.ek); localStore('etfMkt', null, 'all'); App.etfQ = ''; }   // 第 133 輪：清掉其他篩選，才看得到這一類的全部
+    if (s?.so) { localStore('etfSort', null, s.so); App.etfCols = 'flow'; }
     list.hidden = true; input.value = ''; input.blur(); hits = []; active = -1;
     if (s?.gk) { setGroup(s.gk); localStore('focus', null, s.n); Object.assign(App, { blOpen: s.n, blAll: false, blJump: 1 }); }
     if (c[0] === '#' && location.hash === c) route();                   // 已在同一頁：網址不變，直接重畫
@@ -305,7 +311,7 @@ function setupSearch() {
     const T = (typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]));
     hits = hits.concat(near([['industry', '類股'], ['chain', '產業鏈'], ['concept', '概念股']].flatMap(([gk, t]) => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t }]))),
       [...new Set([...near(T), ...SYN.filter(r => r[1].includes(q)).map(([u, , n]) => n ? [u, { n, t: '工具' }] : T.find(x => x[0] === '#/help/' + u)).filter(Boolean)])].slice(0, 3));
-    hits = hits.concat(PAGES.filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek]) => [u, { n, ek, t: '功能' }]));
+    hits = hits.concat(PAGES.filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek, so]) => [u, { n, ek, so, t: '功能' }]));
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
     draw();
   });
@@ -1657,6 +1663,7 @@ const SCR_COLS = {
   dv: ['最近除息', x => x.dva, (v, x) => md(x.dvd) + `<span class="sub2">${isNum(x.dvn) ? x.dvn + ' 天填息' : x.dvx ? '中斷（' + x.dvx + '）' : '未填息'}</span>`, 1],
   dvg: ['距填息價', x => x.dvg, spct, 1],
   dvs: ['連續現金股利', x => x.dvs, v => v + ' 年'],   // 第 92 輪 F92-1
+  dv5: ['近 5 年股利', x => x.dv5 ? x.dv5[0] / x.dv5[1] * 100 : null, (v, x) => x.dv5.map(n => n.toLocaleString('zh-TW', { maximumFractionDigits: 4 })).join('～') + `<span class="sub2">最少是最多的 ${Math.floor(v + 1e-9)}%</span>`],   // 第 140 輪 F139-5（R710）
   nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + v + ' 天後' + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
   mn: ['重大訊息', x => x.mna, (v, x) => md(x.mnr[0]) + '<span class="sub2">近 7 天 ' + x.mnr[1] + ' 則</span>', 1],   // 第 56 輪 F56-4：排序 = 距本站最新發言日天數，近的在前
   ld: ['上市櫃日期', x => x.lda, (v, x) => x.ld.replace(/-/g, '/') + '<span class="sub2">' + (x.ly >= 1 ? '滿 ' + x.ly + ' 年' : '未滿 1 年') + '</span>', 1],   // 第 60 輪 F60-1：排序 = 上市天數，少的在前
@@ -1684,7 +1691,7 @@ function screenTable(list, cols, o = {}) {
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${tvf(x.tv, x.v, 1)}</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
-        return `<td class="num ${k === 'dy' || ['fh', 'kh'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+        return `<td class="num ${k === 'dy' || ['fh', 'kh', 'dv5'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
     '</tbody></table></div>';
 }
 
@@ -1764,6 +1771,7 @@ const SCREEN_CONDS = [
   // 第 35 輪 F35-2：股利（近 365 天最近一次除息或除權息；null = 沒有 → 不符合）
   { id: 'dvk', g: '基本面', label: '近一年有現金配息', sw: true, f: x => x.dvk >= 1, cols: ['dv'], title: '近 365 天有除息或除權息；純配股不算' },
   { id: 'dvs', g: '基本面', label: '連續有現金股利 ≥ {v} 年', opts: [3, 5], def: 3, f: scrGe('dvs'), cols: ['dvs', 'dv'], title: DVS_TITLE },   // 第 92 輪 F92-1（R465～R467）
+  { id: 'dv5', g: '基本面', label: '近 5 年現金股利最少的一年 ≥ 最多的 {v}%', opts: [50, 70], def: 70, f: (x, v) => !!x.dv5 && x.dv5[0] * 100 >= x.dv5[1] * v - 1e-9, cols: ['dv5'], title: '「連續有現金股利」只看有沒有發，這一項看金額差多少，符合的一定連續 5 年以上。年度依除權息日；今年的次數還不到去年時，從去年往前算 5 年。面額變更前的金額已換成目前的每股，配股、減資不換算。有一年沒發，或上市除權息的官方表拆不出現金的，寫「--」、不列入。金額逐年增加很多的，也會不符合' },   // 第 140 輪 F139-5（R709～R711）
   { id: 'dvf', g: '基本面', label: '最近一次已填息', sw: true, f: x => isNum(x.dvn), cols: ['dv'], title: DV_TITLE },
   { id: 'dvu', g: '基本面', label: '最近一次尚未填息', sw: true, f: x => !!x.dvd && !isNum(x.dvn) && !x.dvx, cols: ['dv', 'dvg'], title: DV_TITLE },
   { id: 'dvr', g: '基本面', label: '近 {v} 天內除息', opts: [30, 60, 90], def: 60, f: (x, v) => isNum(x.dva) && x.dva <= v, cols: ['dv'] },
@@ -1791,6 +1799,7 @@ const SCREEN_PRESETS = [
   ['1', '法人連買＋營收創新高', 's=3&rh=1&tv=0.5'], ['2', '投信認養', 'ts=3&t5=1&t5r=5&tv=0.5'], ['3', '帶量突破', 'nh=60&vr=1.5&tv=1'],
   ['4', '多頭排列＋相對強勢', 'ma=3&rs20=0&f5=1&tv=3'], ['5', '價值高息', 'pe=15&dy=5&tv=0.5'], ['6', '營收高成長', 'ry=30&rc=30&rh=1&tv=1'],
   ['7', '籌碼換手', 'n5r=3&m5d=2&ma=1&tv=0.5'], ['8', '財報優於去年', 'ey=20&gmy=0&tv=0.5'],
+  ['9', '每年配息、金額穩定', 'dvs=5&dv5=70&tv=0.5'],   // 第 140 輪 F139-5（R711）
   ['r1', '融資追價', 'm5u=10&r5=10&tv=0.5'], ['r2', '軋空觀察', 'sr=20&ma=1&tv=0.5'], ['r3', '本益比低但 EPS 下滑', 'pe=15&ed=1&tv=0.5'],
 ];
 const SCREEN_DEFAULT = { xd: 1, xn: 1, xc: 1, o: 'tv' };
@@ -1952,7 +1961,11 @@ const etfDiv = (r, d) => { r.dvr = r.dvc > 0 && r.c > 0 ? r.dvc / r.c * 100 : nu
 const EX_TIP = '除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息';
 const etfPct = (r, d) => r.c != null && !r.p && r.dvd === d ? `<td class="num flat" title="${EX_TIP}">除息</td>`
   : `<td class="num ${cls(r.ch)}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`;
-const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷ 今日收盤，用過去的配息，不代表未來；股價下跌時配息率會變高。最近除息的第二行：填息 = 除息當天起原始收盤回到除息前收盤，只看最近一次；上市 ETF 填息前遇到推測的其他價格調整（多為分割）標「中斷」。除息資料來自證交所、櫃買中心的除息表。';
+const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷ 今日收盤，用過去的配息，不代表未來；股價下跌時配息率會變高。最近除息的第二行：填息 = 除息當天起原始收盤回到除息前收盤，只看最近一次；上市 ETF 填息前遇到推測的其他價格調整（多為分割）標「中斷」。除息資料來自證交所、櫃買中心的除息表。' +
+  '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
+// 第 140 輪 F139-4（R706、R708）：配息率下面的小字，ETF 列表、比較、個股頁共用；舊 latest.json 沒有 dvm 就不寫
+const dvmTxt = r => r.y1 ? '' : r.dvm === null ? '配息未滿三年' : r.dvm >= 1.5 ? `前三年平均的 ${fmt(r.dvm, 1)} 倍` : '';
+const dvmSub = r => dvmTxt(r) && `<span class="sub2" style="white-space:normal;max-width:72px;margin-left:auto${r.dvm ? ';color:var(--amber)" title="近一年配息是前三年平均每年配息的幾倍' : ''}">${dvmTxt(r).replace(' 倍', '&nbsp;倍')}</span>`;
 
 // ETF 列（tr[data-etf]）→ ETF 個股頁；列內的「持股」小標（<a>）照舊連到持股頁。第 20 輪：ETF 列表與自選頁共用
 const onEtfRow = e => { const tr = e.target.closest('tr[data-etf]'); if (tr && !e.target.closest('a,button')) location.hash = '#/stock/' + tr.dataset.etf; };
@@ -2014,7 +2027,7 @@ function renderEtf() {
         <td class="num">${r.mb == null ? '--' : fmt(r.mb)}</td>${lots(r.m1)}
         <td class="num">${r.sb == null ? '--' : fmt(r.sb)}</td>${lots(r.s1)}
         <td class="num">${r.lb == null ? '--' : fmt(r.lb)}</td>${lots(r.l1)}
-        <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvr == null ? '--' : fmt(r.dvr, 2) + '%' + (r.y1 ? '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>' : '')}</td>
+        <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvr == null ? '--' : fmt(r.dvr, 2) + '%' + (r.y1 ? '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>' : dvmSub(r))}</td>
         <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td></tr>`).join('') +
       `</tbody></table></div></div>
       ${more}

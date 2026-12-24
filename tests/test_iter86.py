@@ -166,7 +166,7 @@ def _y1_block(exp):
 
 def _run_y1(exp, first, last, dvc=True):
     ns = {"etf_div_row": lambda dv, t: {"dvd": "2026-11-20", "dvn": 1, "dvx": None, "dvc": 0.5} if dvc else {}, "E": {"prices": {"d": [first, "2026-06-01", last]}},
-          "latest_date": date.fromisoformat(last), "code": "X", "edv": {}, "eix": {}, "EPF_KEYS": export.EPF_KEYS, "date": date, "timedelta": timedelta,
+          "latest_date": date.fromisoformat(last), "code": "X", "edv": {}, "eev": {"X": []}, "sp": [], "etf_div_mult": lambda *x: {}, "eix": {}, "EPF_KEYS": export.EPF_KEYS, "date": date, "timedelta": timedelta,
           "epf": [(k, None, 1.5, 2.5, None) for k in export.EPF_KEYS]}
     exec(_y1_block(exp), ns)
     return ns["edv"]["X"]
@@ -210,8 +210,8 @@ def test_y1_data():
 # ─── 網站顯示（驗收 11）與檔案、文件、用詞（驗收 13、14）────────────────────────
 def check_site(app=APP):
     lst, w = _grab(app, "renderEtf"), _grab(app, "etfWatchTable")
-    return (f"fmt(r.dvr, 2) + '%' + (r.y1 ? '{Y1}' : '')" in lst and f"fmt(r.dvc / r.c * 100, 2) + '%' + (r.y1 ? '{Y1}' : '') : '--'" in w
-            and app.count("r.y1 ?") == 2)
+    return (f"fmt(r.dvr, 2) + '%' + (r.y1 ? '{Y1}' : dvmSub(r))" in lst and f"fmt(r.dvc / r.c * 100, 2) + '%' + (r.y1 ? '{Y1}' : '') : '--'" in w
+            and app.count("r.y1 ? '<span") == 2)
 
 
 def check_files(html=HTML):

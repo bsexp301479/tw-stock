@@ -80,7 +80,7 @@ def check_wire(src=EXP):
     ls = src.splitlines(keepends=True)
     i = next(k for k, l in enumerate(ls) if l.startswith('                        "dtr": (dts or {}).get("r")'))
     k = T60._keys(src)
-    return (k.count("dvs") == 1 and ls[i + 1] == ROW and src.count("div_run(") == 2 and src.count('"dvy"') == 2
+    return (k.count("dvs") == 1 and ls[i + 1] == ROW and src.count("div_run(") == 2 and src.count('"dvy"') == 3
             and src.index('if (dvy := div_years(events.get(code, []))) else {})') < src.index(ROW))
 
 

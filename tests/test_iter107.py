@@ -167,7 +167,7 @@ def test_contrast():
         ("一年以前的變動也擋", check_div, CMP, " && t - Date.parse(e.d) <= Y", ""), ("沒拆開現金照算", check_div, CMP, "y.some(r => r.c == null) ? '未拆現金' : ", ""), ("用未成交的收盤", check_div, CMP, ".filter(v => v != null).pop()", ".pop()"),
         ("沒有未滿一年", check_div, CMP, "'未滿一年'", "''"), ("ETF 無成交沒寫", check_div, CMP, "'無成交'", "''"), ("沒有中斷", check_div, CMP, "brk ? '中斷'", "false ? '中斷'"), ("每次沒有四捨五入", check_div, CMP, "Math.round(r.c * 1e4 + 1e-6) / 1e4", "r.c"),
         ("最近除息取最舊", check_div, CMP, "l = y[y.length - 1]", "l = y[0]"),
-        ("指數列少兩格", check_page, CMP, "${td(X.ix)}${no2}", "${td(X.ix)}"), ("含息指數列少兩格", check_page, CMP, "${td(XR)}${no2}", "${td(XR)}"), ("各檔配息同一檔", check_page, CMP, "tdv(S[j].dv)", "tdv(S[0].dv)"),
+        ("指數列少兩格", check_page, CMP, "${td(X.ix)}${no2}", "${td(X.ix)}"), ("含息指數列少兩格", check_page, CMP, "${td(XR)}${no2}", "${td(XR)}"), ("各檔配息同一檔", check_page, CMP, "tdv(S[j].dv,", "tdv(S[0].dv,"),
         ("輸入沒統一", check_page, CMP, "'input', () => { const q = App.norm(input.value);", "'input', () => { const q = input.value.trim().toLowerCase();"), ("名稱沒統一", check_page, CMP, "n: App.norm(s.n)", "n: s.n"),
         ("Enter 沒統一", check_page, CMP, "const q = App.norm(input.value), h", "const q = input.value.trim().toLowerCase(), h"), ("清單顯示統一後的名稱", check_page, CMP, "esc(nm(c))}</span><span class=\"muted small\">${esc(s.i", "esc(s.n)}</span><span class=\"muted small\">${esc(s.i"),
         ("自選帶超過 4 檔", check_watch, APP, "l.slice(0, 4).map(x => x[0])", "l.map(x => x[0])"), ("沒寫前 4 檔", check_watch, APP, "l.length > 4 ? '前 4 檔'", "false ? '前 4 檔'"), ("只有一種也寫種類", check_watch, APP, "list.length && etfs.length ? t", "true ? t"),

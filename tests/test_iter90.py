@@ -100,7 +100,7 @@ def check_wire(src=EXP):
         ns = {"events": evs, "latest_date": D("2026-12-17")}
         exec(ls[k].strip(), ns)
         ok = ok and ns["ev_from"] == want
-    return ok and src.count('"dvy"') == 2                                    # 只有股票、ETF 個檔兩處；不進 latest、screen
+    return ok and src.count('"dvy"') == 3                                    # 股票、ETF 個檔兩處；第 140 輪 dv5 讀股票那一處
 
 
 def test_export():

@@ -42,7 +42,7 @@ JS_COND = ("  { id: 'lyr', g: '基本面', label: '上市（櫃）未滿 {v} 年
            "   // 第 60 輪 F60-1（R167～R169）\n")
 NOCOLOR = "['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs']"
 HASH_PY = {"profile_export": "b41dcac53541", "co_note": "02f6ca87414b", "_load_profile": "3db1e1a51306", "div_screen": "7530b4bca216"}   # 改前（HEAD a0f245c）
-HASH_JS = {"SCREEN_PRESETS": "632ac7ceb1fd", "SCREEN_GROUPS": "d2ff76d837ab", "SCREEN_DEFAULT": "0e662981aefc", "scrParse": "8a2885e2e212", "scrQuery": "276258c1b2c3"}
+HASH_JS = {"SCREEN_PRESETS": "7ba92f927172", "SCREEN_GROUPS": "d2ff76d837ab", "SCREEN_DEFAULT": "0e662981aefc", "scrParse": "8a2885e2e212", "scrQuery": "276258c1b2c3"}
 WATCH_OLD = "c5f43b1e7935"   # 改前自選事件卡重大訊息那一行的 sha1
 SELECTS = 61                 # 改前 export.py 的 "SELECT" 個數（本輪不加 SQL）
 
@@ -187,7 +187,7 @@ def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
-                    for n, h in (("app.css", "d7d7177e"), ("stock.js", "ec58ebd7"), ("tools.js", "1cc47792"), ("help.js", "c6678b8f"), ("compare.js", "8423e4e4"))))
+                    for n, h in (("app.css", "d7d7177e"), ("stock.js", "85667a42"), ("tools.js", "1cc47792"), ("help.js", "c6678b8f"), ("compare.js", "741980ac"))))
 
 
 def _new_text(exp=EXP, app=APP, readme=README):

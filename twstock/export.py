@@ -66,6 +66,7 @@ CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視�
 SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "dvs",                                                                                 # 第 92 輪 F92-1：連續有現金股利年數
+               "dv5",                                                                                 # 第 140 輪 F139-5：近 5 個年度現金股利 [最少, 最多]
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
                "fh", "kh",                                                                            # 第 88 輪 F87-5b：外資持股比率、持股超過 1,000 張比率
                "dvd", "dvp", "dvn", "dvx", "dvk",                                                     # 第 35 輪 F35-1：股利
@@ -1073,6 +1074,30 @@ def etf_div_row(dv, today):
         return {}
     s = div_screen(dv, today)
     return {"dvd": s["dvd"], "dvn": s["dvn"], "dvx": s["dvx"], "dvc": round(sum(y), 6)}
+
+
+def div_five(y, ly):
+    """
+    第 140 輪 F139-5（R709）：screen.json 的 dv5 = 近 5 個年度現金股利 [最少, 最多]。y = 個股 JSON 的 dvy.y（面額變更前已換算）、ly = 資料日年份。
+    今年的次數不到去年（還沒發完、還沒除息）就從去年往前算；有一年沒有現金股利、或上市權息拆不出現金 → None。
+    """
+    m = {r[0]: r for r in y if r[3]}
+    n = lambda k: m[k][3] if k in m else 0
+    e = ly if n(ly) >= max(n(ly - 1), 1) else ly - 1
+    w = [m[k][1] for k in range(e - 4, e + 1) if k in m]
+    return [min(w), max(w)] if len(w) == 5 and None not in w and min(w) > 0 else None
+
+
+def etf_div_mult(ev, sp, today):
+    """
+    第 140 輪 F139-4（R705～R707）：ETF 列表的 dvm = 近一年配息 ÷ 前三年平均每年配息。ev = [(除息日, 配息)]（舊到新）、sp 同 div_unit。
+    一年 = 365 天，從最近一次除息往回算；留 20 天，除息日前後差幾天時同一季不會一年算到兩次或零次；離資料日超過 385 天的不算近一年（QA140-1：今年比去年晚幾天除息時，倍數不會先掉下來）。
+    第一次配息在前三年之後 → None（未滿三年）；前三年都沒有配息 → {}。
+    """
+    ev = [(d, x / prod(m for s, m, _ in sp if d < s)) for d, x in ev if d <= today]
+    k = lambda d: max(((ev[-1][0] - d).days + 20) // 365, int((today - d).days > 385))
+    y = [sum(x for d, x in ev if k(d) == i) for i in range(4)]
+    return {"dvm": None} if k(ev[0][0]) < 3 else {"dvm": round(y[0] * 3 / sum(y[1:]), 2)} if any(y[1:]) else {}
 
 
 def etf_gaps(d_, c, ch, market):
@@ -2650,6 +2675,7 @@ def export_all() -> float:
                         "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1
                         "dtr": (dts or {}).get("r"), "dtr20": (dts or {}).get("r20"), "dtl": (dts or {}).get("t"),   # 第 55 輪 F55-4
                         "dvs": div_run(dvy, latest_date.year),                              # 第 92 輪 F92-1（R465）：dvy = 上面個股 JSON 的 div_years 結果
+                        "dv5": div_five(sj["dvy"]["y"], latest_date.year) if dvy else None,   # 第 140 輪 F139-5
                         **screen_chip(fh.get(code), sh_stock.get(code), fh_d[mkt], sh_d),                   # 第 88 輪 F87-5b
                         **osc_stats(o, h, l, c, af)}                                      # 第 18 輪 F18-2：KD、RSI
 
@@ -2695,6 +2721,8 @@ def export_all() -> float:
             edv[code] = etf_div_row(E.get("dv", []), latest_date)
             if "dvc" in edv[code] and date.fromisoformat(E["prices"]["d"][0]) > date.fromisoformat(E["prices"]["d"][-1]) - timedelta(days=365):
                 edv[code]["y1"] = 1                            # 第 86 輪 D571：第一筆行情晚於最後一筆往前 365 天（同個股頁）→ 配息率標「未滿一年」
+            if "dvc" in edv[code]:
+                edv[code].update(etf_div_mult([(e[0], float(e[3])) for e in eev[code]], sp, latest_date))   # 第 140 輪 F139-4
             for k, _, r, i, _ in epf or ():                    # 第 46 輪 F46-3：ETF 列表的含息報酬欄（放在配息欄之後；缺值不輸出）與加權同期
                 if k in EPF_KEYS and r is not None:
                     edv[code][EPF_KEYS[k]] = r

@@ -33,7 +33,7 @@ const pick = v => L['#etfKind']({ target: { value: v } }), rows = () => [...view
 
 
 def _etf(body, app=APP):
-    names = ("esc", "fmt", "pfmt", "sgn", "cls", "md", "segHTML", "onSeg", "ETF_SORT", "etfDiv", "EX_TIP", "etfPct", "ETF_DIV_NOTE", "EPF_COLS", "ETF_PF_NOTE", "etfPerfHTML", "ETF_KIND", "ETF_KIND_NOTE", "ETF_N", "renderEtf")
+    names = ("esc", "fmt", "pfmt", "sgn", "cls", "md", "segHTML", "onSeg", "ETF_SORT", "etfDiv", "EX_TIP", "etfPct", "ETF_DIV_NOTE", "dvmTxt", "dvmSub", "EPF_COLS", "ETF_PF_NOTE", "etfPerfHTML", "ETF_KIND", "ETF_KIND_NOTE", "ETF_N", "renderEtf")
     return _node("const ROWS = " + json.dumps(ROWS, ensure_ascii=False) + ";\n" + "\n".join(_grab(app, n) for n in names) + ETF_JS + "try {" + body + "} catch (e) { out.length = 0; out.push('ERR ' + e.message); } console.log(JSON.stringify(out));")
 
 
@@ -82,7 +82,7 @@ def check_pages(app=APP):
         return True
     want = [v for k, v in WANT.items() if k not in ("ＥＴＦ", "投信買超")]
     got = dict(zip(WANT, o))
-    return (o[:3] != "ERR" and [v for k, v in got.items() if k not in ("ＥＴＦ", "投信買超")] == want and got["ＥＴＦ"][-2:] == ["#/etf"] * 2 and got["投信買超"][-1] == "#/rank/t+" and got["投信買超"][0].startswith("#/help/")
+    return (o[:3] != "ERR" and [v for k, v in got.items() if k not in ("ＥＴＦ", "投信買超")] == want and got["ＥＴＦ"][-3:] == ["#/etf"] * 3 and got["投信買超"][-1] == "#/rank/t+" and got["投信買超"][0].startswith("#/help/")
             and '<span class="qn">漲幅排行</span><span class="px muted small">功能</span>' in o[-3] and o[-2:] == ["", "#/rank/p+"])
 
 
@@ -96,15 +96,15 @@ def check_bond(app=APP):
 def check_ids(app=APP):
     """功能頁的排行代號和名稱與 RANKS 相同；約 12 個；類型代號存在；其他說法用比對後的寫法。"""
     fn = _grab(app, "setupSearch")
-    P = re.findall(r"\['(#/[^']+)', '([^']+)', '([^']*)'(?:, '(\w+)')?\]", fn[fn.index("const PAGES = "):fn.index("]];", fn.index("const PAGES = ")) + 2])
+    P = re.findall(r"\['(#/[^']+)', '([^']+)', '([^']*)'(?:, '(\w+)')?(?:, '\w+')?\]", fn[fn.index("const PAGES = "):fn.index("]];", fn.index("const PAGES = ")) + 2])
     ranks = dict(re.findall(r"\['([^']+)', '([^']+)', '[^']+', -?1", _grab(app, "RANKS")))
     rk = [(u[7:], n) for u, n, _, _ in P if re.match(r"#/rank/..?$", u)]
-    return len(P) == 13 and len(rk) == 7 and all(ranks.get(c) == n[:-2] and n.endswith("排行") for c, n in rk) and all(not k or f"['{k}', '" in _grab(app, "ETF_KIND") for *_, k in P) and all(s == s.lower() and "臺" not in s for _, _, s, _ in P)
+    return len(P) == 23 and len(rk) == 14 and all(ranks.get(c) == n[:-2] and n.endswith("排行") for c, n in rk) and all(not k or f"['{k}', '" in _grab(app, "ETF_KIND") for *_, k in P) and all(s == s.lower() and "臺" not in s for _, _, s, _ in P)
 
 
 # ── R667～R669：小成交額、殖利率 ──
 def check_amt(app=APP, stk=STK):
-    o = _node(_grab(app, "fmt") + "\n" + _grab(app, "md") + "\n" + _grab(stk, "etfCards") + """
+    o = _node(_grab(app, "fmt") + "\n" + _grab(app, "md") + "\n" + _grab(app, "dvmTxt") + "\n" + _grab(stk, "etfCards") + """
 console.log(JSON.stringify([[0.01, 5, 1], [0.09, 5, 1], [0.1, 5, 1], [0.05, 5, 2], [0.1, 5, 2], [12.34, 5, 1], [0, 5, 1], [0, 0, 1], [0, 0, 2], [null, 0, 1], [undefined, 5, 1]].map(a => tvf(...a)).concat([[1, 5, '0050'], [0.02, 5, '0051'], [0, 5, '0052'], [0, 5, '00687C'], [0, 0, '0053'], [null, 0, '0054']].map(([tv, v, c]) => etfCards({ tv, v }, c).at(-1)[1]))));""")
     return o is None or o == ["100萬", "900萬", "0.1億", "500萬", "0.10億", "12.3億", "不到50萬", "0.0億", "0.00億", "--億", "--億", "1.00 億", "200 萬", "不到 50 萬", "0.00 億", "0.00 億", "--"]
 
