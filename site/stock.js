@@ -313,6 +313,7 @@ window.renderStock = async function (code, sub) {
   const subs = (...a) => a.filter(Boolean).join('<br>');
   // 第 10 輪 B5：季報（沒有任何季報的股票沒有 fin）；近 4 季 EPS 明顯高於一年前（一年前 ≤ 0 且現在 > 0，或 ≥ 1.5 倍）時加獲利說明一行
   const F = data.fin;
+  const peTop = topTxt(data.top, '近 4 季 EPS ');   // 第 142 輪 F142-3
   const finUp = F && isNum(F.e4) && isNum(F.e4p) && F.e4 > 0 && (F.e4p <= 0 || F.e4 >= F.e4p * 1.5);
   const watching = App.watch.has(code);
   // 第 22 輪 F22-12：這檔的近期新訊號（文字共用 app.js 的 hlTag；舊 app.js 沒有 hlTag 或不認得的種類不列；ETF 沒有 hl）
@@ -351,8 +352,9 @@ window.renderStock = async function (code, sub) {
   const SL = data.sbl;
   // 第 12 輪 B11：市值、週轉率（目前股數）
   const MT = data.mt, mcTxt = v => v >= 1e4 ? fmt(v / 1e4, 2) + ' 兆' : fmt(v, v >= 100 ? 0 : 1) + ' 億';
-  const mtCards = E ? etfCards(E, code) : [['市值', MT?.mc == null ? '--' : mcTxt(MT.mc), '', MT ? '收盤 × 目前發行股數' : '沒有發行股數資料'],
-    ['週轉率', MT?.to == null ? '--' : fmt(MT.to, 2) + '%', '', MT ? `${MT.d !== P.d[last] ? md(MT.d) + '，' : ''}成交股數 ÷ 目前發行股數` : '沒有發行股數資料']];
+  const drT = s => data.name.endsWith('-DR') ? s.replace('目前發行股數', '在台灣掛牌的股數') : s;   // 第 142 輪 F142-2（D1305）
+  const mtCards = E ? etfCards(E, code) : [['市值', MT?.mc == null ? '--' : mcTxt(MT.mc), '', MT ? drT('收盤 × 目前發行股數') : '沒有發行股數資料'],
+    ['週轉率', MT?.to == null ? '--' : fmt(MT.to, 2) + '%', '', MT ? drT(`${MT.d !== P.d[last] ? md(MT.d) + '，' : ''}成交股數 ÷ 目前發行股數`) : '沒有發行股數資料']];
   if (E && E.dvc && hlFrom) { mtCards[0][3] = `每單位，${hlSub}，未滿一年`; if (E.c > 0) mtCards[1][3] = '未滿一年；' + mtCards[1][3]; }   // 第 84 輪 F82-6
   // 第 94 輪 F92-4（R472、R473）：有持股資料的主動 ETF 在頁首加每單位淨值卡，讀持股頁同一個 etfs/{代號}.json；讀不到、淨值不是正數就不加卡
   const NV = E && App.latest.holdings?.[code] ? (await getJSON(`data/etfs/${code}.json`).catch(() => null))?.sum : null;
@@ -362,7 +364,7 @@ window.renderStock = async function (code, sub) {
   const kvCards = [
          [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
          [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],
-         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', fundSub(fund.pe)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
+         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
   const slCards = !SL ? [] : [['借券賣出餘額', fmt(SL.lb) + ' 張', '', subs(`1日 ${sgn(SL.l1, 0)}　5日 ${SL.l5 == null ? '--' : sgn(SL.l5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'lb', SL.d), '增', '減'))],
     ...E ? [] : [['借券占股本', SL.lp == null ? '--' : fmt(SL.lp, 2) + '%', '', SL.lx == null ? '' : `融券的 ${fmt(SL.lx, 1)} 倍`]]];
   // 第 28 輪 D28-01：籌碼分頁分三組，日期寫在組標題一次；每組下方是同主題的時間序列圖（張），區間共用
@@ -441,7 +443,7 @@ window.renderStock = async function (code, sub) {
     ${pageTabsHTML('stockTabSeg', E ? ETF_TABS : STOCK_TABS, tab)}
     ${tab === 'chip' ? '' : `<section class="sec metrics${tab === 'k' ? ' kv' : ' m3'}">
       ${cardsHTML(tab === 'k' ? kvCards
-        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
+        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
          ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy))]])}
     </section>`}
     ${tab === 'chip' ? `<div class="sec chip-rng"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}</div>
@@ -453,7 +455,7 @@ window.renderStock = async function (code, sub) {
       `<div class="muted small val-note">${SH_NOTE[E ? 1 : 0]}</div>`) : ''}
     ${chipSec('信用交易', MG ? md(MG.d) : '', mgCards, data.mg ? chLeg(`融資餘額（張${GK}）`, 'cmC', 110) : '')}
     ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`借券賣出餘額（張${GK}）`, 'clC', 110) : '',
-      `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : '占股本以目前發行股數計算。'}</div>`)}
+      `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : drT('占股本以目前發行股數計算。')}</div>`)}
     ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
     ${acHTML}` : tab === 'fund' ? `${data.co ? coHTML(data.co, data.market) : ''}${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}${data.vu ? unitHTML(data.vu) : ''}
     ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）：本益比會因獲利增加而下降，位置低不代表股價便宜；請看下方季報卡的單季 EPS 是否已經轉弱。</div>` : ''}
@@ -908,7 +910,8 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
 
 // 第 43 輪 F43-3：集保股權分散 4 張卡（i = 最新一週；1週、4週 = 和上一筆、往前第 4 筆有資料的週比，沒有那一筆寫 --）
 function shCards(sh, etf) {
-  const i = sh.d.length - 1, w = (a, k, nd) => i - k < 0 ? '--' : sgn((Math.round((a[i] - a[i - k]) * 100) + 0) / 100, nd);
+  const i = sh.d.length - 1, w = (a, k, nd) => { const j = sh.d.findIndex(d => Math.abs(Date.parse(sh.d[i]) - Date.parse(d) - k * 6048e5) < 3456e5);   // 第 142 輪 F142-1：照日期找 k 週前（差 4 天內），中間缺週不會拿更早的比
+    return j < 0 ? '--' : sgn((Math.round((a[i] - a[j]) * 100) + 0) / 100, nd); };
   const pp = a => `<span class="nw">1週 ${w(a, 1, 2)}</span>　<span class="nw">4週 ${w(a, 4, 2)}</span>（百分點）`;
   return [['持股超過 400 張', fmt(sh.b[i], 2) + '%', '', pp(sh.b) + '<br>' + fmt(sh.bn[i]) + ' 人'], ['持股超過 1,000 張', fmt(sh.k[i], 2) + '%', '', pp(sh.k)],
     ['50 張以下', fmt(sh.r[i], 2) + '%', '', pp(sh.r)],

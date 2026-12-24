@@ -65,6 +65,7 @@ EPF_KEYS = {20: "r20", 60: "r60", "y": "ry", "w": "rw"}   # 第 46 輪 F46-3：E
 CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視為官方已換算
 SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
+               "top",                                                                                 # 第 142 輪 F142-3：近 4 季 EPS 占六成以上的那一季
                "dvs",                                                                                 # 第 92 輪 F92-1：連續有現金股利年數
                "dv5",                                                                                 # 第 140 輪 F139-5：近 5 個年度現金股利 [最少, 最多]
                "eq", "ey", "e4", "gm", "gmy", "fq", "eh", "lb", "l1", "l5", "lp", "mc", "to", "rb", "eb", "k", "kx", "rsi",
@@ -85,6 +86,8 @@ UNIT_DUE = 100                 # 官方最晚在變動那一季結束後幾天�
 UNIT_TOL = 0.05                # 第 136 輪 F134-1：發行股數的倍數和參考價變動、同期其他股數變動的容差（可轉債轉換、限制型股票等小幅變動）
 FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
 BT_QUARTERS = 12                # 第 75 輪 F75-2：個股 bt（ROE、負債比、每股淨值走勢）的季數
+FIN_TOP = 6                     # 第 142 輪 F142-3：近 4 季 EPS 有一季占這幾成以上就寫出來（D1306）
+SHARE_GAP = 1.9                 # 第 142 輪 F142-2：公司資料的股數和官方每日發行股數差到這個倍數以上，改用後者（D1304）
 SH_WEEKS = 52                   # 第 43 輪 F43-2：集保股權分散匯出最近幾個資料日（D114-4）
 _TICKS = ((Decimal(10), Decimal("0.01")), (Decimal(50), Decimal("0.05")), (Decimal(100), Decimal("0.1")),
           (Decimal(500), Decimal("0.5")), (Decimal(1000), Decimal(1)), (Decimal("Infinity"), Decimal(5)))
@@ -743,6 +746,20 @@ def margin_series(d_, rows, conv, srows=None):
 
 
 # ─── 市值、週轉率（第 12 輪 B11；目前股數）────────────────────
+def unit_shares(n, rows, ev):
+    """
+    第 142 輪 F142-2（R720、R721）：和股價同一種單位的股數。n = 公司資料的股數，rows = 一檔的日線（舊到新，最後一欄是官方每日發行股數），ev = 官方事件。
+    兩者差 SHARE_GAP 倍以上 → 用最後一根日線那天的發行股數：面額變更還沒換發（7734）、存託憑證（公司資料是母公司的總股數）；換發那天股價與發行股數一起變，自動接上。
+    大比例配股除權後、新股上市前，發行股數還是舊的（6669），照舊用 n；沒有發行股數 → n。
+    """
+    x = [(str(r[0]), r[-1]) for r in rows if r[-1]]
+    if not x or 1 / SHARE_GAP < n / x[-1][1] < SHARE_GAP:
+        return n
+    wait = any(e["t"] in ("權", "權息") and e["p"] >= SHARE_GAP * e["r"]
+               and x[-1][1] < SHARE_GAP * next((k for d, k in reversed(x) if d < str(e["d"])), 0) for e in ev)
+    return n if wait else x[-1][1]
+
+
 def cap_turnover(close, volume, shares):
     """(市值 億元（1 位）, 週轉率 % = 成交股數 ÷ 股數 × 100（2 位）)；沒有股數 → (None, None)；沒有收盤 → 市值 None；成交量 None → 週轉率 None。"""
     if not shares:
@@ -1184,12 +1201,13 @@ def _load_share(cur):
 def share_export(rows) -> tuple:
     """
     第 43 輪 F43-2：集保股權分散 → ({股票代號: sh}, {ETF 代號: sh})，週由舊到新，只取最近 SH_WEEKS 個資料日；某代號某週沒有列就不列那週（不補 null）。
+    股票總人數 1 的週（減資換發等，全部登記在一戶）同沒有列（第 142 輪 F142-1，R719）。
     rows = (code, is_etf, data_date, s1..s15, s_total, n1, n12..n15, n_total)。比例 % = 該組股數 ÷ 17 級股數 × 100（R48，自算，不用官方比例）：
     b = 12～15 級（超過 400 張）、k = 15 級（超過 1,000 張）、m = 9～11 級（超過 50 至 400 張）、r = 1～8 級（50 張以下）；
     n = 總人數、bn = 12～15 級人數、z = 1 級（未滿 1 張）人數。
     """
     keep, out = set(sorted({r[2] for r in rows})[-SH_WEEKS:]), ({}, {})
-    for code, etf, d, *v in sorted((r for r in rows if r[2] in keep), key=lambda r: (r[0], r[2])):
+    for code, etf, d, *v in sorted((r for r in rows if r[2] in keep and (r[1] or r[-1] > 1)), key=lambda r: (r[0], r[2])):
         s, t, (z, *nb, n) = v[:15], v[15], v[16:]
         x = out[bool(etf)].setdefault(code, {k: [] for k in ("d", "b", "k", "m", "r", "n", "bn", "z")})
         for k, val in (("d", str(d)), ("b", share_pct(sum(s[11:15]), t)), ("k", share_pct(s[14], t)), ("m", share_pct(sum(s[8:11]), t)),
@@ -1831,6 +1849,18 @@ def fin_e4(cum: dict, y: int, q: int):
     return None if None in xs else xs[0] + xs[1] - xs[2]
 
 
+def fin_top(cum: dict):
+    """第 142 輪 F142-3（R722）：近 4 季 EPS 有一季占 FIN_TOP 成以上 → 那一季 YYYYQQ，其他三季合計虧損時是負的；沒有、不足四季、合計不是正數 → None。"""
+    s, k = [], max(cum, default=None)
+    for _ in range(4 if k else 0):
+        s.append(((fin_single(cum, *k) or [None])[-1], k))
+        k = prev_quarter(*k)
+    if not s or None in (x[0] for x in s):
+        return None
+    t, (v, (y, q)) = sum(x[0] for x in s), max(s)
+    return None if t <= 0 or v * 10 < t * FIN_TOP else (y * 100 + q) * (-1 if v > t else 1)
+
+
 def fin_stock(cum: dict, tbl: str, seen):
     """stocks/{代號}.json 的 fin；沒有任何季報 → None。q：近 8 季（有累計值的季別，舊到新）[季別, 單季 EPS, EPS 年增, 毛利率, 營益率, 單季營收, 去年同季單季 EPS]。"""
     if not cum:
@@ -2418,6 +2448,7 @@ def export_all() -> float:
     nx_stock, nx_etf = notice_export(cur.execute("""
         SELECT code, market, is_etf, ex_date, event_type, cash_div, stock_ratio, sub_ratio, sub_price, last_seen
         FROM dividend_notices WHERE ex_date > ?""", latest_date).fetchall(), {m: d for m, (d, _) in state["notices"].items()}, latest_date)   # 第 40 輪 F40-2
+    shares = {c: unit_shares(n, prices.get(c, ()), events.get(c, ())) for c, n in shares.items()}     # 第 142 輪 F142-2：市值、週轉率、借券占股本、加權本益比共用
     valuation, stock_val, val_date, stock_band, val_rows = _load_valuation(cur, shares)      # F9-4；第 12 輪加 wpe；第 37 輪加河流圖
     fin, fin_meta, fin_counts, fin_seen = _load_financials(cur)   # 第 10 輪 B5；第 22 輪加收錄日
     bal = _load_balance(cur)                                   # 第 52 輪 F52-4：資產負債表（資料表不存在時 None）
@@ -2522,6 +2553,7 @@ def export_all() -> float:
             act = {"d": str(dates[-1]), "t": t_lots, "e": act_lots[code], "p": trust_share(t_lots, act_lots[code])}
         if code in fin:
             fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), ev)   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值
+        top = fin_top(fin.get(code, {})) if not cap and code in fund and fund[code][0] else None     # 第 142 輪 F142-3：寫在本益比旁邊，沒有本益比或剛有股本變動不寫
         ip = ipo_export(info["market"], listed.get(code), d_, c, ch, (nl_all or {}).get(code, {}), [e["d"] for e in events.get(code, [])], latest_date, closed)
         if ip:              # 第 91 輪 F87-7：有 listed 就有 co（profile_export）；只進 stocks/{代號}.json 的 co
             co_all[code]["ip"] = ip
@@ -2545,6 +2577,7 @@ def export_all() -> float:
             **({"bt": bt_stock(fin[code], bal[code], fb["t"])} if code in bs_all else {}),   # 第 63 輪 F63-2；第 75 輪 F75-2 改近 12 季、自帶季別 q
             "fund": dict(zip(("pe", "pb", "dy"), map(_f, fund[code][:3])), date=str(fund[code][3]))
                     if code in fund else None,
+            **({"top": top} if top else {}),                                     # 第 142 輪 F142-3
             **({"capchg": cap} if cap else {}),
             # F9-4：估值一年位置；股本變動（cap）時官方值可能尚未調整，不輸出；只有窗口最後一天有官方值的股票才有
             **({"val": {"d": str(val_date), **stock_val[code]}} if stock_val.get(code) and not cap else {}),
@@ -2669,7 +2702,7 @@ def export_all() -> float:
                         **fin_screen(fin.get(code)),                                  # 第 10 輪 B5
                         **bs_screen(fin.get(code), (bal or {}).get(code), fin_meta.get(code, (None,))[0]),   # 第 52 輪 F52-4：roe、dr
                         **{k: (sbl or {}).get(k) for k in ("lb", "l1", "l5", "lp")},   # 第 11 輪 B14
-                        "mc": mc, "to": to,                                               # 第 12 輪 B11
+                        "top": top, "mc": mc, "to": to,                                   # 第 12 輪 B11
                         "rb": rev_base(rev_rows), "eb": fin_base(fin.get(code)),         # 第 14 輪 F14-1、F14-2：基期
                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
                         "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1
