@@ -77,8 +77,8 @@ function tlPledge(o) {
 
 // 第 39 輪 F39-1：R25 除權息參考價（分）。P 前收（分）、C 現金股利（10^-6 元）、S 每千股配股（10^-8 股），皆 BigInt；
 // 上市除息捨去、上市有配股與上櫃四捨五入到 0.01（D82-1 = A，本站官方參考價驗算）。整數運算：34.8 − 2.3 不會變成 32.4999…
-function tlExRef(P, C, S, tw) {
-  const num = (P * 10000n - C) * 10n ** 11n, den = (10n ** 11n + S) * 10000n;
+function tlExRef(P, C, S, tw, U = 10000n) {                                              // U：P 換成 C 的單位要乘的倍數（C 是 10^-8 元時為 100 萬）
+  const num = (P * U - C) * 10n ** 11n, den = (10n ** 11n + S) * U;
   return tw && !S ? num / den : (2n * num + den) / (2n * den);
 }
 // 小數字串 → BigInt（× 10^k）；空白 = 0、不合法或小數超過 k 位 = null
@@ -245,7 +245,8 @@ function tlPlForm(st) {
 }
 // 第 39 輪 F39-1：除權息試算。金額都用 BigInt 整數：價格（分）、股利（10^-6 元）、配股（10^-8 股）
 function tlDvOut(st, I) {
-  const P = tlBig(st.p, 2), C = tlBig(st.c, 6), S = tlBig(st.s, 8), n = tlBig(st.n, 0), cost = tlBig(st.cost, 2), y1 = tlBig(st.y1, 6), msg = [];
+  const k8 = st.c === st.cx ? 8 : 6, U = 10n ** BigInt(k8 - 2);                          // 第 152 輪 A148-1（R846）：帶入的預告金額照原值（最多 8 位小數）計算；自己填的照舊最多 6 位
+  const P = tlBig(st.p, 2), C = tlBig(st.c, k8), S = tlBig(st.s, 8), n = tlBig(st.n, 0), cost = tlBig(st.cost, 2), y1 = tlBig(st.y1, 6), msg = [];
   const has = k => String(st[k] == null ? '' : st[k]).trim() !== '', tw = st.mk === 'l', e = st.k === 'e';
   if (!P || !has('p')) msg.push('請輸入除權息前收盤（大於 0，小數最多 2 位）');
   if (C === null) msg.push('現金股利請填 0 以上的數字，小數最多 6 位');
@@ -254,22 +255,22 @@ function tlDvOut(st, I) {
   if (has('cost') && !cost) msg.push('持有成本請填大於 0 的數字（小數最多 2 位），或留空');
   if (y1 === null) msg.push('近一年現金股利請填 0 以上的數字（小數最多 6 位），或留空');
   if (C === 0n && S === 0n) msg.push('請輸入現金股利或配股');
-  else if (P && C !== null && C >= P * 10000n) msg.push('現金股利須小於除權息前收盤');
+  else if (P && C !== null && C >= P * U) msg.push('現金股利須小於除權息前收盤');
   const note = tlNote(['參考價 = (前收 − 現金股利) ÷ (1 + 每千股配股 ÷ 1,000)；上市除息捨去、上市有配股與上櫃四捨五入到 0.01（本站用近一年官方參考價驗算）。',
     '官方以實際每股金額計算（常有小數尾數），只填到元或角時可能和官方差 0.01；有現金增資時參考價請看官方公告。配股 1 元 = 每千股 100 股（面額 10 元時）。',
     `可領現金元以下捨去；不足 1 股依${e ? '發行人' : '公司'}公告折付現金，可在期限內湊股；實際以${e ? '發行人' : '公司'}發放為準。`,
     '二代健保補充保費：單次股利 2 萬元以上扣 2.11%，元以下四捨五入，單次以 1,000 萬元為上限；同一基準日的股票股利以面額一起計入，本頁只算現金股利。']);
   const hint = I && I.dvh ? tlNote(I.dvh) : '';
   if (msg.length) return tlMsg(msg) + hint + note;
-  const E11 = 10n ** 11n, r = Number(tlExRef(P, C, S, tw)), lim = tlLimit(r, e), cash = n * C / 1000000n, sh = n * S, w = sh / E11, fr = sh % E11;
-  const after = ((n * E11 + sh) * BigInt(r) * 10000n + n * C * E11 + 5n * 10n ** 16n) / 10n ** 17n;   // (股數＋配股) × 參考價＋現金股利，四捨五入到元
+  const E11 = 10n ** 11n, r = Number(tlExRef(P, C, S, tw, U)), lim = tlLimit(r, e), cash = n * C / (U * 100n), sh = n * S, w = sh / E11, fr = sh % E11;
+  const after = ((n * E11 + sh) * BigInt(r) * U + n * C * E11 + U * 50n * E11) / (U * 100n * E11);   // (股數＋配股) × 參考價＋現金股利，四捨五入到元
   const nhi = cash >= 20000n ? fmt(Number(((cash < 10000000n ? cash : 10000000n) * 211n + 5000n) / 10000n)) + ' 元（2.11%）' : '未達 2 萬元，不扣';
   let rows = tlRow('除權息參考價', `<b class="tl-big">${fmt(r / 100, 2)}</b>`) +
     tlRow('下一交易日漲跌停', `漲停 ${tlPx(lim[0], e)}、跌停 ${tlPx(lim[1], e)}`) +
     tlRow('可領現金股利', fmt(Number(cash)) + ' 元');
   if (S) rows += tlRow('配發股數', fmt(Number(w)) + ' 股' + (fr ? `<br><span class="small">另有不足 1 股 ${tlDec(fr, 11)} 股</span>` : '')) + tlRow('除權後股數', fmt(Number(n + w)) + ' 股');
   rows += tlRow('除權息前市值', tlY(Number(n * P)) + ' 元') + tlRow('除權息後市值＋現金股利', fmt(Number(after)) + ' 元') + tlRow('二代健保補充保費', nhi);
-  if (C) rows += tlRow('本次現金股利 ÷ 前收', fmt(Number(C) / Number(P) / 100, 2) + '%');
+  if (C) rows += tlRow('本次現金股利 ÷ 前收', fmt(Number(C) / Number(P) / Number(U / 100n), 2) + '%');
   if (cost && has('y1')) rows += tlRow('成本殖利率（近一年 ÷ 成本）', fmt(Number(y1) / Number(cost) / 100, 2) + '%');
   return `<table class="tl-kv">${rows}</table>` + hint + tlNote([`漲跌停 = 參考價 ±${TL_RULES.limit}%，依升降單位取到可成交價${e ? '；國外成分、槓反 ETF 漲跌幅規定不同' : ''}。`,
     `除權息前後的總價值相同${fr ? '（不足 1 股以參考價計）' : ''}，差額來自參考價捨入到 0.01。`]) + note;
@@ -279,19 +280,19 @@ function tlDvForm(st) {
     tlIn('p', '除權息前收盤（元）', st.p) + tlIn('c', '現金股利（元／股）', st.c, '空白 = 0') + tlIn('s', '每千股配股（股）', st.s, '空白 = 0') +
     tlIn('n', '持有股數', st.n) + tlIn('cost', '持有成本（元／股）', st.cost, '選填') + tlIn('y1', '近一年現金股利（元／股）', st.y1, '選填');
 }
-// 第 40 輪 F40-3：下一次除權除息預告（nx 第一筆）→ [帶入？, 提示]；含現增、待公告、超過 6 位小數不帶入（D86-3、D86-4 = A）
+// 第 40 輪 F40-3：下一次除權除息預告（nx 第一筆）→ [帶入？, 提示]；含現增、待公告、超過 8 位小數不帶入（D86-3、D86-4 = A；第 152 輪 R846）
 function tlNx(n, tw, e) {
   const w = `${md(n.d)} ${n.t === '息' ? '除息' : n.t === '權' ? '除權' : '除權息'}`;
   if (n.sr) return [false, `${w}含現金增資，參考價請看官方公告`];
   if (n.c == null) return [false, `${w}，金額待公告`];
-  if (tlBig(String(n.c), 6) === null) return [false, `${w}的預告現金股利 ${n.c} 元超過 6 位小數，請依公告填寫`];
+  if (tlBig(String(n.c), 8) === null) return [false, `${w}的預告現金股利 ${n.c} 元超過 8 位小數，請依公告填寫`];
   return [true, `已帶入 ${w}的預告股利（${tw ? '證交所' : '櫃買中心'}預告表，僅供參考，以${e ? '發行人' : '公司'}公告為準）`];
 }
 // 第 39 輪 F39-2：帶入最近一次股利（D82-3 = A：前收用最新收盤）與近一年現金股利合計；回傳要帶入的欄位與提示。第 40 輪：有預告金額時改帶預告
 function tlDvLoad(d, e) {
   const V = d.dv || [], x = V[V.length - 1], tw = d.market !== 'TPEx', D = d.prices.d, n = (d.nx || [])[0], N = n ? tlNx(n, tw, e) : [false, ''];
-  const o = { mk: tw ? 'l' : 'o', c: '', s: '0', y1: '', cost: '' }, h = [];   // 換股票時清掉上一檔的持有成本
-  if (N[0]) { o.c = String(n.c); o.s = n.s != null ? String(n.s) : '0'; h.push(N[1]); }
+  const o = { mk: tw ? 'l' : 'o', c: '', cx: '', s: '0', y1: '', cost: '' }, h = [];   // 換股票時清掉上一檔的持有成本
+  if (N[0]) { o.c = o.cx = String(n.c); o.s = n.s != null ? String(n.s) : '0'; h.push(N[1]); }
   if (!x || !x.t) return [o, h.concat(`${D[0]} 起沒有除權息紀錄，請依${e ? '發行人' : '公司'}公告填寫`, n && !N[0] ? N[1] : [])];
   const from = new Date(Date.parse(D[D.length - 1]) - 365 * 864e5).toISOString().slice(0, 10);
   let y = 0n, k = 0, miss = false;

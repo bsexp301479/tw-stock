@@ -66,7 +66,7 @@ def test_dv():
     check_dv()
     f = _grab(TOOLS, "tlDvLoad")
     assert "md(from)" not in f and f.count(FROM) == 3 and "v.d > from" in f
-    assert hashlib.sha1(f.replace(FROM, "${md(from)}").encode()).hexdigest()[:12] == "1c4414b5e20d"   # 其他字面與改前相同
+    assert hashlib.sha1(f.replace(FROM, "${md(from)}").encode()).hexdigest()[:12] == "62b7f4ba054e"   # 其他字面與改前相同
 
 
 # ─── F47-10 成分股表（驗收 5～10）─────────────────────────────────
