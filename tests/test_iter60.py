@@ -44,7 +44,7 @@ NOCOLOR = "['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl'
 HASH_PY = {"profile_export": "b41dcac53541", "co_note": "02f6ca87414b", "_load_profile": "3db1e1a51306", "div_screen": "94d75e61cd81"}   # 改前（HEAD a0f245c）
 HASH_JS = {"SCREEN_PRESETS": "7ba92f927172", "SCREEN_GROUPS": "80799e6d4d8c", "SCREEN_DEFAULT": "0e662981aefc", "scrParse": "914941b57816", "scrQuery": "276258c1b2c3"}
 WATCH_OLD = "a09085e09046"   # 改前自選事件卡重大訊息那一行的 sha1
-SELECTS = 66                 # export.py 的 "SELECT" 個數；第 179 輪法人日多 2 個子查詢（QA179-1）
+SELECTS = 67                 # export.py 的 "SELECT" 個數；第 179 輪法人日多 2 個子查詢（QA179-1）
 
 
 # ─── 匯出（驗收 1、2）─────────────────────────────────────────────
@@ -187,7 +187,7 @@ def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
-                    for n, h in (("app.css", "8b9e836a"), ("stock.js", "0b44331c"), ("tools.js", "df6dcb3c"), ("help.js", "d71456df"), ("compare.js", "38624160"))))
+                    for n, h in (("app.css", "8b9e836a"), ("stock.js", "eb720835"), ("tools.js", "df6dcb3c"), ("help.js", "ff3c4259"), ("compare.js", "38624160"))))
 
 
 def _new_text(exp=EXP, app=APP, readme=README):

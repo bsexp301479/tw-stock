@@ -282,8 +282,8 @@ def _print_summary(items, days):
 def _connect_or_fail(retry: bool):
     try:
         return db.connect()
-    except pyodbc.Error:
-        if not retry:
+    except pyodbc.Error as e:
+        if not retry or db.why(e):                              # 第 188 輪 B188-2：驅動程式、密碼、磁碟的問題，等了也沒有用
             raise
         print(f"⏳ 連不上資料庫，{DB_RETRY_SECONDS} 秒後再試一次")
         time.sleep(DB_RETRY_SECONDS)
@@ -292,11 +292,12 @@ def _connect_or_fail(retry: bool):
 
 def _db_failed(e, notify, now) -> int:
     print(f"\n❌ 連不上資料庫（{DB_CONFIG['server']}）或資料表不存在：{str(e).splitlines()[0][:200]}\n"
-          "   1. 確認 Docker Desktop 已啟動、資料庫容器已啟動（例如 docker start MySqlServer）\n"
-          "   2. 更新程式後請執行一次 python3 -m twstock setup-db\n"
+          + (f"   {db.why(e)}\n" if db.why(e) else
+             "   1. 確認 Docker Desktop 已啟動、資料庫容器已啟動（例如 docker start MySqlServer）\n"
+             "   2. 更新程式後請執行一次 python3 -m twstock setup-db\n") +
           "   資料庫恢復後重跑 collect --catch-up 會自動補齊；網站資料沒有變動。")
     if notify:
-        health.notify_once({"db": "連不上資料庫，請確認 Docker 與容器已啟動"}, now.date())
+        health.notify_once({"db": "連不上資料庫，" + (db.why(e) or "請確認 Docker 與容器已啟動")}, now.date())
     return 2
 
 

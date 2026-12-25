@@ -1,6 +1,7 @@
 """資料庫連線與資料表建立（SQL Server / Azure SQL Edge）。"""
 import json
 import math
+import re
 from decimal import Decimal
 
 import pyodbc
@@ -11,6 +12,18 @@ from .config import DB_CONFIG, connection_string
 def connect(autocommit: bool = False) -> pyodbc.Connection:
     # Docker 容器剛啟動時第一次連線可能逾時，給長一點的 timeout
     return pyodbc.connect(connection_string(), autocommit=autocommit, timeout=30)
+
+
+def why(e) -> str | None:
+    """第 188 輪 B188-2（R1110）：和 Docker 無關的資料庫錯誤，回傳該怎麼處理；其他 → None（照原本的提示）。"""
+    s = str(e)
+    if "Can't open lib" in s:
+        return "資料庫驅動程式載不到，不是 Docker 的問題；處理方式見 README「注意事項」的 openssl 那一條"
+    if "Login failed" in s:
+        return "帳號或密碼不對，請檢查 .env 的 DB_USER、DB_PASSWORD"
+    if re.search("Could not allocate space|is full|not enough space|insufficient disk space", s, re.I):
+        return "資料庫的磁碟空間不夠，請先清出空間"
+    return None
 
 
 def to_json(rows: list) -> str:

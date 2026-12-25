@@ -14,7 +14,7 @@ window.disposeStockCharts = () => {
   if (window.Plotly && $('#revC')) Plotly.purge('revC');
 };
 
-const MARGIN_NOTE = { O: '停止融資', X: '停止融券', '@': '融資分配', '%': '融券分配', '!': '停止買賣' };   // 上市註記
+const MARGIN_NOTE = { O: '停止融資', X: '停止融券', '@': '融資分配', '%': '融券分配', '!': '停止買賣' };   // 上市註記；上櫃只解讀 O、X（第 188 輪 B188-3）
 // 第 22 輪 F22-1：連續天數的文字；|n| < 2 不寫，30 = 最多看 30 日（匯出 streak 的上限）→「30 日以上」
 const runTxt = (n, up, dn) => Math.abs(n || 0) < 2 ? '' : `連${n > 0 ? up : dn} ${Math.abs(n) >= 30 ? '30 日以上' : Math.abs(n) + ' 日'}`;
 // 融資、借券餘額的連續增減天數（張；面額變更、減資依官方換算 mg.k，同還原模式的融資融券圖）；算到 to（該卡資料日），最多 30 日，增減 0 或缺值中斷
@@ -403,7 +403,7 @@ window.renderStock = async function (code, sub) {
   const hlSub = hlFrom ? '自 ' + hlFrom.replaceAll('-', '/') : '';
   // B2：融資融券指標卡。margin 不存在 = 尚無融資融券資料（不顯示）；null = 不在信用交易清單
   const MG = data.margin;
-  const mgNote = MG?.nt && data.market === 'TWSE' ? [...MG.nt].map(ch => MARGIN_NOTE[ch]).filter(Boolean).join('、') : '';
+  const mgNote = MG?.nt ? [...data.market === 'TWSE' ? MG.nt : MG.nt.replace(/[^OX]/g, '')].map(ch => MARGIN_NOTE[ch]).filter(Boolean).join('、') : '';
   const mgCards = MG === undefined ? [] : MG === null ? [['信用交易', '無信用交易', 'flat', '不在融資融券清單']]
     : [['融資餘額', fmt(MG.mb) + ' 張', '', subs(`1日 ${sgn(MG.m1, 0)}　5日 ${MG.m5 == null ? '--' : sgn(MG.m5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'mb', MG.d), '增', '減'))],
        ['融券餘額', fmt(MG.sb) + ' 張', '', `1日 ${sgn(MG.s1, 0)}`],

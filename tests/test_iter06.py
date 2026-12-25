@@ -408,7 +408,7 @@ def test_s9_ok_and_cleanup():
         assert all("RESTORE DATABASE" not in s for s in sql) and conns[0].closed
         assert dk.calls == [["ps", "--filter", "publish=1433", "--format", "{{.Names}}"],
                             ["inspect", "-f", "{{.State.Running}}", "MySqlServer"],
-                            ["cp", f"MySqlServer:{disk}", str(f.resolve())],
+                            ["cp", f"MySqlServer:{disk}", str(f.resolve()) + ".part"],
                             ["exec", "MySqlServer", "rm", "-f", disk]]          # 只刪這次自己的暫存檔
         # 同一秒再跑（mock）：不覆寫、不連資料庫、不呼叫 docker
         dk = _Docker()

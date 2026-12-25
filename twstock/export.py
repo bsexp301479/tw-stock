@@ -810,7 +810,7 @@ def screen_margin(rows, mdate, d5, conv, market):
     k = conv_k(conv, d5) if old else 1.0
     return {"mb": r["mb"], "m1": r["m1"], "m5": r["m5"],
             "sb": r["sb"], "s1": r["s1"], "s5": round(r["sb"] - old[4] * k) if old else None,
-            "sr": r["sr"], "mu": r["mu"], "mnt": (r.get("nt") or None) if market == "TWSE" else None}
+            "sr": r["sr"], "mu": r["mu"], "mnt": (r.get("nt") or None) if market == "TWSE" else re.sub("[^OX]", "", r.get("nt") or "") or None}   # 第 188 輪 B188-3（R1111）：上櫃只取 O、X（全部歷史核對過，次一交易日都沒有融資買入、新的融券），其他字元不解讀
 
 
 def margin_series(d_, rows, conv, srows=None):
@@ -2357,6 +2357,19 @@ def _load_dt(cur, since):
     return top, rows
 
 
+def dt_net(rows) -> dict | None:
+    """第 188 輪 A188-2（R1113）：當沖價差合計。rows = [(日期, 市場, 買方金額, 賣方金額)]；只算兩市都有的日子 → {d, n: [1 日, 近 20 日] 賣 − 買（億）, p: 占買方金額 %, m: 天數}。"""
+    D = defaultdict(dict)
+    for d, m, b, s in rows:
+        D[d][m] = (int(b), int(s))
+    ds = sorted(d for d, x in D.items() if len(x) == 2)[-20:]
+    if not ds:
+        return None
+    f = lambda q: [sum(x[i] for d in q for x in D[d].values()) for i in (0, 1)]
+    A = [f(ds[-1:]), f(ds)]
+    return {"d": str(ds[-1]), "m": len(ds), "n": [round((s - b) / YI, 1) for b, s in A], "p": [round((s - b) / b * 100, 2) for b, s in A]} if all(b for b, _ in A) else None
+
+
 def dt_stock(d_, v, rows: dict, top, days=()):
     """
     第 55 輪 F55-4：個股／ETF 的 dt。d_、v：行情日期與成交股數；rows：該檔 {日期: (當沖股數, 買方, 賣方, 註記)}；top：(該市場最新當沖日, fin)。
@@ -2777,6 +2790,7 @@ def export_all() -> float:
     news = news_state(cur, latest_date - timedelta(days=45))   # 第 53 輪 F53-4：重大訊息（表不存在時 (False, {})）
     dtx = _load_dt(cur, min(rows[0][0] for rows in prices.values()))   # 第 55 輪 F55-4：當沖（表不存在時 None）；第 61 輪 F61-1：讀全期（ra）
     prof = _load_profile(cur)                                  # 第 59 輪 F59-3：公司基本資料（表不存在時 None）
+    dtnr = cur.execute("SELECT trade_date, market, buy_value, sell_value FROM day_trade_market WHERE trade_date > ?", latest_date - timedelta(days=60)).fetchall() if dtx else []   # 第 188 輪 A188-2：當沖價差合計
     co_all, listed, co_out = profile_export(prof)
     nl_all = nl_map(newlisting_rows(cur))                      # 第 91 輪 F87-7：最近上市公司（表不存在時 None）
     dtm, dtr = dtx or ({}, {})
@@ -2837,6 +2851,7 @@ def export_all() -> float:
     sh_tot = {(r[0], str(r[2])): r[18] for r in sh_rows}        # 集保庫存合計
     she = sorted({str(r[2]) for r in sh_rows if r[1]})          # 第 155 輪 E154-2：ETF 的集保週
     she_d = she[-1] if she else None
+    sh_n = {(r[0], str(r[2])): r[-1] for r in sh_rows if r[1]}  # 第 188 輪 A188-1：ETF 受益人數
     she_d4 = she_d and week4({0: {"d": she}}, she_d)
     bs_all = {c: x for c, x in ((c, bs_stock(fin.get(c), (bal or {}).get(c), fin_meta.get(c, (None,))[0])) for c in prices if c in stocks) if x}   # 第 52 輪 F52-4
 
@@ -3123,6 +3138,9 @@ def export_all() -> float:
                 hd, hs = holdings[code][:2] if code in holdings else ([None], {})
                 edv[code] = {**({"sz": round(float(hs[hd[-1]][0]) / YI, 2), "szd": str(hd[-1])} if hd[-1] and str(hd[-1]) >= she_d and hs[hd[-1]][0]
                                 else etf_size(code, [(r[0], r[4]) for r in epx[code]], sp, sh_tot, date.fromisoformat(she_d), she_d4)), **edv[code]}
+                if (h1 := sh_n.get((code, she_d))) is not None:  # 第 188 輪 A188-1（R1112）：受益人數、4 週增減（人）
+                    h0 = sh_n.get((code, she_d4))
+                    edv[code] = {"hn": h1, **({"hn4": h1 - h0} if h0 is not None else {}), **edv[code]}
     # 第 101 輪 Q99-1：清掉 etfp/ 不在這次名單的舊檔（只限 ETF 代號檔名；這次一檔都沒寫、或舊檔超過 ETFP_OLD_MAX 檔就不刪）
     etfp_old = sorted(p.stem for p in (SITE_DATA_DIR / "etfp").glob("*.json") if p.stem not in edv and re.fullmatch(r"\d{4,6}[A-Z]?", p.stem))
     if etfp_old and n_etf and len(etfp_old) <= ETFP_OLD_MAX:
@@ -3178,6 +3196,7 @@ def export_all() -> float:
     if latest["etfs"] and eix:
         latest["etfs"]["ix"] = {str(k): eix[k] for k in EPF_KEYS if k in eix}   # 第 46 輪 F46-3：{"20", "60", "y", "w"}
     if latest["etfs"] and she_d:
+        latest["etfs"]["sd4"] = she_d4                          # 第 188 輪 A188-1：受益人數 4 週增減的比較日
         latest["etfs"]["sd"] = she_d                            # 第 155 輪 E154-2：規模（估）的集保資料日
     for code in gone.keys() & mn_gone.keys():                  # 第 186 輪 U186-B1（R1103）：m = [發言日, 主旨]，自選頁引用
         gone[code]["m"] = [mn_gone[code][0], mn_gone[code][2]]
@@ -3206,6 +3225,8 @@ def export_all() -> float:
         latest["irx"] = sorted({str(said) for _, said, d, _ in ir_rows if d is None and said > latest_date - timedelta(days=14)})
     if dtm:
         latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}   # 第 55 輪 F55-4：官方比重
+        if (n_ := dt_net(dtnr)) and all(n_["d"] == str(d) for d, *_ in dtm.values()):
+            latest["dtn"] = n_                                  # 第 188 輪 A188-2
     if hsp:
         latest["sp"] = hsp                                      # 第 132 輪 F130-4：近一年的分割、面額變更、大比例配股（沒有就不輸出）
     if hcr:

@@ -190,7 +190,7 @@ console.log(JSON.stringify([['O', 'TWSE'], ['X', 'TWSE'], ['OX', 'TWSE'], ['OX!'
     o = _node(js)
     add = "　" + HELP_A
     return (len(line) == 1 and line[0].count("#/help/cchg") == 1 and [re.sub(r"</?a\b[^>]*>", "", line[0])] == was and ("cchg", "股本變動") in ids and ("mstop", "停資、停券") in ids
-            and (o is None or (o != "ERR" and all(n == w + (add if i < 4 else "") for i, (n, w) in enumerate(o)) and o[2][0] == "次一營業日停止融資、停止融券" + add and o[4][0] == "次一營業日融資分配" and o[7] == o[8] == ["", ""])))
+            and (o is None or (o != "ERR" and all(n == w + (add if i < 4 else "") for i, (n, w) in enumerate(o[:8])) and o[8][0] == o[2][0] == "次一營業日停止融資、停止融券" + add and o[4][0] == "次一營業日融資分配" and o[7] == ["", ""])))
 
 
 def test_source():

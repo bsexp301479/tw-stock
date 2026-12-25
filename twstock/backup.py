@@ -71,7 +71,12 @@ def backup(out_dir: Path, direct=False, now=None) -> Path:
         finally:
             conn.close()
         if not direct:
-            _docker("cp", f"{container}:{disk}", str(dest))
+            part = dest.with_name(dest.name + ".part")          # 第 188 輪 B188-1（R1109）：複製完才改成正式檔名，中途失敗的不會被當成最後備份
+            try:
+                _docker("cp", f"{container}:{disk}", str(part))
+                part.rename(dest)
+            finally:
+                part.unlink(missing_ok=True)
     finally:
         if not direct:
             _remove_temp(container, disk)       # 成功或中途失敗都清掉（第 6 輪 QA-03）

@@ -205,7 +205,7 @@ def test_f83_margin_fields():
     rows = {d5: (900, 1000, 0, 10, 20, None), D(11, 3): (1050, 1100, 0, 20, 25, None), d0: (1100, 1200, 0, 25, 300, "OX")}
     m = export.screen_margin(rows, d0, d5, [], "TWSE")
     assert m == {"mb": 1200, "m1": 100, "m5": 200, "sb": 300, "s1": 275, "s5": 280, "sr": 25.0, "mu": None, "mnt": "OX"}   # 限額 0 → mu None
-    assert export.screen_margin(rows, d0, d5, [], "TPEx")["mnt"] is None         # 上櫃備註不解讀
+    assert export.screen_margin(rows, d0, d5, [], "TPEx")["mnt"] == "OX" and export.screen_margin({**rows, d0: (1100, 1200, 0, 25, 300, "11A")}, d0, d5, [], "TPEx")["mnt"] is None         # 第 188 輪：上櫃只取 O、X
     assert export.screen_margin(rows, D(11, 5), d5, [], "TWSE")["mb"] is None    # 當天沒有列（不在清單）
     assert export.screen_margin(rows, d0, None, [], "TWSE")["m5"] is None        # 不足 6 個融資融券日
     assert export.screen_margin({}, None, None, [], "TWSE")["mb"] is None        # 該市場沒有融資融券資料

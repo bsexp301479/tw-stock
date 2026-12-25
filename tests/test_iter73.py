@@ -25,10 +25,10 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "8b9e836a", "stock.js": "0b44331c", "tools.js": "df6dcb3c", "compare.js": "38624160", "help.js": "d71456df"}
+KEEP_V = {"app.css": "8b9e836a", "stock.js": "eb720835", "tools.js": "df6dcb3c", "compare.js": "38624160", "help.js": "ff3c4259"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
-WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md
+WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md") + "\n" + SRC("docs/iterations/188/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md
 ROW = {k: f"    ['{k}', '{v[1]}', '{v[2]}']," for k, v in WANT.items()}
 SC_OLD = "  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld' };"
 SC_NEW = SC_OLD[:-3] + ", xc: 'cchg', xm: 'mstop' };"
@@ -37,14 +37,14 @@ ITER_H = "- 第 73 輪（2026-12-09 使用者授權自動執行，選股排除�
 KEEP_R = {"- 第 68 輪前端小項：": "8d107a9b", "- 第 70 輪前端小項：": "9e4ffcdc", "- 第 71 輪前端小項：": "3f2958fe", "- 第 72 輪前端小項：": "6aa5dc88"}
 # 對照表（二之一 B，R303）：[(檔, 片段, 次數)]；詞條要含的字
 BIND = [("exp", 'CAP_TYPES = ("權", "權息", "減", "面", "調")', 1), ("exp", "CAP_DAYS = 90\n", 1), ("exp", 'abs(e["r"] / e["p"] - 1) >= 0.1', 1),
-        ("exp", '(today - date.fromisoformat(e["d"])).days <= CAP_DAYS', 1), ("exp", '"mnt": (r.get("nt") or None) if market == "TWSE" else None', 1),
+        ("exp", '(today - date.fromisoformat(e["d"])).days <= CAP_DAYS', 1), ("exp", '"mnt": (r.get("nt") or None) if market == "TWSE" else re.sub("[^OX]", "", r.get("nt") or "") or None}', 1),
         ("app", "{ id: 'xc', g: '排除', label: '估值條件排除 90 天內股本變動', sw: true, f: null, n: x => x.cap === 1 }", 1),
-        ("app", "{ id: 'xm', g: '排除', label: '排除停資停券（上市註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) }", 1),
+        ("app", "{ id: 'xm', g: '排除', label: '排除停資停券（註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) }", 1),
         ("app", "const SCREEN_DEFAULT = { xd: 1, xn: 1, xc: 1, o: 'tv' };", 1), ("app", "const valGuard = (x, st) => !st.xc || x.cap !== 1;", 1),
         ("app", 'title="90 天內有除權、減資或面額變更', 1),
         ("stk", "const MARGIN_NOTE = { O: '停止融資', X: '停止融券', '@': '融資分配', '%': '融券分配', '!': '停止買賣' };", 1)]
 TERM = {"cchg": ("10% 以上", "90 天內（日曆天）", "除權（含除權息）、減資、面額變更", "反推", "只除息的不算", "本益比、殖利率排行不列", "選股的估值條件預設排除，可關閉"),
-        "mstop": ("O = 停止融資、X = 停止融券", "@ 融資分配、% 融券分配、! 停止買賣不排除", "本站只有上市的註記，上櫃股票不會因此排除", "排除停資停券")}
+        "mstop": ("O = 停止融資、X = 停止融券", "@ 融資分配、% 融券分配、! 停止買賣不排除", "上櫃的註記只解讀 O 與 X", "排除停資停券")}
 
 
 def old_help(hlp):
@@ -169,7 +169,7 @@ def test_data():
     rows = list(zip(S.get("codes") or [], S.get("cap") or [], S.get("mnt") or []))
     ox = sum(bool(m and re.search("[OX]", m)) for _, _, m in rows)
     otc = sum(bool(m) and (L.get(c) or {}).get("m") == "TPEx" for c, _, m in rows)
-    print(f"  screen.d = {S.get('d')}；cap = 1 的 {sum(x == 1 for _, x, _ in rows)} 檔；mnt 含 O 或 X 的 {ox} 檔；mnt 非空的上櫃 {otc} 檔（預期 0）")
+    print(f"  screen.d = {S.get('d')}；cap = 1 的 {sum(x == 1 for _, x, _ in rows)} 檔；mnt 含 O 或 X 的 {ox} 檔；mnt 非空的上櫃 {otc} 檔")
 
 
 # ─── 反證：原始碼改壞，對應的檢查要失敗 ─────────────────────────────────
@@ -198,7 +198,7 @@ def test_contrast():
         ("CAP_DAYS 改 60", check_bind, "exp", [("CAP_DAYS = 90\n", "CAP_DAYS = 60\n")]),
         (">= 0.1 改 >= 0.2", check_bind, "exp", [('- 1) >= 0.1', '- 1) >= 0.2')]),
         ("CAP_TYPES 加息", check_bind, "exp", [('"面", "調")', '"面", "調", "息")')]),
-        ("mnt 拿掉上市判斷", check_bind, "exp", [('(r.get("nt") or None) if market == "TWSE" else None', 'r.get("nt") or None')]),
+        ("mnt 拿掉上市判斷", check_bind, "exp", [('(r.get("nt") or None) if market == "TWSE" else re.sub("[^OX]", "", r.get("nt") or "") or None', 'r.get("nt") or None')]),
         ("xm 改 /[OX!]/", check_bind, "app", [("/[OX]/.test(x.mnt)", "/[OX!]/.test(x.mnt)")]),
         ("SCREEN_DEFAULT 拿掉 xc", check_bind, "app", [("xn: 1, xc: 1, o: 'tv'", "xn: 1, o: 'tv'")]),
         ("RANK_FILTER pe 拿掉 cap", check_bind, "app", [("pe: x => x.pe > 0 && x.cap !== 1", "pe: x => x.pe > 0")]),

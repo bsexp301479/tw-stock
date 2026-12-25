@@ -82,7 +82,8 @@ def cmd_check(args):
     try:
         return run_check(args.days, tw_now())
     except pyodbc.Error as e:
-        print(f"❌ 連不上資料庫或資料表不存在（請確認 Docker 與容器已啟動，並執行過 setup-db）：{str(e).splitlines()[0][:200]}")
+        from .db import why
+        print(f"❌ 連不上資料庫或資料表不存在（{why(e) or '請確認 Docker 與容器已啟動，並執行過 setup-db'}）：{str(e).splitlines()[0][:200]}")
         return 2
 
 
@@ -92,7 +93,8 @@ def cmd_backup(args):
     try:
         return run(args.out, args.direct)
     except pyodbc.Error as e:
-        print(f"❌ 連不上資料庫或備份失敗（請確認 Docker 與容器已啟動）：{str(e).splitlines()[0][:200]}")
+        from .db import why
+        print(f"❌ 連不上資料庫或備份失敗（{why(e) or '請確認 Docker 與容器已啟動'}）：{str(e).splitlines()[0][:200]}")
         return 2
 
 
@@ -291,7 +293,8 @@ def main(argv=None):
     try:
         return args.fn(args) or 0
     except pyodbc.Error as e:        # QA-05：history、export 等連不上資料庫時不印 Traceback（collect、check、backup 各自已處理）
-        print(f"❌ 連不上資料庫或資料表不存在（請確認 Docker 與容器已啟動，並執行過 setup-db）：{str(e).splitlines()[0][:200]}")
+        from .db import why
+        print(f"❌ 連不上資料庫或資料表不存在（{why(e) or '請確認 Docker 與容器已啟動，並執行過 setup-db'}）：{str(e).splitlines()[0][:200]}")
         return 2
     except (FetchError, OSError) as e:      # 第 180 輪：連線失敗、磁碟滿不印 Traceback
         at = [f for f in traceback.extract_tb(e.__traceback__) if "twstock" in f.filename]

@@ -1614,12 +1614,17 @@ function gzFoot() {
   $('#gZ').innerHTML = z ? `${App.gzAll ? '含 ' : z < n ? '另有 ' : ''}${z} 檔法人 1 日、5 日都是 0億　<button type="button" class="chip" data-gz>${App.gzAll ? '收合' : '顯示'}</button>` : gCap();
 }
 
+// 第 188 輪 A188-2（R1113）：當沖價差合計 = 賣方金額 − 買方金額（上市＋上櫃）。比例和「還沒扣稅費」要和金額寫在同一行
+function dtNet(L) {
+  const x = L.dtn, one = i => `${sgn(x.n[i], 1)} 億（買方金額的 ${sgn(x.p[i])}%）`;
+  return `<div class="muted small">當沖價差合計（賣方金額 − 買方金額，含自營商）：${md(x.d)} ${one(0)}${Object.values(L.dt || {}).some(t => t.fin === 0) ? '（參考值）' : ''}、近 ${x.m} 日 ${one(1)}，還沒扣證交稅（股票 0.15%）與手續費；價差比例低於自己的成本就是虧損。　<a class="muted" href="#/tools/dt">算自己的成本 →</a></div>`;
+}
 // 第 55 輪 F55-7：今日頁的當沖占市場成交量（官方比重，含 ETF）
 function dtLine(L) {
   if (!L.dt) return '';
   const one = (m, t) => `${t} ${L.dt[m] ? fmt(L.dt[m].vp, 2) + '%' + (L.dt[m].fin === 0 ? '（參考值）' : '') : '--'}`;
   const ds = [...new Set(['TWSE', 'TPEx'].filter(m => L.dt[m]).map(m => md(L.dt[m].d)))].join('、');
-  return `<div class="muted small">當沖占市場成交量：${one('TWSE', '上市')}、${one('TPEx', '上櫃')}（${ds}，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>`;
+  return `<div class="muted small">當沖占市場成交量：${one('TWSE', '上市')}、${one('TPEx', '上櫃')}（${ds}，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>${L.dtn ? dtNet(L) : ''}`;
 }
 // 第 55 輪 F55-6：當沖比率排行的頁尾
 function DT_RANK_NOTE(S) {
@@ -2051,7 +2056,7 @@ const SCREEN_CONDS = [
   { id: 'xn', g: '排除', label: '排除今日無成交', sw: true, f: x => !x.nt },
   { id: 'xt', g: '排除', label: '排除注意股', sw: true, f: x => !x.ntc },
   { id: 'xc', g: '排除', label: '估值條件排除 90 天內股本變動', sw: true, f: null, n: x => x.cap === 1 },   // 不單獨篩選
-  { id: 'xm', g: '排除', label: '排除停資停券（上市註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) },
+  { id: 'xm', g: '排除', label: '排除停資停券（註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) },
 ];
 // 第 68 輪 F68-1：選股條件對應的名詞（#/help/代號）；結果上方列出已選條件的名詞
 const SCR_NOTE = '各條件的算法與限制（還原價、法人金額、營收、季報、ROE、信用、股利）';   // 第 158 輪 H158-6
@@ -2279,7 +2284,8 @@ async function renderScreen(q) {
 // ─── ETF（E1）：與股票完全分開，不計入任何個股統計 ─────────
 const ETF_SORT = [['tv', '成交額', -1], ['p+', '漲幅', -1], ['p-', '跌幅', 1], ['m1', '融資增減', -1], ['s1', '融券增減', -1],
   ['l1+', '借券增加', -1], ['l1-', '借券減少', 1], ['lb', '借券餘額', -1],     // 第 12 輪 ETF-借券
-  ['sz', '規模', -1],                                                              // 第 155 輪 E154-2
+  ['sz', '規模', -1], ['hn', '受益人數', -1], ['hn4+', '人數增加', -1], ['hn4-', '人數減少', 1],   // 第 188 輪 A188-1
+                                                              // 第 155 輪 E154-2
   ['r20', '含息 20 日', -1], ['r60', '含息 60 日', -1], ['ry', '含息今年以來', -1], ['rw', '含息 52 週', -1],   // 第 46 輪 F46-3
   ['dvr', '配息率', -1], ['dva', '最近除息', 1]];                                  // 第 36 輪 F36-3
 // 第 36 輪 F36-3：ETF 配息欄。dvr 配息率 = 近一年配息 ÷ 收盤（%）；dva 除息至今天數（相對網站資料日，排序用）
@@ -2325,6 +2331,7 @@ function renderEtf() {
   const by = localStore('etfSort', 'tv'), mkt = localStore('etfMkt', 'all'), kind = ETF_KIND.find(x => x[0] === localStore('etfKind', 'all')) || ETF_KIND[0];
   // 第 46 輪 QA46-02：有含息報酬欄（新 latest.json）才顯示「行情／表現」欄組；舊 latest.json 時存下的含息排序改用成交額
   const hasPf = Object.values(E.rows).some(r => EPF_COLS.some(([k]) => r[k] != null)), perf = hasPf && App.etfCols === 'perf';
+  const hasHn = Object.values(E.rows).some(r => r.hn != null);
   const [key, , dir] = ETF_SORT.find(x => x[0] === by && (hasPf || !EPF_COLS.some(c => c[0] === x[0]))) || ETF_SORT[0];
   const f = key.replace(/[+-]$/, '');
   const list = Object.entries(E.rows).map(([c, r]) => [c, etfDiv(r, App.latest.date)]).filter(([, r]) => mkt === 'all' || r.m === mkt).filter(([c]) => kind[2].test(c))
@@ -2346,7 +2353,7 @@ function renderEtf() {
   else $('#view').innerHTML = `<section class="sec">
       ${head}
       <div class="card"><div class="tbl-wrap"><table class="tbl etf-tbl"><thead><tr>
-        <th>ETF</th><th>收盤</th><th>漲跌</th><th>成交量</th><th>成交額</th><th>融資餘額</th><th>融資增減</th><th>融券餘額</th><th>融券增減</th><th>借券餘額</th><th>借券增減</th><th>近一年配息</th><th>配息率</th><th>最近除息</th>${E.sd ? '<th>規模（億）</th>' : ''}</tr></thead><tbody>` +
+        <th>ETF</th><th>收盤</th><th>漲跌</th><th>成交量</th><th>成交額</th><th>融資餘額</th><th>融資增減</th><th>融券餘額</th><th>融券增減</th><th>借券餘額</th><th>借券增減</th><th>近一年配息</th><th>配息率</th><th>最近除息</th>${E.sd ? '<th>規模（億）</th>' : ''}${hasHn ? '<th>受益人數</th>' : ''}</tr></thead><tbody>` +
       list.map(([c, r]) => `<tr data-etf="${c}"><td class="nm"><b>${esc(r.n)}</b><span>${c} ${r.m === 'TWSE' ? '上市' : '上櫃'}</span>${holdTag(c)}</td>
         <td class="num ${cls(r.ch)}">${pfmt(r.c)}</td>
         ${etfPct(r, App.latest.date)}
@@ -2355,16 +2362,16 @@ function renderEtf() {
         <td class="num">${r.sb == null ? '--' : fmt(r.sb)}</td>${lots(r.s1)}
         <td class="num">${r.lb == null ? '--' : fmt(r.lb)}</td>${lots(r.l1)}
         <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvr == null ? '--' : fmt(r.dvr, 2) + '%' + (r.y1 ? '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>' : dvmSub(r))}</td>
-        <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td>${E.sd ? `<td class="num">${r.sz == null ? '--' : fmt(r.sz, r.sz >= 100 ? 0 : r.sz >= 10 ? 1 : 2) + (r.szd ? '<span class="sub2">投信公布</span>' : '')}</td>` : ''}</tr>`).join('') +
+        <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td>${E.sd ? `<td class="num">${r.sz == null ? '--' : fmt(r.sz, r.sz >= 100 ? 0 : r.sz >= 10 ? 1 : 2) + (r.szd ? '<span class="sub2">投信公布</span>' : '')}</td>` : ''}${hasHn ? `<td class="num">${fmt(r.hn)}${r.hn4 == null ? '' : `<span class="sub2">4週 ${sgn(r.hn4, 0)}</span>`}</td>` : ''}</tr>`).join('') +
       `</tbody></table></div></div>
       ${more}
-      ${E.sd ? `<div class="muted small" style="margin-top:6px">規模是估計：${md(E.sd)} 集保庫存的單位數 × 當天收盤，不是投信公布的淨資產（標「投信公布」的才是）；代號 K、C 結尾的外幣計價不估計，沒有合併同一檔基金的其他幣別。　${helpA('units')}</div>` : ''}
+      ${E.sd ? `<div class="muted small" style="margin-top:6px">規模是估計：${md(E.sd)} 集保庫存的單位數 × 當天收盤，不是投信公布的淨資產（標「投信公布」的才是）；代號 K、C 結尾的外幣計價不估計，沒有合併同一檔基金的其他幣別。　${helpA('units')}</div>${hasHn ? `<div class="muted small" style="margin-top:6px">受益人數來自集保結算所，每週公布一次${E.sd4 ? `；4 週增減是 ${md(E.sd)} 和 ${md(E.sd4)} 相比，沒有那一週資料的不寫` : ''}。這是持有的人數，不是金額：人數增加不代表資金流入，也可能是小額持有的人變多。</div>` : ''}` : ''}
       <div class="muted small" style="margin-top:6px">共 ${list.length} 檔。成交量為張、成交額為億元（不到 0.1 億寫萬）；融資融券為張，增減 = 今日餘額 − 前日餘額，「--」表示不在信用交易清單。借券為借券賣出（張，資料晚上 8 點半以後更新），多為造市、套利與避險，不等於看空。ETF 不計入首頁家數、成交額、類股資金流、排行與股票口徑的融資融券。${ETF_DIV_NOTE}</div></section>`;
   if (perf) keyCol({ r20: 2, r60: 3, ry: 4, rw: 5 }[f]);                    // 第 46 輪 F46-3：「表現」只移含息欄；行情的兩行不作用在表現表
   else {
     keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);
     keyCol({ dvr: 12, dva: 13 }[f]);                                           // 第 36 輪 F36-3
-    keyCol({ sz: 14 }[f]);                                                     // 第 155 輪 E154-2
+    keyCol({ sz: 14, hn: 15, hn4: 15 }[f]);                                                     // 第 155 輪 E154-2
   }
   $('#etfSel').addEventListener('change', e => { localStore('etfSort', null, e.target.value); renderEtf(); });
   $('#etfKind').addEventListener('change', e => { localStore('etfKind', null, e.target.value); renderEtf(); });

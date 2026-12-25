@@ -39,7 +39,7 @@ PY_RA = '           "ra": [r(i) for i in range(len(d_))]}             # 第 61 �
 PY_DTX = "    dtx = _load_dt(cur, min(rows[0][0] for rows in prices.values()))   # 第 55 輪 F55-4：當沖（表不存在時 None）；第 61 輪 F61-1：讀全期（ra）\n"
 HASH_PY = {"_load_dt": "b111764b370b", "dt_note": "04ea8b5c10d5"}      # 改前原始碼
 HASH_DT_STOCK = "90669237677c"                                         # 改前 dt_stock（拿掉 ra 那行後要相同）
-SELECTS = 66   # 第 179 輪法人日多 2 個子查詢（QA179-1）
+SELECTS = 67   # 第 179 輪法人日多 2 個子查詢（QA179-1）
 JS_DT = "  const DT = data.dt, dpc = v => v == null ? '--' : fmt(v, 2) + '%', ra = DT?.ra || [];\n"
 JS_CH = ("    (ra.some(v => v != null) ? chLeg('當沖占成交量（%，縱軸固定 0～100%）', 'dtC', 90) : '') +   // 第 61 輪 F61-2：跟圖表區間，buildChip 畫\n"
          "    (ra.some((v, i) => v == null && data.prices.d[i] <= DT.d) ? '<div class=\"muted small\">空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露</div>' : '');\n")
@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
-                    for n, h in (("app.js", "b671a84b"), ("app.css", "8b9e836a"), ("tools.js", "df6dcb3c"), ("help.js", "d71456df"), ("compare.js", "38624160"))))
+                    for n, h in (("app.js", "59bee7be"), ("app.css", "8b9e836a"), ("tools.js", "df6dcb3c"), ("help.js", "ff3c4259"), ("compare.js", "38624160"))))
 
 
 README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"

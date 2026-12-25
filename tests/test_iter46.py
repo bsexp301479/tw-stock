@@ -301,7 +301,7 @@ def check_list(app=APP):
         assert '<td class="num flat">無成交</td><td class="num up">+3.94%</td>' in h and 'class="tbl etf-tbl"' in h
         assert h.count('<tr data-etf="') == 4 and '<tr data-etf="0050"><td class="nm">' in h                       # QA46-01：篩選、點列進 ETF 頁
         assert by_w == ["0050", "00986B", "00991A", "009833"] and by_20 == ["00986B", "0050", "00991A", "009833"] and by_y[-1] == "009833"
-        assert keys.index("rw") < keys.index("dvr") and len(keys) == 15
+        assert keys.index("rw") < keys.index("dvr") and len(keys) == 18
     except (AssertionError, ValueError):
         return False
     return True
