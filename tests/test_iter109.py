@@ -113,14 +113,15 @@ def test_fail():
 # ─── R522 圖表程式庫 ────────────────────────────────────────────
 def check_lib(app=APP):
     js = _grab(app, "libWait") + r"""
-const W = ms => new Promise(r => setTimeout(r, ms)), out = {}; let box, s, n = 0;
+const App = { nav: 1 }, document = { createElement: () => ({ dataset: {}, addEventListener() {} }) }, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; let box, s, n = 0;
 const $ = q => q === '#lib' ? s : q === '#box' ? box : null, reset = () => { box = { innerHTML: '', isConnected: true }; s = { dataset: {}, on: {}, addEventListener(t, f) { (this.on[t] = this.on[t] || []).push(f); }, fire(t) { (this.on[t] || []).forEach(f => f()); } }; n = 0; };
 const w = () => libWait('lib', '#box', () => { n++; box.innerHTML += '圖'; });
 (async () => {
   reset(); w(); out.a = box.innerHTML; await W(230); out.b = box.innerHTML; s.fire('load'); out.c = [box.innerHTML, n];
   reset(); w(); s.fire('load'); await W(230); out.d = box.innerHTML;
-  reset(); w(); s.fire('error'); await W(230); out.e = [box.innerHTML, n]; reset(); s.dataset.bad = '1'; w(); await W(230); out.f = box.innerHTML; reset(); s.dataset.ran = '1'; w(); await W(230); out.h = box.innerHTML;
-  reset(); w(); box.isConnected = false; s.fire('load'); out.g = n; libWait('lib', '#none', w); console.log(JSON.stringify(out)); process.exit(0);
+  reset(); w(); s.fire('error'); await W(230); out.e = [box.innerHTML, n]; reset(); s.dataset.bad = s.dataset.nav = '1'; w(); await W(230); out.f = box.innerHTML; reset(); s.dataset.ran = s.dataset.nav = '1'; w(); await W(230); out.h = box.innerHTML;
+  reset(); w(); box.isConnected = false; s.fire('load'); out.g = n; libWait('lib', '#none', w);
+  reset(); s.dataset.bad = '1'; s.dataset.nav = '0'; s.getAttribute = () => 'u'; s.replaceWith = x => { s = x; }; w(); out.i = [s.src, s.id, s.dataset.nav, box.innerHTML]; s.onerror(); w(); out.j = box.innerHTML; console.log(JSON.stringify(out)); process.exit(0);
 })().catch(() => { console.log('"ERR"'); process.exit(0); });"""
     try:
         o = _node(js)
@@ -129,7 +130,7 @@ const w = () => libWait('lib', '#box', () => { n++; box.innerHTML += '圖'; });
     if o is None:
         return True
     bad = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'
-    return o != "ERR" and o["a"] == "" and "圖表載入中…" in o["b"] and o["c"] == ["圖", 1] and o["d"] == "圖" and o["e"] == [bad, 0] and o["f"] == o["h"] == bad and o["g"] == 0
+    return o != "ERR" and o["a"] == "" and "圖表載入中…" in o["b"] and o["c"] == ["圖", 1] and o["d"] == "圖" and o["e"] == [bad, 0] and o["f"] == o["h"] == o["j"] == bad and o["i"] == ["u", "lib", 1, ""] and o["g"] == 0
 
 
 def check_wire(app=APP, stk=STK, cmp=CMP, html=HTML):
@@ -139,7 +140,7 @@ def check_wire(app=APP, stk=STK, cmp=CMP, html=HTML):
              (stk, "renderRevenueYoY", "'libPlotly', '#revC'"), (stk, "drawRevenue", "'libPlotly', '#revC'")]
     tag = re.findall(r'<script src="(https://[^"]+)"([^>]*)>', html)
     return (all(_grab(s, f).count(x) == 1 for s, f, x in calls) and cmp.count("'libLC', '#cmpC', redrawKeepScroll") == 1
-            and [(("plotly" in u), a) for u, a in tag] == [(True, ' id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async'), (False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')]
+            and [(("plotly" in u), a) for u, a in tag] == [(False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')] and "<script data-src=" in html and [(True, ' id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async'), (False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')]
             and len(re.findall(r'<script src="\w+\.js\?v=\w{8}" defer>', html)) == 5)
 
 
@@ -169,7 +170,7 @@ def test_contrast():
         ("沒有跳脫", check_fail, APP, "'載入失敗：' + esc(e?.message)", "'載入失敗：' + e?.message"), ("失敗沒處理", check_fail, APP, "view.innerHTML = failHTML(e);", ""),
         ("排行換成別的", check_pages, APP, "const avail = RANKS; ", "const avail = RANKS.filter(r => !r[4] || S); "), ("latest 不能重試", check_pages, APP, " : init(true);", " : 0;"),
         ("程式庫載完沒畫", check_lib, APP, "box.innerHTML = ''; draw();", "box.innerHTML = '';"), ("載入中的字還在", check_lib, APP, "box.innerHTML = ''; draw();", "draw();"), ("已換頁還畫", check_lib, APP, "if (box.isConnected) { box", "{ box"),
-        ("先失敗的沒說明", check_lib, APP, "s.dataset.bad || s.dataset.ran", "s.dataset.ran"), ("載完卻不能用沒說明", check_lib, APP, " || s.dataset.ran", ""),
+        ("先失敗的沒說明", check_lib, APP, "if (s.dataset.bad || s.dataset.ran) return", "if (s.dataset.ran) return"), ("載完卻不能用沒說明", check_lib, APP, "if (s.dataset.bad || s.dataset.ran) return", "if (s.dataset.bad) return"), ("換頁後不再試", check_lib, APP, "+s.dataset.nav !== App.nav", "false"), ("同一頁一直重試", check_lib, APP, "+s.dataset.nav !== App.nav", "true"),
         ("重試時重複註冊", check_pages, APP, "if (again !== true) {", "{"),
         ("舊畫面的切換按鈕還會改網址", check_pages, APP, "'click', 'change'].forEach", "'x'].forEach"), ("失敗沒說明", check_lib, APP, "clearTimeout(t); bad(); });", "clearTimeout(t); });"), ("期貨圖不等", check_wire, APP, "'libLC', '#fC'", "'', ''"),
     ]

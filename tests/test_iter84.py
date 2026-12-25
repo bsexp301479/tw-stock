@@ -27,7 +27,7 @@ _grab, _node, _mut = T56._grab, T56._node, T52._mut
 WORDS = T61.WORDS | T62.WORDS | T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 OFF_NOTE = ('<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，'
-            '可能是公司重編了去年的營收；累計用本站的兩年營收計算。</div>')
+            '可能是公司重編了去年的營收。累計的去年同期要用重編後的數字，本站沒有收錄，也有月份無法從官方年增反推，所以寫「--」。</div>')
 TAG, NO_YEAR = '<span class="sub2">官方</span>', "年沒有去年同期資料，不計算累計"
 README_T = "python3 tests/test_iter84.py                     # 第 84 輪測試（月營收官方年增標示、沒有去年同期、幾處文字、主動 ETF 權重欄換行）"
 
@@ -61,7 +61,7 @@ def check_rev(stk=STK):
     t = _tr(o[0])
     return ([m for m in range(1, 11) if TAG in t[f"2026/{m:02}"][-1]] == [2, 4, 6, 10] and t["2026/02"][-1] == "+20.00%" + TAG + '<span class="rv-m">月增 --</span>' and t["2026/01"][-1] == "+10.00%" + '<span class="rv-m">月增 --</span>' and t["2026/08"][-1] == "--" + '<span class="rv-m">月增 --</span>'
             and "官方" not in t["2026 年累計9 個同期月份"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("</table></div>" + OFF_NOTE) > 0
-            and TAG not in o[1] and OFF_NOTE not in o[1] and all("年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
+            and TAG not in o[1] and "標「官方」的年增" not in o[1] and all("年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
 
 
 def check_none(stk=STK):
@@ -75,7 +75,7 @@ def check_none(stk=STK):
         return False
     h = [x.split("</div>")[0] for x in o]
     return (h[0].endswith(f">2026 {NO_YEAR}") and "0.00" not in o[0] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["2026 年累計"]] == ["--", "--", "", "--"] and [re.sub("<.*?>", "", c) for c in _tr(o[0])["2026/01"]] == ["1.0", "--", "--", "+5.00%月增 --"]
-            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.6 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["2026 年累計1 個同期月份"]] == ["2.0", "1.6", "", "+25.00%"])
+            and "2026 年 1 個同期月份累計 <b>2.0</b> 億，去年同期 1.9 億，" in h[1] and [re.sub("<.*?>", "", c) for c in _tr(o[1])["2026 年累計1 個同期月份"]] == ["2.0", "1.9反推", "", "+5.00%"])
 
 
 def test_revenue():

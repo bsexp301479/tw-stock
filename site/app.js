@@ -5,7 +5,7 @@ const App = {
   latest: null,
   nav: 0,          // 第 109 輪 F109-1：第幾次換頁
   stockCache: {},
-  group: localStore('group', 'industry'),   // industry 類股 / chain 產業鏈 / concept 概念股
+  group: ['industry', 'chain', 'concept'].find(g => g === localStore('group')) || 'industry',   // industry 類股 / chain 產業鏈 / concept 概念股
   watch: new Set(watchArr(localStore('watch', null))),
 };
 
@@ -71,10 +71,15 @@ async function getJSON(url, bg) {
 const failHTML = e => `<div class="empty" role="alert">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
 // F109-10（R522）：圖表程式庫還沒載完時先顯示文字與表格，載完再畫；id = index.html 的 script
 function libWait(id, sel, draw) {
-  const box = $(sel), s = $('#' + id);
+  const box = $(sel); let s = $('#' + id);
   if (!box) return;
+  if ((s.dataset.bad || s.dataset.ran) && +s.dataset.nav !== App.nav) {  // QA158-2：上次沒載成，換頁後再試一次（失敗的 script 不能重用，換新的）
+    const x = document.createElement('script'); x.id = id; x.dataset.src = s.getAttribute('src');
+    x.onload = () => { x.dataset.ran = 1; }; x.onerror = () => { x.dataset.bad = 1; }; s.replaceWith(x); s = x;
+  }
   const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'; };
   if (s.dataset.bad || s.dataset.ran) return bad();                      // QA109-1：載完了卻沒有這個程式庫（內容不完整，或被換成網頁）也算失敗
+  if (s.dataset.src) { s.dataset.nav = App.nav; s.src = s.dataset.src; delete s.dataset.src; }    // 第 158 輪 H158-4（R940）：Plotly 第一次要畫圖時才下載
   const t = setTimeout(() => { box.innerHTML = '<div class="empty">圖表載入中…</div>'; }, 200);
   s.addEventListener('load', () => { clearTimeout(t); if (box.isConnected) { box.innerHTML = ''; draw(); } });
   s.addEventListener('error', () => { clearTimeout(t); bad(); });
@@ -1976,10 +1981,15 @@ const SCREEN_CONDS = [
   { id: 'xm', g: '排除', label: '排除停資停券（上市註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) },
 ];
 // 第 68 輪 F68-1：選股條件對應的名詞（#/help/代號）；結果上方列出已選條件的名詞
+const SCR_NOTE = '各條件的算法與限制（還原價、法人金額、營收、季報、ROE、信用、股利）';   // 第 158 輪 H158-6
 const SCR_HELP = { to: 'to', lm: 'lm', r5: 'adj', r20: 'adj', r60: 'adj', ma: 'bias', bx: 'bias', nh: 'nh', nl: 'nh', hd: 'w52', vr: 'vr', dtr: 'dtr', rs20: 'rs', rs60: 'rs', kx: 'kd', rl: 'rsi', ru: 'rsi',
   s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', fh: 'fh', kh: 'big', kh4: 'big', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
   ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd', dvs: 'dvs',
   nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld', xc: 'cchg', xm: 'mstop' };
+// 第 158 輪 H158-5（R941）：門檻欄位給報讀軟體的名稱，把 ≥、≤ 念成「以上、以下」
+const scrAria = c => c.label.replace(/^0 < /, '大於 0 的').replace(/([≥≤<>]) ([^≥≤<>{（]*?)(\{v\}|[\d,]+) ?(%|百分點|[億元倍日年張])?/g, (_, o, m, v, u = '') =>
+  (v = v === '{v}' ? '幾' : v + ' ', o === '≥' ? m + v + u + '以上' : o === '≤' ? m + v + u + '以下' : m + (o === '>' ? '超過' : '低於') + v + u))
+  .replace('{v}', c.opts === 'grp' ? '哪個族群' : Array.isArray(c.opts[0]) ? '哪一種' : '幾');
 const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];
 // [id, 按鈕, 條件]；套用時取代全部條件並加上 xd、xn、xc；r1、r2 為參考組（風險檢查）
 const SCREEN_PRESETS = [
@@ -2080,10 +2090,10 @@ async function renderScreen(q) {
     const ctl = c => {
       const v = c.id in st ? st[c.id] : c.def;
       if (c.sw) return '';
-      if (c.opts === 'num') return `<input type="number" step="any" data-v="${c.id}" value="${v}">`;
-      if (c.opts === 'grp') return `<select class="sel" data-v="gp" style="max-width:100%">${Object.entries(GRP3).map(([k, t]) => `<optgroup label="${t}">${[...L.groups[k]].sort((a, b) => a.name.localeCompare(b.name, 'zh-TW')).map(g =>
+      if (c.opts === 'num') return `<input type="number" step="any" data-v="${c.id}" aria-label="${scrAria(c)}" value="${v}">`;
+      if (c.opts === 'grp') return `<select class="sel" data-v="gp" aria-label="${scrAria(c)}" style="max-width:100%">${Object.entries(GRP3).map(([k, t]) => `<optgroup label="${t}">${[...L.groups[k]].sort((a, b) => a.name.localeCompare(b.name, 'zh-TW')).map(g =>
         `<option value="${esc(k + ':' + g.name)}"${k + ':' + g.name === v ? ' selected' : ''}>${esc(g.name)}（${t}）</option>`).join('')}</optgroup>`).join('')}</select>`;
-      return `<select class="sel" data-v="${c.id}">${c.opts.map(x => { const [ov, ol] = Array.isArray(x) ? x : [x, x];
+      return `<select class="sel" data-v="${c.id}" aria-label="${scrAria(c)}">${c.opts.map(x => { const [ov, ol] = Array.isArray(x) ? x : [x, x];
         return `<option value="${ov}"${ov === v ? ' selected' : ''}>${ol}</option>`; }).join('')}</select>`;
     };
     const nEnd = X.filter(x => x.dsp && x.dsp[1] < L.nd).length;        // 第 150 輪 C148-6：處置最後一天
@@ -2108,6 +2118,7 @@ async function renderScreen(q) {
         ${SCREEN_GROUPS.map(g => `<div class="scr-grp"><b>${g}</b><div>${SCREEN_CONDS.filter(c => c.g === g).map(condHTML).join('')}</div></div>`).join('')}
       </details>
       ${oscShare(conds, X, cnt, st)}
+      ${'rc' in st ? '<div class="flow-note">累計年增：公司重編過去年營收的月份，用官方年增反推去年營收；無法反推的股票寫「--」，不會符合這個條件</div>' : ''}
       ${'kh4' in st ? `<div class="flow-note">千張比率的 4 週增減：${S.shd4 ? `${md(S.shd)} 和 ${md(S.shd4)} 比` : '本站沒有 4 週前那一週的資料，這次沒有股票符合'}。兩週的集保庫存合計相差 3% 以上（分割、減資、增資等）的不列入</div>` : ''}
       ${(u => u.length ? `<div class="muted small" style="margin-top:8px">名詞說明：${u.map(i => `<a href="#/help/${i}" style="color:var(--blue)">${HELP.flatMap(g => g[2]).find(x => x[0] === i)[1]}</a>`).join('　')}</div>` : '')([...new Set(conds.map(c => SCR_HELP[c.id]).filter(Boolean))])}
       <div class="sec-h" id="scrRes" style="margin:8px 0"><h2>符合 ${fmt(hits.length)} 檔</h2>${list.length > 100 ? `<span class="muted small">依「${oName}」排序顯示前 100 檔</span>` : ''}</div>
@@ -2115,7 +2126,7 @@ async function renderScreen(q) {
         ${left.length ? `<details style="margin-top:4px"><summary>不在這次名單的 ${fmt(left.length)} 檔</summary>${left.map(c => `<a href="#/stock/${c}" style="color:var(--blue)">${esc((L.stocks[c] || L.gone?.[c])?.n || c)}</a>`).join('、')}<div class="muted">上次 = 這個瀏覽器較早的資料日最後一次用相同條件看到的名單。不在名單可能是數字變了，也可能是停牌、無成交或進入處置。</div></details>` : ''}</div>` : ''}
       <div class="card">${hits.length ? screenTable(list.slice(0, 100), cols, { sort: o, cap: conds.some(c => c.val), nw })
         : '<div class="empty">沒有同時符合所有條件的股票。參考各條件的「單獨」檔數，放寬最少的那一個。</div>'}</div>
-      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}</div></section>`;
+      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
     const changed = () => { const { id, dataset: { c, v } } = document.activeElement; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
       $(id === 'scrQ' ? '#scrQ' : `#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件

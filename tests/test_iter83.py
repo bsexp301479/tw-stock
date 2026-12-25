@@ -302,7 +302,7 @@ def check_card(stk=STK):
     o = _node(_grab(APP, "fmt") + "\n" + DV_JS + _grab(stk, "dvYear") + r"""
 const fundSub = () => 'F', valSub = (k, v) => 'V' + k, subs = (...a) => a.join('|'), f = (dy, dyk) => { const fund = { dy }, data = { dyk }; return """ + cell + r"""; };
 const s = '含配股'; console.log(JSON.stringify([f(5, s), f(5, '股本變動'), f(0, s), f(null, s), f(5, undefined)].map(x => x[3])));""")
-    return o is None or (o == ["F|含配股", "F|股本變動", "F|Vdy", "F|Vdy", "F|Vdy"] and stk.count("dvYear(") == 1)
+    return o is None or (o == ["F|含配股", "F|股本變動", "F|Vdy", "F|Vdy", "F|Vdy"] and stk.count("dvYear(") == 2)
 
 
 SUMS = [   # 除權息、股本事件、收盤、預期

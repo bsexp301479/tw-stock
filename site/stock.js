@@ -123,6 +123,14 @@ function dvSumHTML(dv, ev, lc) {
   return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（近 365 天現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
 }
 
+// 第 158 輪 H158-3（R937～R939）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS 時加一行；四季不齊、股本變動、EPS 有換算過時不寫
+function dvOver(dv, ev, F) {
+  const { y } = dvYear(dv), c = y.filter(r => r.t !== '權'), t = Date.parse(App.latest.date);
+  if (!c.length || !F || F.adj || c.some(r => r.c == null || r.o != null) || (ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) < 365 * 864e5)) return '';
+  const Y = c.at(-1).d.slice(0, 4) - 1, q = F.q.filter(r => Math.floor(r[0] / 100) === Y && r[1] != null), e = q.reduce((a, r) => a + r[1], 0), s = c.reduce((a, r) => a + r.c, 0);
+  return q.length === 4 && F.e4 != null && s - Math.max(e, F.e4) >= 0.01 ? `<div class="small val-note">現金股利合計高於近 4 季 EPS ${fmt(F.e4, 2)} 元，也高於 ${Y} 全年 EPS ${fmt(e, 2)} 元；多出的部分可能來自更早的盈餘或公積</div>` : '';
+}
+
 // 第 90 輪 F87-8：歷年股利（Y.y = [年, 現金, 配股每千股（null = 上市有配股）, 次數, 權值＋息值（現金 null 時）]，舊到新；Y.f = 本站除權息資料起日）。
 // 從第一個有紀錄的年逐年列到資料日年份（沒有紀錄寫 0 次）；新到舊，預設近 5 年；連續年數從資料日年份往回（今年還沒有就從去年）；不算殖利率（D638）
 // 第 125 輪 F124-2：Y.k = [變更日, 倍數, 1 = 推測]、Y.o = [除息日, 原金額（null = 沒有拆開）, 權值＋息值]；有 o 時 Y.y 的金額已換成目前的單位
@@ -315,7 +323,7 @@ window.renderStock = async function (code, sub) {
   const prev = noTrade ? close : exLast ? exLast.p : change != null ? close - change : prevClose;   // 昨收；第 156 輪 F156-1：有事件時寫真正的昨收，參考價寫在 exTxt
   const exTxt = !exLast ? '' : `<span class="muted small"${E || change == null ? '' : ` title="官方參考價 ${pfmt(exLast.r)}，依升降單位取到 ${pfmt(close - change)}"`}>${md(exLast.d)} ${evName(exLast)}${dvLast?.c > 0 ? `，每${E ? '單位配息' : '股現金股利'} ${dfmt(dvLast.c)} 元` : ''}${dvLast?.s > 0 ? `，每千股配股 ${dfmt(dvLast.s)} 股` : ''}，${
     change == null ? `昨收 ${pfmt(exLast.p)}，參考價 ${pfmt(exLast.r)}` : pfmt(close - change) === pfmt(exLast.p) ? `參考價 ${pfmt(exLast.p)}，和昨收相同` : `漲跌是和參考價 ${pfmt(close - change)} 比，不是和昨收 ${pfmt(exLast.p)} 比`}</span>`;
-  const mode = localStore('kmode', '日');
+  const mode = kMode();
   const adjMode = localStore('kadj', '還原');
   const fund = data.fund || {};
   // P16：股本變動事件 90 天內，本益比與殖利率加註
@@ -545,6 +553,7 @@ window.renderStock = async function (code, sub) {
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
   if (pfh) pfh.parentElement.insertAdjacentHTML('beforeend', `<span class="sp"></span><a class="small cmp-go" href="#/compare/${code}">比較 →</a>`);
   if (pfh) riskLine(pfh.closest('section'), code, data);
+  if (dvh && !E && data.dv) dvh.closest('section').querySelector('.val-note')?.insertAdjacentHTML('afterend', dvOver(data.dv, data.ev, F));   // 第 158 輪 H158-3：接在現金股利合計那一行後面
   // 第 105 輪 F104-5（R507）：籌碼、基本面分頁列下方的卡片跳轉列（只列這檔有的卡，照畫面順序；捲到固定的分頁列下方，焦點移到卡片標題）
   const jh = tab === 'k' ? [] : [...document.querySelectorAll('#view .sec-h h2')];
   if (jh.length > 1) {
@@ -566,6 +575,7 @@ window.renderStock = async function (code, sub) {
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
   if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1
+  if (tab === 'fund' && F) renderCut(F, data.bs, data.bt, data.ev);                   // 第 158 輪 H158-2
   if (tab === 'fund' && F) renderGap(F, data.revenue);                                // 第 145 輪 F145-26
   if (tab === 'fund' && F) renderMargin(F);                                           // 第 112 輪 F109-6：EPS 柱圖可切換毛利率、營益率、稅後淨利率
   if (tab === 'fund' && data.band) { renderBand(data, bandView(data));                // 第 37 輪 F37-3：本益比／淨值比切換
@@ -584,7 +594,7 @@ window.renderStock = async function (code, sub) {
   // 日／週／月與還原／原始切換都重畫；技術面訊號一律用還原價（P13）
   const draw = keep => {   // 第 154 輪 D154-8（R885）：keep = 保留目前看到的區間（換指標、還原／原始、融資／融券時）；換日／週／月照舊回到最新
     const rg = keep && charts[0]?.timeScale().getVisibleLogicalRange();
-    const m = localStore('kmode', '日'), adj = localStore('kadj', '還原') === '還原';   // 第 124 輪 F124-1（R590）：ETF 也可切換，沒有技術面訊號
+    const m = kMode(), adj = localStore('kadj', '還原') === '還原';   // 第 124 輪 F124-1（R590）：ETF 也可切換，沒有技術面訊號
     if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp, eEv.length > 0);
     document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '還原') === adj));   // QA124-1：鈕和畫面一致（別的分頁改過、存的值不認得）
     buildCharts(aggregate(data, m, adj), m, data.mg, adj, E ? 'MACD' : localStore('osc', 'MACD'), E);   // 第 18 輪 F18-1：子圖 MACD／KD／RSI
@@ -1207,6 +1217,24 @@ function renderAdj(F, B) {
   if (t) [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`);
 }
 
+const kMode = () => ['日', '週', '月'].find(m => m === localStore('kmode')) || '日';   // QA158-4：存的值不認得就當作日
+
+// ─── 第 158 輪 H158-2（R934～R936）：沒有換算 EPS 的減資（多半是現金減資）接在股本變動那一行後面；沒有那一行就自己一行 ───
+// 每股淨值從哪一季起變成減資後：事件那一季的上一季已經跳升（至少到股數倍數的一半）就是上一季（季底後才恢復交易），否則是事件那一季。落在去年同季之後、本季以前才寫
+function renderCut(F, B, T, ev) {
+  if (!B?.bvp || (F.adj || []).some(a => a[1] != null && a[0] > B.q - 100)) return;    // 已有「每股淨值沒有換算」那一句
+  const bv = k => T?.bv[T.q.indexOf(k)], pre = k => k % 100 === 1 ? k - 97 : k - 1;
+  let at;
+  const e = (ev || []).findLast(e => { if (e.t !== '減' && !(e.t === '調' && e.r > e.p)) return false;
+    const k = +e.d.slice(0, 4) * 100 + Math.ceil(e.d.slice(5, 7) / 3); at = bv(pre(k)) / bv(pre(pre(k))) >= Math.sqrt(e.r / e.p) ? pre(k) : k;
+    return at > B.q - 100 && at <= B.q; });
+  if (!e) return;
+  const had = (F.adj || []).some(a => a[1] != null && a[0] >= pre(+e.d.slice(0, 4) * 100 + Math.ceil(e.d.slice(5, 7) / 3)));   // QA158-1：同一次減資的 EPS 已換算，只有每股淨值沒有
+  const t = `${e.d.replaceAll('-', '/')} ${EV_LABEL[e.t]}，股數減少：${qName(pre(at))} 以前各季的${had ? '' : ' EPS 與'}每股淨值沒有換算，不能直接和現在比較`;
+  const b = [...document.querySelectorAll('#finBox .fin-bars')].pop(), n = b.nextElementSibling;
+  if (F.adj && n?.classList.contains('val-note')) n.append('；' + t); else b.insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`);
+}
+
 // ─── 第 145 輪 F145-26：最近一季季報營收和三個月月營收合計差 1 億以上、而且差到季報營收的一半以上時加一行（2425）；兩個都是官方值，原因沒有查證，只寫數字 ───
 function renderGap(F, rows) {
   const L = F.q.at(-1), y = Math.floor(L[0] / 100), m0 = L[0] % 100 * 3, M = rows.filter(r => r[0] === y && r[1] > m0 - 3 && r[1] <= m0 && r[2] != null), s = M.reduce((a, r) => a + r[2], 0), g = Math.abs(s - L[5]);
@@ -1276,7 +1304,7 @@ function renderRevenue(rows) {
     rows.slice(-12).reverse().map(r => `<tr><td>${ym(r)}</td>
       <td class="num">${amt(r[2])}${r[6] ? `<span class="hi" title="近 ${r[6]} 年新高">★</span>` : ''}</td>${pc(r[3])}${pc(r[4])}${pc(r[5])}</tr>`).join('') +
     `</tbody></table></div>
-    <div class="muted small" style="margin-top:6px">★ 近 N 年新高：營收高於之前所有月份（N 依資料涵蓋年數計算）。累計年增 = 當年 1 月至該月合計 ÷ 去年同期 − 1。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。</div>`;
+    <div class="muted small" style="margin-top:6px">★ 近 N 年新高：營收高於之前所有月份（N 依資料涵蓋年數計算）。公司重編過去年營收的月份，累計年增用官方年增反推去年營收，無法反推時寫「--」。累計年增 = 當年 1 月至該月合計 ÷ 去年同期 − 1。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。</div>`;
   drawRevenue(rows.slice(-36), ym);
 }
 
@@ -1288,21 +1316,24 @@ function renderRevenueYoY(rows, amt, pc) {
   const months = Array.from({ length: M }, (_, i) => i + 1);
   const list = Array.from({ length: 12 }, (_, i) => M - i).filter(m => Y * 12 + m >= rows[0][0] * 12 + rows[0][1]);   // 新到舊；第一筆資料之前的月份不列
   const both = months.filter(m => cur(m) && prev(m));
-  const sc = both.reduce((a, m) => a + cur(m)[2], 0), sp = both.reduce((a, m) => a + prev(m)[2], 0);
-  const cy = sp > 0 ? (sc / sp - 1) * 100 : null;
   // 第 84 輪 F82-3：年增是官方公布值；和用表上兩年營收算的差 5 個百分點以上時標「官方」。F82-5：沒有同期月份時不寫 0.00
   const off = m => cur(m)?.[4] != null && prev(m)?.[2] && Math.abs(cur(m)[4] - (cur(m)[2] - prev(m)[2]) / Math.abs(prev(m)[2]) * 100) >= 5;   // 去年是負數時除以絕對值
+  // 第 158 輪 H158-1（R931～R933）：去年營收經公司重編的月份用官方年增反推，算法同 export.py 的 rev_prev；當月 ≤ 0、年增超過 100% 或接近 −100% 時不反推（null），累計寫「--」
+  const base = m => !off(m) ? prev(m)[2] : cur(m)[2] > 0 && cur(m)[4] > -99 && cur(m)[4] <= 100 ? cur(m)[2] / (1 + cur(m)[4] / 100) : null;
+  const re = both.some(off), sc = both.reduce((a, m) => a + cur(m)[2], 0), sp = both.some(m => base(m) == null) ? null : both.reduce((a, m) => a + base(m), 0);
+  const cy = sp > 0 ? (sc / sp - 1) * 100 : null;
   const mom = m => cur(m)?.[3] ?? null, mt = m => `<span class="rv-m">月增 ${mom(m) == null ? '--' : sgn(mom(m)) + '%'}</span></td>`;   // 第 87 輪 F87-2（R428）：月增是官方值，1024 一欄、手機在年增下方小字
   const yoy = m => pc(cur(m)?.[4] ?? null).replace('</td>', (off(m) ? '<span class="sub2">官方</span>' : '') + mt(m));
-  const none = !both.length, offNote = list.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收；累計用本站的兩年營收計算。</div>' : '';
+  const none = !both.length, offNote = list.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收。' +
+    (!re ? '' : sp == null ? '累計的去年同期要用重編後的數字，本站沒有收錄，也有月份無法從官方年增反推，所以寫「--」。' : '累計的去年同期，這些月份用官方年增反推，所以和表上各月相加不同。') + '</div>' : '';
   const rng = both.length === M ? (M > 1 ? `1～${M} 月` : '1 月') : `${both.length} 個同期月份`;
   const ext = Array.from({ length: 12 - M }, (_, i) => M + 1 + i).filter(prev), rg = (a, b) => a === b ? `${a} 月` : `${a}～${b} 月`;   // 第 86 輪 D573：依去年實際有資料的月份
   const yr = M === 12 ? (months.some(prev) ? ' 全年對照' : '沒有資料') : ext.length ? ` ${rg(ext[0], ext[ext.length - 1])}只有去年，供參考` : ` ${rg(M + 1, 12)}沒有資料`;
-  $('#revBox').innerHTML = `<div class="s num" style="margin-bottom:4px">${none ? `${Y} 年沒有去年同期資料，不計算累計` : `${Y} 年 ${rng}累計 <b>${amt(sc)}</b> 億，去年同期 ${amt(sp)} 億，<span class="${cls(cy)}">${cy == null ? '--' : sgn(cy) + '%'}</span>`}</div>
+  $('#revBox').innerHTML = `<div class="s num" style="margin-bottom:4px">${none ? `${Y} 年沒有去年同期資料，不計算累計` : `${Y} 年 ${rng}累計 <b>${amt(sc)}</b> 億，${sp == null ? '去年營收經公司重編，不計算累計年增' : `去年同期 ${amt(sp)} 億，<span class="${cls(cy)}">${cy == null ? '--' : sgn(cy) + '%'}</span>`}`}</div>
     <div id="revC" style="height:220px"></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class="rv-c">月增</th><th>年增</th></tr></thead><tbody>` +
     list.map(m => `<tr><td>${m > 0 ? Y : Y - 1}/${String(m > 0 ? m : m + 12).padStart(2, '0')}</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
-    `<tr><td><b>${Y} 年累計</b>${none ? '' : `<span class="sub2">${rng}</span>`}</td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
+    `<tr><td><b>${Y} 年累計</b>${none ? '' : `<span class="sub2">${rng}</span>`}</td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}${re && sp != null ? '<span class="sub2">反推</span>' : ''}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
     <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 ${list.length} 個月，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
   if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => renderRevenueYoY(rows, amt, pc));
   const x = Array.from({ length: 12 }, (_, i) => `${i + 1}月`), text2 = css('--text2'), grid = css('--border');

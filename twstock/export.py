@@ -92,6 +92,7 @@ UNIT_TOL = 0.05                # 第 136 輪 F134-1：發行股數的倍數和�
 FIN_QUARTERS = 8                # 第 10 輪 B5：個股季報卡的季數
 BT_QUARTERS = 12                # 第 75 輪 F75-2：個股 bt（ROE、負債比、每股淨值走勢）的季數
 FIN_TOP = 6                     # 第 142 輪 F142-3：近 4 季 EPS 有一季占這幾成以上就寫出來（D1306）
+REV_OFF = 5                     # 第 158 輪 H158-1：官方年增和自算差幾個百分點以上算公司重編去年營收（同個股頁標「官方」的條件）
 SHARE_GAP = 1.9                 # 第 142 輪 F142-2：公司資料的股數和官方每日發行股數差到這個倍數以上，改用後者（D1304）
 SH_ADJ = 0.03                   # 第 150 輪 C148-4：兩週的集保庫存合計差到這個比例，千張比率的增減不比較（D1388）
 SH_WEEKS = 52                   # 第 43 輪 F43-2：集保股權分散匯出最近幾個資料日（D114-4）
@@ -122,19 +123,32 @@ def _pct(close, change):
     return float(change) / (float(close) - float(change)) * 100
 
 
+def rev_prev(rev, prev, yoy):
+    """
+    第 158 輪 H158-1（R931～R933）：累計年增用的去年同月營收。官方年增和自算差 REV_OFF 個百分點以上（公司重編去年營收）→ 用官方年增反推。
+    官方以去年的絕對值當分母，去年是正是負算法不同：當月 ≤ 0，或年增超過 100% 時（去年可能是很小的正數，也可能是負數），兩種都說得通；
+    接近 −100% 時四捨五入的誤差會放大。這些情形不反推，回傳 None。
+    """
+    if not prev or yoy is None or abs((rev - prev) / abs(prev) * 100 - float(yoy)) < REV_OFF:
+        return prev
+    return float(rev) / (1 + float(yoy) / 100) if rev > 0 and -99 < yoy <= 100 else None
+
+
 def _revenue_rows(rows):
     """
     rows: 某股票 [[年, 月, 營收(千元), 月增%, 年增%], ...]（舊到新、資料庫全部月份）
     回傳每列再加兩欄：
-      累計年增%：當年 1 月～該月合計 ÷ 前一年同期合計 − 1；兩段任一月份缺資料或去年合計 ≤ 0 → None
+      累計年增%：當年 1 月～該月合計 ÷ 前一年同期合計 − 1；兩段任一月份缺資料或去年合計 ≤ 0 → None；
+                去年營收經公司重編的月份用 rev_prev 反推，有一個月反推不出來 → None（第 158 輪）
       新高年數 N：該月營收 > 之前所有月份，且之前至少已有 24 個月資料時 = 資料涵蓋的整年數；否則 0
     """
     by_month = {(y, m): rev for y, m, rev, *_ in rows}
+    base = {(y, m): rev_prev(rev, by_month.get((y - 1, m)), yoy) for y, m, rev, _, yoy in rows}
     first = rows[0][0] * 12 + rows[0][1] if rows else 0
     out, peak = [], None
     for y, m, rev, mom, yoy in rows:
         cur = [by_month.get((y, k)) for k in range(1, m + 1)]
-        prev = [by_month.get((y - 1, k)) for k in range(1, m + 1)]
+        prev = [base.get((y, k)) for k in range(1, m + 1)]
         cum = None
         if None not in cur and None not in prev and sum(prev) > 0:
             cum = round((sum(cur) / sum(prev) - 1) * 100, 2)

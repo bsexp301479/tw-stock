@@ -77,9 +77,14 @@ def want(rows):
         out.append([f"{k // 12}/{k % 12 + 1:02}", s(c and c[2]), s(p and p[2]), mom, s(g) + ("官方" if off else "") + "月增 " + sign])
     Y, M = end // 12, end % 12 + 1
     both = [k for k in range(Y * 12, end + 1) if k in by and k - 12 in by]
-    sc, sp = sum(by[k][2] for k in both), sum(by[k - 12][2] for k in both)
+    sc, sp, re_ = sum(by[k][2] for k in both), 0, False
+    for c, p in ((by[k], by[k - 12]) for k in both):                 # 第 158 輪：公司重編的月份用官方年增反推；不能反推就沒有累計年增
+        x = p[2]
+        if c[4] is not None and x and abs(c[4] - (c[2] - x) / abs(x) * 100) >= 5:
+            re_, x = True, c[2] / (1 + c[4] / 100) if c[2] > 0 and -99 < c[4] <= 100 else None
+        sp = None if None in (sp, x) else sp + x
     rng = ("1 月" if M == 1 else f"1～{M} 月") if len(both) == M else f"{len(both)} 個同期月份"
-    return out, [f"{Y} 年累計" + (rng if both else ""), str(sc) if both else "--", str(sp) if both else "--", ""], (sc / sp - 1) * 100 if sp > 0 else None
+    return out, [f"{Y} 年累計" + (rng if both else ""), str(sc) if both else "--", ("--" if sp is None else s(sp) + ("反推" if re_ else "")) if both else "--", ""], (sc / sp - 1) * 100 if sp and sp > 0 else None
 
 
 def bad(D, stk=STK):

@@ -33,7 +33,7 @@ const window = { LightweightCharts: LCX }, matchMedia = () => ({ matches: true }
 const chart = id => made.filter(c => c.el === $(id)).pop(), pts = s => s.data.map(p => p.value ?? null);
 """
 FN = ("INVESTORS", "NET_TIP", "CHIP_I", "MACD_MIN", "disposeKCharts", "mgView", "adjFactors", "EV_LABEL", "evName", "evMark", "CASH_INC_TIP", "aggregate", "barChange", "calcMA", "calcMACD", "calcKD", "calcRSI",
-      "evLabelPos", "LOTS", "buildCharts", "shChart", "buildChip")
+      "evLabelPos", "kMode", "LOTS", "buildCharts", "shChart", "buildChip")
 
 
 def days(n, end=date(2026, 12, 24)):
