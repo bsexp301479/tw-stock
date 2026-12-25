@@ -16,7 +16,7 @@ def test_star_on_etf_page():
     # ETF 頁也輸出自選鈕（不再用 E 判斷）；點擊處理不分股票、ETF
     assert re.search(r"^\s*\$\{gone && !watching \? '' : `<button class=\"star \$\{watching", STK, re.M)   # 第 101 輪 Q99-15：沒有最新行情且不在自選時不輸出
     assert "${E ? '' : `<button class=\"star" not in STK
-    assert "App.watch.has(code) ? App.watch.delete(code) : App.watch.add(code);" in STK
+    assert "if (App.watch.delete(code)) App.starWas" in STK and "else App.watch.add(code);" in STK   # 第 174 輪 U173-C6：加回時放回原位
 
 
 def test_watch_source():

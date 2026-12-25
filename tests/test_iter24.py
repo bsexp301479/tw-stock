@@ -397,16 +397,16 @@ def test_qa03_tpex_only():
         twse = ("MI_INDEX", "BWIBBU_d", "fund/T86", "BFI82U", "MI_MARGN", "TWT93U")
         w.publish(t3.FIRST_DAY, *twse)
         rc, _, L = t3.run_site(w, T(11, 2, 17, 0), site, T(11, 2, 17, 1))
-        assert w.exports == 1 and L["date"] == "2026-11-02" and t3.FIRST_DAY not in w.rows["prices.TWSE"]
+        assert w.exports == 0 and L["date"] == "2026-10-30" and t3.FIRST_DAY not in w.rows["prices.TWSE"]     # 第 176 輪 U173-B2：只有上櫃時先不匯出（原本匯出 1 次）
         for h in (17, 18):
             rc, out, _ = t3.run_site(w, T(11, 2, h, 30), site, T(11, 2, h, 31))
-            assert w.exports == 1 and "沒有新資料，不匯出" in out, h
+            assert w.exports == 0 and "還沒有上市行情：先不匯出" in out, h
         for ep in twse:
             w.published[ep].add(t3.FIRST_DAY)
         rc, _, L = t3.run_site(w, T(11, 2, 19, 30), site, T(11, 2, 19, 31))
-        assert rc == 0 and w.exports == 2 and t3.FIRST_DAY in w.rows["prices.TWSE"]
+        assert rc == 0 and w.exports == 1 and t3.FIRST_DAY in w.rows["prices.TWSE"]
         rc, out, _ = t3.run_site(w, T(11, 2, 20, 0), site, T(11, 2, 20, 1))
-        assert w.exports == 2
+        assert w.exports == 1
 
 
 # ─── F24-7e（QA-09）：匯出失敗後下一次補匯出 ────────────────

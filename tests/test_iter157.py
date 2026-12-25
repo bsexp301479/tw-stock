@@ -84,9 +84,9 @@ go(null); go(18); go(19); go(0); App.latest.flow_date = '2026-12-19'; go(18); co
 # ── R918：法人晚一天 ──
 def check_late(app=APP, stk=STK):
     L = {"date": "2026-12-20", "groups": {"industry": [{"name": "甲", "chg_1d": 1, "frames": [[0, 0, 0, 0, 3, 2]]}]}, "index": {}, "stocks": {}}
-    a = [js(app, ("groupDay",), "console.log(JSON.stringify(groupDay(App.latest).replace(/<[^>]+>/g, '|').replace(/\\|+/g, '|')));", {**L, "flow_date": d}) for d in ("2026-12-20", "2026-12-19")]
-    b = [_node(T28.HELPERS + "\n" + _grab(stk, "dayHTML") + f"\nconst App = {{ latest: {J({**L, 'flow_date': d})} }}; console.log(JSON.stringify(dayHTML('TWSE', '甲', false).replace(/<[^>]+>/g, '')));") for d in ("2026-12-20", "2026-12-19")]
-    src = ("d1 = L.flow_date < L.date ? md(L.flow_date) : '今天';" in app and "[['1', d1], ['5', '近 5 日']]" in app and "span === '1' ? d1 : '近 5 日'" in app
+    a = [js(app, ("groupDay", "twParts", "dayOf"), "App.now = () => new Date('2026-12-20T20:00:00+08:00');" + "console.log(JSON.stringify(groupDay(App.latest).replace(/<[^>]+>/g, '|').replace(/\\|+/g, '|')));", {**L, "flow_date": d}) for d in ("2026-12-20", "2026-12-19")]
+    b = [_node(T28.HELPERS + "\n" + _grab(stk, "dayHTML") + "\nconst dayOf = () => '今天';" + f"\nconst App = {{ latest: {J({**L, 'flow_date': d})} }}; console.log(JSON.stringify(dayHTML('TWSE', '甲', false).replace(/<[^>]+>/g, '')));") for d in ("2026-12-20", "2026-12-19")]
+    src = ("d1 = dayOf(L.flow_date);" in app and "[['1', d1], ['5', '近 5 日']]" in app and "span === '1' ? d1 : '近 5 日'" in app
            and "族群的資金、漲跌、成交額都是 ${md(L.flow_date)}，成分股的收盤、漲跌是 ${md(L.date)}" in _grab(app, "renderBubble"))
     if a[0] is None or "ERR" in a + b:
         return src and a[0] is None
@@ -147,7 +147,7 @@ def test_contrast():
               ("沒有數字的排前面", check_perf, APP, "(V.get(a.name)[P[0]] ?? P[1] * 1e9)", "(V.get(a.name)[P[0]] ?? 1e9)"), ("沒寫其餘", check_perf, APP, "<br>其餘&nbsp;", "<br>"), ("概念股沒寫可重複", check_perf, APP, "App.group === 'industry' ? '含上櫃", "1 ? '含上櫃"),
               ("最新一天也寫", check_old, APP, "k < L.dates.length - 1 && $('#gTitle')", "k < L.dates.length && $('#gTitle')"), ("換日沒更新", check_old, APP, " App.bDay = k; gOld(); }", " }"), ("換頁沒清掉", check_old, APP, "App.bDay = null; ", ""),
               ("換族群沒更新", check_old, APP, "  gOld();\n  gzFoot();", "  gzFoot();"), ("用最新一天的數字", check_old, APP, "?.frames[k];\n  el.hidden", "?.frames.at(-1);\n  el.hidden"),
-              ("仍寫今天", check_late, APP, "const late = L.flow_date < L.date,", "const late = false,"), ("同一天也寫日期", check_late, APP, "const late = L.flow_date < L.date,", "const late = true,"), ("錢流仍寫今天", check_late, APP, "[['1', d1],", "[['1', '今天'],"),
+              ("仍寫今天", check_late, APP, "day = dayOf(L.flow_date)", "day = dayOf(L.date)"), ("同一天也寫日期", check_late, APP, "d === twParts(App.now()).date ? '今天' : md(d)", "md(d)"), ("錢流仍寫今天", check_late, APP, "[['1', d1],", "[['1', '今天'],"),
               ("個股頁沒寫日期", check_late, STK, "L.flow_date < L.date ? `（", "0 ? `（"),
               ("分組沒分開", check_screen, APP, "App.latest.groups[k]?.find(g =>", "App.latest.groups.industry.find(g =>"), ("名稱有冒號", check_screen, APP, "g.name === n.join(':')", "g.name === n[0]"), ("網址丟掉族群", check_screen, APP, "    if (k === 'gp') st[k] = v;\n    else if (", "    if ("),
               ("名稱沒有跳脫", check_screen, APP, "「${esc(v.slice(", "「${(v.slice("), ("子類別也連", check_screen, APP, "${g.key ? '' : `<a class=\"nw\" href=\"#/rank/screen", "${0 ? '' : `<a class=\"nw\" href=\"#/rank/screen"), ("找不到照樣篩", check_screen, APP, "  if (lost) delete st.gp;\n", ""),

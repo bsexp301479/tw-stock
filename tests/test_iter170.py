@@ -63,6 +63,20 @@ def check_site():
     return len(x["TPEX"]) == len(x["d"]) and x["TPEX"][0] is not None and x["TPEX"][-1] == L["c"]
 
 
+from test_iter52 import _grab_py   # noqa: E402
+
+
+# ── 第 173 輪 QA170-3（R1030）：30 天以前的終止上市（櫃）公告 ──
+def check_ended(exp=EXP):
+    import datetime as dt
+    ns = {"re": __import__("re"), "date": dt.date, "mn_line": lambda s: s}
+    exec(_grab_py(exp, "mn_ended"), ns)
+    D, T, w = dt.date, dt.time(7, 5), dt.date(2026, 11, 25)
+    R = [("TWSE", "1", "", D(2026, 11, 25), T, "公告終止上市"), ("TWSE", "2", "", D(2026, 11, 20), T, "公告本公司終止上櫃"), ("TWSE", "2", "", D(2026, 11, 10), T, "接獲通知停止買賣日期"),
+         ("TWSE", "3", "", D(2026, 11, 9), T, "公司債終止上櫃"), ("TWSE", "4", "", D(2026, 11, 9), T, "公告董事會決議"), ("TPEx", "5", "", D(2026, 11, 8), T, "接獲通知停止買賣日期")]
+    return ns["mn_ended"](R, w) == {"2": ["2026-11-20", "07:05", "公告本公司終止上櫃"], "5": ["2026-11-08", "07:05", "接獲通知停止買賣日期"]}
+
+
 # ── U169-A2（R1002、R1003）──
 def check_gone(app=APP, stk=STK):
     S = lambda d, s: [d, "07:00", s]
@@ -82,7 +96,7 @@ def check_gone(app=APP, stk=STK):
     old = "可能已停止買賣、下市或改代號"
     new = "可能是減資、面額變更、合併等原因暫停交易，也" + old
     return ((o is None or o == [[[c[2], c[3]] for c in C], None, [new, new, old, old, old]])
-            and "const GM = gone && !E && goneMn(data.mn, P.d[lt], data.ev);" in stk and "${GM?.[3] || E ? GONE_OLD : goneWhy(P.d[lt])}，以下是" in stk and "「${esc(GM[2])}」" in stk)
+            and "const GM = gone && !E && goneMn({ r: [...data.mn?.r || [], ...data.mne ? [data.mne] : []] }, P.d[lt], data.ev);" in stk and "${GM?.[3] || E ? GONE_OLD : goneWhy(P.d[lt])}，以下是" in stk and "「${esc(GM[2])}」" in stk)
 
 
 def check_watch(app=APP):
@@ -114,7 +128,7 @@ def check_files(html=HTML, readme=README):
 
 
 def test_all():
-    for f in (check_risk, check_cmp, check_export, check_site, check_gone, check_watch, check_cut, check_files):
+    for f in (check_risk, check_cmp, check_export, check_site, check_gone, check_ended, check_watch, check_cut, check_files):
         assert f(), f.__name__
 
 
@@ -134,6 +148,8 @@ MUT = [
 
 
 def test_contrast():
+    for x, y in (("d < w and", ""), ("公司債|權證", "權證"), ("|停止買賣", ""), ("code not in out and", "")):   # 第 173 輪
+        assert EXP.count(x) >= 1 and not check_ended(EXP.replace(x, y)), x
     for name, f, k, src, a, b in MUT:
         assert src.count(a) >= 1, name
         assert not f(**{k: src.replace(a, b)}), name

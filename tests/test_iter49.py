@@ -169,7 +169,7 @@ def test_head_css():
     assert CSS.index("\n}\n@media (max-width:374px){.s-name{font-size:17px}}   /* 第 49 輪 F47-11 */\n", i) == CSS.index("\n}\n", i)   # 720 區塊之後
     assert CSS.count(".s-name{") == 2
     assert '<div class="s-nm"><span class="s-name">${esc(data.name)}</span><span class="s-code">${code}</span></div>' in STK
-    assert "@media (max-width:720px){.s-head .tl-go{position:absolute;top:36px;right:0;padding:4px 10px;font-size:13px}.s-head .s-px{padding-right:56px}}" in CSS
+    assert "@media (max-width:720px){.s-head .tl-go{position:absolute;top:46px;right:0;height:36px;box-sizing:border-box;padding:0 10px;line-height:34px;font-size:13px}.s-head .s-px{padding-right:56px}}" in CSS
 
 
 # ─── F47-12 選股（驗收 15～19）────────────────────────────────────

@@ -380,7 +380,7 @@ def check_page(stk=STK, html=HTML):
     assert "    ${data.co ? coHTML(data.co, data.market) : ''}\n    ${bandHTML(data, capSub)}" in stk   # 第 162 輪 U162-2：排在一年位置的提醒之後
     assert "perfHTML(data.pf, data.market, noTrade ? P.d[lt] : null)" in stk and "coHTML" not in stk[stk.index("function perfHTML"):stk.index("function coLink")]
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
-    assert v == hashlib.sha1(stk.encode()).hexdigest()[:8] and "app.css?v=60e0098e" in html
+    assert v == hashlib.sha1(stk.encode()).hexdigest()[:8] and "app.css?v=923c340d" in html
     return True
 
 

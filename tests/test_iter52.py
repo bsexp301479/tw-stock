@@ -442,7 +442,7 @@ def check_card(stk=STK):
 
 def test_card():
     assert check_card()
-    assert sha(_grab(STK, "renderFin")) == "bf5ce2d35f52"
+    assert sha(_grab(STK, "renderFin")) == "3d228ab3afb9"
     assert "  if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }\n  if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);" in STK
     assert STK.index("function renderFin(") < STK.index("function renderBs(") < STK.index("function renderRevenue(")
     assert len(re.findall(r"noteHTML\((['`])(.+?)\1,", APP + STK)) == 8 and "<div id=\"finBox\"></div></div>` : ''}" in STK
@@ -506,7 +506,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("app.css?v=60e0098e", "tools.js?v=64e79918", "help.js?v=4083c8e4", "compare.js?v=00179a36"):
+    for s in ("app.css?v=923c340d", "tools.js?v=a6d46e7b", "help.js?v=4083c8e4", "compare.js?v=8c5bd168"):
         assert s in HTML, s
     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

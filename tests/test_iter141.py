@@ -18,7 +18,7 @@ _grab, _node, _mut, D = T140._grab, T140._node, T140._mut, date.fromisoformat
 G = lambda n, chg, up, dn, big=None, fr=True: {"name": n, "chg_1d": chg, "frames": [None, [1, 2, chg, 3, up, dn] if fr else None], **({"big": big} if big else {})}
 LAT = {"date": "2026-12-23", "index": {"TAIEX": {"date": "2026-12-23", "p": -3.61}, "TPEX": {"date": "2026-12-23", "p": 0.5}}, "stocks": {"2330": {"n": "台積電"}},
        "groups": {"industry": [G("半導體", -4.27, 12, 189, ["2330", 73]), G("生技", 3.36, 76, 63), G("油電", 1.5, 3, 7), G("平", 0, 1, 1), G("數位", 1.19, 24, 12), G("資訊", 1.11, 20, 25), G("停", 9, 0, 0, None, False), G("甲<", -0.26, 8, 32)]}}
-FMT = "\n".join(_grab(APP, n) for n in ("esc", "fmt", "sgn", "cls"))
+FMT = "\n".join(_grab(APP, n) for n in ("esc", "fmt", "sgn", "cls")) + "\nconst dayOf = () => '今天';"   # 第 176 輪：資料日是今天；其他日子在 test_iter176
 
 
 # ── F139-7（R713～R715）：個股頁「今天」 ──

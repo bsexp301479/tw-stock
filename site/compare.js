@@ -150,9 +150,11 @@ window.renderCompare = async (arg, sub) => {
   const OX = X && got.some((c, j) => L.stocks[c] && data[j].market === 'TPEx') ? cmpOtc(ix, X) : null;   // 第 170 輪 U169-A1（R1001）：有上櫃股票時表格多一列櫃買指數，圖上的基準線仍只有加權指數
   const st = c => !!L.stocks[c], same = c => list.every(x => st(x) === st(c));   // F114-10（R553）：已選的都是 ETF（或都是股票）時，同類的排前面
   const W = [...App.watch].filter(c => (L.stocks[c] || R[c]) && !list.includes(c)).sort((a, b) => same(b) - same(a)).slice(0, 8);
+  // 第 175 輪 U173-C4（R1040～R1043）：清單裡最前面那檔股票的同類股，依最新一天成交額取前 6 檔；已在比較中的不列、不足 6 檔有幾檔列幾檔；滿 4 檔或只有 ETF 時不顯示
+  const p1 = list.find(st), PI = p1 && L.stocks[p1].i, PE = PI && !full ? Object.keys(L.stocks).filter(c => L.stocks[c].i === PI && !list.includes(c)).sort((a, b) => (L.stocks[b].tv ?? 0) - (L.stocks[a].tv ?? 0)).slice(0, 6) : [];
   const short = '股票用還原價（含股息）、ETF 含配息；加權指數不含股息';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   const note = X && `每條線 = 還原收盤 ÷ 起點的還原收盤 − 1。股票的還原價和個股頁 K 線、近期表現相同（除權息、減資、現金增資依官方參考價調整）；ETF 的含息報酬和 ETF 頁「近期表現（含息）」相同（配息在除息日以參考價再投入同一檔，上市 ETF 推測的分割、合併也一起調整）。不含手續費、稅與二代健保補充保費。` +
-    'N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從前一年最後一個交易日起算；52 週從一年前那天（含）以前最後一個交易日起算。' +
+    'N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；' + CMP_KEYS[3][1] + '從前一年最後一個交易日起算；52 週從一年前那天（含）以前最後一個交易日起算。' +
     `起點那天沒有成交時，用之前最後一個成交日的收盤；有一檔在起點還沒有成交時，全部改從最晚那檔的第一個成交日起算（不是發行價，本站日線從 ${ix.d[0]} 起）。無成交的日子線持平，今天無成交時用最後成交的收盤。` +
     '最大跌幅 = 區間內從之前的最高點往下的最大跌幅（含起點）；年化波動 = 相鄰兩個成交日漲跌幅的標準差 × √250，數字越大代表每天起伏越大，少於 20 個交易日不計算。' +
     `加權指數是價格指數，不含股息，區間越長影響越大；上櫃股票的個股頁對照櫃買指數，${OX ? '這裡圖上的虛線一律是加權指數，表格另列櫃買指數（同樣不含股息）' : '這裡一律對照加權指數'}。債券、海外、槓桿／反向、期貨 ETF 和股價指數走勢不同。以上都是過去區間的數字，不代表之後的走勢。`;
@@ -169,6 +171,7 @@ window.renderCompare = async (arg, sub) => {
     <div class="cmp-pick">${list.map(c => `<span class="chip cmp-c">${bad[c] ? '' : `<i class="cmp-dot" style="background:${col(S.findIndex(s => s.c === c))}"></i>`}${c} ${esc(nm(c))}<button type="button" class="cmp-x" data-x="${c}" aria-label="移除 ${c}">×</button></span>`).join('')}
       <div class="cmp-q">${full ? '<input id="cmpQ" type="search" placeholder="已滿 4 檔" autocomplete="off" disabled>' : '<input id="cmpQ" type="search" placeholder="加入代號或名稱" autocomplete="off">'}<div id="cmpList" class="qlist" hidden></div></div></div>
     ${W.length && !full ? `<div class="cmp-w small"><span class="muted">自選：</span>${W.map(c => `<a href="#" class="chip" data-add="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
+    ${PE.length ? `<div class="cmp-w small"><span class="muted">${esc(nm(p1))}的同類股（${esc(PI)}，依 ${md(L.date)} 成交額排列）：</span>${PE.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
     ${msg.map(t => `<div class="muted small cmp-msg">${esc(t)}</div>`).join('')}
     ${lost.length ? `<div class="small cmp-msg" role="alert">暫時讀不到 ${lost.map(c => c + ' ' + esc(nm(c))).join('、')} 的資料，先比較其他檔　<button type="button" class="chip" data-retry>重新載入</button></div>` : ''}
     ${!ix ? failHTML({ miss: true }) : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `
@@ -191,8 +194,8 @@ window.renderCompare = async (arg, sub) => {
     (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>
     <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。${fq.length ? `${fq.join('、')} 不是一般業，不計算負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : '')}</section>`;
   const sec = $('#view .cmp'), input = $('#cmpQ'), box = $('#cmpList');
-  sec.addEventListener('click', e => { const a = e.target.closest('[data-add]'), x = e.target.closest('[data-x]');
-    if (a) { e.preventDefault(); go(list.concat(a.dataset.add), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });
+  sec.addEventListener('click', e => { const a = e.target.closest('[data-add],[data-peer]'), x = e.target.closest('[data-x]');
+    if (a) { e.preventDefault(); go(list.concat(a.dataset.add || a.dataset.peer), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });
   let hits = [], on = -1;
   const cand = M => Object.entries(M).map(([c, s]) => [c, { ...s, n: App.norm(s.n) }]);   // 第 107 輪（R514）：寫法統一同頂端搜尋；清單仍顯示官方名稱
   const draw = () => { const q = input.value.trim();

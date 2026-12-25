@@ -68,7 +68,7 @@ def check_home(app=APP, html=HTML):
     o = node("const freshLines = () => ['資料停在 12/23，可能尚未收集。請在收集資料的電腦執行 python3 -m twstock collect', '匯出比資料庫舊'], L = 0, App = { now() {} }, esc = s => s; const f = hostname => { const location = { hostname };\n"
              + _grab(app, "atHome") + "\n" + ln + " return lines.join('').includes('python3'); }; return ['localhost', '127.0.0.1', '[::1]', 'tw-marketflow.pages.dev', 'localhost.example.com', '127x0.0.1'].map(f);")
     sites = [app[m.start() - 90:m.start()] for m in re.finditer(r"python3 -m twstock (?:export|history)", app)]
-    return ((o is None or o == [True, True, True, False, False, False]) and len(sites) == 3 and all("atHome()" in s or "e.net ? failHTML" in s for s in sites) and "!atHome() || e.net ? failHTML(e)" in app
+    return ((o is None or o == [True, True, True, False, False, False]) and len(sites) == 4 and all("atHome()" in s or "e.net ? failHTML" in s for s in sites) and "!atHome() || e.net ? failHTML(e)" in app
             and html.count("<h1") == 1 and '<h1 id="pageH"' in html and "new MutationObserver(() => { $('#pageH').textContent = document.title.split('｜')[0]; })" in _grab(app, "init"))
 
 

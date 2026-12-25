@@ -37,9 +37,9 @@ function perfHTML(pf, mkt, nt, etf = false) {
   const ix = mkt === 'TWSE' || etf ? '加權指數' : '櫃買指數', ls = mkt === 'TWSE' ? '上市以來' : '上櫃以來', at = k => pf.find(r => r[0] === k)?.[1];
   const td = (v, u) => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v) + u}</td>`;
   const short = etf ? '含息報酬（配息在除息日再投入）；加權指數不含股息，長區間的差距會偏向 ETF' : '還原價（含股息）；指數不含股息，長區間的差距會偏向個股';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
-  const full = etf ? `差距 = 本檔 − 加權指數（百分點）。本檔用含息還原收盤：除息日依證交所、櫃買中心除息表的參考價 ÷ 除息前收盤，調整之前的價格，等於把配息在除息日以參考價再投入同一檔；上市 ETF 推測的其他價格調整（多為分割、合併）也一起調整，上櫃 ETF 的分割、合併本站無法辨識。K 線選「還原」時和頁首 52 週高低都用同一種調整。不含手續費、稅與二代健保補充保費。今天無成交時用最後成交的收盤。加權指數是價格指數，不含股息，所以區間越長，差距越偏向 ETF；ETF 追蹤的指數和加權指數不同，債券、海外、槓桿／反向、期貨 ETF 的差距只能當參考。N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}。`
+  const full = etf ? `差距 = 本檔 − 加權指數（百分點）。本檔用含息還原收盤：除息日依證交所、櫃買中心除息表的參考價 ÷ 除息前收盤，調整之前的價格，等於把配息在除息日以參考價再投入同一檔；上市 ETF 推測的其他價格調整（多為分割、合併）也一起調整，上櫃 ETF 的分割、合併本站無法辨識。K 線選「還原」時和頁首 52 週高低都用同一種調整。不含手續費、稅與二代健保補充保費。今天無成交時用最後成交的收盤。加權指數是價格指數，不含股息，所以區間越長，差距越偏向 ETF；ETF 追蹤的指數和加權指數不同，債券、海外、槓桿／反向、期貨 ETF 的差距只能當參考。N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；${PF_NAME.y}從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是發行價（本站日線從 2025-10-30 起）` : ''}。`
     : `差距 = 本股 − ${ix}（百分點）。本股用還原收盤（除權息、減資、現金增資依官方參考價調整，和 K 線、52 週高低、選股相同），今天無成交時用最後成交的收盤；${ix}是價格指數，不含股息，所以區間越長，差距越偏向本股（大約是期間的殖利率）。` +
-    `N 日 = 從往前第 N 個交易日的收盤起算，5、20、60 日和選股的 5／20／60 日報酬、20／60 日相對強度相同；今年以來從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。` +
+    `N 日 = 從往前第 N 個交易日的收盤起算，5、20、60 日和選股的 5／20／60 日報酬、20／60 日相對強度相同；${PF_NAME.y}從 ${at('y')} 收盤起算；52 週從 ${at('w')} 收盤起算。` +
     `「--」= 基準日時本站還沒有這檔的成交${at('s') ? `；${ls}從本站第一個成交日 ${at('s')} 的收盤起算，不是承銷價（本站日線從 2025-10-30 起，復牌或轉換為控股公司的股票也從第一個成交日起算）` : ''}` +
     `${at('r') ? `；本站資料從本站第一個成交日 ${at('r')} 的收盤起算，不是${ls}：官方${ls.slice(0, 2)}日期之後的第一個交易日不是這一天（停止交易後恢復、轉換市場，或在本站日線起始日 2025-10-30 之前就已${ls.slice(0, 2)}）` : ''}。`;   // 第 59 輪 F59-5
   const tip = etf && { B: '債券 ETF 和股價指數走勢不同，差距只能當參考。', L: '槓桿、反向 ETF 每日追蹤指數報酬的倍數，區間報酬不等於指數報酬乘以倍數。',
@@ -220,7 +220,7 @@ function renderBand(data, k) {
     T.push(d); C.push(P.c[i]); E.push(B.s[j][1]); });
   const lc = P.c.filter(x => x != null), close = lc[lc.length - 1], V = (data.val || {})[k];
   const pos = !V ? '' : f[k] <= V[1] ? '（近一年最低）' : f[k] >= V[2] ? '（近一年最高）' : `（近一年第 ${V[0]} 百分位）`;   // 和頁首一年位置同一個數字
-  const ex = [k === 'pe' ? '本卡的 EPS 由官方本益比反推（收盤 ÷ 本益比），和季報卡的近 4 季 EPS（財報累計相減）算法不同，數字可能略有差異。' : '',   // 第 42 輪 F42-6（D109 = A）
+  const ex = [k === 'pe' ? '本卡的 EPS 由官方本益比反推（收盤 ÷ 本益比），和季報卡的近 4 季 EPS（財報累計相減）算法不同；多數股票差異很小，增資、減資，或有庫藏股、子公司持有母公司股票時，可能差很多。' : '',   // 第 42 輪 F42-6（D109 = A）
     U ? `線斷開 = ${unitTxt({ [k]: U }, k)}官方值和股價不是同一個每股單位` : '',
     M.length ? `${unitTxt({ [k]: M }, k)}的官方${nm}由本站依發行股數換算過` : '',
     B.s.some(x => x[1] == null && !(U || []).some(([a, b]) => x[0] >= a && x[0] <= b)) ? `線斷開 = 當時${k === 'pe' ? '近 4 季 EPS ≤ 0，官方不計算本益比' : '官方沒有淨值比'}` : '',
@@ -285,7 +285,7 @@ const tagFold = t => t.slice(0, 2).join('') + (t.length > 2 ? `<span class="tag-
 function dayHTML(mkt, ind, etf) {
   const L = App.latest, tw = etf || mkt === 'TWSE', X = L.index?.[tw ? 'TAIEX' : 'TPEX'], v = p => `<b class="${cls(p)}">${sgn(p)}%</b>`;
   const g = !etf && (L.groups?.industry || []).find(g => g.name === ind), f = g && g.frames.at(-1);
-  return `<div class="small num" id="sDay">今天　<span class="nw">${tw ? '加權指數' : '櫃買指數'} ${X?.date === L.date ? v(X.p) : '尚未更新'}</span>` + (!f ? '' :
+  return `<div class="small num" id="sDay">${dayOf(L.date)}　<span class="nw">${tw ? '加權指數' : '櫃買指數'} ${X?.date === L.date ? v(X.p) : '尚未更新'}</span>` + (!f ? '' :
     `　<span class="nw"><a href="#/bubble" data-gk="industry" data-gn="${esc(ind)}" style="color:var(--blue)" title="本站類股（含上櫃），成分股依市值加權；點了看成分股">${esc(ind)}</a> ${v(g.chg_1d)}${L.flow_date < L.date ? `（${md(L.flow_date)}）` : ''}</span> ` +
     `<span class="nw muted">漲${f[4]} 跌${f[5]}</span>${g.big ? ` <span class="nw muted">${esc(L.stocks[g.big[0]]?.n || g.big[0])}占 ${g.big[1]}%</span>` : ''}`) + '</div>';
 }
@@ -328,7 +328,7 @@ window.renderStock = async function (code, sub) {
   const prevClose = P.c[traded.at(-2)] ?? null;
   // 優先用官方漲跌價差（除權息日「收盤 − 昨收」會失真）
   const gone = !s && P.d[last] < App.latest.date;                               // 第 85 輪 F82-4：最新資料日的行情清單沒有這檔
-  const GM = gone && !E && goneMn(data.mn, P.d[lt], data.ev);                   // 第 170 輪 U169-A2
+  const GM = gone && !E && goneMn({ r: [...data.mn?.r || [], ...data.mne ? [data.mne] : []] }, P.d[lt], data.ev);                   // 第 170 輪 U169-A2
   const change = noTrade || gxLast || gone ? null : s?.ch ?? (prevClose != null ? close - prevClose : null);
   const pct = noTrade || gxLast || gone ? null : s?.p ?? (change != null && prevClose ? change / prevClose * 100 : null);
   // 第 172 輪 U169-B2（R1023）：前一交易日沒有成交、漲跌又不是和上次成交比（多為上櫃，櫃買用調整過的參考價）→ 昨收寫上次成交收盤，參考價寫在 exTxt
@@ -589,7 +589,10 @@ window.renderStock = async function (code, sub) {
   $('#view .s-head').addEventListener('click', e => { const a = e.target.closest('a[data-gk]');   // 第 42 輪 F42-3：切到該分組、展開該族群，再由連結跳 #/bubble
     if (a) { setGroup(a.dataset.gk); localStore('focus', null, a.dataset.gf || a.dataset.gn); Object.assign(App, { blOpen: a.dataset.gn, blAll: false, blJump: 1 }); } });
   $('#starBtn')?.addEventListener('click', () => starAsk(code, $('#view .s-head'), () => {   // 第 114 輪 F114-2
-    App.watch.has(code) ? App.watch.delete(code) : App.watch.add(code);
+    const W = [...App.watch], was = App.starWas;
+    if (App.watch.delete(code)) App.starWas = { nav: App.nav, W };                       // 第 174 輪 U173-C6（R1037）
+    else if (was?.nav === App.nav) App.watch = new Set(starBack(W, was.W, code));
+    else App.watch.add(code);
     saveWatch(); starShow();
   }));
   if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }
@@ -1126,10 +1129,14 @@ const macdBar = (a, b) => b === a ? 'MACD 柱持平' : b > a ? (a < 0 && b > 0 ?
 function mnCard(M, code) {
   const late = M.f > M.w, F = M.f.replace(/-/g, '/'), g = mnGap(M.x), sub = late ? md(M.f) + ' 起' : '近 30 天';
   const short = '只列官方主旨，不含說明全文；內容以原文為準', full = '重大訊息是上市櫃公司依規定在公開資訊觀測站發布的公告。本站只列發言日、時間與主旨，不含說明全文，也不分類、不加註解；同一件事的更正或補充，官方會另發一則，兩則都會列出。資料來自證交所、櫃買中心的開放資料，官方每次只提供一天的公告；本站沒收到的日子，14 天內會改用公開資訊觀測站的依日期查詢補上，超過 14 天仍沒有收到的日子會繼續列為「沒有收到」；「沒有收到」是指那個交易日本站一則都沒有收到。時間是公司的發言時間。';
-  const rows = M.r.map((r, i) => `<div class="al-row mn-row"${i >= 10 ? ' style="display:none"' : ''}><span class="small muted num">${md(r[0])} ${r[1]}</span>　<span class="mn-s">${esc(r[2])}</span></div>`).join('');
+  // 第 175 輪 U173-C5（R1044～R1047）：主旨逐字相同、而且 5 則以上時合成一列（放在最新一則的位置），展開看每一則的日期時間；只改這張卡的排列，M.r 不變
+  const same = s => M.r.filter(x => x[2] === s), R = M.r.filter((r, i) => same(r[2]).length < 5 || M.r.findIndex(x => x[2] === r[2]) === i), cut = R.length < M.r.length;
+  const grp = a => { const d0 = md(a[a.length - 1][0]), d1 = md(a[0][0]);
+    return a.length < 5 ? '' : `<details class="note"><summary>同一主旨共 ${a.length} 則，${d0 === d1 ? d1 : d0 + '～' + d1}<i>展開</i></summary><div class="num">${a.map(x => `<span class="nw">${md(x[0])} ${x[1]}</span>`).join('、')}</div></details>`; };
+  const rows = R.map((r, i) => `<div class="al-row mn-row"${i >= 10 ? ' style="display:none"' : ''}><span class="small muted num">${md(r[0])} ${r[1]}</span>　<span class="mn-s">${esc(r[2])}</span>${grp(same(r[2]))}</div>`).join('');
   return `<section class="sec card mn"><div class="sec-h"><h2>重大訊息</h2><span class="muted small">${sub}，公開資訊觀測站</span></div>
 ${rows || `<div class="muted small">${sub}沒有重大訊息</div>`}
-${M.r.length > 10 ? `<button class="chip" id="mnMore" style="margin-top:8px">顯示全部 ${M.r.length} 則</button>` : ''}
+${R.length > 10 ? `<button class="chip" id="mnMore" style="margin-top:8px">顯示全部 ${M.r.length} 則</button>` : ''}${cut ? `<div class="muted small" style="margin-top:6px">共 ${M.r.length} 則；主旨逐字相同、5 則以上的合成一列，各則的內容可能不同</div>` : ''}
 <div class="muted small" style="margin-top:6px">本站自 ${F} 起收錄${g ? '；' + g : ''}。官方每次只提供一天的資料；14 天內沒收到的日子，本站下次收集時會依日期補抓</div>
 <div class="muted small">原文請到<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>以代號 ${code} 與發言日查詢</div>
 <div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
@@ -1209,7 +1216,7 @@ function renderFin(F) {
   $('#finBox').innerHTML = `<div class="metrics">${stats.map(([l, x, c, sub]) => `<div class="card stat"><div class="l">${l}</div><div class="v num ${c}" style="font-size:16px">${x}</div><div class="s">${sub}</div></div>`).join('')}</div>
     <div class="ch-label">近 ${Q.length} 季單季 EPS（元）；紅／綠 = 比去年同季增加／減少，灰 = 無法比較（去年同季虧損或沒有資料）</div>
     <div class="fin-bars">${Q.map(bar).join('')}</div>
-    <div class="muted small" style="margin-top:6px">${noteHTML('單季、近 4 季 EPS 由累計相減，可能和公司公告略有差異', `單季 = 本季累計 − 上一季累計（第 4 季 = 全年 − 前三季）；期中有增資或減資時，相減的 EPS 會和公司公告的單季 EPS 略有差異。近 4 季 EPS = 本季累計 + 去年全年 − 去年同季累計。官方本益比以最新股數計算，期間有增資的公司，近 4 季 EPS 會和「股價 ÷ 本益比」有差異。金融業沒有毛利率。稅後淨利率（只有一般業）= 單季歸屬母公司業主的淨利 ÷ 單季營收，不含非控制權益；部分網站用合併總淨利，數字會不同。${F.c.fs ? '' : '「本站收錄」日期只有每日收集時才記錄，補抓的季別不顯示。'}`)}</div>`;
+    <div class="muted small" style="margin-top:6px">${noteHTML('單季、近 4 季 EPS 由累計相減，可能和公司公告略有差異', `單季 = 本季累計 − 上一季累計（第 4 季 = 全年 − 前三季）；期中有增資或減資時，相減的 EPS 會和公司公告的單季 EPS 略有差異。近 4 季 EPS = 本季累計 + 去年全年 − 去年同季累計。官方本益比以最新股數計算，期間有增資的公司，以及減資的公司、財報 EPS 不計入部分股數的公司（例如庫藏股、子公司持有的母公司股票），近 4 季 EPS 會和「股價 ÷ 本益比」有差異。金融業沒有毛利率。稅後淨利率（只有一般業）= 單季歸屬母公司業主的淨利 ÷ 單季營收，不含非控制權益；部分網站用合併總淨利，數字會不同。${F.c.fs ? '' : '「本站收錄」日期只有每日收集時才記錄，補抓的季別不顯示。'}`)}</div>`;
 }
 
 // ─── 第 52 輪 F52-5：季報卡原 6 格之下加一排 ROE、負債比、每股淨值（B = 匯出的 bs；和季報卡同一季才顯示；renderFin 不改）───

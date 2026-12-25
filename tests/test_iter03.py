@@ -871,7 +871,7 @@ def test_s3_07_schema_change():
         rc, out = run_world(w, T(11, 2, 18, 0))
         assert rc == 1 and "Traceback" not in out and f"❌ {label}" in out, ep
         assert FIRST_DAY in w.rows["prices.TPEx"] and FIRST_DAY in w.rows["insti.TPEx"], ep    # 其他資料集照常
-        assert w.exports == 1, ep
+        assert w.exports == (0 if ep == "MI_INDEX" else 1) and ("先不匯出" in out) == (ep == "MI_INDEX"), ep    # 第 176 輪 U173-B2：只有上櫃行情時先不匯出
     # 上櫃本益比欄位不符：其他同主機資料照常（欄位不符不是主機問題）
     w = World(D(10, 30))
     w.publish(FIRST_DAY)

@@ -294,7 +294,7 @@ def load_state(cur) -> dict:
         for k, (_, u) in RUN_FAILS.items():
             if u and und.get(u):
                 state["ok_at"].setdefault(k, finished)
-        if len(extra) > 2 and new_data and extra[1] == ABNORMAL and extra[2] is None:      # 第 62 輪 F62-2：網站匯出失敗
+        if len(extra) > 2 and new_data and not d.get("export_held") and extra[1] == ABNORMAL and extra[2] is None:      # 第 62 輪 F62-2：網站匯出失敗
             state["export_errors"].append(finished)
         if len(extra) > 2 and extra[2] is not None and state["export_ok"] is None:
             state["export_ok"] = finished

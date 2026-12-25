@@ -2240,6 +2240,16 @@ def mn_export(rows, mks: dict, latest_date: date, closed) -> tuple:
                                  "r": [[code, mk, f"{t:%H:%M}", mn_line(s), name] for mk, code, name, _, t, s in top]}
 
 
+def mn_ended(rows, w: date) -> dict:
+    """第 173 輪 QA170-3（R1030）：{代號: [發言日, "HH:MM", 主旨]}，w 之前最近一則「終止上市（櫃）或停止買賣」的公告；公司債、權證、特別股、子公司的不算（同 stock.js goneMn）。rows 新到舊。"""
+    out = {}
+    for _, code, _, d, t, s in rows:
+        s = mn_line(s)
+        if d < w and code not in out and re.search("終止上[市櫃]|停止買賣", s) and not re.search("子公司|公司債|權證|特別股", s):
+            out[code] = [str(d), f"{t:%H:%M}", s]
+    return out
+
+
 def news_note(news, base: dict, mn) -> str:
     """第 53 輪 F53-4：匯出 📌 一行。news = news_state 的結果。"""
     ok, mks = news
@@ -2724,6 +2734,7 @@ def export_all() -> float:
     dt_seen = []
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
     mn_r = mn_recent(mn_rows, mn_latest)                       # 第 56 輪 F56-1：latest 股票列的近 7 天重大訊息
+    mn_end = mn_ended(_load_news(cur, latest_date - timedelta(days=365)), latest_date - timedelta(days=29)) if news[1] else {}   # 第 173 輪 QA170-3：沒有最新行情的股票，30 天以前的終止上市（櫃）公告
     ir_rows = cur.execute("""
         SELECT code, speak_date, fact_date, subject, clause FROM material_news
         WHERE speak_date >= ? AND (clause = N'第12款' OR subject LIKE N'%法人說明會%' OR subject LIKE N'%法說會%' OR subject LIKE N'%&#%;%')
@@ -2863,6 +2874,7 @@ def export_all() -> float:
             **({"dvy": {"f": str(ev_from), "y": dvy, **div_unit(events.get(code, []), [*(s for s in STOCK_SPLITS.get(code, ()) if s[0] < d_[0]), *stock_splits(ev, events.get(code, []))])}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
+            **({"mne": mn_end[code]} if code in mn_end and d_[-1] != latest_date else {}),   # 第 173 輪 QA170-3
             **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_], p_days) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
             **({"co": co_all[code]} if code in co_all else {}),         # 第 59 輪 F59-3：公司基本資料（沒有該代號不輸出）
         }

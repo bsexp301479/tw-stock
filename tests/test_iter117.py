@@ -45,11 +45,11 @@ const sec = (tabs, on) => { const s = { on, h: {}, classList: { contains: () => 
 const see = (t, hide) => t.rows.map(r => r.cells.filter(x => !x.classList.contains(hide)).map(x => x.t).join('')).join(' ');   // 手機藏 .w-c、桌機藏 .w-m
 const S = {
   // 手機、桌機看到的欄；編輯中、重算時、還沒填持股的表是原欄序；重複執行結果相同
-  mob() { const T = open(), o = [], a = table(1), b = table(0), s = sec([a, b], false); T.c.__s = s; const p = () => o.push([see(a, 'w-c'), see(a, 'w-m'), see(b, 'w-c'), a.rows[1].cells.length].join('|'));
+  mob() { const T = open(), o = []; T.run('holdHide = () => {}'); const a = table(1), b = table(0), s = sec([a, b], false); T.c.__s = s; const p = () => o.push([see(a, 'w-c'), see(a, 'w-m'), see(b, 'w-c'), a.rows[1].cells.length].join('|'));
     T.run('holdMob(__s)'); p(); T.run('holdMob(__s)'); p(); T.run('holdMob(__s, true)'); p(); s.on = true; T.run('holdMob(__s)'); p(); return o; },
   // 接線：畫好、按「編輯／完成」、按「填入」時重排；輸入時先還原欄序才重算，再排回
   wire() { const T = open(), a = table(1), s = sec([a], false), o = [], n = () => a.rows[1].cells.length; let k; T.c.__s = s; T.els['#watchEdit'] = { addEventListener: (t, f) => { k = f; } }; T.c.__n = () => o.push('edit' + n());
-    T.run('holdEdit = () => __n(); holdWire(__s)'); o.push(n()); s.h.change({ target: { dataset: { hq: '2330' } } }); o.push(n()); s.on = true; k(); o.push(n()); s.on = false; k(); o.push(n()); s.h.click({ target: { closest: () => ({ dataset: { hfill: '2330' } }) }, stopPropagation() {} }); o.push(n()); return o; },
+    T.run('holdHide = () => {}; holdEdit = () => __n(); holdWire(__s)'); o.push(n()); s.h.change({ target: { dataset: { hq: '2330' } } }); o.push(n()); s.on = true; k(); o.push(n()); s.on = false; k(); o.push(n()); s.h.click({ target: { closest: () => ({ dataset: { hfill: '2330' } }) }, stopPropagation() {} }); o.push(n()); return o; },
   // 今日頁兩個連結；只有一種時只有一個
   today() { const T = open(), f = () => [...T.run('watchToday(App.latest, () => "")').matchAll(/<a class="w-ev-l" href="(.*?)">(.*?)<\/a>/g)].map(m => m[1] + ' ' + m[2]); const a = f(); T.run('App.latest.nx = {}'); const b = f(); T.run("App.latest.nx = { 2330: ['2027-01-04', '息', 1] }; App.latest.stocks[2330].mnr = null; App.latest.stocks[2317].dsp = null"); return [a, b, f()]; },
   // 換頁：網址換回 #/watch，捲到頂端之後才捲到卡片；一般進自選頁、返回時不捲到卡片

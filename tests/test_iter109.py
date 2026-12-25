@@ -29,6 +29,7 @@ const location = { get hash() { return hash; } }, history = { state: null, repla
 const window = { scrollY: 0, scrollTo: (x, y) => { window.scrollY = y; scrolls.push(y); } }, document = { title: '', querySelectorAll: () => [] }, console_ = console;
 const App = { nav: 0, stockCache: {}, latest: { stocks: { A: 1, B: 1 }, gone: {} } }, listNow = () => null, disposeFuturesChart = () => {}, $ = s => s === '#view' ? view : null;
 console.error = () => {};
+const checkNew = async () => {};                                       // 第 176 輪：新舊資料的核對在 test_iter176
 const put = async (p, name) => { const d = await p; view.innerHTML = name; return d; };
 const routes = { stock: c => put(loadStock(c), c), etf: c => put(getJSON(`data/etfs/${c}.json`), c), watch: () => { view.innerHTML = '自選'; }, bad: () => { throw new Error('<x>'); },
   rank: async a => { const S = await loadScreen(); view.innerHTML = a + (S ? '有' : '無'); } }, renderToday = routes.watch;

@@ -416,7 +416,7 @@ function tlAcForm(st) {
   }
   return `<div class="tl-segs">${tlSeg('k', [['s', '股票'], ['e', 'ETF'], ['b', '債券 ETF'], ['d', '存託憑證']], st.k)}</div><div class="tl-f tl-rows" data-g="x">${g}</div>` +
     (r < 10 ? `<div class="tl-segs" data-g="r"><button class="chip" data-v="${r + 1}">＋ 新增一筆</button></div>` : '') +
-    tlIn('d', '手續費折扣（折）', st.d, '不打折 = 10') + tlIn('m', '整股最低手續費（元）', st.m) + tlIn('mo', '零股最低手續費（元）', st.mo) + tlIn('cur', '目前價格（元）', st.cur, '選填');
+    tlIn('d', '手續費折扣（折）', st.d, '不打折 = 10') + tlIn('m', '整股最低手續費（元）', st.m) + tlIn('mo', '零股最低手續費（元）', st.mo) + tlIn('cur', TL.hold ? '目前價格（元，可改成想出售的價格）' : '目前價格（元）', st.cur, '選填');
 }
 // 第 164 輪 U163-B4（R959）：折扣填 1 以下時提醒單位（65 折要填 6.5），不擋、不改值
 const tlLow = st => { const c = Math.round(tlNum(st.d, 2) * 100);

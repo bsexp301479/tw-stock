@@ -43,6 +43,7 @@ const files = {}, reads = new Map();   // 同一個檔正在讀時共用同一�
 // 第 116 輪 F114-11（R551）：連續 20 秒沒有收到任何資料就中斷，算連線失敗；每收到一段重新計時，慢但有在傳的檔不受影響。reads = 還沒讀完的 → 第幾次換頁；換頁後再讀資料時中斷舊的（getJSON），再點回來會重新讀
 async function readJSON(url, bg) {
   let net = true, keep = false, t;
+  const nav = App.nav;
   const ac = new AbortController(), stop = () => { delete files[url]; ac.abort(); };
   const wait = () => { clearTimeout(t); t = setTimeout(stop, 20000); };
   if (!bg) reads.set(stop, App.nav);
@@ -56,6 +57,7 @@ async function readJSON(url, bg) {
     let s = '', x;
     while (wait(), !(x = await rd.read()).done) s += dec.decode(x.value, { stream: true });
     const d = JSON.parse(s);
+    await checkNew(url, d, r.headers, nav);
     keep = url.startsWith('data/etfs/');
     return d;
   } catch (e) { throw App.err = Object.assign(e, { net, miss: !net }); }
@@ -68,7 +70,41 @@ async function getJSON(url, bg) {
   try { return await (files[url] = files[url] || readJSON(url, bg)); }
   finally { if (!bg && nav !== App.nav) await new Promise(() => {}); }
 }
-const failHTML = e => `<div class="empty" role="alert">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
+// 第 176 輪 U173-B1（R1050～R1053）：網頁開著時重新匯出，各頁讀到的檔會比 App.latest 新。讀每個檔都在這裡核對，新資料不和舊的 latest.json 一起顯示。
+// 較新 = 檔案的資料日比較晚，或伺服器寫的修改時間（Last-Modified）晚於 latest.json（匯出時最後寫）；沒有修改時間的主機最多每分鐘重讀一次 latest.json（沒變時只回 304）。
+// latest.json 也換了 → 剛換頁而且沒有輸入過就重新載入（App.typed；10 分鐘內最多自動一次，不會一直重來），其他情況丟出 stale 2；latest.json 還沒換（匯出中，或中途停下）→ stale 1；latest.json 內容相同、修改時間也一樣新（整份重新複製）→ 照常顯示（QA176-1）。較舊的檔（沒有最新行情的股票）照常顯示
+const newKey = L => [L.date, L.flow_date, L.updated_at, L.status?.exported_at].join('|');
+async function checkNew(url, d, h, nav) {
+  const t = k => Date.parse(h?.get(k)), lm = t('last-modified'), L = App.latest;
+  if (url === 'data/latest.json') { App.readAt = Date.now(); App.lmNow = lm; if (!L) Object.assign(App, { key: newKey(d), lm, at: t('date') }); return; }
+  if (!App.key) return;
+  const own = url.startsWith('data/etfs/'), day = own ? d.sum?.d : typeof d.d === 'string' ? d.d : (d.prices?.d || d.d)?.at(-1);
+  const late = day > (own ? L.holdings?.[d.code]?.d : L.date);
+  if (!late && (lm ? lm <= App.lm : Date.now() - App.readAt < 60000)) return;
+  const f = await getJSON('data/latest.json', true).catch(() => null);
+  if (f && newKey(f) !== App.key) {
+    App.newDate = f.date;
+    renderStatus();
+    if (nav === App.nav && App.slow && App.redraw !== nav && !App.typed && !$('#q').value && Date.now() - App.reAt > 600000 && reloadKeep(Date.now())) await new Promise(() => {});
+    throw Object.assign(new Error('stale'), { stale: 2 });
+  }
+  if (late || lm > App.at && !(lm <= App.lmNow)) throw Object.assign(new Error('stale'), { stale: 1 });
+}
+// 重新載入時帶著各頁的捲動位置（scrollAt），返回上一頁仍在原處；at = 自動重新載入的時間。存不進去就不自動載入
+function reloadKeep(at) {
+  try { sessionStorage.setItem('tw.re', JSON.stringify([at || App.reAt, scrollAt])); } catch (e) { if (at) return false; }
+  location.reload();
+  return true;
+}
+function reloadBack() {
+  let r = null;
+  try { r = JSON.parse(sessionStorage.getItem('tw.re')); if (r) sessionStorage.setItem('tw.re', JSON.stringify([r[0], {}])); } catch (e) { /* 讀不到當作沒有 */ }
+  App.reAt = r?.[0] || 0;
+  Object.assign(scrollAt, r?.[1]);
+}
+const failHTML = e => e?.stale ? staleHTML(e) : `<div class="empty" role="alert">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
+const staleHTML = e => `<div class="empty" role="alert">${e.stale === 2 ? `網站資料已更新（資料日 ${md(App.newDate)}），重新整理後才看得到${App.typed ? '；還沒存的輸入會清掉' : ''}　<button type="button" class="chip" data-reload>重新整理</button>`
+  : `網站資料正在更新，先不顯示，避免新舊數字混在一起${atHome() ? '。如果沒有在匯出，請執行 python3 -m twstock export' : ''}　<button type="button" class="chip" data-retry>重新載入</button>`}</div>`;
 // F109-10（R522）：圖表程式庫還沒載完時先顯示文字與表格，載完再畫；id = index.html 的 script
 function libWait(id, sel, draw) {
   const box = $(sel); let s = $('#' + id);
@@ -136,6 +172,14 @@ function starShow() {
   const b = $('#starBtn'), on = App.watch.has(location.hash.split('/')[2]);
   if (b) { b.classList.toggle('on', on); b.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
   if ($('#sHold')) $('#sHold').innerHTML = holdHead(location.hash.split('/')[2]);
+  const c = location.hash.split('/')[2], g = $('#view .tl-go'), L = App.latest;
+  if (g) g.href = `#/tools/${holdLoad()[c] && (L.stocks[c] || L.etfs?.rows[c]) ? 'ac' : 'dt'}?c=${c}`;   // 第 174 輪 U173-C3（R1035）：有持股而且有行情，「試算」到帶入持股的平均成本
+}
+// 第 174 輪 U173-C6（R1037）：移除後在同一頁加回時放回原位。now = 現在的名單（可能被其他分頁改過），was = 移除前的名單；接在原本前面最近、現在還在的那一檔後面，前面都不在就放在後面那一檔之前，其他檔的順序不動
+function starBack(now, was, c) {
+  const i = was.indexOf(c), on = x => now.includes(x), a = was.slice(0, i).reverse().find(on), b = was.slice(i + 1).find(on);
+  const k = a ? now.indexOf(a) + 1 : b ? now.indexOf(b) : now.length;
+  return [...now.slice(0, k), c, ...now.slice(k)];
 }
 // F114-2（R546）：按 ★ 移除有持股的股票先問（寫在 el 後面），按「移除」才執行 go；其他情況直接執行
 function starAsk(c, el, go) {
@@ -192,8 +236,10 @@ const scrollAt = {};
 let scrollKey = null;
 // 第 121 輪 F119-7（R578）：上一檔／下一檔的那一列 = 離開清單頁時畫面上的順序。n = 頁名或族群名，c = 代號；null = 這一頁沒有清單，或還沒畫好
 function listNow() {
-  const S = App.latest.stocks, A = [...App.watch], n = document.title.split('｜')[0];
-  if (App.page === 'watch') return { n, c: A.filter(c => S[c]).concat(A.filter(c => !S[c] && App.latest.etfs?.rows[c])) };   // 股票在前、ETF 在後，沒有最新行情的不算
+  const S = App.latest.stocks, W = [...App.watch], n = document.title.split('｜')[0];
+  const z = App.page === 'watch' ? [...$('#view').querySelectorAll('tr.h-0')].map(r => r.dataset.code || r.dataset.etf) : [], hd = z[0] && !z.includes(location.hash.split('/')[2]);   // 第 174 輪（R1033）：持股表藏起沒填的列時只走畫面上的；從下方卡片點到沒填的那幾檔照舊走全部自選
+  const A = hd ? W.filter(c => !z.includes(c)) : W;
+  if (App.page === 'watch') return { n: hd ? '持股' : n, c: A.filter(c => S[c]).concat(A.filter(c => !S[c] && App.latest.etfs?.rows[c])) };   // 股票在前、ETF 在後，沒有最新行情的不算
   if (App.slow || App.page !== 'rank' && App.page !== 'bubble') return null;
   return { n: $('#gSub')?.dataset.n || $('#gTitle, #blBox tr.on b')?.textContent || n, c: [...$('#view').querySelectorAll('tr[data-code]:not(.hl-sub)')].filter(r => r.offsetParent).map(r => r.dataset.code) };
 }
@@ -401,7 +447,7 @@ function renderToday(t) {
   localStore('todayTab', null, App.todayTab = t0);
   if (t !== t0) history.replaceState(null, '', '#/today/' + t0);
   const span = localStore('span', '5');
-  const key = span === '1' ? 'net_1d' : 'net_5d', d1 = L.flow_date < L.date ? md(L.flow_date) : '今天';   // 第 157 輪 G157-2
+  const key = span === '1' ? 'net_1d' : 'net_5d', d1 = dayOf(L.flow_date);   // 第 157 輪 G157-2、第 176 輪
   const counts = Object.fromEntries(QUADS.map(([q]) => [q, groups.filter(g => g.quadrant === q).length]));
   const sorted = [...groups].sort((a, b) => b[key] - a[key]);
   const inflow = sorted.filter(g => g[key] > 0).slice(0, 8);
@@ -517,7 +563,7 @@ function renderToday(t) {
 // 第 141 輪 F139-8（R716、R717）：總覽「今天類股漲跌」，漲、跌最多各 3 個；數字同泡泡圖清單的類股（chg_1d、漲跌家數）
 function groupDay(L) {
   const a = (L.groups.industry || []).filter(g => g.frames?.at(-1)).sort((x, y) => y.chg_1d - x.chg_1d);
-  const late = L.flow_date < L.date, day = late ? md(L.flow_date) + ' ' : '今天';   // 第 157 輪 G157-2：族群只算到法人資料日
+  const late = L.flow_date < L.date, day = dayOf(L.flow_date).replace(/\d$/, '$& ');   // 第 157 輪 G157-2：族群只算到法人資料日
   const one = (t, r) => `<div class="card stat"><div class="l">${day}${t}最多的類股</div>${r.slice(0, 3).map(g => `<a class="s num" href="#/bubble" data-gn="${esc(g.name)}" style="display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:6px;padding:3px 0">
         <span style="color:var(--blue);margin-right:auto">${esc(g.name)}</span><b class="${cls(g.chg_1d)}">${sgn(g.chg_1d)}%</b><span style="min-width:84px;text-align:right">漲 ${g.frames.at(-1)[4]} 跌 ${g.frames.at(-1)[5]}</span></a>`).join('') || `<div class="s">${day}沒有${t}的類股</div>`}</div>`;
   return !a.length ? '' : `<div class="mk-cards" id="gDay">${one('漲', a.filter(g => g.chg_1d > 0))}${one('跌', a.filter(g => g.chg_1d < 0).reverse())}</div><div class="muted small">本站類股（含上櫃），成分股依市值加權；點了看成分股${late ? `。法人資料更新後才有 ${md(L.date)} 的類股漲跌` : ''}</div>`;
@@ -2399,7 +2445,7 @@ async function holdOv(d) {
   d.dataset.n = code + App.nav;                                         // 第 146 輪 F145-12：讀取中換排序也放回這一張，讀完照樣寫進來；換過頁的不會再寫，不放回
   let A, R;
   try { [A, ...R] = await Promise.all([code, ...Object.keys(App.latest.holdings).filter(c => c !== code)].map(read)); }
-  catch (e) { box.innerHTML = '<div class="small" role="alert">讀不到其他主動 ETF 的持股，請檢查網路；收合後再展開會重新讀取</div>'; return; }
+  catch (e) { box.innerHTML = e.stale ? failHTML(e) : '<div class="small" role="alert">讀不到其他主動 ETF 的持股，請檢查網路；收合後再展開會重新讀取</div>'; return; }
   const L = R.map(B => ovCalc(A, B)).sort((x, y) => y.v - x.v), no = L.filter(o => !o.X.length).map(o => o.B.code);
   const row = r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}><td class="nm"><b>${esc(r.n)}</b><span>${esc(r.c)}${r.tw ? '' : '（海外）'}</span></td><td class="num">${fmt(r.pw, 2)}%</td><td class="num">${fmt(r.w2, 2)}%</td></tr>`;
   box.innerHTML = L.filter(o => o.X.length).map(({ B, X, v }) => `<details class="al-box al-row"><summary><b>${B.code}</b> ${esc(B.n)}　<b class="num nw">重疊 ${fmt(v, 1)}%</b>　<span class="muted small nw">共同 ${X.length} 檔</span>${B.sum.d === A.sum.d ? '' : `　<span class="muted small nw">持股日 ${md(B.sum.d)}</span>`}　<i class="nw"></i></summary>
@@ -2886,10 +2932,22 @@ function holdTable(T, e, V) {
 function holdMob(sec, off) {
   sec.querySelectorAll('.h-tbl .w-m').forEach(td => td.remove());
   sec.querySelectorAll('.h-tbl .w-c').forEach(td => td.classList.remove('w-c'));
+  if (!off) holdHide(sec);
   if (off || sec.classList.contains('editing')) return;
   sec.querySelectorAll('.h-tbl').forEach(t => { if (t.tFoot.rows[0]) for (const tr of t.rows) for (let i = 0; i < 3; i++) {
     const td = tr.cells[7], m = td.cloneNode(true);                      // 每次搬最後一欄，三次後依序是今日損益、未實現損益、報酬率
     m.classList.add('w-m'); td.classList.add('w-c'); tr.cells[0].after(m); } });
+}
+// 第 174 輪 U173-C1（R1031、R1032）：至少填過一檔時，沒填持股的列用 CSS 藏起（.h-0，編輯中照舊全部列出），表格下寫檔數與「填入」。列仍在表格裡，拖曳順序不變；整張表都沒填就連表頭一起藏。填到一半有錯的列不藏
+function holdHide(sec) {
+  const T = [...sec.querySelectorAll('.h-tbl')].map(t => [t.closest('.tbl-wrap'), [...t.tBodies[0].rows]]), no = r => r.querySelector('.h-fill'), any = T.some(([, R]) => R.some(r => !no(r)));
+  T.forEach(([w, R]) => {
+    const E = any ? R.filter(r => no(r) && !r.querySelector('[aria-invalid="true"]')) : [], all = E.length === R.length, m = w.nextElementSibling;   // m = .h-msg
+    R.forEach(r => r.classList.toggle('h-0', E.includes(r)));
+    w.classList.toggle('h-0', all);
+    if (m.nextElementSibling?.matches('.h-more')) m.nextElementSibling.remove();
+    if (E[0]) m.insertAdjacentHTML('afterend', `<div class="small h-more">${all ? `這 ${E.length} 檔都沒填持股` : `另有 ${E.length} 檔沒填持股`}　<button class="chip" data-hfill="${E[0].dataset.code || E[0].dataset.etf}" aria-label="填入其他檔的持股">填入</button></div>`);
+  });
 }
 // 「填入」進編輯模式、焦點到該列股數（擋下 onRowClick，不進個股頁）；輸入框 change 時驗證、存檔，只更新數字儲存格（輸入框不重畫，焦點不會不見）
 function holdWire(sec) {
@@ -3039,10 +3097,15 @@ function watchToday(L, rows) {
   const z = S.filter(evNew).length;   // 第 47 輪 F47-1d：自選全部（不只前 5 檔）；第 156 輪 F156-4：z 當天新出現
   const m = S.filter(s => s.mnr).length;                                           // 第 56 輪 F56-3：近 7 天有重大訊息的自選股（不只前 5 檔）
   const ev = [a && `近期新訊號 ${a} 檔`, b && `處置／注意 ${b} 檔`, m && `重大訊息 ${m} 檔`].filter(Boolean).join('、'), go = (t, k) => t ? `<a class="w-ev-l" href="#/watch/${k}">${t} →</a>` : '';   // 第 117 輪 F114-7：兩張卡各一個連結
+  // 第 174 輪 U173-C2（R1034）：超過 5 檔時寫全部自選的漲跌檔數、漲幅與跌幅最大的那一檔（同幅取自選順序在前的）。無成交、除息、沒有漲跌的不列入，也不當成 0%；沒有上漲（下跌）的就不寫漲幅（跌幅）最大
+  const P = W.length > 5 ? W.map(c => [c, L.stocks[c] || R[c]]).filter(([c, s]) => s.c != null && s.p != null && !s.nt && (L.stocks[c] || s.p || s.dvd !== L.date)) : [];
+  const nOf = k => P.filter(x => Math.sign(x[1].p) === k).length, far = (t, k) => { const [c, s] = P.reduce((a, x) => k * (x[1].p - a[1].p) > 0 ? x : a);
+    return k * s.p > 0 ? `　<span class="nw">${t}最大 <a href="#/stock/${c}">${esc(s.n)}</a> <b class="num ${cls(s.p)}">${sgn(s.p)}%</b>${s.rel ? `<span class="muted small">（相對 ${md(s.rel)} 收盤）</span>` : ''}</span>` : ''; };
+  const mv = P.length ? `<div class="w-mv">漲 <b class="num up">${nOf(1)}</b>　跌 <b class="num dn">${nOf(-1)}</b>${nOf(0) ? `　平 <b class="num">${nOf(0)}</b>` : ''}${far('漲幅', 1)}${far('跌幅', -1)}${P.length < W.length ? `　<span class="muted small nw">${W.length - P.length} 檔無成交或除息，不列入</span>` : ''}</div>` : '';
   return `<section class="sec card w-today"><div class="sec-h"><h2>我的自選</h2><span class="muted small">${md(L.date)} 收盤${L.flow_date !== L.date ? `、法人 ${md(L.flow_date)}` : ''}</span><span class="sp"></span><a class="chip" href="#/watch">全部 →</a></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>自選</th><th>收盤</th><th>漲跌</th><th>法人1日</th></tr></thead><tbody>${W.slice(0, 5).map(c => L.stocks[c] ? rows([[c, L.stocks[c]]])
       : `<tr data-code="${c}"><td class="nm"><b>${esc(R[c].n)}</b><span>${c}</span></td><td class="num ${cls(R[c].ch)}">${pfmt(R[c].c)}</td>${etfPct(R[c], L.date)}<td class="num">--</td></tr>`).join('')}</tbody></table></div>` +
-    holdLine(V, L) +
+    mv + holdLine(V, L) +
     go(ev && ev + (z ? `（${md(L.date)} 新出現 ${z} 檔）` : ''), 'ev') + go(xt, 'nx') +
     `<div class="muted small">${W.length > 5 ? `共 ${W.length} 檔，顯示前 5 檔（依自選順序）。` : ''}法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。${g ? `另有 ${g} 檔沒有最新行情，不在上表與持股合計內，見自選頁。` : ''}</div></section>`;
 }
@@ -3069,6 +3132,15 @@ function expectedDate(t, closed) {
   while (!open(d)) d = prev(d);
   return d;
 }
+// 第 176 輪 U173-B3（R1057）：資料日就是台灣的今天才寫「今天」，休市日與隔天寫日期
+const dayOf = d => d === twParts(App.now()).date ? '今天' : md(d);
+// U173-B4（R1058）：1 月還沒有新年度的資料時，「今年以來」是去年全年，改寫「2026 年」。各頁共用的名稱在讀到 latest.json 後改一次
+function yearNames(d) {
+  if (d.slice(0, 4) === twParts(App.now()).date.slice(0, 4)) return;
+  const y = d.slice(0, 4) + ' 年';
+  PF_NAME.y = EPF_COLS.find(c => c[1] === 'y')[2] = CMP_KEYS.find(c => c[0] === 'y')[1] = y;
+  ETF_SORT.find(c => c[0] === 'ry')[1] = '含息 ' + y;
+}
 function freshLines(L, t) {
   const st = L.status;
   if (!st) return [];               // 舊版 latest.json：維持原本的日期列
@@ -3087,7 +3159,7 @@ function renderStatus() {
   const bar = $('#freshBar');
   bar.innerHTML = lines.join('');
   bar.hidden = !lines.length;
-  $('#reloadBtn')?.addEventListener('click', () => location.reload());
+  $('#reloadBtn')?.addEventListener('click', () => reloadKeep());
 }
 // 分頁回到前景：重新判斷新鮮度；latest.json 有變就提示重新整理，不自動跳轉
 async function recheckLatest() {
@@ -3096,8 +3168,7 @@ async function recheckLatest() {
   App.checkedAt = Date.now();
   let fresh;
   try { fresh = await getJSON('data/latest.json', true); } catch (e) { return; }     // 匯出中或離線：下次再檢查
-  const key = x => [x.date, x.flow_date, x.updated_at].join('|');
-  if (key(fresh) !== key(App.latest)) App.newDate = fresh.date;
+  if (newKey(fresh) !== App.key) App.newDate = fresh.date;
   if (fresh.status) App.latest.status = fresh.status;     // 只影響橫幅：登記臨時休市後不用重新整理就會消失
   renderStatus();
 }
@@ -3115,6 +3186,7 @@ function themeBtn() {
 }
 async function redrawKeepScroll() {
   const y = App.slow ? null : window.scrollY;                           // 第 109 輪：上一次換頁還沒畫好時，現在的位置不是這一頁的
+  App.redraw = App.nav + 1;                                             // 第 176 輪：同一頁重畫，不自動重新載入
   await route();
   if (y != null) window.scrollTo(0, y);
 }
@@ -3202,7 +3274,7 @@ function ariaList() {                                                   // 搜�
 }
 // 第 146 輪 F145-13（R783、R784）：用鍵盤按了會重畫的按鈕、選單、欄名，重畫後焦點放回同一個；它不見了就放到同類的下一個。不捲動；滑鼠、觸控、輸入框不管
 function focMark(e) {
-  const el = e.target.closest?.('#view button, #view select, #view th.sort, #view a[data-add]');
+  const el = e.target.closest?.('#view button, #view select, #view th.sort, #view a[data-add], #view a[data-peer]');
   if (!App.kb || !el) return;
   const n = [...el.attributes].find(a => a.name.startsWith('data-'))?.name, id = el.parentNode.closest('[id]').id, any = `${id === 'view' ? '' : '#' + id + ' '}${el.localName}[${n}]`;
   App.foc = el.id ? { s: '#' + el.id } : n ? { any, s: any.slice(0, -1) + `="${CSS.escape(el.getAttribute(n))}"]`, i: [...document.querySelectorAll(any)].indexOf(el) } : null;
@@ -3258,6 +3330,9 @@ async function init(again) {
     setupTheme();
     new MutationObserver(() => { $('#pageH').textContent = document.title.split('｜')[0]; }).observe($('title'), { childList: true });   // 第 146 輪 F145-24（R775）：第一層標題（index.html，畫面上看不到），文字同瀏覽器分頁
     setupSearch();
+    reloadBack();                                                       // 第 176 輪 U173-B1
+    document.addEventListener('click', e => { if (e.target.closest('[data-reload]')) reloadKeep(); if (e.target.closest('#tlForm button')) App.typed = true; }, true);
+    document.addEventListener('input', e => { if (e.target.closest('#view') && e.target.id !== 'cmpQ') App.typed = true; }, true);   // 持股、試算、篩選字只在這一頁的記憶體裡
     document.addEventListener('click', e => { if (e.target.closest('[data-retry]')) App.latest ? route() : init(true); });
     // QA109-2：換頁還沒畫好時，舊畫面的切換按鈕與選單不作用（不然會把網址改回舊的那一頁）
     ['click', 'change'].forEach(t => document.addEventListener(t, e => { if (App.slow && e.target.closest('#view .seg, #view select')) { e.preventDefault(); e.stopPropagation(); } }, true));
@@ -3269,6 +3344,7 @@ async function init(again) {
     $('#view').innerHTML = !atHome() || e.net ? failHTML(e) : '<div class="empty">找不到 data/latest.json，請先執行 <code>python3 -m twstock export</code></div>';
     return;
   }
+  yearNames(App.latest.date);
   renderStatus();
   // 第 27 輪：頂欄高度給固定表頭、選股條件列（--top-h）；畫面重畫、捲動、改變大小時重算表頭位置（D27-01）
   const topH = () => { document.documentElement.style.setProperty('--top-h', $('.top').offsetHeight + 'px'); stickHeads(); };

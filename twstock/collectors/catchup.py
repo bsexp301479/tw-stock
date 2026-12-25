@@ -245,6 +245,28 @@ def status_changed(status_now: list, closed_now=None) -> bool:
     return pick(old.get("datasets", [])) != pick(status_now) or (closed_now is not None and old.get("closed") != closed_now)
 
 
+def one_sided(after: dict, latest_price, errors: dict, now: datetime):
+    """
+    第 176 輪 U173-B2（R1054～R1056）：最新資料日只有一個市場有行情 → (日期, 有行情的市場, 沒有的市場)，這次先不匯出；否則 None。
+    不擋：兩個市場都沒有（休市）、指定的日期不是資料庫最新一天（補較早的日子）、網站已經是這一天（手動 export 過），
+    以及隔天 15:00 以後而且這次查詢沒有失敗（官方確實沒有那個市場的行情）。history 不匯出、export 指令不經過這裡。
+    """
+    n = {mk: {d for d, r in after[f"prices.{mk}"].items() if r.n} for mk in ("TWSE", "TPEx")}
+    d = max(n["TWSE"] | n["TPEx"], default=None)
+    if d is None or (latest_price and d < latest_price) or d in n["TWSE"] & n["TPEx"]:
+        return None
+    has, no = ("TWSE", "TPEx") if d in n["TWSE"] else ("TPEx", "TWSE")
+    failed = f"prices.{no}" in errors or (f"prices.{no}", d) in errors
+    if not failed and now.replace(tzinfo=None) >= datetime.combine(d + timedelta(days=1), health.COLLECT_FROM):
+        return None
+    try:
+        if json.loads((SITE_DATA_DIR / "latest.json").read_text(encoding="utf-8")).get("date") == str(d):
+            return None
+    except (OSError, ValueError):
+        pass
+    return d, has, no
+
+
 def _print_summary(items, days):
     last = days[-1] if days else None
     if last:
@@ -396,6 +418,8 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
     if calendar_warning:
         detail["warnings"] = [health.err_line(calendar_warning)]     # 第 76 輪 Q74-1：同 errors
     detail.update({"gap": [str(gap_hint), str(plan["days"][0])]} if gap_hint else {})      # 第 62 輪 F62-3：check 列資料缺口過大
+    held = None if no_export else one_sided(after, latest_price, errors, now)      # 第 176 輪 U173-B2
+    detail.update({"export_held": [str(held[0]), held[2]]} if held else {})        # check 不當成匯出失敗
     conn = db.connect()
     try:
         cur = conn.cursor()
@@ -411,7 +435,12 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
     need_export = not no_export and (date_ is not None or changed or state.get("export_failed") or
                                      (data_date is not None and status_changed(health.dataset_status(after, data_date, now, closed),
                                                                                health.site_closed(closed, data_date))))
-    if need_export:
+    if held:
+        d, has, no = f"{held[0]:%m/%d}", *({"TWSE": "上市", "TPEx": "上櫃"}[mk] for mk in held[1:])
+        print(f"⏸️  {d} 只有{has}行情，還沒有{no}行情：先不匯出，網站維持原本的資料（現在匯出，{no}股票會整批從網站消失）\n"
+              f"   下一步：晚一點再執行 python3 -m twstock collect --catch-up，收到{no}行情後會自動匯出\n"
+              f"   如果 {d} {no}確定沒有交易，或要先看目前的資料，請執行 python3 -m twstock export")
+    elif need_export:
         export_seconds = None
         try:
             export_seconds = round(export_all(), 1)

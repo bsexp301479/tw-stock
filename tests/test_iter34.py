@@ -438,7 +438,7 @@ def test_wiring():
     assert STK.index('<a class="tl-go" href="#/tools/dt?c=${code}">試算</a>', i) > i                     # 在 #starBtn 之後（test_iter22）
     assert "http" not in TOOLS and "fetch(" not in TOOLS and "XMLHttpRequest" not in TOOLS and "loadStock(code, E ? 'etfp' : 'stocks')" in TOOLS
     for s in (".tl-f input{width:100%;box-sizing:border-box;", "font-size:16px", "@media (max-width:520px){.tl-yr:not(.all) .tl-x{display:none}.tl-all{display:inline-block}}",
-              "@media (max-width:720px){.s-head .tl-go{position:absolute;top:36px;right:0;", ".s-head .s-px{padding-right:56px}"):
+              "@media (max-width:720px){.s-head .tl-go{position:absolute;top:46px;right:0;", ".s-head .s-px{padding-right:56px}"):
         assert s in CSS, s
     for w in (".at(", "??=", "||=", "&&=", "replaceAll", "structuredClone"):
         assert w not in TOOLS, w                                                     # node 14 可執行
