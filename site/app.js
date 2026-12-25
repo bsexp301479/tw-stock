@@ -257,6 +257,7 @@ async function route() {
   if (tl && !['dt', 'ac', 'cp', 'pl', 'dv'].includes(tl[1])) history.replaceState(history.state, '', '#/tools/dt' + (tl[2] || ''));
   const cd = location.hash.match(/^#\/(stock|etf)\/(\d[\da-z]*)([^/]*)(.*)$/i);   // 第 180 輪 U180-A4：代號小寫，或連結後面多了標點、?x=1，整理成正確的網址
   if (cd && (cd[3] || cd[2] !== cd[2].toUpperCase())) history.replaceState(history.state, '', `#/${cd[1]}/${cd[2].toUpperCase()}${cd[4]}`);
+  if (/^#\/rank\/.*%2b/i.test(location.hash)) history.replaceState(history.state, '', location.hash.replace(/%2b/gi, '+'));   // 第 186 輪 U186-B3（R1105）：轉貼時「+」被編碼
   const [, page = 'today', arg, sub] = location.hash.split('/');
   const k = history.state?.k;
   // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從自選、選股、排行、新訊號、族群進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
@@ -272,8 +273,9 @@ async function route() {
   App.watchLate = false;
   if (page !== 'watch') App.dr = App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
   // 第 27 輪 D27-10：瀏覽器分頁標題帶頁面名稱（個股頁由 renderStock 換成「名稱 代號」）
+  let at = arg; try { at = decodeURIComponent(arg || ''); } catch (e) { }
   document.title = ({ today: '今日', bubble: '泡泡圖', rank: { hl: '新訊號', screen: '選股' }[String(arg).split('?')[0]] || '排行',
-    etf: arg === 'active' ? '主動 ETF 彙總' : arg ? arg + ' 持股' : 'ETF', watch: '自選', tools: '工具', help: '名詞說明', compare: '報酬率比較' }[page] || (page === 'stock' ? arg : '今日')) + '｜台股資金流';
+    etf: arg === 'active' ? '主動 ETF 彙總' : arg ? at + ' 持股' : 'ETF', watch: '自選', tools: '工具', help: '名詞說明', compare: '報酬率比較' }[page] || (page === 'stock' ? at : '今日')) + '｜台股資金流';
   document.querySelectorAll('[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === page));
   const view = $('#view');
   if (window.Plotly && $('#bubble')) Plotly.purge('bubble');
@@ -2480,7 +2482,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
   const H = App.latest.holdings?.[code] && await getJSON(`data/etfs/${code}.json`);
   if (go) history.replaceState(history.state, '', '#/etf/' + code);       // QA120-1：讀到了才換，沒讀到時按「重新載入」還會捲過去
   if (!H && (App.latest.etfs?.rows?.[code] || App.latest.gone?.[code]?.e)) { location.replace('#/stock/' + code); return; }     // 第 15 輪 F15-2：沒有持股資料的 ETF 改看 ETF 個股頁
-  if (!H) { document.title = 'ETF｜台股資金流'; $('#view').innerHTML = `<div class="empty">找不到 ${esc(code)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/etf" style="color:var(--blue)">回 ETF 列表</a></div>`; return; }   // 第 28 輪 D28-08：不是 ETF 代號
+  if (!H) { let q = code; try { q = decodeURIComponent(code); } catch (e) { } document.title = 'ETF｜台股資金流'; $('#view').innerHTML = `<div class="empty">找不到 ${esc(q)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/etf" style="color:var(--blue)">回 ETF 列表</a></div>`; return; }   // 第 28 輪 D28-08：不是 ETF 代號
   const S = H.sum, by = localStore('holdSort', 'pw'), unit = r => r.tw ? '張' : '股';
   // 第 120 輪 F119-4（R568～R572）：20 日增減和匯出的 d1、d5 同一個算法（往前第 20 個持股日，當時沒有持有以 0 計；不夠 20 日 = null）；小圖由 0 畫起，沒有持有畫在 0
   const N = H.dates.length, d20 = N > 20 ? H.dates.at(-21) : null;
@@ -2798,8 +2800,8 @@ const nxKind = t => t === '息' ? '除息' : t === '權' ? '除權' : '除權息
 const GONE_OLD = '可能已停止買賣、下市或改代號', goneWhy = d => d && Date.parse(App.latest.date) - Date.parse(d) <= 30 * 864e5 ? '可能是減資、面額變更、合併等原因暫停交易，也' + GONE_OLD : GONE_OLD;
 function watchGone(gone) {
   const H = holdLoad(), G = App.latest.gone || {};   // 第 101 輪 Q99-4：有 latest.json gone 的補名稱
-  return `<div class="card w-gone" style="margin-top:12px"><div class="sec-h"><h2>沒有最新行情</h2><span class="muted small">${md(App.latest.date)} 的行情清單沒有這 ${gone.length} 個代號，${goneWhy(gone.map(c => G[c] && !G[c].e ? G[c].d : '').sort().at(-1))}</span></div>` +
-    gone.map(c => `<div class="al-row"><a href="#/stock/${esc(c)}"><b>${esc(c)}</b>${G[c] ? ` ${esc(G[c].n)}` : ''}</a>${H[c] ? `　<span class="small nw">持股 ${fmt(H[c][0])} 股，不在合計內</span>` : ''}　<button class="chip" data-unwatch="${esc(c)}">移除</button></div>`).join('') +
+  return `<div class="card w-gone" style="margin-top:12px"><div class="sec-h"><h2>沒有最新行情</h2><span class="muted small">${md(App.latest.date)} 的行情清單沒有這 ${gone.length} 個代號${gone.every(c => G[c]?.m) ? '' : (gone.some(c => G[c]?.m) ? '，下方沒有列公告的' : '，') + goneWhy(gone.filter(c => !G[c]?.m).map(c => G[c] && !G[c].e ? G[c].d : '').sort().at(-1))}</span></div>` +
+    gone.map(c => `<div class="al-row"><a href="#/stock/${esc(c)}"><b>${esc(c)}</b>${G[c] ? ` ${esc(G[c].n)}` : ''}</a>${H[c] ? `　<span class="small nw">持股 ${fmt(H[c][0])} 股，不在合計內</span>` : ''}　<button class="chip" data-unwatch="${esc(c)}">移除</button></div>${G[c]?.m ? `<div class="muted small">本站收錄的重大訊息 ${G[c].m[0].replaceAll('-', '/')}：「${esc(G[c].m[1])}」（官方主旨原文）</div>` : ''}`).join('') +
     '<div class="muted small">這些代號不列入行情表與持股合計。按代號看本站留存的最後資料（不一定有）；按「移除」會從自選刪除，已填的持股一起刪除，可按「復原」。</div></div>';
 }
 // 第 182 輪 B5（R1084）：自選「表現」的大盤同期（latest.index 的近 60 日收盤，5、20 日算得出來）；只列清單裡有的市場

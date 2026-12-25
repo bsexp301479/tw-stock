@@ -109,7 +109,7 @@ def check_data(L=None, S=ROOT / "site" / "data"):
         d = json.loads((S / "stocks" / f"{code}.json").read_text(encoding="utf-8"))
         P = d["prices"]
         last = next((P["d"][i] for i in range(len(P["d"]) - 1, -1, -1) if P["c"][i] is not None), P["d"][-1])
-        if g != {"n": d["name"], "i": d["industry"], "d": last} or code in L["etfs"]["rows"] or (S / "etfp" / f"{code}.json").exists():
+        if {k: v for k, v in g.items() if k != "m"} != {"n": d["name"], "i": d["industry"], "d": last} or code in L["etfs"]["rows"] or (S / "etfp" / f"{code}.json").exists():
             return False
     return not any("d" in r for r in list(L["stocks"].values()) + list(L["etfs"]["rows"].values()))
 

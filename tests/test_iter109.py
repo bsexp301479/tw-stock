@@ -97,7 +97,7 @@ def check_pages(app=APP, stk=STK, cmp=CMP, tools=TOOLS):
     """各頁接上：清單有的股票不寫「找不到」；排行不換成別的；比較頁、工具頁、類股走勢、自選都能重新載入。"""
     rk, init, tl = _grab(app, "renderRank"), _grab(app, "init"), _grab(tools, "tlLoad")
     order = lambda s, *a: all(x in s for x in a) and [s.index(x) for x in a] == sorted(s.index(x) for x in a)
-    return (order(stk, "if (e.net || s || App.latest.gone?.[code]) throw e;", "找不到 ${esc(code)} 的資料")
+    return (order(stk, "if (e.net || s || App.latest.gone?.[code]) throw e;", "找不到 ${esc(q)} 的資料")
             and "const avail = RANKS; " in rk and order(rk, "if (!src) {", "} else if (!S) {\n    table = failHTML(App.screenErr);", "} else {")
             and "${!S ? failHTML(App.screenErr)" in _grab(app, "renderHl") and "${failHTML(App.screenErr)}</section>" in _grab(app, "renderScreen")
             and "if (!H && App.err?.net) { box.innerHTML = failHTML(App.err); return; }" in _grab(app, "sxDraw") and "data-retry" in _grab(app, "renderWatch")

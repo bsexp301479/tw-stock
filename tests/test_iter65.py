@@ -224,6 +224,7 @@ def check_same(cmp=CMP):
     keys = [n for n, *_ in CASES] + ["q1", "mix2"]
     for n in keys:                                                       # 第 167 輪：多了基本資料小表（一律顯示），拿掉再比
         new[n]["h"] = re.sub(r'<div class="ch-label" style="margin-top:14px">基本資料.*?</table></div>\s*<div class="muted small">.*?</div>', "", new[n]["h"], flags=re.S)
+        new[n]["h"] = re.sub(r'<div class="small cmp-act".*?</div>', "", new[n]["h"], flags=re.S)     # 第 186 輪：多了主動 ETF 持有一行
     return (all(new[n]["h"] == old2[n]["h"] and new[n]["ch"] == old2[n]["ch"] and full[n]["ch"][:1] == old2[n]["ch"][:1] for n in keys)
             and all(full[n]["h"] == old[n]["h"] for n in ("noix", "empty")))
 
@@ -247,7 +248,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=a5299403", "app.css?v=8b9e836a", "stock.js?v=dd1c4cc9", "tools.js?v=df6dcb3c", "help.js?v=d71456df")))
+            and all(s in html for s in ("app.js?v=6bfe0149", "app.css?v=8b9e836a", "stock.js?v=5daf2720", "tools.js?v=df6dcb3c", "help.js?v=d71456df")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):

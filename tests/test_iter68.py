@@ -19,7 +19,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 APP, STK, HLP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/help.js", "site/index.html", "README.md", "docs/iterations/README.md"))
 _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
 OLD, NEW = "b36a4124", "b66bd5bc"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
-KEEP_V = {"app.css": "8b9e836a", "stock.js": "dd1c4cc9", "tools.js": "df6dcb3c", "help.js": "d71456df", "compare.js": "55a7f1c2"}
+KEEP_V = {"app.css": "8b9e836a", "stock.js": "5daf2720", "tools.js": "df6dcb3c", "help.js": "d71456df", "compare.js": "38624160"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 H2 = {"資金象限": "quad", "象限說明": "quad", "類股指數": "sx", "即將除權息": "nx", "近期表現": "adj", "近期表現（含息）": "tr", "股利與填息": "fill", "配息與填息": "fill",

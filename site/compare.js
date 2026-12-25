@@ -73,6 +73,12 @@ function cmpDiv(c, x, L) {
   return out(y.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0), P.c.filter(v => v != null).pop(), y.some(r => r.c == null) ? '未拆現金' : chg && x.dyk || (chg ? '股本變動' : ''), l.d, st(l.n, l.x));
 }
 // 搜尋（同頂欄 pick）：代號開頭 → 名稱開頭 → 名稱包含（後兩組依成交額），排除已選的
+// 第 186 輪 U186-B2（R1104）：各檔有哪些主動 ETF 持有（個股檔的 active，已出清的不列）。ETF 不列；全部是 ETF 時不顯示
+function cmpAct(S, L, nm) {
+  const T = S.filter(s => L.stocks[s.c]).map(s => { const A = (s.x.active || []).filter(a => !a.out);
+    return `<b>${esc(nm(s.c))}</b> ${A.length ? `${A.length} 檔（${A.map(a => `<a href="#/etf/${a.e}/${s.c}" style="color:var(--blue)">${a.e}</a> ${a.w == null ? '--' : a.w < .005 ? '不到 0.01%' : a.w.toFixed(2) + '%'}${a.d === L.date ? '' : `，${md(a.d)} 的持股`}`).join('、')}）` : '沒有'}`; });
+  return T.length ? `<div class="small cmp-act" style="margin-top:8px">主動 ETF 持有（只含本站有收持股清單的主動 ETF，% = 占該 ETF 的權重）：${T.join('；')}</div>` : '';
+}
 function cmpPick(all, q, skip) {
   const byTv = (a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0), nm = s => s.n.toLowerCase(), a = all.filter(([c]) => !skip.includes(c));
   const rest = a.filter(([c]) => !c.toLowerCase().startsWith(q));
@@ -191,7 +197,7 @@ window.renderCompare = async (arg, sub) => {
     <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>` +
     `<div class="ch-label" style="margin-top:14px">基本資料（各檔最新，不跟上方期間切換）</div>
     <div class="tbl-wrap"><table class="tbl oi-tbl cmp-bi"><thead><tr><th>名稱</th>${BI.head}</tr></thead><tbody>${S.map((s, j) => `<tr><td style="white-space:normal;min-width:6em"><i class="cmp-dot" style="background:${col(j)}"></i><a href="#/stock/${s.c}"><b>${esc(nm(s.c))}</b></a></td>${BI.rows[j]}</tr>`).join('')}</tbody></table></div>
-    <div class="muted small">${BI.note}</div>` +
+    <div class="muted small">${BI.note}</div>${cmpAct(S, L, nm)}` +
     (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
     <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。</div>` : '') +
     (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>

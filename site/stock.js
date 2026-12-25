@@ -333,7 +333,8 @@ window.renderStock = async function (code, sub) {
   try { data = await loadStock(code, E ? 'etfp' : 'stocks'); }
   catch (e) {
     if (e.net || s || App.latest.gone?.[code]) throw e;                 // 第 109 輪 F109-3（R520）：連線失敗，或清單有這檔卻讀不到 → route() 顯示原因與重新載入
-    $('#view').innerHTML = `<div class="empty">找不到 ${esc(code)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/today" style="color:var(--blue)">回今日</a></div>`; return; }
+    let q = code; try { q = decodeURIComponent(code); } catch (e) { }   // 第 186 輪 U186-B3（R1105）：網址打中文時不顯示編碼
+    $('#view').innerHTML = `<div class="empty">找不到 ${esc(q)} 的資料。可用上方搜尋框查代號或名稱，或<a href="#/today" style="color:var(--blue)">回今日</a></div>`; return; }
   const P = data.prices, n = P.d.length;
   document.title = `${data.name} ${code}｜台股資金流`;   // 第 27 輪 D27-10
   const last = n - 1;
@@ -726,7 +727,9 @@ function aggregate(data, mode, adj) {
     if (!g) out.set(key, { ...r, d: key, d0: r.d, ev: [...r.ev] });
     else {
       const q = g.u / r.u; g.u = r.u;   // R873：週、月中間有官方換算時，之前幾天的張數先換成之後的單位再相加（沒有換算時 q = 1）
-      g.h = Math.max(g.h, r.h); g.l = Math.min(g.l, r.l); g.c = r.c; g.v = g.v * q + r.v; g.ev = g.ev.concat(r.ev);
+      // 第 186 輪 A186-1（R1102）：沒有成交的日子（一字線 = 前一個收盤）不算進開高低；整週、整月都沒有成交照舊畫一字線
+      if (g.nt && !r.nt) { g.o = r.o; g.h = r.h; g.l = r.l; } else if (!r.nt) { g.h = Math.max(g.h, r.h); g.l = Math.min(g.l, r.l); }
+      g.c = r.c; g.v = g.v * q + r.v; g.ev = g.ev.concat(r.ev);
       g.nt = g.nt && r.nt;   // 整週/整月都沒成交才算一字線
       g.gx = g.gx || r.gx; g.gn = g.gn || r.gn;
       for (const k of ['f', 't', 'dl', 'net']) if (g[k] != null || r[k] != null) g[k] = (g[k] ?? 0) * q + (r[k] ?? 0);

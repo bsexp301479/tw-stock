@@ -2774,7 +2774,9 @@ def export_all() -> float:
     dt_seen = []
     mn_base, mn_rows, mn_latest = mn_export(_load_news(cur, latest_date - timedelta(days=29)) if news[1] else [], news[1], latest_date, closed)
     mn_r = mn_recent(mn_rows, mn_latest)                       # 第 56 輪 F56-1：latest 股票列的近 7 天重大訊息
-    mn_end = mn_ended(_load_news(cur, latest_date - timedelta(days=365)), latest_date - timedelta(days=29)) if news[1] else {}   # 第 173 輪 QA170-3：沒有最新行情的股票，30 天以前的終止上市（櫃）公告
+    mn_yr = _load_news(cur, latest_date - timedelta(days=365)) if news[1] else []
+    mn_gone = mn_ended(mn_yr, date.max)                         # 第 186 輪 U186-B1（R1103）：自選頁用，含近 30 天
+    mn_end = mn_ended(mn_yr, latest_date - timedelta(days=29))   # 第 173 輪 QA170-3：沒有最新行情的股票，30 天以前的終止上市（櫃）公告
     ir_rows = cur.execute("""
         SELECT code, speak_date, fact_date, subject, clause FROM material_news
         WHERE speak_date >= ? AND (clause = N'第12款' OR subject LIKE N'%法人說明會%' OR subject LIKE N'%法說會%' OR subject LIKE N'%&#%;%')
@@ -3166,6 +3168,8 @@ def export_all() -> float:
         latest["etfs"]["ix"] = {str(k): eix[k] for k in EPF_KEYS if k in eix}   # 第 46 輪 F46-3：{"20", "60", "y", "w"}
     if latest["etfs"] and she_d:
         latest["etfs"]["sd"] = she_d                            # 第 155 輪 E154-2：規模（估）的集保資料日
+    for code in gone.keys() & mn_gone.keys():                  # 第 186 輪 U186-B1（R1103）：m = [發言日, 主旨]，自選頁引用
+        gone[code]["m"] = [mn_gone[code][0], mn_gone[code][2]]
     if gone:
         latest["gone"] = gone                                   # 第 99 輪 F82-10：搜尋找得到沒有最新行情、但有個股頁的股票；第 155 輪加 ETF（e = 1）
     if nx := nx_latest(nx_stock, nx_etf):

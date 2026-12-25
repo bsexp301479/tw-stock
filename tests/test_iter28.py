@@ -241,7 +241,7 @@ def test_unknown_routes():
     assert "if (sub && sub !== tab) history.replaceState(history.state, '', `#/stock/${code}/${tab}`);" in STK
     assert "if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);" in APP
     assert "的持股資料尚未支援（目前支援統一、群益投信 8 檔主動 ETF）" not in APP
-    assert "找不到 ${esc(code)} 的資料。可用上方搜尋框查代號或名稱，或<a href=\"#/etf\"" in APP and "document.title = 'ETF｜台股資金流';" in APP
+    assert "找不到 ${esc(q)} 的資料。可用上方搜尋框查代號或名稱，或<a href=\"#/etf\"" in APP and "document.title = 'ETF｜台股資金流';" in APP
 
 
 def test_no_advice_words():
