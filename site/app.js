@@ -343,6 +343,7 @@ function setupSearch() {
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
   const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
   App.seen = c => { if (row(c)) localStore('seen', null, JSON.stringify([c, ...seen().map(h => h[0]).filter(x => x !== c)].slice(0, 8))); };
+  App.recent = () => seen().map(h => h[0]);                              // 第 179 輪 U179-B2（R1068）：比較頁的「最近看過」
   const show = () => { hits = seen(); active = -1; draw(); };           // 搜尋框空白時的清單；沒有看過的就不顯示
   const hide = App.qHide = () => { list.hidden = true; active = -1; };   // 收起後，按 Enter 不進入看不到的那一列
   const go = (c, s) => {   // F104-3（R505）：c 是代號，或族群、名詞的網址；族群的做法同個股頁的族群標籤（F42-3）
@@ -423,7 +424,7 @@ function setupSearch() {
         if (sb && location.hash.split('/')[2] === w.dataset.w) { const on = App.watch.has(w.dataset.w); sb.classList.toggle('on', on); sb.textContent = on ? '★ 已加入自選' : '☆ 加入自選'; }
         starShow();   // 第 115 輪：頁首持股那一行也同步
       });
-    } else if (e.target.closest('[data-clr]')) { try { localStorage.removeItem('tw.seen'); } catch (err) { /* 忽略 */ } input.focus(); show();   // 第 122 輪（R585）
+    } else if (e.target.closest('[data-clr]')) { try { localStorage.removeItem('tw.seen'); } catch (err) { /* 忽略 */ } $('#cmpSeen')?.remove(); input.focus(); show();   // 第 122 輪（R585）
     } else if (a) {
       const s = hits[a.dataset?.x]?.[1];
       if (e.metaKey || e.ctrlKey || e.shiftKey) {                       // 第 146 輪 F145-15（R779）：開新分頁、新視窗交給瀏覽器；類型、排序、分組照 go 先存好，新分頁才看得到
@@ -685,6 +686,7 @@ function indexCard(x, name, full = true) {   // full = false：省略迷你圖�
       <div class="v num ${cls(x.ch)}">${fmt(x.c, 2)}</div>
       <div class="s num ${cls(x.ch)}">${x.ch > 0 ? '▲' : x.ch < 0 ? '▼' : ''} ${fmt(Math.abs(x.ch ?? 0), 2)} (${sgn(x.p)}%)</div>
       ${spark(x.s)}
+      ${full && x.s.length >= 6 ? `<div class="s">近 5 日 <span class="${cls(x.s.at(-1) - x.s.at(-6))}">${sgn((x.s.at(-1) / x.s.at(-6) - 1) * 100)}%</span></div>` : ''}
       ${full && x.s.length >= 2 ? `<div class="s"><span class="${x.s.at(-1) >= x.s[0] ? 'up' : 'dn'}">自 ${md(x.from)} 起 ${sgn((x.s.at(-1) / x.s[0] - 1) * 100, 1)}%</span>${x.s.length < 60 ? `（${x.s.length} 個交易日）` : ''}</div>` : ''}
       ${full && name === '加權指數' ? `<button class="chip" id="ixBtn" style="margin-top:6px" aria-expanded="${!!App.ixOn}">${App.ixOn ? '收起走勢圖' : '看走勢圖'}</button>` : ''}
     </div>`;
@@ -995,6 +997,7 @@ function instiCard(L) {
   const O = L.insti_official, P = L.insti_official_tpex, X = L.insti_otc, I = L.insti;
   const yi1 = v => v == null ? '--' : sgn(v, 1) + '億';
   const parts = x => `外資 <span class="${cls(x.foreign)}">${yi1(x.foreign)}</span>　投信 <span class="${cls(x.trust)}">${yi1(x.trust)}</span>　自營 <span class="${cls(x.dealer)}">${yi1(x.dealer)}</span>`;
+  const wk = x => { const s = k => x[k].slice(-5).reduce((a, v) => a + v, 0); return x.t?.length >= 5 && [...x.t.slice(-5), ...x.f.slice(-5)].every(v => v != null) ? `\n      <div class="s num">近 5 日合計 <span class="${cls(s('t'))}">${yi1(s('t'))}</span>（外資 <span class="${cls(s('f'))}">${yi1(s('f'))}</span>）</div>` : ''; };   // 第 179 輪 U179-B3（R1069）
   const stk = s => s > 0 ? `連買 ${s} 日` : s < 0 ? `連賣 ${-s} 日` : '當日持平';
   if (!O) return `<div class="card stat insti"><div class="l">三大法人（${md(L.flow_date)}）</div>
       <div class="v num ${ycls(I.foreign + I.trust + I.dealer)}">${yi(I.foreign + I.trust + I.dealer)}</div>
@@ -1005,7 +1008,7 @@ function instiCard(L) {
   const otc = P ? `<div class="card stat idx insti">
       <div class="l">三大法人　上櫃，官方，含 ETF<span class="muted">　${md(P.date)}${P.date < L.date ? '（尚未更新）' : ''}</span></div>
       <div class="v num ${cls(P.total)}">${yi1(P.total)}</div>
-      <div class="s num">${parts(P)}</div>
+      <div class="s num">${parts(P)}</div>${wk(P)}
       ${minibars(P.f)}
       <div class="s">外資近 ${P.f.length} 日（${md(P.d[0])}～${md(P.d.at(-1))}）<b class="${cls(P.fs)}">${stk(P.fs)}</b></div>
     </div>`
@@ -1017,7 +1020,7 @@ function instiCard(L) {
   return `<div class="card stat idx insti">
       <div class="l">三大法人　上市，官方，含 ETF<span class="muted">　${md(O.date)}${stale ? '（尚未更新）' : ''}</span></div>
       <div class="v num ${cls(O.total)}">${yi1(O.total)}</div>
-      <div class="s num">${parts(O)}</div>
+      <div class="s num">${parts(O)}</div>${wk(O)}
       ${minibars(O.f)}
       <div class="s">外資近 ${O.f.length} 日（${md(O.d[0])}～${md(O.d.at(-1))}）<b class="${cls(fs)}">${stk(fs)}</b></div>
     </div>${otc}
@@ -3086,14 +3089,20 @@ function holdHead(c) {
   return `<div style="overflow-x:auto">我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? `--</span>${x.fx ? '　<span class="muted">平均成本是外幣，不是新台幣</span>' : ''}` :
     `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}${holdFix(x.sp)}</div>` : '') + (x.u == null ? '' : tlLow(V.f, 1));   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
 }
-const holdLine = (V, L) => !V.n ? V.fx ? `<a class="w-hold" href="#/watch">外幣 ETF 持股 ${V.fx} 檔，不列合計</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元　` +
+// 第 179 輪 U179-B1（R1067）：今天的損益主要是誰造成的，正、負各最多一檔（金額相同取自選順序在前的）；只看合計裡的持股，2 檔以上才寫
+function holdTop(H) {
+  if (H.all.n < 2) return '';
+  const A = [...H.s.rows, ...H.e.rows].filter(r => r.v != null && !r.fx && r.d), t = [1, -1].map(k => A.reduce((m, r) => k * Number(r.d) > (m ? k * Number(m.d) : 0) ? r : m, null)).filter(Boolean);
+  return t.length ? `（影響最大：${t.map(r => `<span class="nw">${esc(r.x.n)} <b class="${cls(Number(r.d))}">${holdY(r.d)}</b></span>`).join('、')}）` : '';
+}
+const holdLine = (V, L, top = '') => !V.n ? V.fx ? `<a class="w-hold" href="#/watch">外幣 ETF 持股 ${V.fx} 檔，不列合計</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元${top}　` +
   `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準</b>` : ''}</a>` +
   `<div class="muted small">以 ${md(L.date)} 收盤全部出售試算，已扣出售手續費與證交稅</div>`;
 // 第 42 輪 F42-2：今日頁總覽「我的自選」小卡（只用 latest.json；股票列沿用 renderToday 的 rows；持股數字和自選頁同一個 holdCalc）
 function watchToday(L, rows) {
   const R = (L.etfs && L.etfs.rows) || {}, W = [...App.watch].filter(c => L.stocks[c] || R[c]), g = App.watch.size - W.length;   // 第 85 輪 F82-4
   if (!W.length) return '';
-  const S = W.filter(c => L.stocks[c]).map(c => L.stocks[c]), V = holdView().all;
+  const S = W.filter(c => L.stocks[c]).map(c => L.stocks[c]), HV = holdView(), V = HV.all;
   const a = S.filter(s => s.hl && s.hl.some(e => HL_KINDS[e[0]])).length, b = S.filter(s => s.dsp || s.ntc).length;
   // 第 162 輪 U162-1（R951）：接下來的除權息與法說會依日期寫出是哪一檔，最多 3 件，其餘寫件數；當天的除權息排最前
   const X = W.flatMap(c => { const s = L.stocks[c] || R[c], n = L.nx?.[c]; return [s.xd && [L.date, s.n, nxKind(s.xd[0]), 1], n && [n[0], s.n, nxKind(n[1])], ...(L.ir && L.stocks[c] ? irUp(c).map(v => [v[0], s.n, '法說會']) : [])].filter(Boolean); })
@@ -3110,7 +3119,7 @@ function watchToday(L, rows) {
   return `<section class="sec card w-today"><div class="sec-h"><h2>我的自選</h2><span class="muted small">${md(L.date)} 收盤${L.flow_date !== L.date ? `、法人 ${md(L.flow_date)}` : ''}</span><span class="sp"></span><a class="chip" href="#/watch">全部 →</a></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>自選</th><th>收盤</th><th>漲跌</th><th>法人1日</th></tr></thead><tbody>${W.slice(0, 5).map(c => L.stocks[c] ? rows([[c, L.stocks[c]]])
       : `<tr data-code="${c}"><td class="nm"><b>${esc(R[c].n)}</b><span>${c}</span></td><td class="num ${cls(R[c].ch)}">${pfmt(R[c].c)}</td>${etfPct(R[c], L.date)}<td class="num">--</td></tr>`).join('')}</tbody></table></div>` +
-    mv + holdLine(V, L) +
+    mv + holdLine(V, L, holdTop(HV)) +
     go(ev && ev + (z ? `（${md(L.date)} 新出現 ${z} 檔）` : ''), 'ev') + go(xt, 'nx') +
     `<div class="muted small">${W.length > 5 ? `共 ${W.length} 檔，顯示前 5 檔（依自選順序）。` : ''}法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。${g ? `另有 ${g} 檔沒有最新行情，不在上表與持股合計內，見自選頁。` : ''}</div></section>`;
 }

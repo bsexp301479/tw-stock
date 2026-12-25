@@ -222,14 +222,15 @@ def check_card(stk=STK):
         return True
     stock, stock2, etf = o
     try:
-        assert stock == stock2 and hashlib.sha1(json.dumps(stock, ensure_ascii=False).encode()).hexdigest()[:12] == STOCK_SHA
+        n = "；各欄分別四捨五入，相減可能差 0.01"   # 第 179 輪 U179-B4：拿掉這一句後，其餘和第 46 輪逐字相同
+        assert stock == stock2 and hashlib.sha1(json.dumps(stock, ensure_ascii=False).replace(n, "").encode()).hexdigest()[:12] == STOCK_SHA
         for c, h in etf.items():
             assert "<h2>近期表現（含息）</h2>" in h and "<th>區間</th><th>本檔</th><th>加權指數</th><th>差距</th>" in h, c
             assert "櫃買指數" not in h and "本股" not in h and "承銷價" not in h, c
             assert f"<summary>{PM_SHORT}<i>說明</i></summary>" in h, c
             tip = PM_TIP.get({"R": "L"}.get(c[-1], c[-1]))
             assert (f'</div><div class="muted small">{tip}</div>' in h) if tip else h.count('class="muted small"') == 2, c
-        full = PM_FULL.replace("${at('y')}", "2025-12-31").replace("${at('w')}", "2025-11-20")
+        full = PM_FULL.replace("${at('y')}", "2025-12-31").replace("${at('w')}", "2025-11-20").replace("（百分點）。", "（百分點" + n + "）。", 1)
         assert "<div>" + full.replace(S_EXPR, "") + "</div>" in etf["0050"]                                          # 沒有 s 列
         assert "<div>" + full.replace(S_EXPR, "；上櫃以來從本站第一個成交日 2026-11-19 的收盤起算，不是發行價（本站日線從 2025-10-30 起）") + "</div>" in etf["00986B"]
         assert "<td>上櫃以來<span>11/19 起</span></td>" in etf["00986B"] and "至 11/20，本檔最後成交 11/12</span>" in etf["00986B"]

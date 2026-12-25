@@ -152,6 +152,8 @@ window.renderCompare = async (arg, sub) => {
   const W = [...App.watch].filter(c => (L.stocks[c] || R[c]) && !list.includes(c)).sort((a, b) => same(b) - same(a)).slice(0, 8);
   // 第 175 輪 U173-C4（R1040～R1043）：清單裡最前面那檔股票的同類股，依最新一天成交額取前 6 檔；已在比較中的不列、不足 6 檔有幾檔列幾檔；滿 4 檔或只有 ETF 時不顯示
   const p1 = list.find(st), PI = p1 && L.stocks[p1].i, PE = PI && !full ? Object.keys(L.stocks).filter(c => L.stocks[c].i === PI && !list.includes(c)).sort((a, b) => (L.stocks[b].tv ?? 0) - (L.stocks[a].tv ?? 0)).slice(0, 6) : [];
+  // 第 179 輪 U179-B2（R1068）：最近看過（搜尋框同一份紀錄），扣掉比較中與上面兩行已列的；剛從選股點進去看的，不用加自選也能直接加進來比
+  const SN = full ? [] : (App.recent?.() || []).filter(c => (L.stocks[c] || R[c]) && ![list, W, PE].some(x => x.includes(c)));
   const short = '股票用還原價（含股息）、ETF 含配息；加權指數不含股息';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   const note = X && `每條線 = 還原收盤 ÷ 起點的還原收盤 − 1。股票的還原價和個股頁 K 線、近期表現相同（除權息、減資、現金增資依官方參考價調整）；ETF 的含息報酬和 ETF 頁「近期表現（含息）」相同（配息在除息日以參考價再投入同一檔，上市 ETF 推測的分割、合併也一起調整）。不含手續費、稅與二代健保補充保費。` +
     'N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；' + CMP_KEYS[3][1] + '從前一年最後一個交易日起算；52 週從一年前那天（含）以前最後一個交易日起算。' +
@@ -172,6 +174,7 @@ window.renderCompare = async (arg, sub) => {
       <div class="cmp-q">${full ? '<input id="cmpQ" type="search" placeholder="已滿 4 檔" autocomplete="off" disabled>' : '<input id="cmpQ" type="search" placeholder="加入代號或名稱" autocomplete="off">'}<div id="cmpList" class="qlist" hidden></div></div></div>
     ${W.length && !full ? `<div class="cmp-w small"><span class="muted">自選：</span>${W.map(c => `<a href="#" class="chip" data-add="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
     ${PE.length ? `<div class="cmp-w small"><span class="muted">${esc(nm(p1))}的同類股（${esc(PI)}，依 ${md(L.date)} 成交額排列）：</span>${PE.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
+    ${SN.length ? `<div class="cmp-w small" id="cmpSeen"><span class="muted">最近看過：</span>${SN.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
     ${msg.map(t => `<div class="muted small cmp-msg">${esc(t)}</div>`).join('')}
     ${lost.length ? `<div class="small cmp-msg" role="alert">暫時讀不到 ${lost.map(c => c + ' ' + esc(nm(c))).join('、')} 的資料，先比較其他檔　<button type="button" class="chip" data-retry>重新載入</button></div>` : ''}
     ${!ix ? failHTML({ miss: true }) : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `

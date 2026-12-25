@@ -2607,10 +2607,11 @@ def export_all() -> float:
     conn = db.connect()
     cur = conn.cursor()
 
-    # 有成交也有法人資料的交易日，取最近 WINDOW 天
+    # 有成交也有法人資料的交易日，取最近 WINDOW 天。第 179 輪 R1066：只到上市、上櫃都有法人的最後一天，當晚只收到一個市場時照「法人資料尚未更新」處理，不把另一個市場當成 0 億；QA179-1：中間某天缺一邊時那天仍保留
     dates = [r[0] for r in cur.execute(f"""
         SELECT TOP {WINDOW} d.trade_date FROM (SELECT DISTINCT trade_date FROM daily_prices) d
         WHERE EXISTS (SELECT 1 FROM institutional_trades i WHERE i.trade_date = d.trade_date)
+          AND d.trade_date <= (SELECT MIN(x.d) FROM (SELECT MAX(i.trade_date) d FROM institutional_trades i JOIN stocks s ON s.stock_id = i.stock_id GROUP BY s.market_type) x)
         ORDER BY d.trade_date DESC""").fetchall()][::-1]
     if not dates:
         raise SystemExit("❌ 資料庫沒有同時具備成交與法人資料的交易日，請先執行 collect / history")
