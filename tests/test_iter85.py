@@ -32,7 +32,7 @@ HOLD = {"2330": [1350, 151235], "0056": [2500, 3680], "2867": [5000, 800]}
 
 # ─── 自選頁：沒有最新行情卡、移除與復原、持股合計行（合成 localStorage）─────────────────
 def _watch(app, body):
-    names = T32.NAMES + T42.HOLD[:-2] + ["watchGone", "onRowClick"]
+    names = T32.NAMES + T42.HOLD[:-2] + ["GONE_OLD", "watchGone", "onRowClick"]
     return _node("\n".join(_grab(app, n) for n in names) + "\nconst HL_KINDS = {}, window = {};\n" + T42.TOOLS + """
 const App = { latest: %s, watch: new Set() };
 const view = { innerHTML: '', addEventListener() {} }, $ = s => s === '#view' ? view : view.innerHTML.includes(`id="${s.slice(1)}"`) ? { addEventListener() {} } : null;
@@ -137,7 +137,7 @@ def _head(stk):
     i = stk.index('<span class="muted small">${gone ?')
     small = stk[i:stk.index("</span>", i) + 7]
     return T52.AT + _grab(APP, "md") + "\nconst cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : 'flat', pfmt = String, sgn = String;\n" + \
-        "const head = (App, s, data) => { const P = data.prices, n = P.d.length, last = n - 1;\n" + stk[a:b] + \
+        _grab(stk, "goneMn") + "\nconst head = (App, s, data) => { const E = false, P = data.prices, n = P.d.length, last = n - 1;\n" + _grab(APP, "GONE_OLD") + "\n" + stk[a:b] + \
         "\n  return [cls(change), `" + chg + "`, `" + small + "`, gone && P.d[lt]]; };\n"
 
 

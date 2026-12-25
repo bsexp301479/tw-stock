@@ -58,7 +58,7 @@ const S = {
     T.run("App.latest.sp[4747].push(['2026-12-20', 2, 1])"); o.push(!!T.sp('4747')); T.store.set('tw.holdOk', '壞'); T.run('holdSp.b = holdSp.q = null'); o.push(!!T.sp('4747')); return o; },
   // 合計、今日頁、頁首；外幣與沒有收盤的本來就不在合計內，不寫合計不準
   text() { const T = mk({ 2330: [1000, 95000], '0053': [1000, 15000] }), F = mk({ '00999K': [100, 3000], '00998': [100, 3000] }), cap = t => (/<div class="flow-note">(.*?)<\/div><\/div>/.exec(t.run('holdCap(holdView(), App.latest)')) || [])[1], line = t => t.run('holdLine(holdView().all, App.latest)').replace(/<[^>]*>/g, '');
-    return [txt(cap(T)), line(T).includes('　1 檔的股數與成本可能還沒依分割或配股換算，合計可能不準以 12/22'), T.head('0053'), T.head('2330').includes('推測'), txt(cap(F)).slice(0, 16), line(F).includes('不準')]; },
+    return [txt(cap(T)), line(T).includes('　1 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準以 12/22'), T.head('0053'), T.head('2330').includes('推測'), txt(cap(F)).slice(0, 16), line(F).includes('不準')]; },
   // 不改使用者的數字；不進網址、不送出、不印出
   priv() { const T = mk({ '0053': [1357, 15012] }), h = T.store.get('tw.hold'); T.all(); return [T.store.get('tw.hold') === h, T.urls.length, T.logs.length]; },
 };

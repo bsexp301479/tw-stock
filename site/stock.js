@@ -52,11 +52,21 @@ function perfHTML(pf, mkt, nt, etf = false) {
 }
 
 // 第 152 輪 A148-7（R852）：近期表現表格下一行 52 週最大跌幅、年化波動。直接用比較頁的 cmpCalc，數字和 #/compare/代號/w 相同；52 週前還沒有成交、成交日太少、讀不到 ix.json 就不寫
+// 第 170 輪 U169-A1（R1000）：上櫃股票括號內改用櫃買指數，和上面的表格一致；沒有櫃買指數時只寫本股、不寫括號
 async function riskLine(sec, code, data) {
   const ix = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(() => null));
-  const X = ix && cmpCalc(ix, [{ c: code, d_: data.prices.d, adj: cmpAdj(data) }], 'w'), r = X && X.rows[0], t = (n, v, i) => `<span class="nw">${n} <b class="num">${fmt(cmpR(v), 2)}%</b>（加權指數 <span class="num">${fmt(cmpR(i), 2)}%</span>）</span>`;
+  const X = ix && cmpCalc(ix, [{ c: code, d_: data.prices.d, adj: cmpAdj(data) }], 'w'), r = X && X.rows[0], otc = data.market === 'TPEx', I = X && (otc ? cmpOtc(ix, X) : X.ix), t = (n, v, i) => `<span class="nw">${n} <b class="num">${fmt(cmpR(v), 2)}%</b>${I ? `（${otc ? '櫃買指數' : '加權指數'} <span class="num">${fmt(cmpR(i), 2)}%</span>）` : ''}</span>`;
   if (r && !X.late.length && r.vol != null) sec.querySelector('.tbl-wrap').insertAdjacentHTML('afterend',
-    `<div class="small pf-risk" style="margin-top:6px">${t('52 週最大跌幅', r.dd[0], X.ix.dd[0])}　${t('年化波動', r.vol, X.ix.vol)}　<a class="nw" style="color:var(--blue)" href="#/help/mdd">名詞說明 →</a></div>`);
+    `<div class="small pf-risk" style="margin-top:6px">${t('52 週最大跌幅', r.dd[0], I?.dd[0])}　${t('年化波動', r.vol, I?.vol)}　<a class="nw" style="color:var(--blue)" href="#/help/mdd">名詞說明 →</a></div>`);
+}
+
+// 第 170 輪 U169-A2（R1003）：沒有最新行情的股票，頁首引用本站收錄的最近一則相關主旨 [日期, 時間, 主旨, 是否為終止上市（櫃）或停止買賣]，只引用、不判定原因；沒有就 undefined。
+// 不引用：子公司、公司債、權證、特別股、限制員工權利新股與庫藏股註銷（都不會讓股票暫停交易）；減資、面額變更要在最後成交日（含）以前就公告過，而且本站沒有已完成的減資、面額變更事件；暫停交易要在最後成交日（含）以後
+function goneMn(mn, lt, ev) {
+  const R = (mn?.r || []).filter(r => !/子公司|公司債|權證|特別股|限制員工|庫藏股|買回/.test(r[2])), end = s => /終止上[市櫃]|停止買賣/.test(s);
+  const swap = s => /減資.*換[股發]|換[股發].*減資|面額.*變更|變更.*面額/.test(s), ok = R.some(r => swap(r[2]) && r[0] <= lt) && !(ev || []).some(e => e.t === '減' || e.t === '面');
+  const r = R.find(r => end(r[2]) || (ok && swap(r[2])) || (/暫停交易/.test(r[2]) && r[0] >= lt));
+  return r && [...r, end(r[2])];
 }
 
 // 第 59 輪 F59-6：公司資料卡（基本面分頁最上方；匯出端 co，沒有 co 不輸出）。官方文字一律 esc；網址只連 http／https 且主機名稱含「.」
@@ -313,15 +323,18 @@ window.renderStock = async function (code, sub) {
   const dvLast = (data.dv || []).find(r => r.d === P.d[last]);        // 第 36 輪 F36-4：ETF 最新一天是官方除息日（上櫃官方漲跌為空，收盤 − 前收會含配息）
   const lt = traded.at(-1) ?? last, noTrade = lt !== last, gxLast = (data.gx || []).includes(P.d[last]) || !!(!data.ev && dvLast);   // gxLast：最新一天是價格調整日（官方不比價）；第 156 輪 F156-1：股票的漲跌是和參考價比，照寫
   const pd = noTrade ? null : P.d[traded.at(-2)];                               // QA156-2：前一個成交日之後的事件也算（事件當天沒有成交時，最新一天才第一次和參考價比）
-  const exLast = data.ev ? data.ev.find(e => e.d === P.d[last]) || data.ev.find(e => pd && e.d > pd && e.d < P.d[last]) : dvLast;   // 當天的除權息、減資、面額變更
+  const evL = data.ev || data.dv || [], exLast = evL.find(e => e.d === P.d[last]) || evL.find(e => pd && e.d > pd && e.d < P.d[last]);   // 當天的除權息、減資、面額變更
   const close = P.c[lt];
   const prevClose = P.c[traded.at(-2)] ?? null;
   // 優先用官方漲跌價差（除權息日「收盤 − 昨收」會失真）
   const gone = !s && P.d[last] < App.latest.date;                               // 第 85 輪 F82-4：最新資料日的行情清單沒有這檔
+  const GM = gone && !E && goneMn(data.mn, P.d[lt], data.ev);                   // 第 170 輪 U169-A2
   const change = noTrade || gxLast || gone ? null : s?.ch ?? (prevClose != null ? close - prevClose : null);
   const pct = noTrade || gxLast || gone ? null : s?.p ?? (change != null && prevClose ? change / prevClose * 100 : null);
-  const prev = noTrade ? close : exLast ? exLast.p : change != null ? close - change : prevClose;   // 昨收；第 156 輪 F156-1：有事件時寫真正的昨收，參考價寫在 exTxt
-  const exTxt = !exLast ? '' : `<span class="muted small"${E || change == null ? '' : ` title="官方參考價 ${pfmt(exLast.r)}，依升降單位取到 ${pfmt(close - change)}"`}>${md(exLast.d)} ${evName(exLast)}${dvLast?.c > 0 ? `，每${E ? '單位配息' : '股現金股利'} ${dfmt(dvLast.c)} 元` : ''}${dvLast?.s > 0 ? `，每千股配股 ${dfmt(dvLast.s)} 股` : ''}，${
+  // 第 172 輪 U169-B2（R1023）：前一交易日沒有成交、漲跌又不是和上次成交比（多為上櫃，櫃買用調整過的參考價）→ 昨收寫上次成交收盤，參考價寫在 exTxt
+  const refLast = change != null && !exLast && !s?.rel && P.c[last - 1] == null && prevClose != null && pfmt(close - change) !== pfmt(prevClose);
+  const prev = noTrade ? close : refLast ? prevClose : exLast ? exLast.p : change != null ? close - change : prevClose;   // 昨收；第 156 輪 F156-1：有事件時寫真正的昨收，參考價寫在 exTxt
+  const exTxt = refLast ? `<span class="muted small">前一交易日沒有成交，漲跌是和官方參考價 ${pfmt(close - change)} 比，不是和 ${md(pd)} 收盤 ${pfmt(prevClose)} 比</span>` : !exLast ? '' : `<span class="muted small"${E || change == null ? '' : ` title="官方參考價 ${pfmt(exLast.r)}，依升降單位取到 ${pfmt(close - change)}"`}>${md(exLast.d)} ${evName(exLast)}${dvLast?.c > 0 ? `，每${E ? '單位配息' : '股現金股利'} ${dfmt(dvLast.c)} 元` : ''}${dvLast?.s > 0 ? `，每千股配股 ${dfmt(dvLast.s)} 股` : ''}，${
     change == null ? `昨收 ${pfmt(exLast.p)}，參考價 ${pfmt(exLast.r)}` : pfmt(close - change) === pfmt(exLast.p) ? `參考價 ${pfmt(exLast.p)}，和昨收相同` : `漲跌是和參考價 ${pfmt(close - change)} 比，不是和昨收 ${pfmt(exLast.p)} 比`}</span>`;
   const mode = kMode();
   const adjMode = localStore('kadj', '還原');
@@ -400,7 +413,11 @@ window.renderStock = async function (code, sub) {
   // 第 28 輪 D28-01：籌碼分頁分三組，日期寫在組標題一次；每組下方是同主題的時間序列圖（張），區間共用
   // 第 29 輪 F29-4：外資及陸資持股比率（最近有資料的那天；5 日、20 日變化是百分點）
   const FH = data.fh, fj = FH ? FH.map((v, i) => v == null ? -1 : i).filter(i => i >= 0).pop() : undefined;
-  const fhd = k => fj - k >= 0 && FH[fj - k] != null ? sgn(FH[fj] - FH[fj - k], 2) : '--';
+  // 第 172 輪 U169-B3（R1025）：往前第 k 個市場交易日（含）以前最近一筆；L.dates 只有 20 天，再往前用這檔自己的列。最後一筆不在 L.dates（沒有最新行情）→ 照這檔自己的列
+  const mD = [...L.dates, ...P.d.filter(d => d > L.dates.at(-1))], m0 = P.d.filter(d => d < mD[0]).length, mj = mD.indexOf(P.d[fj]);
+  const fhd = k => { const i = mj < 0 ? fj - k : mj < k ? m0 + mj - k : P.d.findLastIndex(d => d <= mD[mj - k]);
+    if ((data.ev || []).some(e => e.t === '減' && i >= 0 && P.d[i] < e.d && e.d <= P.d[fj])) return '--';   // QA170-1：期間內有減資，停牌日的比率沒有收錄，前後不能直接相減
+    return i >= 0 && FH[i] != null ? sgn(FH[fj] - FH[i], 2) : '--'; };
   const inCards = E ? [] : [['法人1日', yi(s?.n1), cls(s?.n1), runTxt(s?.s, '買', '賣')], ['法人5日', yi(s?.n5), cls(s?.n5), `自營 ${yi(s?.d5)}`],
     ['外資5日', yi(s?.f5), cls(s?.f5), runTxt(s?.fs, '買', '賣')], ['投信5日', yi(s?.t5), cls(s?.t5), runTxt(s?.ts, '買', '賣')],
     ...fj == null ? [] : [['外資持股比率', fmt(FH[fj], 2) + '%', '', subs(`<span class="nw">5日 ${fhd(5)}</span>　<span class="nw">20日 ${fhd(20)}</span>（百分點）`, md(P.d[fj]) !== fd ? md(P.d[fj]) : '')]]];
@@ -461,7 +478,8 @@ window.renderStock = async function (code, sub) {
             ${tagFold([...(data.chains || []).map(([chain, seg, subs]) => grpTag('chain', chain, `${esc(chain)} › ${esc(subs.length ? subs.slice(0, 2).join('、') + (subs.length > 2 ? '…' : '') : seg)}`,
               `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`, seg, subs.length === 1 ? subs[0] : '')),
             ...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}
-            <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，可能已停止買賣、下市或改代號，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
+            <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，${GM?.[3] || E ? GONE_OLD : goneWhy(P.d[lt])}，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
+            ${GM ? `<span class="small">本站收錄的重大訊息 ${GM[0].replaceAll('-', '/')}：「${esc(GM[2])}」<span class="muted">（官方主旨原文${GM[3] ? '' : '，不代表恢復交易的日期'}）</span></span>` : ''}
             ${E && App.latest.holdings && !App.latest.holdings[code] ? `<a class="muted small" href="#/etf/active">本站沒有這檔的持股資料，只收錄 ${Object.keys(App.latest.holdings).length} 檔主動 ETF →</a>` : ''}
             ${exTxt}
           </div>
@@ -648,7 +666,7 @@ function aggregate(data, mode, adj) {
     sp = Object.fromEntries(gx.size ? cmpEvents(data).filter(e => gx.has(e.d) && (e.r / e.p < 0.7 || e.r / e.p > 1.4)).map(e => [e.d, e.r < e.p ? '分割' : '合併']) : []);   // 第 145 輪 F145-21：和頁首同一個判斷
   // 無成交的日子（開高低收為 --）以前一個收盤價畫一字線，時間軸保持連續；上市前的空值略過
   const rows = [];
-  let prevC = null, lastD = null;
+  let prevC = null, lastD = null, lastP = null;
   P.d.forEach((d, i) => {
     const has = I?.f[i] != null;                     // ETF 沒有法人資料
     const inst = { f: has ? I.f[i] : null, t: has ? I.t[i] ?? 0 : null, dl: has ? I.dl[i] ?? 0 : null };
@@ -658,13 +676,14 @@ function aggregate(data, mode, adj) {
     if (P.c[i] != null && P.o[i] != null) {
       const k = af[i], ch = (!data.ev && e.length ? P.ch?.[i] || null : P.ch?.[i]) ?? null;   // 第 156 輪（R903）：ETF 除息日官方記 0 是不比價
       // P14：上市前一個資料列無成交、中間沒有事件 → 漲跌相對最後成交日
-      const rel = data.market === 'TWSE' && i && P.c[i - 1] == null && lastD
-        && !ev.some(x => x.d > lastD && x.d <= d) ? lastD : null;
+      // 第 172 輪（R1024）：漲跌不是和最後成交日比（多為上櫃）→ rp = 官方參考價
+      const gap = i && P.c[i - 1] == null && lastD && ch != null && !gx.has(d) && !ev.some(x => x.d > lastD && x.d <= d), same = gap && Math.abs(P.c[i] - ch - lastP) < 0.005;
+      const rel = gap && same && data.market === 'TWSE' ? lastD : null, rp = gap && !same ? (P.c[i] - ch) * k : null;
       rows.push({ d, o: P.o[i] * k, h: P.h[i] * k, l: P.l[i] * k, c: P.c[i] * k, v: P.v[i],
         ch: ch == null ? null : ch * k,                                         // 還原後的漲跌（元）
         pc: ch == null || P.c[i] === ch ? null : ch / (P.c[i] - ch) * 100,       // 漲跌幅以原始價計算（不受係數影響）
-        rel, ev: e, gx: gx.has(d) && !e.length ? (ch == null ? '息?' : '調?') : '', ...sp[d] && !e.length && { gx: '調?', gn: sp[d] }, ...inst, ...mgAt(i), nt: false });   // 第 36 輪：官方除息日不標推測
-      prevC = P.c[i] * k; lastD = d;
+        rel, rp, ev: e, gx: gx.has(d) && !e.length ? (ch == null ? '息?' : '調?') : '', ...sp[d] && !e.length && { gx: '調?', gn: sp[d] }, ...inst, ...mgAt(i), nt: false });   // 第 36 輪：官方除息日不標推測
+      prevC = P.c[i] * k; lastD = d; lastP = P.c[i];
     } else if (prevC != null) {
       rows.push({ d, o: prevC, h: prevC, l: prevC, c: prevC, v: P.v[i] ?? 0, ch: null, pc: null, rel: null, ev: e, ...inst, ...mgAt(i), nt: true });
     }
@@ -924,6 +943,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
         : chg == null ? `<span class="flat" title="${gxBar ? '期間含推測的價格調整（除息、分割等），原始價相減會失真' : raw[i].ev.some(e => e.t === '息') ? '除息日官方未提供漲跌' : '官方未提供漲跌，且找不到對應的除權息、減資、面額變更事件'}">不比價</span>`
         : `<span class="${c}"${f !== 1 ? ' title="期間含除權息等事件：前一根收盤先乘上參考價 ÷ 前收再相減"' : ''}>${psgn(chg)} (${sgn(p)}%)</span>`) +
       (mode === '日' && raw[i].rel ? `<span class="muted">相對 ${md(raw[i].rel)} 收盤</span>` : '') +
+      (mode === '日' && raw[i].rp != null ? `<span class="muted">前一交易日沒有成交，和官方參考價 ${pfmt(raw[i].rp)} 比</span>` : '') +
       raw[i].ev.map(e => `<span class="ev-note"${e.t === '調' ? ' title="依櫃買官方漲跌反推的參考價調整（減資、面額變更等）"' : /c/.test(e.k || '') ? ` title="${CASH_INC_TIP}"` : ''}>` +
         `${mode === '日' ? '' : md(e.d) + ' '}${evName(e)}　前收 ${pfmt(e.p)}　參考價 ${pfmt(e.r)}</span>`).join('') +
       (raw[i].gx ? `<span class="ev-note" title="只是推測，可能是除息、分割或合併">${mode === '日' ? '' : '期間含'}${raw[i].gx === '息?' ? '推測除息（官方不比價）' : `推測${raw[i].gn || '價格調整'}（參考價改變）`}</span>` : '') +
@@ -1231,12 +1251,13 @@ function renderCut(F, B, T, ev) {
   if (!B?.bvp || (F.adj || []).some(a => a[1] != null && a[0] > B.q - 100)) return;    // 已有「每股淨值沒有換算」那一句
   const bv = k => T?.bv[T.q.indexOf(k)], pre = k => k % 100 === 1 ? k - 97 : k - 1;
   let at;
+  let ep;                                                                        // 第 170 輪 U169-A3（R1004）：事件前一季的每股淨值已反映時，那一季的 EPS 多半還是減資前的股數（12 檔裡 1 檔已換算：8176），另外寫一句
   const e = (ev || []).findLast(e => { if (e.t !== '減' && !(e.t === '調' && e.r > e.p)) return false;
-    const k = +e.d.slice(0, 4) * 100 + Math.ceil(e.d.slice(5, 7) / 3); at = bv(pre(k)) / bv(pre(pre(k))) >= Math.sqrt(e.r / e.p) ? pre(k) : k;
+    const k = +e.d.slice(0, 4) * 100 + Math.ceil(e.d.slice(5, 7) / 3); at = bv(pre(k)) / bv(pre(pre(k))) >= Math.sqrt(e.r / e.p) ? pre(k) : k; ep = pre(k);
     return at > B.q - 100 && at <= B.q; });
   if (!e) return;
   const had = (F.adj || []).some(a => a[1] != null && a[0] >= pre(+e.d.slice(0, 4) * 100 + Math.ceil(e.d.slice(5, 7) / 3)));   // QA158-1：同一次減資的 EPS 已換算，只有每股淨值沒有
-  const t = `${e.d.replaceAll('-', '/')} ${EV_LABEL[e.t]}，股數減少：${qName(pre(at))} 以前各季的${had ? '' : ' EPS 與'}每股淨值沒有換算，不能直接和現在比較`;
+  const t = `${e.d.replaceAll('-', '/')} ${EV_LABEL[e.t]}，股數減少：${qName(pre(at))} 以前各季的${had ? '' : ' EPS 與'}每股淨值沒有換算${had || at !== ep ? '' : `；${qName(at)} 的每股淨值已用減少後的股數，EPS 可能還是減少前的股數`}，不能直接和現在比較`;
   const b = [...document.querySelectorAll('#finBox .fin-bars')].pop(), n = b.nextElementSibling;
   if (F.adj && n?.classList.contains('val-note')) n.append('；' + t); else b.insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`);
 }

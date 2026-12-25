@@ -309,7 +309,7 @@ def check_wiring(src=EXP):
     run(tx=None)
     run(tx=1, sx={"d": "2026-11-03", "r": [0] * 32}, ixr_close={days[0]: 1, D3: 2}, p_days=days, sx_off=[], sx_site=[])
     run(tx=1, sx={"d": "2026-11-03", "r": [0] * 32}, ixr_close={days[0]: 1, D3: 2}, p_days=days, sx_off=["半導體業"], sx_site=[])
-    a = '    _write(SITE_DATA_DIR / "ix.json", ix_export(p_days, idx_close["TWSE"]))   # 第 48 輪 F48-1：比較頁的交易日曆＋加權收盤\n'
+    a = '    _write(SITE_DATA_DIR / "ix.json", {**ix_export(p_days, idx_close["TWSE"]), "TPEX": [_f(idx_close["TPEx"].get(d)) for d in p_days]})   # 第 48 輪 F48-1：比較頁的交易日曆＋加權收盤；第 170 輪 U169-A1（R1000）：TPEX = 對齊的櫃買指數收盤\n'
     b = '    _write(SITE_DATA_DIR / "ixr.json", ixr_export(p_days, ixr_close))'
     j = src.index('    latest["alerts"]["w"] = alert_watch(')
     return (out == ["  📌 證交所指數：尚未建立 twse_index（請執行 setup-db），類股指數與含息線不輸出", MSG[0], *MSG] and src.count(a + b) == 1
@@ -324,7 +324,7 @@ def test_wiring():
     assert check_wiring()
     h = lambda f: hashlib.sha1(inspect.getsource(getattr(export, f)).encode()).hexdigest()[:12]
     assert [h(f) for f in ("stock_perf", "period_return", "index_return", "ix_export", "etf_export", "etf_perf")] == \
-        ["013dc5a6b765", "6898133f9289", "7de5578d4299", "26f1b6051ca4", "711fa2b7790c", "1149902d31da"]
+        ["013dc5a6b765", "6898133f9289", "7de5578d4299", "26f1b6051ca4", "3926fa8357ae", "721a99f63edb"]
 
 
 class Cur:
@@ -441,7 +441,7 @@ def check_cmp(cmp=CMP):
 def test_cmp():
     assert check_cmp()
     fns = T48.FNS + ("CMP_MAX", "cmpUrl", "pc")
-    assert hashlib.sha1("\n".join(_grab(CMP, n) for n in fns).encode()).hexdigest()[:12] == "1dccb16dabca"   # 純函式 0 行改動
+    assert hashlib.sha1("\n".join(_grab(CMP, n) for n in fns).encode()).hexdigest()[:12] == "960b4ea18a2f"   # 純函式 0 行改動
 
 
 # ─── 畫面：近期表現（驗收 26）────────────────────────────────
@@ -498,7 +498,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=c31e85ad", "help.js?v=4083c8e4"):
+    for s in ("tools.js?v=64e79918", "help.js?v=4083c8e4"):
         assert s in HTML, s
     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

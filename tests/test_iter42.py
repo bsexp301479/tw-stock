@@ -26,7 +26,7 @@ DATE = "2026-11-20"
 EX_TIP = "除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息"
 
 BASE = ["fmt", "pfmt", "sgn", "esc", "cls", "md", "yi", "pctCell", "alertBadge", "wCtl", "holdTag", "HL_KINDS", "evNew"]
-HOLD = ["EX_TIP", "noteHTML", "etfPct", "holdLoad", "holdSave", "holdKind", "holdSp", "holdOk", "holdMark", "holdSwap", "holdCalc", "holdSum", "holdView", "holdY", "holdP", "holdTd", "holdQ", "holdK",
+HOLD = ["EX_TIP", "noteHTML", "etfPct", "holdLoad", "holdSave", "holdKind", "holdSp", "holdOk", "holdMark", "holdSwap", "cutKey", "holdCut", "cutSwap", "holdFix", "holdCalc", "holdSum", "holdView", "holdY", "holdP", "holdTd", "holdQ", "holdK",
         "holdIn", "holdTds", "holdFoot", "holdAll", "holdCap", "holdTable", "holdMob", "holdWire", "holdEdit", "holdLine", "watchToday", "etfWatchTable", "shareWatch"]
 MOCK = r"""
 const window = {};

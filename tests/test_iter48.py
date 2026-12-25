@@ -58,7 +58,7 @@ def test_ix_export():
 
 
 def check_wiring(src=SRC):
-    w = '    _write(SITE_DATA_DIR / "ix.json", ix_export(p_days, idx_close["TWSE"]))'
+    w = '    _write(SITE_DATA_DIR / "ix.json", {**ix_export(p_days, idx_close["TWSE"]), "TPEX": '
     i = src.find(w)
     return (src.count(w) == 1 and src.count("ix_export(") == 2 and src.index("def index_return(") < src.index("def ix_export(") < src.index("def stock_perf(")
             and src.index("    w52_start = latest_date - timedelta(days=365)") < i < src.index("    for code, rows in prices.items():\n        info = stocks.get(code)")
@@ -67,7 +67,7 @@ def check_wiring(src=SRC):
 
 def test_wiring():
     assert check_wiring()
-    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "711fa2b7790c"
+    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "3926fa8357ae"
     assert SRC.count("sh_stock") == 9 and SRC.count("sh_etf") == 3 and SRC.count('E["epf"] = epf') == 1
 
 
@@ -78,8 +78,8 @@ def test_site_data():
         return
     ix, L = json.loads(f.read_text(encoding="utf-8")), json.loads((DATA / "latest.json").read_text(encoding="utf-8"))
     days = sorted({d for p in (DATA / "stocks").glob("*.json") for d in json.loads(p.read_text(encoding="utf-8"))["prices"]["d"]})
-    assert list(ix) == ["d", "TAIEX"] and ix["d"] == days and len(ix["TAIEX"]) == len(days) and ix["d"][-1] == L["date"]
-    assert f.stat().st_size <= 8 * 1024
+    assert list(ix) in (["d", "TAIEX"], ["d", "TAIEX", "TPEX"]) and ix["d"] == days and len(ix["TAIEX"]) == len(days) and ix["d"][-1] == L["date"]
+    assert f.stat().st_size <= 12 * 1024
     if L["date"] == DATE:
         assert len(days) == 259 and ix["d"][0] == "2025-10-30" and ix["TAIEX"][0] == 28287.53 and ix["TAIEX"][-1] == 40122.35 and None not in ix["TAIEX"]
 
@@ -336,7 +336,7 @@ def _mut_fn(old, new):
 
 MUTANTS = [
     ("匯出缺值補 0", "fn", "_f(idx.get(d))", "_f(idx.get(d, 0))"),
-    ("沒有寫 ix.json", "src", '    _write(SITE_DATA_DIR / "ix.json", ix_export(p_days, idx_close["TWSE"]))   # 第 48 輪 F48-1：比較頁的交易日曆＋加權收盤\n', ""),
+    ("沒有寫 ix.json", "src", '    _write(SITE_DATA_DIR / "ix.json", {**ix_export(p_days, idx_close["TWSE"]), "TPEX": [_f(idx_close["TPEx"].get(d)) for d in p_days]})   # 第 48 輪 F48-1：比較頁的交易日曆＋加權收盤；第 170 輪 U169-A1（R1000）：TPEX = 對齊的櫃買指數收盤\n', ""),
     ("ETF 不加 gx 推測調整", "cmp", ".concat(gx)", ""),
     ("推測調整漲跌 null 時不用收盤", "cmp", "P.ch[i] == null ? P.c[i] :", "P.ch[i] == null ? P.c[i - 1] :"),
     ("事件不對到下一列", "cmp", "P.d.findIndex(d => d >= e.d)", "P.d.indexOf(e.d)"),

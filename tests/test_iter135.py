@@ -92,7 +92,7 @@ def test_contrast():
             miss += [n] if bubble(APP.replace(a, b)) else []
         for n, k, a, b in [("改過股數還寫", "edit", "n === String(h[0]) && ", ""), ("改過成本還寫", "edit", " && p === tlDec(BigInt(h[1]), 2)", ""), ("平均成本頁沒寫", "say", "tlSp(I, st.n0, st.p0) + ", ""), ("除權息頁沒寫", "say", "tlSp(I, st.n, st.cost) + ", ""),
                            ("把輸入框的字當持股", "state", "h && n === String(h[0]) && p === tlDec(BigInt(h[1]), 2) && holdSp(App.latest, I.code, h, I.e)", "h && holdSp(App.latest, I.code, [+n, h[1]], I.e)"), ("ETF 當成股票", "say", "h, I.e)", "h, false)"),
-                           ("改好持股後第 1 筆沒跟著更新", "back", " || h && now === A.h && App.latest.sp?.[c]", ""), ("沒有股本變動的也更新", "back", "now === A.h && App.latest.sp?.[c]", "now === A.h")]:
+                           ("改好持股後第 1 筆沒跟著更新", "back", " || h && now === A.h && (App.latest.sp?.[c] || App.latest.cr?.[c])", ""), ("沒有股本變動的也更新", "back", "now === A.h && (App.latest.sp?.[c] || App.latest.cr?.[c])", "now === A.h")]:
             assert TOOLS.count(a) == 1, (n, TOOLS.count(a))
             miss += [n] if run(TOOLS.replace(a, b), [k]).get(k) == WANT[k] else []
     assert not miss, miss

@@ -4,12 +4,12 @@
 
 const CMP_MAX = 4, CMP_KEYS = [['20', '20 日'], ['60', '60 日'], ['120', '120 日'], ['y', '今年以來'], ['w', '52 週']];
 
-// 還原事件（R62）：股票 = ev（已是生效的資料列）；ETF = dv ＋ gx 中不在 dv 的日子（參考價 = 收盤 − 官方漲跌，漲跌 null 時 = 收盤；前收 = 前一列收盤）。
+// 還原事件（R62）：股票 = ev（已是生效的資料列）；ETF = dv ＋ gx 中不在 dv 的日子（參考價 = 收盤 − 官方漲跌，漲跌 null 時 = 收盤；前收 = 上次成交收盤）。
 // 套用規則同匯出 _price_events：對到事件日當天或之後第一列，第 0 列或最後一列之後略過；同一列只用第一筆（官方先）；係數 0.02～20 以外略過
 function cmpEvents(data) {
   const P = data.prices, ev = data.ev || data.dv || [], ex = new Set(ev.map(e => e.d)), at = {};
   const gx = data.ev ? [] : (data.gx || []).filter(g => !ex.has(g)).map(g => { const i = P.d.indexOf(g);
-    return { d: g, p: P.c[i - 1], r: P.ch[i] == null ? P.c[i] : Math.round((P.c[i] - P.ch[i]) * 100) / 100 }; });
+    return { d: g, p: P.c.slice(0, i).filter(c => c != null).pop(), r: P.ch[i] == null ? P.c[i] : Math.round((P.c[i] - P.ch[i]) * 100) / 100 }; });
   ev.map(e => ({ d: e.d, p: e.p, r: e.r })).concat(gx).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).forEach(e => {
     const i = P.d.findIndex(d => d >= e.d);
     if (i > 0 && !at[i] && e.r / e.p >= 0.02 && e.r / e.p <= 20) at[i] = { d: P.d[i], p: e.p, r: e.r };
@@ -59,6 +59,8 @@ function cmpCalc(ix, S, k) {
   return { b, end: D[D.length - 1], late: late ? S.filter((s, j) => first[j] === late).map(s => s.c) : [],
     rows: S.map(s => Object.assign({ c: s.c }, cmpLine(D, s.d_, s.adj, b))), ix: cmpLine(D, D, ix.TAIEX, b) };
 }
+// 第 170 輪 U169-A1（R1000）：同一段期間的櫃買指數（ix.json 的 TPEX）。舊的 ix.json 沒有這一欄，或起點、終點那天沒有值 → null；中間缺的日子略過
+const cmpOtc = (ix, X) => ix.TPEX && [X.b, X.end].every(d => ix.TPEX[ix.d.indexOf(d)] != null) ? cmpLine(ix.d, ix.d, ix.TPEX, X.b) : null;
 // 第 107 輪 F104-8（R513）：近一年配息 ÷ 收盤，不跟期間切換。ETF 用 latest 的 ETF 列（數字同 ETF 列表）；股票同個股頁「以收盤計算」（dvSumHTML）：
 // 有股本變動、官方沒拆開現金與配股時不算；第 146 輪 F145-5（R786）：原因用個股頁殖利率的同一個註記（x.dyk，loadStock）。Y = 365 天（毫秒）。{ r 配息率 % 或 null, s 第二行小字, d 最近除息, f 填息狀態 }
 function cmpDiv(c, x, L) {
@@ -145,6 +147,7 @@ window.renderCompare = async (arg, sub) => {
   const ixr = X && (App.cmpIxr || (Date.now() - App.ixrBad < 60000 ? null : App.cmpIxr = await getJSON('data/ixr.json').catch(() => { App.ixrBad = Date.now(); return null; })));   // 第 146 輪 F145-25（R787）：讀不到後 1 分鐘內不再讀，換期間不用每次等 20 秒
   const miss = ixr && (ixr.d.length !== ix.d.length || ixr.d[ixr.d.length - 1] !== X.end ? X.b : [X.b, X.end].find(d => ixr.TAIEXR[ix.d.indexOf(d)] == null));
   const XR = ixr && !miss ? cmpLine(ix.d, ix.d, ixr.TAIEXR, X.b) : null, ring = 'background:none;box-shadow:inset 0 0 0 1.5px var(--text2)';
+  const OX = X && got.some((c, j) => L.stocks[c] && data[j].market === 'TPEx') ? cmpOtc(ix, X) : null;   // 第 170 輪 U169-A1（R1001）：有上櫃股票時表格多一列櫃買指數，圖上的基準線仍只有加權指數
   const st = c => !!L.stocks[c], same = c => list.every(x => st(x) === st(c));   // F114-10（R553）：已選的都是 ETF（或都是股票）時，同類的排前面
   const W = [...App.watch].filter(c => (L.stocks[c] || R[c]) && !list.includes(c)).sort((a, b) => same(b) - same(a)).slice(0, 8);
   const short = '股票用還原價（含股息）、ETF 含配息；加權指數不含股息';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
@@ -152,7 +155,7 @@ window.renderCompare = async (arg, sub) => {
     'N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；今年以來從前一年最後一個交易日起算；52 週從一年前那天（含）以前最後一個交易日起算。' +
     `起點那天沒有成交時，用之前最後一個成交日的收盤；有一檔在起點還沒有成交時，全部改從最晚那檔的第一個成交日起算（不是發行價，本站日線從 ${ix.d[0]} 起）。無成交的日子線持平，今天無成交時用最後成交的收盤。` +
     '最大跌幅 = 區間內從之前的最高點往下的最大跌幅（含起點）；年化波動 = 相鄰兩個成交日漲跌幅的標準差 × √250，數字越大代表每天起伏越大，少於 20 個交易日不計算。' +
-    '加權指數是價格指數，不含股息，區間越長影響越大；上櫃股票的個股頁對照櫃買指數，這裡一律對照加權指數。債券、海外、槓桿／反向、期貨 ETF 和股價指數走勢不同。以上都是過去區間的數字，不代表之後的走勢。';
+    `加權指數是價格指數，不含股息，區間越長影響越大；上櫃股票的個股頁對照櫃買指數，${OX ? '這裡圖上的虛線一律是加權指數，表格另列櫃買指數（同樣不含股息）' : '這裡一律對照加權指數'}。債券、海外、槓桿／反向、期貨 ETF 和股價指數走勢不同。以上都是過去區間的數字，不代表之後的走勢。`;
   const DT = X && S.map(s => cmpDt(ix.d, X.b, s.x)), DD_ = X && ix.d.filter(d => d > X.b), dtOn = DT && DT.some(a => a.some(v => v != null));
   const QO = X ? [['roe', 'ROE'], ['dr', '負債比']].filter(([q]) => S.some(s => s.x.bt && s.x.bt[q] && s.x.bt[q].some(v => v != null))) : [], qk = (QO.find(o => o[0] === App.cmpQk) || QO[0] || [])[0];
   const fq = X ? S.filter(s => s.x.bt && !s.x.bt.dr).map(s => s.c) : [], eq = X ? S.filter(s => !L.stocks[s.c]).map(s => s.c) : [], nq = X ? S.filter(s => L.stocks[s.c] && !s.x.bt).map(s => s.c) : [];
@@ -176,7 +179,7 @@ window.renderCompare = async (arg, sub) => {
     <div class="kleg"><span class="lg"><i class="dash"></i>加權指數（不含息）</span><span class="lg">實線 = 各檔（股票還原價、ETF 含息）</span>${XR ? '<span class="lg"><i style="background:none;height:0;border-top:2px dotted var(--text2);border-radius:0"></i>加權報酬指數（含息）</span>' : ''}</div>
     <div class="tbl-wrap"><table class="tbl cmp-tbl"><thead><tr><th>名稱</th><th>區間報酬</th><th>最大跌幅</th><th>年化波動</th><th>配息率</th><th>最近除息</th></tr></thead><tbody>` +
     X.rows.map((r, j) => `<tr><td><i class="cmp-dot" style="background:${col(j)}"></i><b>${esc(nm(r.c))}</b> <span class="muted small">${r.c}</span>${r.last < X.end ? `<div class="muted small">最後成交 ${md(r.last)}</div>` : ''}</td>${td(r)}${tdv(S[j].dv, R[r.c])}</tr>`).join('') +
-    `<tr><td><i class="cmp-dot cmp-ix"></i><b>加權指數（不含息）</b></td>${td(X.ix)}${no2}</tr>${XR ? `<tr><td><i class="cmp-dot" style="${ring}"></i><b>加權報酬指數（含息）</b></td>${td(XR)}${no2}</tr>` : ''}</tbody></table></div>
+    `<tr><td><i class="cmp-dot cmp-ix"></i><b>加權指數（不含息）</b></td>${td(X.ix)}${no2}</tr>${OX ? `<tr><td><i class="cmp-dot"></i><b>櫃買指數（不含息）</b><div class="muted small">上櫃股票的對照，圖上不畫</div></td>${td(OX)}${no2}</tr>` : ''}${XR ? `<tr><td><i class="cmp-dot" style="${ring}"></i><b>加權報酬指數（含息）</b></td>${td(XR)}${no2}</tr>` : ''}</tbody></table></div>
     <div class="muted small">表格依加入順序排列，手機可向右滑看配息率與最近除息。最大跌幅滑過或點一下可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。</div>
     <div class="muted small">配息率 = 近一年（365 天）每單位配息或每股現金股利合計 ÷ 收盤，不跟上方期間切換；用過去的配息，不代表未來，股價下跌時會變高。ETF 和 ETF 列表相同（配息倍數的算法也相同）；股票同個股頁股利卡的「以收盤計算」，和官方殖利率（用最近一個股利所屬年度）算法不同。「未滿一年」= 只含掛牌以來的配息；只寫「--」= 近一年沒有現金配息。面額變更前的股利已換成目前的每股；股票近一年有配股、減資等股本變動，或官方表沒有拆開現金與配股時不計算（--）。</div>${XR ? '<div class="muted small">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>' : miss ? `<div class="muted small">加權報酬指數（含息）在 ${miss} 沒有資料，這個區間不畫點線。</div>` : ''}
     <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>` +

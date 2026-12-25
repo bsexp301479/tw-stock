@@ -27,7 +27,7 @@ _grab, _node, _mut = T56._grab, T56._node, T52._mut
 WORDS = T61.WORDS | T62.WORDS | T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 OLD = {"app.js": "e97724c6", "stock.js": "3887b07a"}
-KEEP = {"app.css": "60e0098e", "tools.js": "c31e85ad", "help.js": "4083c8e4", "compare.js": "15cb35ce"}
+KEEP = {"app.css": "60e0098e", "tools.js": "64e79918", "help.js": "4083c8e4", "compare.js": "00179a36"}
 README_T = "python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）"
 HEAD = "- 第 101 輪自選與 ETF 舊檔："
 
@@ -87,7 +87,7 @@ def check_watch(app=APP):
     m = re.search(r"已從自選移除 \$\{esc\((App\.watchUndo\..*?)\)\}　<button", app)
     if not m:
         return False
-    js = "\n".join(_grab(app, n) for n in ("esc", "fmt", "md", "watchGone")) + """
+    js = "\n".join(_grab(app, n) for n in ("esc", "fmt", "md", "GONE_OLD", "watchGone")) + """
 const App = { latest: { date: '2026-12-21', stocks: { 2330: { n: '台積電' } }, etfs: { rows: {} }, gone: %s }, watch: new Set(), watchUndo: ['2330', '2867', '9999'] };
 const holdLoad = () => ({ 2867: [1000, 5000] }), S = App.latest.stocks, R = App.latest.etfs.rows, out = {};
 out.a = watchGone(['2867', '6666', '9999']); out.u = %s;

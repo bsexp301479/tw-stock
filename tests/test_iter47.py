@@ -73,7 +73,7 @@ def check_wiring(src=SRC):
 
 def test_wiring():
     assert check_wiring()
-    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "711fa2b7790c"
+    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "3926fa8357ae"
     assert SRC.count('**({"nx": nx_stock[code]} if code in nx_stock else {}),') == 1 and SRC.count('                E["nx"] = nx_etf[code]') == 1
 
 

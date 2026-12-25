@@ -73,7 +73,7 @@ def test_f152_etf_gaps_export():
                           D.fromisoformat(days[6]), D.fromisoformat(days[1]), D.fromisoformat(days[6]), D.fromisoformat(days[1]))
     P = E["prices"]
     assert P["d"] == days and P["c"][2] == 32.38 and P["v"] == [2, 2, 2, 0, 2, 2, 2]                          # 張
-    assert P["ch"] == [0.1, 0.0, None, None, 0.0, 0.05, None]                                             # 推測除息日的官方 0 → null（不比價）；分割日保留官方漲跌
+    assert P["ch"] == [0.1, 0.0, None, None, -0.38, 0.05, None]                                           # 推測除息日的官方 0 → null（不比價）；分割日保留官方漲跌；第 172 輪：前一列沒有成交時和上次成交收盤 32.38 比
     assert E["gx"] == [days[2], days[5]]
     assert E["mg"] == {"mb": [None, 120, None, None, None, None, 150], "sb": [None, 4, None, None, None, None, 2],
                        "lb": [None, 3, None, None, None, None, 5]}                                         # 和 prices.d 對齊

@@ -1167,8 +1167,8 @@ function onRowClick(e) {
     else if (App.watchUndo) { App.watch = new Set([...App.watchUndo, ...App.watch]); App.watchUndo = null; }
     saveWatch();
     const [c, h] = App.holdUndo || [], H = holdLoad();                   // 第 114 輪（R545）：移除時持股一起刪，復原時一起放回；要在存好自選之後，不然又會被清掉
-    if (h && !App.watch.has(c)) { App.holdUndo[2] = holdOk()[c]; holdSwap(c); }   // 第 146 輪 F145-4（R776）
-    if (h && !App.watch.has(c)) { delete H[c]; holdSave(H); } else if (h && r && !H[c]) { H[c] = h; holdSave(H); holdMark(c, App.holdUndo[2]); }
+    if (h && !App.watch.has(c)) { App.holdUndo[3] = holdOk()[cutKey(c)]; App.holdUndo[2] = holdOk()[c]; holdSwap(c); }   // 第 146 輪 F145-4（R776）
+    if (h && !App.watch.has(c)) { delete H[c]; holdSave(H); } else if (h && r && !H[c]) { H[c] = h; holdMark(cutKey(c), App.holdUndo[3]); holdSave(H); holdMark(c, App.holdUndo[2]); }
     return renderWatch(); }
   const m = e.target.closest('.w-ev .nw');
   if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
@@ -2222,7 +2222,7 @@ const etfDiv = (r, d) => { r.dvr = r.dvc > 0 && r.c > 0 ? r.dvc / r.c * 100 : nu
 // 第 42 輪 F42-7：今天除息（有收盤、官方漲跌為空或 0、除息日是資料日；上市除息日官方漲跌記 0 不比價，QA42-01）的漲跌欄寫「除息」，tooltip 同個股頁
 const EX_TIP = '除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息';
 const etfPct = (r, d) => r.c != null && !r.p && r.dvd === d ? `<td class="num flat" title="${EX_TIP}">除息</td>`
-  : `<td class="num ${cls(r.ch)}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`;
+  : `<td class="num ${cls(r.ch)}${r.rel ? ` rel" title="相對 ${md(r.rel)} 收盤（前一交易日無成交）` : ''}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`;   // 第 172 輪 U169-B1：rel 同 pctCell
 const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷ 今日收盤，用過去的配息，不代表未來；股價下跌時配息率會變高。最近除息的第二行：填息 = 除息當天起原始收盤回到除息前收盤，只看最近一次；上市 ETF 填息前遇到推測的其他價格調整（多為分割）標「中斷」。除息資料來自證交所、櫃買中心的除息表。' +
   '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；和「近一年配息」欄（資料日往前 365 天）的期間不完全相同，除息日前後幾天次數可能不同，相除會不一樣；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
 // 第 140 輪 F139-4（R706、R708）：配息率下面的小字，ETF 列表、比較、個股頁共用；舊 latest.json 沒有 dvm 就不寫
@@ -2704,7 +2704,7 @@ function etfWatchTable(list) {
   return '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ETF</th><th>收盤</th><th>漲跌</th><th>成交量</th><th>成交額</th><th>近一年配息</th><th>配息率</th><th>最近除息</th></tr></thead><tbody>' +
     list.map(([c, r]) => `<tr data-etf="${c}"><td class="nm">${wCtl(c)}<b>${esc(r.n)}</b><span>${c} ${r.m === 'TWSE' ? '上市' : '上櫃'}</span>${holdTag(c)}</td>
       <td class="num ${cls(r.ch)}">${pfmt(r.c)}</td>${r.c != null && !r.p && r.dvd === App.latest.date ? '<td class="num flat" title="除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息">除息</td>'
-        : `<td class="num ${cls(r.ch)}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`}
+        : `<td class="num ${cls(r.ch)}${r.rel ? ` rel" title="相對 ${md(r.rel)} 收盤（前一交易日無成交）` : ''}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`}
       <td class="num">${fmt(r.v)}</td><td class="num">${tvf(r.tv, /[KC]$/.test(c) ? 0 : r.v, 2)}</td>
       <td class="num">${r.dvc == null ? '--' : r.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 })}</td><td class="num">${r.dvc > 0 && r.c > 0 ? fmt(r.dvc / r.c * 100, 2) + '%' + (r.y1 ? '<span class="sub2" title="掛牌未滿一年，近一年配息只含掛牌以來的配息">未滿一年</span>' : '') : '--'}</td>
       <td class="num">${r.dvd ? md(r.dvd) + `<span class="sub2">${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}</span>` : '--'}</td></tr>`).join('') + '</tbody></table></div>' +
@@ -2728,9 +2728,11 @@ function etfWatchPerf(list, ix) {
 // 估計可領（R60）= 股數 × 預告每股現金，BigInt 整數運算、元以下捨去（0.29 × 100 用浮點會變 28）；現金超過 8 位小數不估計
 const nxKind = t => t === '息' ? '除息' : t === '權' ? '除權' : '除權息';   // 同 stock.js nxText
 // 第 85 輪 F82-4：自選裡沒有最新行情的代號（latest.json 沒有，不另外讀檔）；「移除」走 onRowClick 的 data-unwatch（可復原）
+// 第 170 輪 U169-A2（R1002）：換股的暫停交易約 6、7 個交易日，最後成交在資料日前 30 天內的股票才多寫這個可能；更早停止的照舊
+const GONE_OLD = '可能已停止買賣、下市或改代號', goneWhy = d => d && Date.parse(App.latest.date) - Date.parse(d) <= 30 * 864e5 ? '可能是減資、面額變更、合併等原因暫停交易，也' + GONE_OLD : GONE_OLD;
 function watchGone(gone) {
   const H = holdLoad(), G = App.latest.gone || {};   // 第 101 輪 Q99-4：有 latest.json gone 的補名稱
-  return `<div class="card w-gone" style="margin-top:12px"><div class="sec-h"><h2>沒有最新行情</h2><span class="muted small">${md(App.latest.date)} 的行情清單沒有這 ${gone.length} 個代號，可能已停止買賣、下市或改代號</span></div>` +
+  return `<div class="card w-gone" style="margin-top:12px"><div class="sec-h"><h2>沒有最新行情</h2><span class="muted small">${md(App.latest.date)} 的行情清單沒有這 ${gone.length} 個代號，${goneWhy(gone.map(c => G[c] && !G[c].e ? G[c].d : '').sort().at(-1))}</span></div>` +
     gone.map(c => `<div class="al-row"><a href="#/stock/${esc(c)}"><b>${esc(c)}</b>${G[c] ? ` ${esc(G[c].n)}` : ''}</a>${H[c] ? `　<span class="small nw">持股 ${fmt(H[c][0])} 股，不在合計內</span>` : ''}　<button class="chip" data-unwatch="${esc(c)}">移除</button></div>`).join('') +
     '<div class="muted small">這些代號不列入行情表與持股合計。按代號看本站留存的最後資料（不一定有）；按「移除」會從自選刪除，已填的持股一起刪除，可按「復原」。</div></div>';
 }
@@ -2781,10 +2783,41 @@ function holdSp(L, c, h, e) {
   return E.map(([t, m, g]) => `${t.replaceAll('-', '/')} ${g === 2 ? '配股' : (g ? '推測' : '') + (e ? m < 1 ? '合併' : '分割' : '面額變更')}，${m < 1 ? x(1 / m) : 1} 股變 ${m < 1 ? 1 : x(m)} 股`).join('；') +
     `。如果${y.map(v => v[0]).join('、')}是變更前的數字，應改為${y.map(v => v[1]).join('、')}${E.some(v => v[2] === 2) ? '（配股入帳後再改）' : ''}。`;
 }
+// 第 171 輪 U169-A4（R1014～R1018，更改 D1190）：近一年減資的提醒文字；否則 ''。減資後股價往上調，成本分不出是減資前還是減資後，所以一律提醒，按「已確認」或股數、成本都改過就不再出現
+// L.cr[代號] = [[恢復交易日, 倍數（0 = 不能確定）, 1 = 退還現金, 1 = 推測], …]。同一年還有分割、大比例配股時不寫倍數，免得兩次換算混在一起
+// tw.holdOk 的「代號 + r」記 變更日（已確認）或 變更日 + q（股數改過）、+ p（成本改過），不存持股數字；holdCut.b = 這次瀏覽先看到的 [股數, 成本]，0 = 之前已經改過
+const cutKey = c => c + 'r';
+function holdCut(L, c, h) {
+  const s = L.cr?.[c], B = holdCut.b ||= {};
+  if (!s) return '';
+  const d = s[s.length - 1][0], w = holdOk()[cutKey(c)], was = w?.startsWith(d) ? w.slice(10) : null;
+  if (!h) { delete B[c]; holdMark(cutKey(c)); return ''; }
+  if (was === '') return '';
+  const b = B[c] ||= [was?.includes('q') ? 0 : h[0], was?.includes('p') ? 0 : h[1]];
+  const k = L.sp?.[c] ? 0 : s.reduce((a, x) => a * x[1], 1), cash = s.some(x => x[2]), n = q => fmt(Math.round(q * k));
+  const q1 = !b[0] || h[0] !== b[0] && k && (Math.abs(h[0] - b[0] * k) <= Math.max(1, b[0] * k * 0.01)), p1 = h[1] !== b[1];
+  holdMark(cutKey(c), q1 && p1 ? d : q1 || p1 ? d + (q1 ? 'q' : 'p') : undefined);
+  if (q1 && p1) return '';
+  const day = s.map(x => `${x[0].replaceAll('-', '/')} ${x[3] ? '推測' : ''}減資${k && x[2] ? '並退還現金' : ''}`).join('；'), Q = `${fmt(h[0])} 股`, P = `成本 ${fmt(h[1] / 100, 2)}`;
+  if (!k) return `${day}，請自行確認股數與成本。`;
+  const cost = cash ? '成本不能只用股數換算，還要考慮退還的現金，請依券商的庫存修改' : '';
+  return `${day}，1,000 股約變成 ${n(1000)} 股。` + (q1 ? cash ? `${cost}。` : `如果${P} 是減資前的數字，應改為約 ${fmt(h[1] / k / 100, 2)}。`
+    : `如果 ${Q}${cash || p1 ? '' : `、${P} `}是減資前的數字，應改為約 ${n(h[0])} 股${p1 ? '' : cash ? `；${cost}` : `、成本約 ${fmt(h[1] / k / 100, 2)}`}。`);
+}
+// 匯入、移除時同 holdSwap：移除就忘掉；匯入的股數和原本不同時重新判斷，相同就沿用
+function cutSwap(L, c, o, h) {
+  if (!L.cr?.[c]) return;
+  if (o && h) holdCut(L, c, o);
+  const w = holdOk()[cutKey(c)];
+  if (!o || !h || w && !w.endsWith('p') && h[0] !== o[0]) { delete holdCut.b?.[c]; holdMark(cutKey(c)); }
+  if (h) holdCut(L, c, h);
+}
+const holdFix = t => `可在自選頁的「持股」修改${t.includes('減資') ? '，或按「已確認」' : ''}。`;
 // 第 146 輪 F145-4（R776、R777）：這檔的持股要換成別的（匯入）或移除時，「已改好」的紀錄不能沿用。o = 原本的、h = 新的（沒有就是移除）
 // 有原本的就把它換回變更前的數字當比較基準：匯入換算後的數字不提醒，匯入變更前的照樣提醒
 function holdSwap(c, o, h) {
   const L = App.latest, s = L.sp?.[c], e = !L.stocks[c];
+  cutSwap(L, c, o, h);
   if (!s) return;
   if (o) holdSp(L, c, o, e);
   const was = holdOk()[c], k = s.slice(1).reduce((a, x) => a * x[1], 1);
@@ -2796,7 +2829,7 @@ const holdOk = () => { try { return JSON.parse(localStore('holdOk', null)) || {}
 const holdMark = (c, v) => { const ok = holdOk(); if (ok[c] !== v) localStore('holdOk', null, JSON.stringify({ ...ok, [c]: v })); };
 function holdCalc(L, codes, H, fee, today) {
   const f = tlFeePref(fee), o = { dz: Math.round(f.d * 100), m: +f.m, mo: 1 }, R = (L.etfs && L.etfs.rows) || {};
-  const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100), fx = !!h && tlFx(c, e), sp = holdSp(L, c, h, e);
+  const row = (c, x, e) => { const h = H[c], P = x.c == null ? null : Math.round(x.c * 100), fx = !!h && tlFx(c, e), sp = holdSp(L, c, h, e) + holdCut(L, c, h);
     if (!h || P == null) return { c, x, e, h, fx, sp, dt: h && '無成交' };
     const kd = holdKind(c, x, e, today), S = tlSell(P, h[0], Object.assign({ r: tlTax(kd, false, today).r }, o, fx && { m: 0, mo: 0 })), T = BigInt(h[0]) * BigInt(h[1]);
     const dt = e ? (!x.p && x.dvd === L.date ? '除息' : x.ch == null ? '--' : '') : x.nt ? '無成交' : x.ch == null ? '--' : '';
@@ -2833,7 +2866,7 @@ function holdCap(V, L) {
   const ha = holdAll(V), s0 = `以 ${md(L.date)} 收盤全部出售試算，已扣出售手續費與證交稅；金額單位：元`;   // 第 85 輪 F82-7：合計在最上面，說明只露第一句
   const sp = x.filter(r => r.sp);
   return '<div class="muted small tbl-cap h-cap">' + (ha ? `<div class="h-all" style="color:var(--text);font-size:14px;margin:0 0 4px">${ha}</div>` : '') +
-    (sp.length ? `<div class="flow-note"><b>${V.all.q ? '合計可能不準：' : ''}下列持股的股數與成本可能還沒換算</b>。本站不會自動改，請按「編輯」自行修改。${sp.map(r => `<div><b>${esc(r.x.n)} ${r.c}</b>　${r.sp}</div>`).join('')}</div>` : '') + [!x.length && '還沒有填持股。按「編輯」或各列的「填入」，輸入股數與平均成本。',
+    (sp.length ? `<div class="flow-note"><b>${V.all.q ? '合計可能不準：' : ''}下列持股的股數與成本可能還沒換算</b>。本站不會自動改，請按「編輯」自行修改。${sp.map(r => `<div><b>${esc(r.x.n)} ${r.c}</b>　${r.sp}${r.sp.includes('減資') ? ` <button class="chip" data-hcut="${r.c}" aria-label="${esc(r.x.n)} 減資的股數與成本已確認，不再提醒">已確認，不再提醒</button>` : ''}</div>`).join('')}</div>` : '') + [!x.length && '還沒有填持股。按「編輯」或各列的「填入」，輸入股數與平均成本。',
     noteHTML(s0, [`手續費 ${pfmt(V.f.d)} 折、整股最低 ${fmt(V.f.m)} 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」。今日損益 = 股數 × 今日漲跌，不含手續費與稅。股票除權息當天的漲跌是和扣掉股利後的參考價比，已經排除股利造成的下跌，所以不再加上股利（股利還沒入帳，市值會先減少）。`,
     '持股只存在這個瀏覽器，不放進分享連結；換裝置不會同步，清除網站資料會一起清除。平均成本請填含買入手續費的每股成本，可先用「<a href="#/tools/ac">工具 › 平均成本</a>」計算。',
     `證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 ${b.until.replace(/-/g, '/')}；主動式自 2027/1/1 起）。`,
@@ -2862,6 +2895,14 @@ function holdMob(sec, off) {
 function holdWire(sec) {
   if (!sec) return;
   sec.addEventListener('click', e => {
+    const k = e.target.closest('[data-hcut]')?.dataset.hcut;
+    if (k) {                                                                       // 第 171 輪 R1017：已確認減資後的股數與成本
+      const x = sec.querySelector('.h-cap details')?.open;
+      holdMark(cutKey(k), App.latest.cr[k].at(-1)[0]);
+      sec.querySelector('.h-cap').outerHTML = holdCap(holdView(), App.latest);
+      sec.querySelector('.h-cap details')?.toggleAttribute('open', !!x);
+      return (sec.querySelector('[data-hcut]') || $('#watchEdit')).focus();
+    }
     const b = e.target.closest('[data-hfill]');
     if (!b) return;
     e.stopPropagation();
@@ -2945,7 +2986,7 @@ function holdDvHTML(V) {
     li(o.hi, t => `近一年配息是前三年平均的 1.5 倍以上：${t}（共 ${fmt(Number(o.up))} 元，占合計 ${fmt(Number(o.up) / Number(o.sum) * 100, 1)}%）`) +
     li(o.chg, t => `近一年有配股、減資等股本變動，每股基準不同，金額可能有出入：${t}`) + li(o.y1, t => `資料未滿一年，只含掛牌以來的股利：${t}`) +
     li(o.un, t => `沒有計入（官方表沒有拆開現金與配股）：${t}`) + li(o.nc, t => `沒有計入（沒有收盤價）：${t}`) + li(o.fx, t => `沒有計入（外幣 ETF）：${t}`) +
-    (V.x ? `<div>另有 ${V.x} 檔沒有最新行情，沒有計入</div>` : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割或配股換算，見上方提醒</div>' : '') +
+    (V.x ? `<div>另有 ${V.x} 檔沒有最新行情，沒有計入</div>` : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割、配股或減資換算，見上方提醒</div>' : '') +
     li(o.bad, t => `沒有計入（暫時讀不到資料）：${t}　<button type="button" class="chip" data-retry>重新載入</button>`) + '</div>' +
     `<div class="muted small" style="margin-top:6px">${noteHTML(s0, [
       '算法和個股頁的「近一年現金股利合計」「近一年配息」相同：以資料日往前 365 天的除息紀錄、換成目前單位的每股金額，乘上現在的股數；每次元以下捨去。這段期間股數有變動、或除息後才買入的，和實際領到的不同。',
@@ -2980,10 +3021,10 @@ function holdHead(c) {
   if (!h) return '';
   const V = holdCalc(L, [c], H, localStore('fee', null), tlToday()), x = V.s.rows[0] || V.e.rows[0] || {};
   return `<div style="overflow-x:auto">我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? `--</span>${x.fx ? '　<span class="muted">平均成本是外幣，不是新台幣</span>' : ''}` :
-    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}可在自選頁的「持股」修改。</div>` : '');   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
+    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}${holdFix(x.sp)}</div>` : '');   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
 }
 const holdLine = (V, L) => !V.n ? V.fx ? `<a class="w-hold" href="#/watch">外幣 ETF 持股 ${V.fx} 檔，不列合計</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元　` +
-  `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割或配股換算，合計可能不準</b>` : ''}</a>` +
+  `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準</b>` : ''}</a>` +
   `<div class="muted small">以 ${md(L.date)} 收盤全部出售試算，已扣出售手續費與證交稅</div>`;
 // 第 42 輪 F42-2：今日頁總覽「我的自選」小卡（只用 latest.json；股票列沿用 renderToday 的 rows；持股數字和自選頁同一個 holdCalc）
 function watchToday(L, rows) {

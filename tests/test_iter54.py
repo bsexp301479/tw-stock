@@ -405,7 +405,7 @@ def test_screen_and_docs():
     for f in ("app.js", "stock.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("app.css?v=60e0098e", "tools.js?v=c31e85ad", "help.js?v=4083c8e4", "compare.js?v=15cb35ce"):
+    for s in ("app.css?v=60e0098e", "tools.js?v=64e79918", "help.js?v=4083c8e4", "compare.js?v=00179a36"):
         assert s in HTML, s
     assert "app.js?v=8437a8c1" not in HTML and "stock.js?v=d889075b" not in HTML and HTML.count("https://") == 2
     r53 = next(l for l in README.splitlines() if l.startswith("- 第 53 輪重大訊息"))

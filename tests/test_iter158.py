@@ -91,7 +91,7 @@ def check_cut(stk=STK):
     T = lambda *bv: {"q": Q, "bv": [10, 10, *bv]}
     e = lambda d, t="減", p=50, r=100: {"d": d, "t": t, "p": p, "r": r}
     jump = lambda i: T(*[10 if k < i else 20 for k in range(6)])
-    C = [("季底後恢復交易", {}, jump(5), [e("2026-11-16")], "2026/11/16 減資，股數減少：2026 Q2 以前各季的 EPS 與"), ("季中", {}, jump(5), [e("2026-08-24")], "2026/08/24 減資，股數減少：2026 Q2 以前各季的 EPS 與"), ("還沒反映", {}, T(*[10] * 6), [e("2026-11-16")], ""),
+    C = [("季底後恢復交易", {}, jump(5), [e("2026-11-16")], "2026/11/16 減資，股數減少：2026 Q2 以前各季的 EPS 與每股淨值沒有換算；2026 Q3 的每股淨值已用減少後的股數，EPS 可能還是減少前的股數，不能直接和現在比較"), ("季中", {}, jump(5), [e("2026-08-24")], "2026/08/24 減資，股數減少：2026 Q2 以前各季的 EPS 與"), ("還沒反映", {}, T(*[10] * 6), [e("2026-11-16")], ""),
          ("去年同季已反映", {}, jump(1), [e("2025-11-24")], ""), ("去年第 4 季才反映", {}, jump(2), [e("2025-12-08")], "2025/12/08 減資，股數減少：2025 Q3 以前各季的 EPS 與"), ("反推的調", {}, jump(4), [e("2026-06-30", "調")], "2026/06/30 股本變動，股數減少：2026 Q1 以前各季的 EPS 與"),
          ("調降", {}, jump(4), [e("2026-06-30", "調", 100, 50)], ""), ("除息", {}, jump(4), [e("2026-06-30", "息", 50, 49)], ""), ("已有說明", {"adj": [[202603, 0.5]]}, jump(5), [e("2026-09-07")], ""),
          ("較早的換算", {"adj": [[202403, 2.2]]}, jump(5), [e("2026-09-07")], "2026/09/07 減資，股數減少：2026 Q2 以前各季的 EPS 與"), ("沒有事件", {}, jump(5), None, ""),
@@ -103,8 +103,8 @@ console.log(JSON.stringify([C.map(([F, T, ev]) => run(F, B, T, ev, !!F.adj)), ru
     if o is None:
         return True
     tail = "每股淨值沒有換算，不能直接和現在比較"
-    want = ["" if not w else "接；" + w + tail if f else f'afterend<div class="small val-note">{w}{tail}</div>' for _, f, _, _, w in C]
-    return o == [want, "", f'afterend<div class="small val-note">2026/01/20 減資，股數減少：2025 Q3 以前各季的 EPS 與{tail}</div>'] and stk.index("renderAdj(F, data.bs);") < stk.index("renderCut(F, data.bs, data.bt, data.ev);") < stk.index("renderGap(F, data.revenue);")
+    want = ["" if not w else "接；" + w + tail if f else f'afterend<div class="small val-note">{w}{"" if w.endswith("比較") else tail}</div>' for _, f, _, _, w in C]   # 第 170 輪 U169-A3：上一季淨值已反映時多一句
+    return o == [want, "", f'afterend<div class="small val-note">2026/01/20 減資，股數減少：2025 Q3 以前各季的 EPS 與每股淨值沒有換算；2025 Q4 的每股淨值已用減少後的股數，EPS 可能還是減少前的股數，不能直接和現在比較</div>'] and stk.index("renderAdj(F, data.bs);") < stk.index("renderCut(F, data.bs, data.bt, data.ev);") < stk.index("renderGap(F, data.revenue);")
 
 
 # ── R937～R939：股利高於 EPS ──

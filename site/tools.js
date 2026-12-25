@@ -465,12 +465,12 @@ function tlHold() {
   TL.hold = key;
   const n = h ? String(h[0]) : '', p = h ? tlDec(BigInt(h[1]), 2) : '', now = A.p0 + '|' + A.n0;
   Object.assign(TL.dv, { n: n || '1000', cost: p });
-  if ((now === '|' || now === A.h) && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i]) || h && now === A.h && App.latest.sp?.[c]) Object.assign(A, { p0: p, n0: n, h: p + '|' + n });
+  if ((now === '|' || now === A.h) && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i]) || h && now === A.h && (App.latest.sp?.[c] || App.latest.cr?.[c])) Object.assign(A, { p0: p, n0: n, h: p + '|' + n });
 }
 // 第 135 輪 F135-3（R682）：畫面上的股數、成本就是這檔的持股時，寫和個股頁首同一句換算提醒；改過的數字不提醒。交給 holdSp 的一律是存著的持股，不是輸入框的字
 function tlSp(I, n, p) {
-  const h = I && holdLoad()[I.code], t = h && n === String(h[0]) && p === tlDec(BigInt(h[1]), 2) && holdSp(App.latest, I.code, h, I.e);
-  return t ? `<div class="flow-note">${t}可在自選頁的「持股」修改。</div>` : '';
+  const h = I && holdLoad()[I.code], t = h && n === String(h[0]) && p === tlDec(BigInt(h[1]), 2) && holdSp(App.latest, I.code, h, I.e) + holdCut(App.latest, I.code, h);
+  return t ? `<div class="flow-note">${t}${holdFix(t)}</div>` : '';
 }
 function tlInfo(I) {
   if (!I) return '';

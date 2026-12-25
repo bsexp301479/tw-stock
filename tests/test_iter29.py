@@ -180,14 +180,15 @@ def test_fh_card_node():
     seg = STK[STK.index("const FH = data.fh"):STK.index("const inCards")]
     fh = [30 + i / 10 for i in range(24)] + [None]                  # 25 筆，最後一筆沒有資料；fj = 23（32.30）
     fh[3] = None                                                    # 20 日前（23 − 20 = 3）是 null → --
-    js = t28.HELPERS + "\nconst data = %s;\n" % json.dumps({"fh": fh}) + seg + \
+    cal = "\nconst P = { d: Array.from({ length: 25 }, (_, i) => '2026-01-' + String(i + 1).padStart(2, '0')) }, L = { dates: P.d.slice(-20) };\n"   # 第 172 輪：改用市場交易日
+    js = t28.HELPERS + cal + "\nconst data = %s;\n" % json.dumps({"fh": fh}) + seg + \
         "\nconsole.log(JSON.stringify({ fj, v: FH[fj], d5: fhd(5), d20: fhd(20), d1: fhd(1), d30: fhd(30) }));"
     o = t28._node(js)
     if o is None:
         return
     assert o == {"fj": 23, "v": 32.3, "d5": "+0.50", "d20": "--", "d1": "+0.10", "d30": "--"}, o
     fh[3] = 29.0
-    o = t28._node(t28.HELPERS + "\nconst data = %s;\n" % json.dumps({"fh": fh}) + seg + "\nconsole.log(JSON.stringify({ d20: fhd(20) }));")
+    o = t28._node(t28.HELPERS + cal + "\nconst data = %s;\n" % json.dumps({"fh": fh}) + seg + "\nconsole.log(JSON.stringify({ d20: fhd(20) }));")
     assert o == {"d20": "+3.30"}, o
 
 
