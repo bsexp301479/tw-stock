@@ -72,7 +72,7 @@ _N = " ".join("".join(p + i for i in "01234567") for p in "hb")
 WANT = {
     "mob": [f"{_M}|{_D}|{_N}|11"] * 2 + [f"{_D}|{_D}|{_N}|8"] * 2,
     "wire": [11, "edit8", 11, 8, 11, 8],
-    "today": [["#/watch/ev 處置／注意 1 檔、重大訊息 1 檔（12/22 新出現 1 檔） →", "#/watch/nx 即將除權息 1 檔 →"], ["#/watch/ev 處置／注意 1 檔、重大訊息 1 檔（12/22 新出現 1 檔） →"], ["#/watch/nx 即將除權息 1 檔 →"]],
+    "today": [["#/watch/ev 處置／注意 1 檔、重大訊息 1 檔（12/22 新出現 1 檔） →", "#/watch/nx 01/04 元大台灣50 除息 →"], ["#/watch/ev 處置／注意 1 檔、重大訊息 1 檔（12/22 新出現 1 檔） →"], ["#/watch/nx 01/04 台積電 除息 →"]],
     "jump": ["#/watch", 0, 1, "to ev", "#/watch", 0, 1, "to nx", "#/watch", 0, 0, 0, 0],
     "from": [False, True, True, True, False, None, "#/stock/2317/mntrue", False, "#/stock/2317/mntrue", "#/stock/2330false", "#/stock/2317/chiptrue"],
     "fail": [True, False],
@@ -120,7 +120,7 @@ def test_contrast():
         ("搬錯欄", "mob", "app", "tr.cells[7], m", "tr.cells[6], m"), ("手機出現兩次", "mob", "app", " td.classList.add('w-c');", ""), ("重複執行多出欄", "mob", "app", "  sec.querySelectorAll('.h-tbl .w-m').forEach(td => td.remove());\n", ""),
         ("編輯時也搬", "mob", "app", "off || sec.classList.contains('editing')", "off"), ("還原後手機少三欄", "mob", "app", "  sec.querySelectorAll('.h-tbl .w-c').forEach(td => td.classList.remove('w-c'));\n", ""), ("沒填持股也搬", "mob", "app", "if (t.tFoot.rows[0]) for", "for"),
         ("畫好時沒排", "wire", "app", "  holdMob(sec);\n}", "}"), ("重算前沒還原", "wire", "app", "holdMob(sec, true); ", ""), ("重算後沒排回", "wire", "app", "holdEdit(sec, c); holdMob(sec);", "holdEdit(sec, c);"), ("按完成沒排", "wire", "app", "  $('#watchEdit').addEventListener('click', () => holdMob(sec));\n", ""), ("按填入沒還原", "wire", "app", "= '完成'; holdMob(sec);", "= '完成';"),
-        ("除權息指到事件卡", "today", "app", ".join('、'), 'nx')", ".join('、'), 'ev')"), ("沒有除權息也列", "today", "app", "x && `即將", "`即將"),
+        ("除權息指到事件卡", "today", "app", "go(xt, 'nx')", "go(xt, 'ev')"), ("沒有除權息也列", "today", "app", "n && [n[0], s.n, nxKind(n[1])]", "[n?.[0] || '', s.n, nxKind(n?.[1])]"),
         ("沒捲到卡片", "jump", "app", "if (to) requestAnimationFrame", "if (0) requestAnimationFrame"), ("捲錯卡片", "jump", "app", "to === 'nx' ?", "to !== 'nx' ?"), ("每次都捲", "jump", "app", "if (to) requestAnimationFrame", "requestAnimationFrame"),
         ("從哪裡來都有", "from", "app", "if (App.page === 'watch') return", "return"), ("換檔後不見", "from", "app", "(App.wStep || App.stockCode === arg)", "App.stockCode === arg"), ("換分頁後不見", "from", "app", "(App.wStep || App.stockCode === arg)", "App.wStep"), ("搜尋別檔也有", "from", "app", "App.wOn && (App.wStep || App.stockCode === arg)", "App.wOn"),
         ("返回後不見", "from", "app", "k ? scrollAt['w' + k] : ", "k ? null : "), ("沒記住", "fail", "app", "  scrollAt['w' + nk] = w;", " "), ("換檔記號沒清掉", "fail", "app", " App.wStep = null;", ""),

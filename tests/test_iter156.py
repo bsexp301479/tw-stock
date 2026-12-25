@@ -130,7 +130,7 @@ def check_today(app=APP):
     lat = {"date": T42.DATE, "flow_date": T42.DATE, "alerts": {}, "etfs": T42.LATEST["etfs"], "nx": {"1102": ["2026-12-01", "息", 1]},
            "stocks": {"1101": {**st, "n": "台泥", "ntc": 1, "xd": ["息", 1]}, "1102": {**st, "n": "亞泥", "mnr": ["2026-11-19", 1]}}}
     o = T42._run(T42.ROWS + "\n" + _grab(app, "nxKind") + "\nApp.watch = new Set(['1101', '1102']); console.log(JSON.stringify(watchToday(App.latest, rows)));", app, T42.TOOLS, latest=lat)
-    return o is None or ("處置／注意 1 檔、重大訊息 1 檔（11/20 新出現 1 檔） →" in o and "11/20 除權息 1 檔、即將除權息 1 檔 →" in o)
+    return o is None or ("處置／注意 1 檔、重大訊息 1 檔（11/20 新出現 1 檔） →" in o and "11/20 台泥 除息；12/01 亞泥 除息 →" in o)
 
 
 # ── R912：淨值比位置 ──

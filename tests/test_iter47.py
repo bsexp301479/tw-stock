@@ -267,7 +267,7 @@ def test_edit():
 
 # ─── F47-1d 今日卡（驗收 9）─────────────────────────────────────
 def check_today(app=APP, tools=TOOLS):
-    o = T42._run(T42.ROWS + """
+    o = T42._run(T42.ROWS + "\n" + _grab(app, "nxKind") + """
 const out = {};
 App.watch = new Set(%s); out.a = watchToday(App.latest, rows);
 App.watch = new Set(['1437']); out.one = watchToday(App.latest, rows);
@@ -276,8 +276,8 @@ delete App.latest.nx; App.watch = new Set(['1437']); out.none = watchToday(App.l
 console.log(JSON.stringify(out));""" % json.dumps(W7), app, tools, latest=json.loads(json.dumps(LATEST)))
     if o is None:
         return True
-    return ('<a class="w-ev-l" href="#/watch/ev">處置／注意 1 檔（11/23 新出現 1 檔） →</a><a class="w-ev-l" href="#/watch/nx">即將除權息 3 檔 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch/nx">即將除權息 1 檔 →</a>' in o["one"]
-            and "即將除權息 3 檔 →" in o["late"] and "w-ev-l" not in o["none"])
+    return ('<a class="w-ev-l" href="#/watch/ev">處置／注意 1 檔（11/23 新出現 1 檔） →</a><a class="w-ev-l" href="#/watch/nx">11/26 達爾膚 除息；12/03 勤益控 除息、群益優選非投等債 除息 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch/nx">12/03 勤益控 除息 →</a>' in o["one"]
+            and "11/26 達爾膚 除息；12/01 測甲 除息；12/08 如興 除息 →" in o["late"] and "w-ev-l" not in o["none"])
 
 
 def test_today():
@@ -423,7 +423,7 @@ MUTANTS = [
     ("renderWatch 直接讀持股", "app", "  const pf = Object.values(R)", "  localStore('hold', null); const pf = Object.values(R)"),
     ("沒有 nx 也先讀持股", "app", "  if (!T.length && !W.length) return '';\n  const H = holdLoad();", "  const H = holdLoad();\n  if (!T.length && !W.length) return '';"),
     ("改持股不更新估計", "app", "  if (nx) nx.outerHTML = watchNx();", "  if (nx) nx.outerHTML;"),
-    ("今日卡只算前 5 檔", "app", "W.filter(c => L.nx[c]).length", "W.slice(0, 5).filter(c => L.nx[c]).length"),
+    ("今日卡只算前 5 檔", "app", "const X = W.flatMap(c =>", "const X = W.slice(0, 5).flatMap(c =>"),
     ("表現仍用行情表", "app", "ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)", "etfWatchTable(etfs)"),
     ("舊資料也有表現", "app", "r.rw != null), ep = pf && wc === 'perf';", "r.rw != null) || true, ep = pf && wc === 'perf';"),
     ("表現仍寫當日行情", "app", "(HV || ep ? '' : '<span class=\"muted small\">當日行情", "(HV ? '' : '<span class=\"muted small\">當日行情"),

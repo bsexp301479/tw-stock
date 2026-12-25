@@ -177,7 +177,7 @@ const routes = {
   bubble: renderBubble,
   rank: arg => arg && arg.startsWith('screen') ? renderScreen(arg.slice(6)) : arg === 'hl' ? renderHl() : renderRank(arg),   // 第 8 輪：#/rank/screen 條件選股；第 21 輪：#/rank/hl 新訊號
   // 第 117 輪 F114-7（R555）：#/watch/ev、#/watch/nx = 自選頁並捲到事件卡、即將除權息卡（網址已由 route 換回 #/watch，返回與重新整理不再捲）
-  watch: to => { if (to === 'dv') App.watchCols = 'hold'; renderWatch(); if (to) requestAnimationFrame(() => $(to === 'nx' ? '#view .w-nx' : to === 'dv' ? '#view .w-dv' : '#view .w-ev')?.scrollIntoView()); },   // 第 151 輪：dv = 近一年股利卡
+  watch: to => { if (to === 'dv') App.watchCols = 'hold'; renderWatch(); if (to) requestAnimationFrame(() => $(to === 'nx' ? ($('#view .w-nx') ? '#view .w-nx' : '#view .w-ir') : to === 'dv' ? '#view .w-dv' : '#view .w-ev')?.scrollIntoView()); },   // 第 151 輪：dv = 近一年股利卡
   // 第 120 輪 F119-5（R573）：#/etf/代號/股票代號 = 持股頁並捲到那一檔（讀到檔案後 renderHoldings 把網址換回 #/etf/代號，返回與重新整理不再捲）
   etf: (code, hit) => code === 'active' ? renderActive() : code ? renderHoldings(code, hit, hit) : renderEtf(),   // 第 7 輪：#/etf/active 彙總排行
   stock: (code, sub) => window.renderStock(code, sub),   // 第 25 輪 D25-08：#/stock/代號/分頁
@@ -2966,14 +2966,18 @@ function watchToday(L, rows) {
   if (!W.length) return '';
   const S = W.filter(c => L.stocks[c]).map(c => L.stocks[c]), V = holdView().all;
   const a = S.filter(s => s.hl && s.hl.some(e => HL_KINDS[e[0]])).length, b = S.filter(s => s.dsp || s.ntc).length;
-  const x = L.nx ? W.filter(c => L.nx[c]).length : 0, y = W.filter(c => (L.stocks[c] || R[c]).xd).length, z = S.filter(evNew).length;   // 第 47 輪 F47-1d：自選全部（不只前 5 檔）；第 156 輪 F156-2、4：y 當天除權息、z 當天新出現
+  // 第 162 輪 U162-1（R951）：接下來的除權息與法說會依日期寫出是哪一檔，最多 3 件，其餘寫件數；當天的除權息排最前
+  const X = W.flatMap(c => { const s = L.stocks[c] || R[c], n = L.nx?.[c]; return [s.xd && [L.date, s.n, nxKind(s.xd[0]), 1], n && [n[0], s.n, nxKind(n[1])], ...(L.ir && L.stocks[c] ? irUp(c).map(v => [v[0], s.n, '法說會']) : [])].filter(Boolean); })
+    .sort((a, b) => (b[3] || 0) - (a[3] || 0) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));   // QA162-1：同一天有法說會時，當天除權息仍在最前
+  const xt = X.slice(0, 3).map(([d, n, t], i, A) => `${!i ? '' : A[i - 1][0] === d ? '、' : '；'}${i && A[i - 1][0] === d ? '' : md(d) + ' '}${esc(n)} ${t}`).join('') + (X.length > 3 ? `，另有 ${X.length - 3} 件` : '');
+  const z = S.filter(evNew).length;   // 第 47 輪 F47-1d：自選全部（不只前 5 檔）；第 156 輪 F156-4：z 當天新出現
   const m = S.filter(s => s.mnr).length;                                           // 第 56 輪 F56-3：近 7 天有重大訊息的自選股（不只前 5 檔）
   const ev = [a && `近期新訊號 ${a} 檔`, b && `處置／注意 ${b} 檔`, m && `重大訊息 ${m} 檔`].filter(Boolean).join('、'), go = (t, k) => t ? `<a class="w-ev-l" href="#/watch/${k}">${t} →</a>` : '';   // 第 117 輪 F114-7：兩張卡各一個連結
   return `<section class="sec card w-today"><div class="sec-h"><h2>我的自選</h2><span class="muted small">${md(L.date)} 收盤${L.flow_date !== L.date ? `、法人 ${md(L.flow_date)}` : ''}</span><span class="sp"></span><a class="chip" href="#/watch">全部 →</a></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>自選</th><th>收盤</th><th>漲跌</th><th>法人1日</th></tr></thead><tbody>${W.slice(0, 5).map(c => L.stocks[c] ? rows([[c, L.stocks[c]]])
       : `<tr data-code="${c}"><td class="nm"><b>${esc(R[c].n)}</b><span>${c}</span></td><td class="num ${cls(R[c].ch)}">${pfmt(R[c].c)}</td>${etfPct(R[c], L.date)}<td class="num">--</td></tr>`).join('')}</tbody></table></div>` +
     holdLine(V, L) +
-    go(ev && ev + (z ? `（${md(L.date)} 新出現 ${z} 檔）` : ''), 'ev') + go([y && `${md(L.date)} 除權息 ${y} 檔`, x && `即將除權息 ${x} 檔`].filter(Boolean).join('、'), 'nx') +
+    go(ev && ev + (z ? `（${md(L.date)} 新出現 ${z} 檔）` : ''), 'ev') + go(xt, 'nx') +
     `<div class="muted small">${W.length > 5 ? `共 ${W.length} 檔，顯示前 5 檔（依自選順序）。` : ''}法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。${g ? `另有 ${g} 檔沒有最新行情，不在上表與持股合計內，見自選頁。` : ''}</div></section>`;
 }
 
