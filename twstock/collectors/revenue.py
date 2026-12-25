@@ -29,6 +29,8 @@ def _record(r: dict) -> dict:
         "revenue_mom": _pct(r.get("營業收入-上月比較增減(%)")),
         "revenue_yoy": _pct(r.get("營業收入-去年同月增減(%)")),
         "prev":        clean_number(r.get("營業收入-上月營收"), int),       # 第 163 輪：公司更正過的上月營收，只給 _revise 用
+        "ytd_revenue": clean_number(r.get("累計營業收入-當月累計營收"), int),   # 第 168 輪 R990：官方累計，累計年增在匯出時相除
+        "ytd_prev":    clean_number(r.get("累計營業收入-去年累計營收"), int),
     }
 
 
@@ -74,7 +76,8 @@ def revenue_month_for(d: date):
 
 def _revise(cursor, market: str, year: int, month: int, prev: dict) -> int:
     """第 163 輪 F163-1（R952）：公司在下個月申報時更正的上月營收寫回 (year, month)；只改已有而且不同的列，回傳家數。
-    官方檔沒有更正後的月增、年增，依營收比例換算（比較基期不變）；新舊營收不是都大於 0 時比例沒有意義，存 NULL。官方寫 0 視為沒有資料。"""
+    官方檔沒有更正後的月增、年增，依營收比例換算（比較基期不變）；新舊營收不是都大於 0 時比例沒有意義，存 NULL。官方寫 0 視為沒有資料。
+    第 168 輪 R992：那個月的官方累計含更正前的營收，加上差額（去年累計不變）；沒有官方累計的維持 NULL。"""
     if not any(prev.values()):
         return 0
     cursor.execute("""
@@ -90,9 +93,9 @@ def _revise(cursor, market: str, year: int, month: int, prev: dict) -> int:
         mom, yoy = (round((100 + float(p)) * new / old - 100, 2) if p is not None and new > 0 < old else None for p in pct)
         mom, yoy = (v if v is None or abs(v) < 1e8 else None for v in (mom, yoy))      # QA163-3：超過 DECIMAL(10,2) 存 NULL
         cursor.execute("""
-            UPDATE monthly_revenue SET revenue = ?, revenue_mom = ?, revenue_yoy = ?
+            UPDATE monthly_revenue SET revenue = ?, revenue_mom = ?, revenue_yoy = ?, ytd_revenue = ytd_revenue + ?
             WHERE stock_id = ? AND revenue_year = ? AND revenue_month = ?
-        """, new, mom, yoy, sid, year, month)
+        """, new, mom, yoy, new - old, sid, year, month)
         fixed.append(f"{code} {old:,}→{new:,}")
     if fixed:
         print(f"    ✏️  {market} {year}/{month:02d} 公司更正營收 {len(fixed)} 家（千元）：{'、'.join(fixed)}")
@@ -139,16 +142,18 @@ def collect_monthly_revenue(year: int, month: int, force: bool = False) -> int:
                         SELECT st.stock_id, j.*
                         FROM OPENJSON(?) WITH (
                             stock_code NVARCHAR(10), revenue BIGINT,
-                            revenue_mom DECIMAL(10,2), revenue_yoy DECIMAL(10,2)
+                            revenue_mom DECIMAL(10,2), revenue_yoy DECIMAL(10,2),
+                            ytd_revenue BIGINT, ytd_prev BIGINT
                         ) AS j
                         JOIN stocks st ON st.stock_code = j.stock_code
                     ) AS s
                     ON t.stock_id = s.stock_id AND t.revenue_year = ? AND t.revenue_month = ?
                     WHEN MATCHED THEN UPDATE SET
-                        revenue = s.revenue, revenue_mom = s.revenue_mom, revenue_yoy = s.revenue_yoy
+                        revenue = s.revenue, revenue_mom = s.revenue_mom, revenue_yoy = s.revenue_yoy,
+                        ytd_revenue = s.ytd_revenue, ytd_prev = s.ytd_prev
                     WHEN NOT MATCHED THEN
-                        INSERT (stock_id, revenue_year, revenue_month, revenue, revenue_mom, revenue_yoy)
-                        VALUES (s.stock_id, ?, ?, s.revenue, s.revenue_mom, s.revenue_yoy);
+                        INSERT (stock_id, revenue_year, revenue_month, revenue, revenue_mom, revenue_yoy, ytd_revenue, ytd_prev)
+                        VALUES (s.stock_id, ?, ?, s.revenue, s.revenue_mom, s.revenue_yoy, s.ytd_revenue, s.ytd_prev);
                 """, db.to_json(rows), year, month, year, month)
             _revise(cursor, market, *revenue_month_for(date(year, month, 1)), {c: r["prev"] for c, r in revenue.items()})
             conn.commit()

@@ -134,12 +134,13 @@ def rev_prev(rev, prev, yoy):
     return float(rev) / (1 + float(yoy) / 100) if rev > 0 and -99 < yoy <= 100 else None
 
 
-def _revenue_rows(rows):
+def _revenue_rows(rows, ytd=None):
     """
     rows: 某股票 [[年, 月, 營收(千元), 月增%, 年增%], ...]（舊到新、資料庫全部月份）
     回傳每列再加兩欄：
       累計年增%：當年 1 月～該月合計 ÷ 前一年同期合計 − 1；兩段任一月份缺資料或去年合計 ≤ 0 → None；
-                去年營收經公司重編的月份用 rev_prev 反推，有一個月反推不出來 → None（第 158 輪）
+                去年營收經公司重編的月份用 rev_prev 反推，有一個月反推不出來 → None（第 158 輪）；
+                ytd = {(年, 月): (官方累計營收, 官方去年累計營收)}，有的月份改用官方值相除，並在列尾加這兩個數字（千元，第 168 輪 R991）
       新高年數 N：該月營收 > 之前所有月份，且之前至少已有 24 個月資料時 = 資料涵蓋的整年數；否則 0
     """
     by_month = {(y, m): rev for y, m, rev, *_ in rows}
@@ -152,10 +153,13 @@ def _revenue_rows(rows):
         cum = None
         if None not in cur and None not in prev and sum(prev) > 0:
             cum = round((sum(cur) / sum(prev) - 1) * 100, 2)
+        off = (ytd or {}).get((y, m), ())
+        if off:
+            cum = round((off[0] / off[1] - 1) * 100, 2) if off[1] > 0 else None
         months = y * 12 + m - first + 1                  # 資料涵蓋月數（含當月）
         hi = months // 12 if peak is not None and months > 24 and rev > peak else 0
         peak = rev if peak is None else max(peak, rev)
-        out.append([y, m, rev, mom, yoy, cum, hi])
+        out.append([y, m, rev, mom, yoy, cum, hi, *off])
     return out
 
 
@@ -1757,7 +1761,7 @@ def revenue_stats(rows):
     """C3 營收欄位。rows：_revenue_rows 的輸出（舊到新）；取該股最新一個月。r3 = 最近 3 個月連續且年增都 > 0。"""
     if not rows:
         return dict.fromkeys(("rm", "ry", "rc", "rh", "r3"))
-    y, m, _, _, yoy, cum, hi = rows[-1]
+    y, m, _, _, yoy, cum, hi = rows[-1][:7]
     l3 = rows[-3:]
     r3 = len(l3) == 3 and l3[0][0] * 12 + l3[0][1] + 2 == y * 12 + m and all(r[4] is not None and r[4] > 0 for r in l3)
     return {"rm": y * 100 + m, "ry": yoy, "rc": cum, "rh": hi, "r3": int(r3)}
@@ -1800,7 +1804,7 @@ def highlight_revenue(rows, seen, since):
     日期 = 本站首次收錄日；晚於法定期限（次月 10 日）5 天以上視為補抓，改用法定期限。"""
     if not rows:
         return []
-    y, m, _, _, yoy, _, hi = rows[-1]
+    y, m, _, _, yoy, _, hi = rows[-1][:7]
     got = seen.get((y, m))
     if got is None or yoy is None or yoy < 30 or not hi:
         return []
@@ -2566,14 +2570,16 @@ def export_all() -> float:
             FROM stock_fundamentals f JOIN stocks s ON s.stock_id = f.stock_id) x
         WHERE rn = 1""")}
 
-    revenue, rev_seen = defaultdict(list), defaultdict(dict)
+    revenue, rev_seen, rev_ytd = defaultdict(list), defaultdict(dict), defaultdict(dict)
     for r in cur.execute("""
-        SELECT s.stock_code, m.revenue_year, m.revenue_month, m.revenue, m.revenue_mom, m.revenue_yoy, m.created_at
+        SELECT s.stock_code, m.revenue_year, m.revenue_month, m.revenue, m.revenue_mom, m.revenue_yoy, m.created_at, m.ytd_revenue, m.ytd_prev
         FROM monthly_revenue m JOIN stocks s ON s.stock_id = m.stock_id
         ORDER BY s.stock_code, m.revenue_year, m.revenue_month"""):
         revenue[r[0]].append([r[1], r[2], r[3], _f(r[4]), _f(r[5])])
         if r[6] is not None:
             rev_seen[r[0]][(r[1], r[2])] = r[6].date()       # 第 21 輪 F21-1：本站首次收錄日
+        if r[7] is not None and r[8] is not None:
+            rev_ytd[r[0]][(r[1], r[2])] = (r[7], r[8])       # 第 168 輪 R991：官方累計
     chains, chain_of, chain_tree = _load_chains(cur)
     futures = _load_futures(cur)
     oi = load_oi(cur)
@@ -2731,7 +2737,7 @@ def export_all() -> float:
         n_inferred += sum(e["t"] == "調" for e in ev)
         cap = _cap_event(ev, latest_date)
         stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()), (bal or {}).get(code))   # 第 131 輪 F130-3；第 136 輪 F134-1；第 137 輪 F136-1
-        rev_rows = _revenue_rows(revenue.get(code, []))
+        rev_rows = _revenue_rows(revenue.get(code, []), rev_ytd.get(code))
         mrows = mper.get(code, {})
         conv = margin_conv(mrows, ev)
         srows = sper.get(code, {})

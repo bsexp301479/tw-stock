@@ -1304,13 +1304,14 @@ function renderRevenue(rows) {
   $('#revSegBox').innerHTML = segHTML('revSeg', [['yoy', '今年 vs 去年'], ['36', '近 36 個月']], view);
   onSeg('revSeg', v => { localStore('revView', null, v); if (window.Plotly) Plotly.purge('revC'); renderRevenue(rows); });
   if (view === 'yoy') return renderRevenueYoY(rows, amt, pc);
+  const oi = rows.findIndex(r => r[7] != null);   // 第 168 輪 R993：從哪個月起有官方累計
   box.innerHTML = `<div class="muted small">柱：營收（億），紅／綠 = 年增正／負；線：累計年增（%，右軸）</div>
     <div id="revC" style="height:220px"></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>年月</th><th>營收（億）</th><th>月增</th><th>年增</th><th>累計年增</th></tr></thead><tbody>` +
     rows.slice(-12).reverse().map(r => `<tr><td>${ym(r)}</td>
       <td class="num">${amt(r[2])}${r[6] ? `<span class="hi" title="近 ${r[6]} 年新高">★</span>` : ''}</td>${pc(r[3])}${pc(r[4])}${pc(r[5])}</tr>`).join('') +
     `</tbody></table></div>
-    <div class="muted small" style="margin-top:6px">★ 近 N 年新高：營收高於之前所有月份（N 依資料涵蓋年數計算）。公司重編過去年營收的月份，累計年增用官方年增反推去年營收，無法反推時寫「--」。累計年增 = 當年 1 月至該月合計 ÷ 去年同期 − 1。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。</div>`;
+    <div class="muted small" style="margin-top:6px">★ 近 N 年新高：營收高於之前所有月份（N 依資料涵蓋年數計算）。${oi < 0 ? '' : `累計年增從 ${ym(rows[oi])} 起用官方公布的累計營收計算；沒有收錄官方累計的月份由本站各月營收加總，兩種算法在公司重編過營收時可能差很多，前後月份不宜直接比較。加總時，`}公司重編過去年營收的月份，累計年增用官方年增反推去年營收，無法反推時寫「--」。累計年增 = 當年 1 月至該月合計 ÷ 去年同期 − 1，去年同期合計是 0 或負數時寫「--」。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。</div>`;
   drawRevenue(rows.slice(-36), ym);
 }
 
@@ -1326,13 +1327,16 @@ function renderRevenueYoY(rows, amt, pc) {
   const off = m => cur(m)?.[4] != null && prev(m)?.[2] && Math.abs(cur(m)[4] - (cur(m)[2] - prev(m)[2]) / Math.abs(prev(m)[2]) * 100) >= 5;   // 去年是負數時除以絕對值
   // 第 158 輪 H158-1（R931～R933）：去年營收經公司重編的月份用官方年增反推，算法同 export.py 的 rev_prev；當月 ≤ 0、年增超過 100% 或接近 −100% 時不反推（null），累計寫「--」
   const base = m => !off(m) ? prev(m)[2] : cur(m)[2] > 0 && cur(m)[4] > -99 && cur(m)[4] <= 100 ? cur(m)[2] / (1 + cur(m)[4] / 100) : null;
-  const re = both.some(off), sc = both.reduce((a, m) => a + cur(m)[2], 0), sp = both.some(m => base(m) == null) ? null : both.reduce((a, m) => a + base(m), 0);
+  const ofc = last[7] != null, sum = f => both.reduce((a, m) => a + f(m)[2], 0);   // 第 168 輪 R994：最新月份有官方累計（列尾兩欄：累計、去年累計）就用官方值
+  const re = !ofc && both.some(off), sc = ofc ? last[7] : sum(cur), sp = ofc ? last[8] : both.some(m => base(m) == null) ? null : both.reduce((a, m) => a + base(m), 0);
   const cy = sp > 0 ? (sc / sp - 1) * 100 : null;
   const mom = m => cur(m)?.[3] ?? null, mt = m => `<span class="rv-m">月增 ${mom(m) == null ? '--' : sgn(mom(m)) + '%'}</span></td>`;   // 第 87 輪 F87-2（R428）：月增是官方值，1024 一欄、手機在年增下方小字
   const yoy = m => pc(cur(m)?.[4] ?? null).replace('</td>', (off(m) ? '<span class="sub2">官方</span>' : '') + mt(m));
-  const none = !both.length, offNote = list.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收。' +
-    (!re ? '' : sp == null ? '累計的去年同期要用重編後的數字，本站沒有收錄，也有月份無法從官方年增反推，所以寫「--」。' : '累計的去年同期，這些月份用官方年增反推，所以和表上各月相加不同。') + '</div>' : '';
-  const rng = both.length === M ? (M > 1 ? `1～${M} 月` : '1 月') : `${both.length} 個同期月份`;
+  const none = !both.length && !ofc, dif = ofc && (amt(sc) !== amt(sum(cur)) || amt(sp) !== amt(sum(prev)));
+  const offNote = (list.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收。' +
+    (!re ? '' : sp == null ? '累計的去年同期要用重編後的數字，本站沒有收錄，也有月份無法從官方年增反推，所以寫「--」。' : '累計的去年同期，這些月份用官方年增反推，所以和表上各月相加不同。') + '</div>' : '') +
+    (dif ? '<div class="muted small" style="margin-top:6px">累計與去年同期是官方公布的累計營收，和表上各月相加不同：可能是公司重編過更早月份的營收，或本站缺少某些月份。</div>' : '');
+  const rng = ofc || both.length === M ? (M > 1 ? `1～${M} 月` : '1 月') : `${both.length} 個同期月份`;
   const ext = Array.from({ length: 12 - M }, (_, i) => M + 1 + i).filter(prev), rg = (a, b) => a === b ? `${a} 月` : `${a}～${b} 月`;   // 第 86 輪 D573：依去年實際有資料的月份
   const yr = M === 12 ? (months.some(prev) ? ' 全年對照' : '沒有資料') : ext.length ? ` ${rg(ext[0], ext[ext.length - 1])}只有去年，供參考` : ` ${rg(M + 1, 12)}沒有資料`;
   $('#revBox').innerHTML = `<div class="s num" style="margin-bottom:4px">${none ? `${Y} 年沒有去年同期資料，不計算累計` : `${Y} 年 ${rng}累計 <b>${amt(sc)}</b> 億，${sp == null ? '去年營收經公司重編，不計算累計年增' : `去年同期 ${amt(sp)} 億，<span class="${cls(cy)}">${cy == null ? '--' : sgn(cy) + '%'}</span>`}`}</div>
@@ -1340,7 +1344,7 @@ function renderRevenueYoY(rows, amt, pc) {
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class="rv-c">月增</th><th>年增</th></tr></thead><tbody>` +
     list.map(m => `<tr><td>${m > 0 ? Y : Y - 1}/${String(m > 0 ? m : m + 12).padStart(2, '0')}</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
     `<tr><td><b>${Y} 年累計</b>${none ? '' : `<span class="sub2">${rng}</span>`}</td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}${re && sp != null ? '<span class="sub2">反推</span>' : ''}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
-    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 ${list.length} 個月，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。月增是和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
+    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 ${list.length} 個月，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；${ofc ? '累計是官方公布的 1 月至該月累計營收。月增是' : '累計只算兩年都有資料的月份。月增是'}和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
   if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => renderRevenueYoY(rows, amt, pc));
   const x = Array.from({ length: 12 }, (_, i) => `${i + 1}月`), text2 = css('--text2'), grid = css('--border');
   const ys = y => x.map((_, i) => { const r = by.get(y * 12 + i + 1); return r ? r[2] / 1e5 : null; });

@@ -65,7 +65,7 @@ const S = {
   // 不進網址、不送出、不印出；localStorage 的內容不變
   async priv() { const T = open(), h = T.store.get('tw.hold'); for (const t of ['dt', 'ac', 'dv']) await T.go(t, '0050'); T.head('0050'); const s = JSON.stringify([T.urls, T.logs, T.run('location.hash')]); return [/1357|80\.?12/.test(s), T.logs.length, T.store.get('tw.hold') === h, [...T.store.keys()].join()]; },
   // 月營收：1 月、2 月
-  jan() { const src = cut(SRC.stk, '  const rng = ', '\n') + '; return rng;'; return [[1, 1], [2, 2], [3, 2]].map(([M, n]) => Function('M', 'both', src)(M, Array(n))); },
+  jan() { const src = cut(SRC.stk, '  const rng = ', '\n') + '; return rng;'; return [[1, 1], [2, 2], [3, 2]].map(([M, n]) => Function('M', 'both', 'ofc', src)(M, Array(n), false)); },
 };
 (async () => { const out = {}; for (const k of SRC.only || Object.keys(S)) { try { out[k] = await S[k](); } catch (e) { out[k] = 'ERR ' + e.message; } } console.log(JSON.stringify(out)); })();
 """

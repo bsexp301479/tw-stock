@@ -733,6 +733,9 @@ DDL = [
     "IF COL_LENGTH('price_events', 'div_total') IS NULL ALTER TABLE price_events ADD div_total DECIMAL(12,6) NULL",
     "IF COL_LENGTH('price_events', 'div_cash') IS NULL ALTER TABLE price_events ADD div_cash DECIMAL(12,6) NULL",
     "IF COL_LENGTH('price_events', 'stock_div') IS NULL ALTER TABLE price_events ADD stock_div DECIMAL(14,8) NULL",
+    # 第 168 輪：官方公布的當月累計營收、去年同期累計營收（千元）；沒有收錄 = NULL
+    "IF COL_LENGTH('monthly_revenue', 'ytd_revenue') IS NULL ALTER TABLE monthly_revenue ADD ytd_revenue BIGINT NULL",
+    "IF COL_LENGTH('monthly_revenue', 'ytd_prev') IS NULL ALTER TABLE monthly_revenue ADD ytd_prev BIGINT NULL",
     # 索引
     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_daily_prices_date') "
     "CREATE INDEX IX_daily_prices_date ON daily_prices(trade_date)",

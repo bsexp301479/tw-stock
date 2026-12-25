@@ -2141,7 +2141,7 @@ async function renderScreen(q) {
         ${SCREEN_GROUPS.map(g => `<div class="scr-grp"><b>${g}</b><div>${SCREEN_CONDS.filter(c => c.g === g).map(condHTML).join('')}</div></div>`).join('')}
       </details>
       ${oscShare(conds, X, cnt, st)}
-      ${'rc' in st ? '<div class="flow-note">累計年增：公司重編過去年營收的月份，用官方年增反推去年營收；無法反推的股票寫「--」，不會符合這個條件</div>' : ''}
+      ${'rc' in st ? '<div class="flow-note">累計年增：用官方公布的累計營收計算；沒有收錄官方累計的股票由各月營收加總，公司重編過去年營收的月份用官方年增反推，無法反推、或去年累計是 0 或負數的寫「--」，不會符合這個條件</div>' : ''}
       ${'kh4' in st ? `<div class="flow-note">千張比率的 4 週增減：${S.shd4 ? `${md(S.shd)} 和 ${md(S.shd4)} 比` : '本站沒有 4 週前那一週的資料，這次沒有股票符合'}。兩週的集保庫存合計相差 3% 以上（分割、減資、增資等）的不列入</div>` : ''}
       ${(u => u.length ? `<div class="muted small" style="margin-top:8px">名詞說明：${u.map(i => `<a href="#/help/${i}" style="color:var(--blue)">${HELP.flatMap(g => g[2]).find(x => x[0] === i)[1]}</a>`).join('　')}</div>` : '')([...new Set(conds.map(c => SCR_HELP[c.id]).filter(Boolean))])}
       <div class="sec-h" id="scrRes" style="margin:8px 0"><h2>符合 ${fmt(hits.length)} 檔</h2>${list.length > 100 ? `<span class="muted small">依「${oName}」排序顯示前 100 檔</span>` : ''}</div>

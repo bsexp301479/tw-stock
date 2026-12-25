@@ -73,7 +73,7 @@ def test_dvy():
 # ─── Q95-3 月營收年增基期（R484）：今年 vs 去年全文句尾、近 36 個月小字句尾，既有句子不變 ───────
 def check_rev(stk=STK):
     fn = _grab(stk, "renderRevenue")
-    if stk.count(REV) != 2 or "累計年增 = 當年 1 月至該月合計 ÷ 去年同期 − 1。" + REV + "</div>`;" not in fn:
+    if stk.count(REV) != 2 or "累計年增 = 當年 1 月至該月合計 ÷ 去年同期 − 1，去年同期合計是 0 或負數時寫「--」。" + REV + "</div>`;" not in fn:
         return False
     rows = sorted([[2025, 1, -100000, None, None, None, 0], [2026, 1, 50000, None, 150.0, None, 0], [2025, 2, 0, None, None, None, 0], [2026, 2, 60000, 20.0, None, None, 0]])
     o = T84._rev(stk, f"console.log(JSON.stringify(R({json.dumps(rows)})));")
@@ -131,7 +131,7 @@ def test_contrast():
         ("ETF 也寫現金股利", check_dvy, STK, "    `${k}照證交所", "    `現金股利照證交所"), ("寫成 2 位", check_dvy, STK, "四捨五入到小數 4 位後相加", "四捨五入到小數 2 位後相加"),
         ("放在今年只算之後", check_dvy, STK, "今年只算到資料日。本站除權息資料", "本站除權息資料"),
         ("股利與填息卡也加", check_dvy, STK, "ETF_DIV_FULL : '填息日", "ETF_DIV_FULL : '小數 4 位填息日"),
-        ("今年 vs 去年少一句", check_rev, STK, "農曆年假期影響。" + REV, "農曆年假期影響。"), ("近 36 個月少一句", check_rev, STK, "去年同期 − 1。" + REV, "去年同期 − 1。"),
+        ("今年 vs 去年少一句", check_rev, STK, "農曆年假期影響。" + REV, "農曆年假期影響。"), ("近 36 個月少一句", check_rev, STK, "寫「--」。" + REV, "去年同期 − 1。"),
         ("句子改字", check_rev, STK, "以去年的絕對值當分母", "以去年當分母"),
         ("插在月增之前改了舊句", check_rev, STK, "累計只算兩年都有資料的月份。月增是", "累計只算兩年都有資料的月份。" + REV + "月增是"),
         ("stock.js 版本沒更新", check_files, HTML, SHA(STK), OLD_STK), ("README 少測試行", check_files, README, README_T, ""),

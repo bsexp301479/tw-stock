@@ -83,6 +83,8 @@ def want(rows):
         if c[4] is not None and x and abs(c[4] - (c[2] - x) / abs(x) * 100) >= 5:
             re_, x = True, c[2] / (1 + c[4] / 100) if c[2] > 0 and -99 < c[4] <= 100 else None
         sp = None if None in (sp, x) else sp + x
+    if len(by[end]) > 7:                                                # 第 168 輪：最新月份有官方累計就用官方值
+        (sc, sp), re_, both = by[end][7:], False, range(M)
     rng = ("1 月" if M == 1 else f"1～{M} 月") if len(both) == M else f"{len(both)} 個同期月份"
     return out, [f"{Y} 年累計" + (rng if both else ""), str(sc) if both else "--", ("--" if sp is None else s(sp) + ("反推" if re_ else "")) if both else "--", ""], (sc / sp - 1) * 100 if sp and sp > 0 else None
 

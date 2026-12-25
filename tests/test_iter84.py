@@ -102,7 +102,7 @@ console.log(JSON.stringify(O));""")
         gap = lambda y, m: abs(by[y, m][4] - (by[y, m][2] - by[y - 1, m][2]) / abs(by[y - 1, m][2]) * 100)
         ok = [(y, m) for y, m in by if y * 12 + m > Y * 12 + R[-1][1] - 12 and by[y, m][4] is not None and by.get((y - 1, m), [0] * 3)[2]]
         near = {f"{y}/{m:02}" for y, m in ok if abs(gap(y, m) - 5) < 1e-6}                # 浮點數剛好在邊界的不比
-        assert set(marks) - near == {f"{y}/{m:02}" for y, m in ok if gap(y, m) >= 5} - near and none == (not both) and note == bool(marks), f
+        assert set(marks) - near == {f"{y}/{m:02}" for y, m in ok if gap(y, m) >= 5} - near and none == (not both and len(R[-1]) < 8) and note == bool(marks), f   # 第 168 輪：有官方累計就有去年同期
     print(f"  核對 {len(o):,} 檔；有標「官方」{sum(v[2] for v in o.values())} 檔、沒有去年同期 {sum(v[1] for v in o.values())} 檔")
 
 

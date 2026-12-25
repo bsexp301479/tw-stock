@@ -66,12 +66,15 @@ def check_data():
     for c, rows in R.items():
         by, (Y, M) = {(r[0], r[1]): r for r in rows}, rows[-1][:2]
         P = [(by.get((Y, m)), by.get((Y - 1, m))) for m in range(1, M + 1)]
-        if any(a is None or b is None for a, b in P):
+        if len(rows[-1]) <= 7 and any(a is None or b is None for a, b in P):
             continue
+        P = [] if len(rows[-1]) > 7 else P
         q, s = [p(a[2], b[2], a[4]) for a, b in P], sum(a[2] for a, _ in P)
         n += q != [b[2] for _, b in P]
         want = None if None in q or sum(q) <= 0 else (s / sum(q) - 1) * 100
         got = rows[-1][5]
+        if len(rows[-1]) > 7:                                               # 第 168 輪：有官方累計的月份用官方值
+            want = (rows[-1][7] / rows[-1][8] - 1) * 100 if rows[-1][8] > 0 else None
         if (want is None) != (got is None) or want is not None and abs(want - got) > 0.0051:
             print("  ", c, want, got)
             return False
@@ -152,7 +155,7 @@ def check_aria(app=APP):
 def check_note(app=APP):
     m = re.search(r'<div class="muted small" style="margin-top:6px">(篩選結果只是.*?)\$\{noteHTML\(SCR_NOTE, `(.*?)`\)\}</div></section>`;', app)
     return bool(m) and "不是投資建議。" in m[1] and "預設排除。" in m[1] and len(m[1]) < 100 and all(x in m[2] for x in ("量比 =", "法人金額為", "營收條件以", "ROE = ", "融資融券為張", "${DV_NOTE}")) \
-        and "'rc' in st ? '<div class=\"flow-note\">累計年增：公司重編過去年營收的月份" in app
+        and "'rc' in st ? '<div class=\"flow-note\">累計年增：用官方公布的累計營收計算；沒有收錄官方累計的股票由各月營收加總，公司重編過去年營收的月份" in app
 
 
 def check_files(html=HTML, readme=README):

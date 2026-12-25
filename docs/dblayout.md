@@ -731,6 +731,8 @@ ETF 日成交。約 86,623 筆。
 | 6 | `revenue_mom` | DECIMAL(10,2) | Y |  | 月增率 % |
 | 7 | `revenue_yoy` | DECIMAL(10,2) | Y |  | 年增率 % |
 | 8 | `created_at` | DATETIME |  | GETDATE() | 建立時間（容器 GETDATE()，UTC） |
+| 9 | `ytd_revenue` | BIGINT | Y |  | 官方公布的 1 月至該月累計營收（千元，第 168 輪）；NULL = 沒有收錄（2026/10 以前，或官方檔沒有的公司）。該月營收更正時加上差額 |
+| 10 | `ytd_prev` | BIGINT | Y |  | 官方公布的去年同期累計營收（千元，公司重編後的數字，第 168 輪）；累計年增在匯出時相除，不存 |
 
 **索引／條件約束**
 

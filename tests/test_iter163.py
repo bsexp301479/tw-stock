@@ -51,10 +51,10 @@ CASES = {"8092": ((41334, 10.0, 27.48), "26995", (26995, -28.16, -16.74)),   # �
 
 def check_revise(src=REV):
     sq, log, calls = sqlite3.connect(":memory:"), [], []
-    sq.executescript("CREATE TABLE stocks (stock_id, stock_code, market_type, created_at); CREATE TABLE monthly_revenue (stock_id, revenue_year, revenue_month, revenue, revenue_mom, revenue_yoy);")
+    sq.executescript("CREATE TABLE stocks (stock_id, stock_code, market_type, created_at); CREATE TABLE monthly_revenue (stock_id, revenue_year, revenue_month, revenue, revenue_mom, revenue_yoy, ytd_revenue);")
     for i, (c, (old, _, _)) in enumerate(CASES.items()):
         sq.execute("INSERT INTO stocks VALUES (?, ?, 'TWSE', '2026-01-01')", (i, c))
-        sq.executemany("INSERT INTO monthly_revenue VALUES (?, ?, ?, ?, ?, ?)", [(i, 2026, 10, *old), (i, 2025, 10, *old), (i, 2026, 9, *old)])
+        sq.executemany("INSERT INTO monthly_revenue VALUES (?, ?, ?, ?, ?, ?, NULL)", [(i, 2026, 10, *old), (i, 2025, 10, *old), (i, 2026, 9, *old)])
     rev = T87._mod(src, "twstock.collectors.revenue", "twstock.collectors")
     cur, rev.db = _db(sq, log)
     rev.request = lambda m, u, **k: calls.append(u) or [{"資料年月": "11511", "公司代號": c, "營業收入-當月營收": "900", "營業收入-上月營收": p} for c, (_, p, _) in CASES.items()]
