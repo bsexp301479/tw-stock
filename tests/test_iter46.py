@@ -277,10 +277,10 @@ console.log(JSON.stringify([etfPerfHTML(list, {json.dumps(IX)}), etfPerfHTML(lis
 def check_list(app=APP):
     try:
         assert "  ['r20', '含息 20 日', -1], ['r60', '含息 60 日', -1], ['ry', '含息今年以來', -1], ['rw', '含息 52 週', -1],   // 第 46 輪 F46-3\n" \
-               "  ['dvr', '配息率', -1], ['dva', '最近除息', 1]];" in app
+               "  ['dvr', '配息率', -1], ['dva', '最近除息', 1], ['dvq', '最近配息減少', 1]];" in app
         f = app[app.index("function renderEtf()"):app.index("// ─── F7-2")]
         assert "if (perf) keyCol({ r20: 2, r60: 3, ry: 4, rw: 5 }[f]);" in f
-        assert f.index("if (perf) keyCol(") < f.index("  else {\n    keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);\n    keyCol({ dvr: 12, dva: 13 }[f]);")
+        assert f.index("if (perf) keyCol(") < f.index("  else {\n    keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);\n    keyCol({ dvr: 12, dva: 13, dvq: 13 }[f]);")
         assert "${ETF_SORT.filter(x => hasPf || !EPF_COLS.some(c => c[0] === x[0])).map(x =>" in f                    # 舊 latest.json：選單同改前
         assert "perf = hasPf && App.etfCols === 'perf'" in f and "segHTML('etfColSeg', [['flow', '行情'], ['perf', '表現']]" in f
         assert "if (hasPf) onSeg('etfColSeg', v => { App.etfCols = v; renderEtf(); });" in f and "localStore('etfCols'" not in f
@@ -301,7 +301,7 @@ def check_list(app=APP):
         assert '<td class="num flat">無成交</td><td class="num up">+3.94%</td>' in h and 'class="tbl etf-tbl"' in h
         assert h.count('<tr data-etf="') == 4 and '<tr data-etf="0050"><td class="nm">' in h                       # QA46-01：篩選、點列進 ETF 頁
         assert by_w == ["0050", "00986B", "00991A", "009833"] and by_20 == ["00986B", "0050", "00991A", "009833"] and by_y[-1] == "009833"
-        assert keys.index("rw") < keys.index("dvr") and len(keys) == 18
+        assert keys.index("rw") < keys.index("dvr") and len(keys) == 19
     except (AssertionError, ValueError):
         return False
     return True

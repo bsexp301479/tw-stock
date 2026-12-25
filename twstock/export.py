@@ -1227,6 +1227,34 @@ def etf_div_mult(ev, sp, today):
     return {"dvm": None} if k(ev[0][0]) < 3 else {"dvm": round(y[0] * 3 / sum(y[1:]), 2)} if any(y[1:]) else {}
 
 
+def etf_div_less(ev, sp, today):
+    """
+    第 190 輪 B190-2（R1116）：最近一次配息明顯變少 → {"dvl": [上次, 這次]}（目前單位）。ev、sp 同 etf_div_mult。
+    這次 ≤ 上次 × 0.8，而且去年同一季（前後差 20 天內）沒有配息、或這次也比去年同一季少（0050 上下半年本來就不同，不算）；離資料日超過 385 天的不寫。
+    """
+    ev = [(d, x / prod(m for s, m, _ in sp if d < s)) for d, x in ev if d <= today]
+    if len(ev) < 2 or (today - ev[-1][0]).days > 385:
+        return {}
+    (_, a), (d, b) = ev[-2:]
+    y = [x for e, x in ev[:-1] if abs((d - e).days - 365) <= 20]
+    return {"dvl": [round(a, 4), round(b, 4)]} if b <= a * 0.8 and (not y or b < min(y)) else {}
+
+
+def big_points(ix, prices, shares, twse, big="2330"):
+    """
+    第 190 輪 B190-3（R1117）：台積電占加權指數漲跌幾點（估算）= 股數 ×（今天 − 前一天原始收盤）÷ 前一天上市總市值 × 前一天指數。
+    指數不還原現金股利，所以不用官方漲跌欄（除息日會差）。任一天沒有台積電收盤、或指數不滿兩天 → None。
+    """
+    if len(ix) < 2 or not shares.get(big):
+        return None
+    d1, d0, last = ix[-1][0], ix[-2][0], ix[-2][1]
+    px = {r[0]: r[4] for r in prices.get(big, ())[-10:]}
+    if last is None or px.get(d1) is None or px.get(d0) is None:
+        return None
+    cap = sum(float(x) * n for c, n in shares.items() if c in twse and (x := next((r[4] for r in reversed(prices.get(c, ())) if r[0] <= d0 and r[4] is not None), None)) is not None)
+    return round(shares[big] * float(px[d1] - px[d0]) / cap * float(last), 1) if cap else None
+
+
 def etf_gaps(d_, c, ch, market):
     """
     上市 ETF 的價格調整推測日（K 線「息?」「調?」標記）：前一個資料列有成交、官方漲跌有值，且 |收盤 − 官方漲跌 − 前一日收盤| ≥ 0.005
@@ -3121,6 +3149,7 @@ def export_all() -> float:
                 edv[code]["y1"] = 1                            # 第 86 輪 D571：第一筆行情晚於最後一筆往前 365 天（同個股頁）→ 配息率標「未滿一年」
             if "dvc" in edv[code]:
                 edv[code].update(etf_div_mult([(e[0], float(e[3])) for e in eev[code]], sp, latest_date))   # 第 140 輪 F139-4
+                edv[code].update(etf_div_less([(e[0], float(e[3])) for e in eev[code]], sp, latest_date))   # 第 190 輪 B190-2
             for k, _, r, i, _ in epf or ():                    # 第 46 輪 F46-3：ETF 列表的含息報酬欄（放在配息欄之後；缺值不輸出）與加權同期
                 if k in EPF_KEYS and r is not None:
                     edv[code][EPF_KEYS[k]] = r
@@ -3223,6 +3252,8 @@ def export_all() -> float:
     if ir := {c: r for c, r in ir_export(ir_rows, latest_date).items() if c in snapshot}:
         latest["ir"] = ir                                       # 第 143 輪 F142-4：近期法說會（沒有就不輸出）；irx = 近 14 天有法說會公告、但沒有日期的發言日（依日期補抓的公告沒有日期）
         latest["irx"] = sorted({str(said) for _, said, d, _ in ir_rows if d is None and said > latest_date - timedelta(days=14)})
+    if (bp := big_points(index_rows.get("TAIEX", []), prices, shares, {c for c, x in stocks.items() if x["market"] == "TWSE"})) is not None:
+        latest["index"]["TAIEX"]["big"] = bp                    # 第 190 輪 B190-3：台積電占幾點
     if dtm:
         latest["dt"] = {m: {"d": str(d), "vp": vp, "fin": fin} for m, (d, fin, vp) in dtm.items()}   # 第 55 輪 F55-4：官方比重
         if (n_ := dt_net(dtnr)) and all(n_["d"] == str(d) for d, *_ in dtm.values()):

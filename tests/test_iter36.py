@@ -166,9 +166,9 @@ console.log(JSON.stringify([divHTML([], 'TPEx', P, true), divHTML(dv, 'TPEx', P,
 
 # ─── F36-3：ETF 列表 ────────────────────────────────────
 def test_js_etf_list():
-    assert "['dvr', '配息率', -1], ['dva', '最近除息', 1]];" in APP
+    assert "['dvr', '配息率', -1], ['dva', '最近除息', 1], ['dvq', '最近配息減少', 1]];" in APP
     assert "<th>借券增減</th><th>近一年配息</th><th>配息率</th><th>最近除息</th>${E.sd ? '<th>規模（億）</th>' : ''}${hasHn ? '<th>受益人數</th>' : ''}</tr></thead><tbody>" in APP
-    assert "keyCol({ dvr: 12, dva: 13 }[f]);" in APP
+    assert "keyCol({ dvr: 12, dva: 13, dvq: 13 }[f]);" in APP
     assert ".map(([c, r]) => [c, etfDiv(r, App.latest.date)]).filter(([, r]) => mkt === 'all' || r.m === mkt)" in APP
     assert "${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}" in APP
     js = "\n".join(_grab(APP, n) for n in ("ETF_SORT", "etfDiv")) + """

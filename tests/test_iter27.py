@@ -186,7 +186,7 @@ console.log(JSON.stringify({{ a, empty: view.innerHTML }}));"""
 # ─── D27-09：搜尋清單 ☆、拖曳自動捲動 ─────────────────────
 def test_search_star_and_drag():
     assert '<span class="qstar${App.watch.has(c) ? \' on\' : \'\'}" role="button" data-w="${c}"' in APP
-    assert "App.watch.has(w.dataset.w) ? App.watch.delete(w.dataset.w) : App.watch.add(w.dataset.w);" in APP
+    assert "else if (was?.W.includes(c) && was.nav === App.nav) App.watch = new Set(starBack(W, was.W, c));" in APP
     assert APP.count("list.addEventListener('click'") == 1                          # 合併成一個監聽
     assert "const v = cy < 90 ? -10 : cy > innerHeight - 90 ? 10 : 0;" in APP and "cancelAnimationFrame(raf)" in APP
     assert ".wdel::after,.wh::after{content:'';position:absolute;inset:-10px}" in CSS   # 觸控範圍 ≥ 40px

@@ -109,7 +109,7 @@ def test_contrast():
               ("名稱沒有跳脫", APP, '${t}最大 <a href="#/stock/${c}">${esc(s.n)}', '${t}最大 <a href="#/stock/${c}">${s.n}', check_today), ("沒寫和哪天比", APP, "（相對 ${md(s.rel)} 收盤）</span>` : ''}</span>`", "</span>` : ''}</span>`", check_today),
               ("停牌也到平均成本", APP, "holdLoad()[c] && (L.stocks[c] || L.etfs?.rows[c])", "holdLoad()[c]", check_calc), ("沒持股也到平均成本", APP, "holdLoad()[c] && (L.stocks[c] || L.etfs?.rows[c])", "(L.stocks[c] || L.etfs?.rows[c])", check_calc),
               ("放回舊名單的位置編號", APP, "const k = a ? now.indexOf(a) + 1 : b ? now.indexOf(b) : now.length;", "const k = i;", check_back), ("蓋掉別的分頁", APP, "return [...now.slice(0, k), c, ...now.slice(k)];", "return was;", check_back),
-              ("離開後也放回", STK, "was?.nav === App.nav", "was", lambda s: check_back(stk=s)), ("沒有放回", STK, "App.watch = new Set(starBack(W, was.W, code));", "App.watch.add(code);", lambda s: check_back(stk=s))]
+              ("離開後也放回", STK, "was?.W.includes(code) && was.nav === App.nav", "was", lambda s: check_back(stk=s)), ("沒有放回", STK, "App.watch = new Set(starBack(W, was.W, code));", "App.watch.add(code);", lambda s: check_back(stk=s))]
     for name, src, a, b, f in P:
         assert src.count(a) == 1, (name, src.count(a))
         try:

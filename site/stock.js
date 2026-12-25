@@ -312,7 +312,7 @@ function dayHTML(mkt, ind, etf) {
 // 第 42 輪 F42-4：ETF 頁頭的配息、成交額卡（數字同 ETF 列表，來源 latest.json 的 etfs.rows；近一年配息為 0 或沒有時不顯示配息三張）
 const etfCards = (E, code) => [...E.dvc ? [['近一年配息', E.dvc.toLocaleString('zh-TW', { maximumFractionDigits: 4 }) + ' 元', '', '每單位，近 365 天合計' + (dvmTxt(E) && `；${dvmTxt(E)}`)],
     ['配息率', E.c > 0 ? fmt(E.dvc / E.c * 100, 2) + '%' : '--', '', E.c > 0 ? '近一年配息 ÷ 今日收盤；股價下跌時會變高' : '今天無成交'],
-    ['最近除息', E.dvd ? md(E.dvd) : '--', '', E.dvd ? (E.dvn != null ? E.dvn + ' 天填息' : E.dvx ? '中斷' : '未填息') : '']] : [],
+    ['最近除息', E.dvd ? md(E.dvd) : '--', '', E.dvd ? (E.dvn != null ? E.dvn + ' 天填息' : E.dvx ? '中斷' : '未填息') + (E.dvl ? `；每單位 ${E.dvl.join(' → ')} 元（上次 → 這次）` : '') : '']] : [],
   ['成交額', E.tv == null ? '--' : tvf(E.tv, /[KC]$/.test(code) ? 0 : E.v, 2).replace(/[\d.,]+/, ' $& ').trim(), '', '當日']];
 // 第 155 輪 E154-2（R888～R891）：規模。有持股資料的主動 ETF 用投信公布的淨資產（szd = 持股日），其餘用集保單位數估計；sd = 集保資料日
 const sizeCard = (E, code, sd, big, NV) => E.szd ? ['淨資產', big(E.sz), '', `${md(E.szd)} 投信公布${NV?.u20 == null ? '' : `<br>單位數 20 日 ${sgn(NV.u20)}%`}`]
@@ -401,6 +401,11 @@ window.renderStock = async function (code, sub) {
   const spSub = eSp && eSp[0] > w0 ? `<br>${md(eSp[0])} 推測${eSp[1]}` : '';
   const hlFrom = E ? (P.d[0] > w0 ? P.d[0] : null) : s?.hf ?? App.latest.hl_from;          // null → 已滿 52 週
   const hlSub = hlFrom ? '自 ' + hlFrom.replaceAll('-', '/') : '';
+  // 第 190 輪 A190-2（R1119）：52 週高、低是哪一天（還原價最先出現的那天）；不是資料日同一年的寫年份
+  const hlAf = E ? eAf : adjFactors(P.d, data.ev || []);
+  const hlDay = (a, f) => { const v = a.map((x, i) => inW(x, i) ? x * hlAf[i] : null), t = v.filter(x => x != null), i = t.length ? v.indexOf(f(...t)) : -1;
+    return i < 0 ? '' : (P.d[i].slice(0, 4) === P.d[last].slice(0, 4) ? md(P.d[i]) : P.d[i].replaceAll('-', '/')) + '，'; };
+  const hiD = hlDay(P.h, Math.max), loD = hlDay(P.l, Math.min);
   // B2：融資融券指標卡。margin 不存在 = 尚無融資融券資料（不顯示）；null = 不在信用交易清單
   const MG = data.margin;
   const mgNote = MG?.nt ? [...data.market === 'TWSE' ? MG.nt : MG.nt.replace(/[^OX]/g, '')].map(ch => MARGIN_NOTE[ch]).filter(Boolean).join('、') : '';
@@ -425,8 +430,8 @@ window.renderStock = async function (code, sub) {
   if (E && L.etfs?.sd && !gone) mtCards.push(sizeCard(E, code, L.etfs.sd, mcTxt, NV));
   // 頁首關鍵數字列：寬螢幕每個分頁都併進頁首卡，切換分頁時頁首不變（手機只在走勢分頁、放 K 線卡下方）
   const kvCards = [
-         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
-         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],
+         [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : hiD + (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
+         [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : loD + (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],
          ...E ? [] : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, uw)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
   const slCards = !SL ? [] : [['借券賣出餘額', fmt(SL.lb) + ' 張', '', subs(`1日 ${sgn(SL.l1, 0)}　5日 ${SL.l5 == null ? '--' : sgn(SL.l5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'lb', SL.d), '增', '減'))],
     ...E ? [] : [['借券占股本', SL.lp == null ? '--' : fmt(SL.lp, 2) + '%', '', SL.lx == null ? '' : `融券的 ${fmt(SL.lx, 1)} 倍`]]];
@@ -612,7 +617,7 @@ window.renderStock = async function (code, sub) {
   $('#starBtn')?.addEventListener('click', () => starAsk(code, $('#view .s-head'), () => {   // 第 114 輪 F114-2
     const W = [...App.watch], was = App.starWas;
     if (App.watch.delete(code)) App.starWas = { nav: App.nav, W };                       // 第 174 輪 U173-C6（R1037）
-    else if (was?.nav === App.nav) App.watch = new Set(starBack(W, was.W, code));
+    else if (was?.W.includes(code) && was.nav === App.nav) App.watch = new Set(starBack(W, was.W, code));
     else App.watch.add(code);
     saveWatch(); starShow();
   }));

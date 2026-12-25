@@ -166,7 +166,7 @@ def _y1_block(exp):
 
 def _run_y1(exp, first, last, dvc=True):
     ns = {"etf_div_row": lambda dv, t: {"dvd": "2026-11-20", "dvn": 1, "dvx": None, "dvc": 0.5} if dvc else {}, "E": {"prices": {"d": [first, "2026-06-01", last]}},
-          "latest_date": date.fromisoformat(last), "code": "X", "edv": {}, "eev": {"X": []}, "sp": [], "etf_div_mult": lambda *x: {}, "eix": {}, "EPF_KEYS": export.EPF_KEYS, "date": date, "timedelta": timedelta,
+          "latest_date": date.fromisoformat(last), "code": "X", "edv": {}, "eev": {"X": []}, "sp": [], "etf_div_mult": lambda *x: {}, "etf_div_less": lambda *x: {}, "eix": {}, "EPF_KEYS": export.EPF_KEYS, "date": date, "timedelta": timedelta,
           "epf": [(k, None, 1.5, 2.5, None) for k in export.EPF_KEYS]}
     exec(_y1_block(exp), ns)
     return ns["edv"]["X"]
