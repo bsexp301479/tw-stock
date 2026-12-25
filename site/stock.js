@@ -303,14 +303,17 @@ window.renderStock = async function (code, sub) {
   // 最新一天沒成交（開高低收為 --）時，改顯示最後成交日的收盤，不算漲跌
   const traded = P.c.map((c, i) => c != null ? i : -1).filter(i => i >= 0);
   const dvLast = (data.dv || []).find(r => r.d === P.d[last]);        // 第 36 輪 F36-4：ETF 最新一天是官方除息日（上櫃官方漲跌為空，收盤 − 前收會含配息）
-  const lt = traded.at(-1) ?? last, noTrade = lt !== last, gxLast = (data.gx || []).includes(P.d[last]) || !!dvLast;   // gxLast：最新一天是價格調整日（官方不比價）
+  const lt = traded.at(-1) ?? last, noTrade = lt !== last, gxLast = (data.gx || []).includes(P.d[last]) || !!(!data.ev && dvLast);   // gxLast：最新一天是價格調整日（官方不比價）；第 156 輪 F156-1：股票的漲跌是和參考價比，照寫
+  const exLast = data.ev ? data.ev.find(e => e.d === P.d[last]) : dvLast;   // 當天的除權息、減資、面額變更
   const close = P.c[lt];
   const prevClose = P.c[traded.at(-2)] ?? null;
   // 優先用官方漲跌價差（除權息日「收盤 − 昨收」會失真）
   const gone = !s && P.d[last] < App.latest.date;                               // 第 85 輪 F82-4：最新資料日的行情清單沒有這檔
   const change = noTrade || gxLast || gone ? null : s?.ch ?? (prevClose != null ? close - prevClose : null);
   const pct = noTrade || gxLast || gone ? null : s?.p ?? (change != null && prevClose ? change / prevClose * 100 : null);
-  const prev = noTrade ? close : change != null ? close - change : prevClose;   // 昨收（參考價）
+  const prev = noTrade ? close : exLast ? exLast.p : change != null ? close - change : prevClose;   // 昨收；第 156 輪 F156-1：有事件時寫真正的昨收，參考價寫在 exTxt
+  const exTxt = !exLast ? '' : `<span class="muted small"${E || change == null ? '' : ` title="官方參考價 ${pfmt(exLast.r)}，依升降單位取到 ${pfmt(close - change)}"`}>${md(exLast.d)} ${evName(exLast)}${dvLast?.c > 0 ? `，每${E ? '單位配息' : '股現金股利'} ${dfmt(dvLast.c)} 元` : ''}${dvLast?.s > 0 ? `，每千股配股 ${dfmt(dvLast.s)} 股` : ''}，${
+    change == null ? `昨收 ${pfmt(exLast.p)}，參考價 ${pfmt(exLast.r)}` : `漲跌是和參考價 ${pfmt(close - change)} 比，不是和昨收 ${pfmt(exLast.p)} 比`}</span>`;
   const mode = localStore('kmode', '日');
   const adjMode = localStore('kadj', '還原');
   const fund = data.fund || {};
@@ -347,6 +350,7 @@ window.renderStock = async function (code, sub) {
   const nDay = data.co?.l && P.d[0] >= data.co.l && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5 ? P.d.length : 0, ND = App.latest.nd;
   const limTxt = E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
     : (L => `<span title="參考價 = ${md(P.d[last])} 收盤 ${pfmt(close)}；漲跌停 = 參考價 ±10%，依升降單位取到可成交價"><span class="nw">下一交易日 ${md(ND)} 漲停 <b class="up">${tlPx(L[0])}</b></span>　<span class="nw">跌停 <b class="dn">${tlPx(L[1])}</b></span></span>`)(tlLimit(Math.round(close * 100)));
+  if (data.nx) data = { ...data, nx: data.nx.filter(n => n.d >= twParts(App.now()).date) };   // 第 156 輪 F156-3（R906）：過了除權息日（台灣日期）就不寫「即將」；上面的下一交易日照資料日
   // 第 15 輪：ETF 的 52 週高低在這裡算（和匯出端 h52 同樣取資料日往前 365 天）；第 124 輪 F124-1（R592、R593）：一律用還原價，事件與係數同比較頁
   const w0 = new Date(Date.parse(P.d[last]) - 365 * 864e5).toISOString().slice(0, 10), inW = (x, i) => x != null && P.d[i] >= w0;
   const eEv = E ? cmpEvents(data) : [], eAf = adjFactors(P.d, eEv), adjW = a => a.flatMap((x, i) => inW(x, i) ? [x * eAf[i]] : []);
@@ -432,7 +436,7 @@ window.renderStock = async function (code, sub) {
         <div style="flex:1 1 0;min-width:0">
           <div class="s-nm"><span class="s-name">${esc(data.name)}</span><span class="s-code">${code}</span></div>
           <div class="s-px"><span class="s-price num ${cls(change)}${!noTrade && !gxLast && s?.lm ? ' lm' : ''}">${pfmt(close)}</span>
-            ${gone ? '<span class="s-chg flat">沒有最新行情</span>' : noTrade ? '<span class="s-chg flat">無成交</span>' : gxLast ? (dvLast ? '<span class="s-chg flat" title="除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息">不比價（今天除息）</span>'
+            ${gone ? '<span class="s-chg flat">沒有最新行情</span>' : noTrade ? '<span class="s-chg flat">無成交</span>' : gxLast ? (dvLast ? '<span class="s-chg flat" title="除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息">不比價（除息日）</span>'
               : '<span class="s-chg flat" title="官方漲跌為 0、收盤和前一日收盤不同：推測是除息等價格調整">不比價（推測價格調整）</span>')
               : `<span class="s-chg num ${cls(change)}">${change > 0 ? '▲' : change < 0 ? '▼' : ''} ${pfmt(Math.abs(change ?? 0))} (${sgn(pct)}%)</span>`}
             ${!noTrade && !gxLast && s?.lm ? `<span class="small ${s.lm > 0 ? 'up' : 'dn'}" style="white-space:nowrap" title="收盤等於本站依參考價推算的${s.lm > 0 ? '漲停價' : '跌停價'}">${s.lm > 0 ? '收在漲停價' : '收在跌停價'}</span>` : ''}
@@ -448,7 +452,7 @@ window.renderStock = async function (code, sub) {
             ...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}
             <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，可能已停止買賣、下市或改代號，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
             ${E && App.latest.holdings && !App.latest.holdings[code] ? `<a class="muted small" href="#/etf/active">本站沒有這檔的持股資料，只收錄 ${Object.keys(App.latest.holdings).length} 檔主動 ETF →</a>` : ''}
-            ${dvLast ? `<span class="muted small">今天除息，每單位配息 ${dfmt(dvLast.c)} 元，除息前收盤 ${pfmt(dvLast.p)}</span>` : ''}
+            ${exTxt}
           </div>
           ${(data.alerts || []).map(a => `<div class="small al-txt"><div>${esc(a.t === 'disposal' ? `處置 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）：${a.m || '--'}。原因：${a.r || '--'}` : `注意（${md(a.a)} 公布）：${a.r || '--'}`)}</div><button class="pill more" type="button" aria-expanded="false" hidden>展開</button></div>`).join('')}
           ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(e => hlTag(e, s)).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
@@ -638,7 +642,7 @@ function aggregate(data, mode, adj) {
     Object.assign(inst, { u: uk(d), ub: noK(d) });
     const e = evAt[d] ? [evAt[d]] : [];
     if (P.c[i] != null && P.o[i] != null) {
-      const k = af[i], ch = P.ch?.[i] ?? null;
+      const k = af[i], ch = (!data.ev && e.length ? P.ch?.[i] || null : P.ch?.[i]) ?? null;   // 第 156 輪（R903）：ETF 除息日官方記 0 是不比價
       // P14：上市前一個資料列無成交、中間沒有事件 → 漲跌相對最後成交日
       const rel = data.market === 'TWSE' && i && P.c[i - 1] == null && lastD
         && !ev.some(x => x.d > lastD && x.d <= d) ? lastD : null;

@@ -206,6 +206,7 @@ async function route() {
   App.page = page;
   scrollKey = null;                                                     // 換頁中（內容長度改變）的捲動不記
   App.nav++;                                                            // F109-1
+  for (const c in App.latest?.nx) if (App.latest.nx[c][0] < twParts(App.now()).date) delete App.latest.nx[c];   // 第 156 輪 F156-3（R906）：過了除權息日（台灣日期）的預告，各頁都不再寫「即將」
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
   App.watchLate = false;
@@ -606,7 +607,8 @@ async function sxDraw() {
 // 名稱旁的處置／注意小標記（latest.json 只放有效的警示）
 const alertBadge = s =>
   (s.dsp ? `<i class="al al-d" title="${dspTxt(...s.dsp, s.dsp[1])}">處</i>` : '') +
-  (s.ntc ? '<i class="al al-n" title="注意股（當日公布注意交易資訊）">注</i>' : ''),
+  (s.ntc ? '<i class="al al-n" title="注意股（當日公布注意交易資訊）">注</i>' : '') +
+  (s.xd ? `<i class="al al-r" title="${md(App.latest.date)} ${nxKind(s.xd[0])}，漲跌是和參考價比">${s.xd[0]}</i>` : ''),   // 第 156 輪 F156-2：資料日當天除權息
   // 第 150 輪 C148-6（R826、R827）：s、e = 這一段的起訖；end = 這檔所有處置的最晚迄日（沒有最新行情時沒有）。下一交易日（nd，休市表）已超過迄日就是最後一天；後面還有一段就不寫
   dspTxt = (s, e, end) => s > App.latest.date ? `即將處置（${md(s)} 起）` : `處置中（至 ${md(e)}${e === end && e < App.latest.nd ? '，最後一天' : ''}）`;
 
@@ -1740,6 +1742,7 @@ function screenRow(code, st, S) {             // st = latest.json stocks 的一�
   if (n && (n[1] === '息' || n[1] === '權息')) { x.nxd = n[0]; x.nxt = n[1]; x.nxa = Math.round((Date.parse(n[0]) - Date.parse(S.d)) / 864e5); }
   if (x.ld && S) { x.lda = Math.round((Date.parse(S.d) - Date.parse(x.ld)) / 864e5); x.ly = S.d.slice(0, 4) - x.ld.slice(0, 4) - (S.d.slice(5) < x.ld.slice(5) ? 1 : 0); }   // 第 60 輪 F60-1（R167）：上市天數、滿幾年（相對選股資料日，算法同 stock.js 的 coYears）
   if (x.mnr && App.latest?.mn) x.mna = Math.max(0, Math.round((Date.parse(App.latest.mn.d) - Date.parse(x.mnr[0])) / 864e5));   // 第 56 輪 F56-4（R127）：距本站最新發言日的日曆天（較晚的週末公告算 0）
+  if (x.cap === 1) x.pbp = null;   // 第 156 輪 F156-6：股本變動 90 天內不算淨值比位置，同個股頁
   for (const n of [1, 5]) {
     const v = x['m' + n];
     x['ma' + n] = isNum(v) && isNum(x.c) ? v * 1000 * x.c / 1e8 : null;
@@ -1820,7 +1823,7 @@ const SCR_COLS = {
   kh4: ['千張4週增減', x => x.kh4, v => sgn(v) + '點'],   // 第 150 輪 C148-4
   dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],   // 第 55 輪
 };
-const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整">股本變動</i>';
+const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整，也不算淨值比位置">股本變動</i>';
 // 第 13 輪 F13-1：把第 i 欄（排序欄）移到第 2 欄（名稱之後），手機不用橫向捲動就看得到；整欄移動，th 的 data-k 跟著走
 function keyCol(i, t = $('#view table.tbl')) {
   if (t && i > 1) for (const tr of t.rows) if (tr.cells.length > i) tr.insertBefore(tr.cells[i], tr.cells[1]);
@@ -2402,6 +2405,8 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
   if (go) requestAnimationFrame(() => $('#view tr.q-hit')?.scrollIntoView({ block: 'center' }));   // route() 捲到頂端之後
 }
 
+// 第 156 輪 F156-4（R908）：資料日當天才有的（重大訊息隔天才收到，不算）。處置都是前一個交易日收盤後公告，即將處置也算
+const evNew = s => { const d = App.latest.date; return !!s.ntc || s.dsp?.[0] >= d || !!s.hl?.some(e => HL_KINDS[e[0]] && e[1] >= d); };
 function renderWatch() {
   const S = App.latest.stocks, span = localStore('rspan', '1'), R = App.latest.etfs?.rows || {};
   const list = [...App.watch].filter(c => S[c]).map(c => [c, S[c]]);
@@ -2410,6 +2415,14 @@ function renderWatch() {
   const stk = list.length || !etfs.length && !gone.length;                         // 只有 ETF 時不顯示股票表與 1 日／5 日
   const ev = list.filter(([, s]) => s.hl || s.dsp || s.ntc || s.mnr);               // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意；第 56 輪 F56-2：近 7 天重大訊息
   const wc = App.screen === null && list.length ? 'flow' : App.watchCols || 'flow';   // 第 32 輪 F32-1：欄位組只記在這次瀏覽；screen.json 不存在時只有資金（只有 ETF 時照樣可選持股）
+  const D = md(App.latest.date), evN = ev.filter(x => evNew(x[1])), evO = ev.filter(x => !evNew(x[1]));   // 第 156 輪 F156-4
+  const evRow = ([c, s]) => {
+    const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
+    const M = App.latest.mn, m = s.mnr ? (M?.r || []).filter(x => x[0] === c) : [];   // 第 156 輪 F156-5：最新一個發言日的主旨
+    return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
+      `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(e => hlTag(e, s)).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>` +
+      m.slice(0, 3).map((x, i) => `<div class="muted small al-why" style="padding-bottom:5px"><a href="#/stock/${c}/mn"${i < 2 ? ` title="${esc(x[3])}">${md(M.d)}　${esc(x[3])}` : `>${md(M.d)}　另有 ${m.length - 2} 則`}</a></div>`).join('');
+  };
   const HV = wc === 'hold' && (list.length || etfs.length) ? holdView() : null;    // 第 42 輪 F42-1：持股欄組（不載入 screen.json）
   const pf = Object.values(R).some(r => r.r20 != null || r.r60 != null || r.ry != null || r.rw != null), ep = pf && wc === 'perf';   // 第 47 輪 F47-6：同 ETF 列表 hasPf（EPF_COLS 的鍵）
   // 第 107 輪 F104-7（R512）：「比較 →」帶入前 4 檔；股票、ETF 都有時各一個（自選順序是股票在前，合成一個會帶不到 ETF）
@@ -2423,13 +2436,13 @@ function renderWatch() {
         : '<div class="empty">還沒有自選股。打開任一檔個股或 ETF，按名稱旁的「☆ 加入自選」；或在上方搜尋，按清單右側的 ☆ 直接加入。<div style="margin-top:10px"><button class="chip" id="watchFind">搜尋股票</button></div></div>'}</div>` : ''}
       ${etfs.length ? `${stk ? '<div class="sec-h" style="margin-top:12px"><h2>ETF</h2>' + (HV || ep ? '' : '<span class="muted small">當日行情；成交量為張</span>') + '</div>' : ''}
       <div class="card">${HV ? (list.length ? '' : holdCap(HV, App.latest)) + holdTable(HV.e, true, HV) : ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)}</div>` : ''}${HV ? '<div class="card w-dv" hidden></div>' : ''}${gone.length ? watchGone(gone) : ''}${App.latest.nx ? watchNx() : ''}${App.latest.ir ? watchIr() : ''}
-      ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>${ev.map(([c, s]) => {
-        const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
-        return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
-          `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(e => hlTag(e, s)).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>`; }).join('')}${ev.some(([, s]) => s.mnr) ? `<div class="muted small" style="margin-top:6px">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}</div>` : ''}
+      ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>
+      <div class="al-grp"><h3>${D} 新出現　<span class="muted small">${evN.length} 檔</span></h3>${evN.map(evRow).join('') || `<div class="muted small">${D} 沒有新出現的</div>`}</div>
+      ${evO.length ? `<details class="al-box al-grp ev-box"${App.evOpen ?? !(evN.length && window.matchMedia?.('(max-width:720px)').matches) ? ' open' : ''}><summary class="sec-h"><h3>前幾天　<span class="muted small">${evO.length} 檔</span></h3><span class="sp"></span><i></i></summary>${evO.map(evRow).join('')}</details>` : ''}<div class="muted small" style="margin-top:6px">新出現 = ${D} 才有的新訊號、當天列為注意股、當天或下一交易日開始處置${ev.some(([, s]) => s.mnr) ? `。重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨只列 ${md(App.latest.mn.d)} 的，每檔最多 2 則，其他請點股票看。官方當天的公告隔天才收到，所以不算新出現；本站沒收到的日子不會算入` : ''}</div></div>` : ''}
       ${list.length || etfs.length ? '<div class="muted small w-tip">按「✕」從自選移除；按住「≡」上下拖曳調整順序（也可按上下鍵）。完成後按「完成」</div>' : ''}</section>`;
   if ($('#rspanSeg')) onSeg('rspanSeg', v => { localStore('rspan', null, v); renderWatch(); });
   if ($('#wcolSeg')) onSeg('wcolSeg', v => { App.watchCols = v; renderWatch(); });
+  $('#view details.ev-box')?.addEventListener('toggle', e => { App.evOpen = e.target.open; });
   $('#watchShare')?.addEventListener('click', () => shareWatch());
   $('#watchAddOk')?.addEventListener('click', () => { watchAddList(S, R).add.forEach(c => App.watch.add(c)); saveWatch(); App.watchAdd = null; renderWatch(); });
   $('#watchAddNo')?.addEventListener('click', () => { App.watchAdd = null; renderWatch(); });
@@ -2647,16 +2660,18 @@ function watchGone(gone) {
     '<div class="muted small">這些代號不列入行情表與持股合計。按代號看本站留存的最後資料（不一定有）；按「移除」會從自選刪除，已填的持股一起刪除，可按「復原」。</div></div>';
 }
 function watchNx() {
-  const L = App.latest, NX = L.nx || {}, R = (L.etfs && L.etfs.rows) || {};
-  const W = [...App.watch].filter(c => NX[c] && (L.stocks[c] || R[c])).sort((a, b) => NX[a][0] < NX[b][0] ? -1 : NX[a][0] > NX[b][0] ? 1 : 0);
-  if (!W.length) return '';
+  const L = App.latest, NX = L.nx || {}, R = (L.etfs && L.etfs.rows) || {}, O = [...App.watch].map(c => [c, L.stocks[c] || R[c]]).filter(x => x[1]);
+  const T = O.filter(x => x[1].xd).map(x => [...x, L.date, ...x[1].xd]);           // 第 156 輪 F156-2（R905）：資料日當天除權息的列在最前面
+  const W = O.filter(x => NX[x[0]]).map(x => [...x, ...NX[x[0]]]).sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
+  if (!T.length && !W.length) return '';
   const H = holdLoad();
-  return '<div class="card w-nx"><div class="sec-h"><h2>即將除權息</h2><span class="muted small">預告，以公司或發行人公告為準</span></div>' + W.map(c => {
-    const [d, t, x] = NX[c], q = x > 0 && H[c] ? tlBig(String(x), 8) : null;
-    return `<div class="al-row"><a href="#/stock/${c}"><b>${esc((L.stocks[c] || R[c]).n)}</b></a>　<span class="nw">${md(d)} ${nxKind(t)}</span>` +
-      (x == null ? '　<span class="nw">金額待公告</span>' : x > 0 ? `　<span class="nw">${L.stocks[c] ? '現金股利' : '配息'} ${dfmt(x, 8)} 元</span>` : '') +
-      (q == null ? '' : `　<span class="nw">估計可領 ${fmt(Number(BigInt(H[c][0]) * q / 10n ** 8n))} 元</span>`) + `　<a class="small" href="#/tools/dv?c=${c}">試算 →</a></div>`; }).join('') +
-    '<div class="muted small">來自證交所、櫃買中心的除權除息預告表，只列資料日之後的下一次；除權息日當天起改看個股頁的股利卡。估計可領 = 持股股數 × 預告每股現金，元以下捨去；未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>';
+  const f = '預告，以公司或發行人公告為準';
+  return `<div class="card w-nx"><div class="sec-h"><h2>${T.length ? '' : '即將'}除權息</h2><span class="muted small">${T.length ? `${md(L.date)} 當天 ${T.length} 檔${W.length ? `；之後 ${W.length} 檔是${f}` : ''}` : f}</span></div>` + T.concat(W).map(([c, s, d, t, x], i) => {
+    const q = x > 0 && H[c] ? tlBig(String(x), 8) : null, day = i < T.length;
+    return `<div class="al-row"><a href="#/stock/${c}"><b>${esc(s.n)}</b></a>　<span class="nw">${md(d)} ${nxKind(t)}</span>` +
+      (x == null ? `　<span class="nw">${day ? '現金股利見公司公告' : '金額待公告'}</span>` : x > 0 ? `　<span class="nw">${L.stocks[c] ? '現金股利' : '配息'} ${dfmt(x, 8)} 元</span>` : '') +
+      (q == null ? '' : `　<span class="nw">估計可領 ${fmt(Number(BigInt(H[c][0]) * q / 10n ** 8n))} 元</span>`) + (day ? '' : `　<a class="small" href="#/tools/dv?c=${c}">試算 →</a>`) + '</div>'; }).join('') +
+    `<div class="muted small">來自證交所、櫃買中心的除權除息${T.length ? '表與' : ''}預告表，只列資料日當天與之後的下一次，更早的看個股頁的股利卡。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>`;
 }
 // 第 42 輪 F42-1：持股（tw.hold = {代號: [股數, 平均成本（分）]}）。只存在這個瀏覽器，不放進任何網址、不送出（R40）
 // 讀取時丟掉壞的筆；不在自選（也不在這次可復原的移除）裡的代號一併刪掉並寫回
@@ -2744,7 +2759,7 @@ function holdCap(V, L) {
   const sp = x.filter(r => r.sp);
   return '<div class="muted small tbl-cap h-cap">' + (ha ? `<div class="h-all" style="color:var(--text);font-size:14px;margin:0 0 4px">${ha}</div>` : '') +
     (sp.length ? `<div class="flow-note"><b>${V.all.q ? '合計可能不準：' : ''}下列持股的股數與成本可能還沒換算</b>。本站不會自動改，請按「編輯」自行修改。${sp.map(r => `<div><b>${esc(r.x.n)} ${r.c}</b>　${r.sp}</div>`).join('')}</div>` : '') + [!x.length && '還沒有填持股。按「編輯」或各列的「填入」，輸入股數與平均成本。',
-    noteHTML(s0, [`手續費 ${pfmt(V.f.d)} 折、整股最低 ${fmt(V.f.m)} 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」。今日損益 = 股數 × 今日漲跌，不含手續費與稅。`,
+    noteHTML(s0, [`手續費 ${pfmt(V.f.d)} 折、整股最低 ${fmt(V.f.m)} 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」。今日損益 = 股數 × 今日漲跌，不含手續費與稅。股票除權息當天的漲跌是和扣掉股利後的參考價比，已經排除股利造成的下跌，所以不再加上股利（股利還沒入帳，市值會先減少）。`,
     '持股只存在這個瀏覽器，不放進分享連結；換裝置不會同步，清除網站資料會一起清除。平均成本請填含買入手續費的每股成本，可先用「<a href="#/tools/ac">工具 › 平均成本</a>」計算。',
     `證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 ${b.until.replace(/-/g, '/')}；主動式自 2027/1/1 起）。`,
     '未實現損益只比較股價與成本，不含持有期間領到的股利，也不會因除息自動調整。市值下方的「占」= 該檔市值 ÷ 合計的市值（不含外幣與沒有收盤價的），各自四捨五入，加總可能差 0.1 個百分點左右；不看 ETF 裡的成分股。'].map(t => `<div>${t}</div>`).join('')),
@@ -2901,14 +2916,14 @@ function watchToday(L, rows) {
   if (!W.length) return '';
   const S = W.filter(c => L.stocks[c]).map(c => L.stocks[c]), V = holdView().all;
   const a = S.filter(s => s.hl && s.hl.some(e => HL_KINDS[e[0]])).length, b = S.filter(s => s.dsp || s.ntc).length;
-  const x = L.nx ? W.filter(c => L.nx[c]).length : 0;                              // 第 47 輪 F47-1d：自選全部（不只前 5 檔）
+  const x = L.nx ? W.filter(c => L.nx[c]).length : 0, y = W.filter(c => (L.stocks[c] || R[c]).xd).length, z = S.filter(evNew).length;   // 第 47 輪 F47-1d：自選全部（不只前 5 檔）；第 156 輪 F156-2、4：y 當天除權息、z 當天新出現
   const m = S.filter(s => s.mnr).length;                                           // 第 56 輪 F56-3：近 7 天有重大訊息的自選股（不只前 5 檔）
   const ev = [a && `近期新訊號 ${a} 檔`, b && `處置／注意 ${b} 檔`, m && `重大訊息 ${m} 檔`].filter(Boolean).join('、'), go = (t, k) => t ? `<a class="w-ev-l" href="#/watch/${k}">${t} →</a>` : '';   // 第 117 輪 F114-7：兩張卡各一個連結
   return `<section class="sec card w-today"><div class="sec-h"><h2>我的自選</h2><span class="muted small">${md(L.date)} 收盤${L.flow_date !== L.date ? `、法人 ${md(L.flow_date)}` : ''}</span><span class="sp"></span><a class="chip" href="#/watch">全部 →</a></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>自選</th><th>收盤</th><th>漲跌</th><th>法人1日</th></tr></thead><tbody>${W.slice(0, 5).map(c => L.stocks[c] ? rows([[c, L.stocks[c]]])
       : `<tr data-code="${c}"><td class="nm"><b>${esc(R[c].n)}</b><span>${c}</span></td><td class="num ${cls(R[c].ch)}">${pfmt(R[c].c)}</td>${etfPct(R[c], L.date)}<td class="num">--</td></tr>`).join('')}</tbody></table></div>` +
     holdLine(V, L) +
-    go(ev, 'ev') + go(x && `即將除權息 ${x} 檔`, 'nx') +
+    go(ev && ev + (z ? `（${md(L.date)} 新出現 ${z} 檔）` : ''), 'ev') + go([y && `${md(L.date)} 除權息 ${y} 檔`, x && `即將除權息 ${x} 檔`].filter(Boolean).join('、'), 'nx') +
     `<div class="muted small">${W.length > 5 ? `共 ${W.length} 檔，顯示前 5 檔（依自選順序）。` : ''}法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。${g ? `另有 ${g} 檔沒有最新行情，不在上表與持股合計內，見自選頁。` : ''}</div></section>`;
 }
 

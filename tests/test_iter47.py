@@ -161,7 +161,7 @@ def _watch(body, app=APP, stk=STK, tools=TOOLS):
 
 
 HEAD = '<div class="card w-nx"><div class="sec-h"><h2>即將除權息</h2><span class="muted small">預告，以公司或發行人公告為準</span></div>'
-FOOT = ('<div class="muted small">來自證交所、櫃買中心的除權除息預告表，只列資料日之後的下一次；除權息日當天起改看個股頁的股利卡。估計可領 = 持股股數 × 預告每股現金，元以下捨去；'
+FOOT = ('<div class="muted small">來自證交所、櫃買中心的除權除息預告表，只列資料日當天與之後的下一次，更早的看個股頁的股利卡。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；'
         '未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>')
 R6523 = '<div class="al-row"><a href="#/stock/6523"><b>達爾膚</b></a>　<span class="nw">11/26 除息</span>　<span class="nw">現金股利 4 元</span>　<a class="small" href="#/tools/dv?c=6523">試算 →</a></div>'
 R2345 = '<div class="al-row"><a href="#/stock/2345"><b>智邦</b></a>　<span class="nw">12/04 除權</span>　<a class="small" href="#/tools/dv?c=2345">試算 →</a></div>'
@@ -241,7 +241,7 @@ def test_watch():
 
 def check_storage(app=APP):
     w, n = _grab(app, "renderWatch"), _grab(app, "watchNx")
-    return set(re.findall(r"localStore\('(\w+)'", w)) <= {"rspan"} and "localStore" not in n and "const H = holdLoad();" in n and "if (!W.length) return '';\n  const H" in n
+    return set(re.findall(r"localStore\('(\w+)'", w)) <= {"rspan"} and "localStore" not in n and "const H = holdLoad();" in n and "!W.length) return '';\n  const H" in n
 
 
 def test_storage():
@@ -276,7 +276,7 @@ delete App.latest.nx; App.watch = new Set(['1437']); out.none = watchToday(App.l
 console.log(JSON.stringify(out));""" % json.dumps(W7), app, tools, latest=json.loads(json.dumps(LATEST)))
     if o is None:
         return True
-    return ('<a class="w-ev-l" href="#/watch/ev">處置／注意 1 檔 →</a><a class="w-ev-l" href="#/watch/nx">即將除權息 3 檔 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch/nx">即將除權息 1 檔 →</a>' in o["one"]
+    return ('<a class="w-ev-l" href="#/watch/ev">處置／注意 1 檔（11/23 新出現 1 檔） →</a><a class="w-ev-l" href="#/watch/nx">即將除權息 3 檔 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch/nx">即將除權息 1 檔 →</a>' in o["one"]
             and "即將除權息 3 檔 →" in o["late"] and "w-ev-l" not in o["none"])
 
 
@@ -390,7 +390,7 @@ def test_pm_text():
     """畫面文字和 47/02-pm.md 二之一相同（PM 表格裡的字串出現在程式裡）。"""
     for s in ("即將除權息", "預告，以公司或發行人公告為準", "金額待公告", "估計可領", "試算 →", "自營 ", "含息報酬為 "):
         assert s in PM, s
-    assert FOOT[len('<div class="muted small">'):-len("</div></div>")].replace("（ETF 依配息組成計算）", "") in PM
+    assert FOOT[FOOT.index("未扣二代"):-len("</div></div>")].replace("（ETF 依配息組成計算）", "") in PM
 
 
 # ─── 反證：原始碼改壞，對應的檢查要失敗 ─────────────────────────
@@ -413,15 +413,15 @@ MUTANTS = [
     ("估計用浮點", "app", "fmt(Number(BigInt(H[c][0]) * q / 10n ** 8n))", "fmt(Math.floor(H[c][0] * x))"),
     ("估計四捨五入", "app", "BigInt(H[c][0]) * q / 10n ** 8n", "(BigInt(H[c][0]) * q + 5n * 10n ** 7n) / 10n ** 8n"),
     ("9 位小數也估計", "app", "tlBig(String(x), 8)", "tlBig(String(x), 9)"),
-    ("不依日期排序", "app", ".sort((a, b) => NX[a][0] < NX[b][0] ? -1 : NX[a][0] > NX[b][0] ? 1 : 0)", ""),
-    ("只列股票", "app", "NX[c] && (L.stocks[c] || R[c])", "NX[c] && L.stocks[c]"),
-    ("現金 0 也寫金額待公告", "app", "(x == null ? '　<span class=\"nw\">金額待公告</span>'", "(!(x > 0) ? '　<span class=\"nw\">金額待公告</span>'"),
+    ("不依日期排序", "app", ".sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0)", ""),
+    ("只列股票", "app", "O = [...App.watch].map(c => [c, L.stocks[c] || R[c]])", "O = [...App.watch].map(c => [c, L.stocks[c]])"),
+    ("現金 0 也寫金額待公告", "app", "(x == null ? `　<span class=\"nw\">${day", "(!(x > 0) ? `　<span class=\"nw\">${day"),
     ("ETF 也寫現金股利", "app", "${L.stocks[c] ? '現金股利' : '配息'}", "現金股利"),
-    ("試算連結帶股數", "app", "<a class=\"small\" href=\"#/tools/dv?c=${c}\">試算 →</a></div>`; })", "<a class=\"small\" href=\"#/tools/dv?c=${c}&q=${H[c] ? H[c][0] : ''}\">試算 →</a></div>`; })"),
+    ("試算連結帶股數", "app", "<a class=\"small\" href=\"#/tools/dv?c=${c}\">試算 →</a>`", "<a class=\"small\" href=\"#/tools/dv?c=${c}&q=${H[c] ? H[c][0] : ''}\">試算 →</a>`"),
     ("卡片放在 ETF 表之前", "app", "      ${etfs.length ? `${stk ? '<div class=\"sec-h\" style=\"margin-top:12px\"><h2>ETF</h2>'",
      "      ${App.latest.nx ? watchNx() : ''}${etfs.length ? `${stk ? '<div class=\"sec-h\" style=\"margin-top:12px\"><h2>ETF</h2>'"),
     ("renderWatch 直接讀持股", "app", "  const pf = Object.values(R)", "  localStore('hold', null); const pf = Object.values(R)"),
-    ("沒有 nx 也先讀持股", "app", "  if (!W.length) return '';\n  const H = holdLoad();", "  const H = holdLoad();\n  if (!W.length) return '';"),
+    ("沒有 nx 也先讀持股", "app", "  if (!T.length && !W.length) return '';\n  const H = holdLoad();", "  const H = holdLoad();\n  if (!T.length && !W.length) return '';"),
     ("改持股不更新估計", "app", "  if (nx) nx.outerHTML = watchNx();", "  if (nx) nx.outerHTML;"),
     ("今日卡只算前 5 檔", "app", "W.filter(c => L.nx[c]).length", "W.slice(0, 5).filter(c => L.nx[c]).length"),
     ("表現仍用行情表", "app", "ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)", "etfWatchTable(etfs)"),

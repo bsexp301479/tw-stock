@@ -395,6 +395,13 @@ def dividends(d_, c, ev, official):
     return out
 
 
+def ex_today(ev, dv, today):
+    """第 156 輪 F156-2（R904）：資料日當天除權息 → [類型, 每股現金]，不是 → None。現金同近一年股利卡取到小數 4 位；只有除權是 0，官方表沒有拆開現金是 None。減資、面額變更不算。"""
+    e = next((e for e in ev if e["d"] == str(today) and e["t"] in ("息", "權", "權息")), None)
+    c = next((r.get("c") for r in dv if r["d"] == str(today)), None)
+    return e and [e["t"], 0 if e["t"] == "權" else c if c is None else round(c + 1e-9, 4)]
+
+
 def div_screen(dv, today):
     """
     第 35 輪 F35-1：screen.json 的股利欄。dv = dividends() 的結果（舊到新）；today = 資料日。
@@ -2856,6 +2863,7 @@ def export_all() -> float:
             **({"ntc": 1} if any(a["t"] == "notice" for a in alerts.get(code, [])) else {}),
             **({"pe": _f(fund[code][0]), "pb": _f(fund[code][1]), "dy": _f(fund[code][2])}
                if code in fund else {}),
+            **({"xd": xd} if (xd := ex_today(ev, sj["dv"], latest_date)) else {}),   # 第 156 輪 F156-2
             **({"hl": hl} if hl else {}),
             **({"mnr": mn_r[code]} if code in mn_r else {}),     # 第 56 輪 F56-1：[最近發言日, 近 7 天則數]（0 則不輸出）
         }
@@ -2939,6 +2947,8 @@ def export_all() -> float:
                 if k in EPF_KEYS and i is not None:
                     eix.setdefault(k, i)
             n_etf, kb_etf = n_etf + 1, kb_etf + p.stat().st_size / 1024
+            if xd := ex_today(E.get("dv", []), E.get("dv", []), latest_date):
+                edv[code]["xd"] = xd                           # 第 156 輪 F156-2
             if she_d:                                          # 第 155 輪 E154-2（R891）：有持股資料、持股日不早於集保週的主動 ETF 用投信公布的淨資產（szd = 持股日）
                 hd, hs = holdings[code][:2] if code in holdings else ([None], {})
                 edv[code] = {**({"sz": round(float(hs[hd[-1]][0]) / YI, 2), "szd": str(hd[-1])} if hd[-1] and str(hd[-1]) >= she_d and hs[hd[-1]][0]

@@ -93,11 +93,11 @@ BEFORE = [   # 把本輪的自選卡改動還原成改前，用來比對「沒�
      "s.hl || s.dsp || s.ntc);                        // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意"),
     ("<h2>近期新訊號、處置／注意、重大訊息</h2>", "<h2>近期新訊號、處置／注意</h2>"),
     ("${s.mnr ? `${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}", ""),
-    ("${ev.some(([, s]) => s.mnr) ? `<div class=\"muted small\" style=\"margin-top:6px\">重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）"
-     "公開資訊觀測站的公告則數，含更正與補充，不分類；主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>` : ''}", ""),
+    ("${ev.some(([, s]) => s.mnr) ? `。重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）"
+     "公開資訊觀測站的公告則數，含更正與補充，不分類；主旨只列 ${md(App.latest.mn.d)} 的，每檔最多 2 則，其他請點股票看。官方當天的公告隔天才收到，所以不算新出現；本站沒收到的日子不會算入` : ''}", ""),
 ]
-NOTE = ('<div class="muted small" style="margin-top:6px">重大訊息 = 近 7 天（到 11/30 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；'
-        '主旨請點股票看。官方當天的公告隔天才收到，本站沒收到的日子不會算入</div>')
+NOTE = ('。重大訊息 = 近 7 天（到 11/30 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；'
+        '主旨只列 11/30 的，每檔最多 2 則，其他請點股票看。官方當天的公告隔天才收到，所以不算新出現；本站沒收到的日子不會算入')
 
 
 def _lat(mnr):
@@ -138,12 +138,12 @@ console.log(JSON.stringify(out));""" % (json.dumps(W), json.dumps(_lat(True), en
     a, b, c = _ev(o["a"]), _ev(o["b"]), _ev(o["c"])
     r = _rows(a)
     return (a.startswith('<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>')
-            and list(r) == ["2330", "1437", "2881"]                                                         # 自選順序；2454 沒有事件不出現
+            and list(r) == ["2881", "2330", "1437"]                                                         # 第 156 輪：當天新出現（注意股）在前，段內自選順序；2454 沒有事件不出現
             and r["2330"].endswith('</b>　<span class="small nw">重大訊息 3 則（最近 11/26）</span>')             # 沒有 hl：不加第二個全形空白
             and r["1437"].endswith('</b>　　<span class="small nw">重大訊息 5 則（最近 11/30）</span>')          # 有 hl：前面一個全形空白
             and '<span class="small nw">重大訊息 1 則（最近 12/01）</span><div class="muted small al-why">注意：測試原因</div>' in r["2881"] and "處置" in r["2881"]
             and a.count("<div") == a.count("</div>")                                                          # QA56-01：說明在卡片內、標籤成對
-            and a.endswith(NOTE + "</div>\n      ") and a.count(NOTE) == 1 and "重大訊息 9 則" not in o["a"]
+            and a.endswith(NOTE + "</div></div>\n      ") and a.count(NOTE) == 1 and "重大訊息 9 則" not in o["a"]
             and NOTE not in b and o["b"] == p["b"].replace("<h2>近期新訊號、處置／注意</h2>", "<h2>近期新訊號、處置／注意、重大訊息</h2>")
             and c == "" and o["c"] == p["c"])
 
@@ -178,7 +178,7 @@ console.log(JSON.stringify(out));""", app, TOOLS, latest=lat)
         return False
     if o is None:
         return True
-    return ('<a class="w-ev-l" href="#/watch/ev">近期新訊號 1 檔、處置／注意 1 檔、重大訊息 3 檔 →</a>' in o["all"]   # 第 6～8 檔也算；ETF 不算
+    return ('<a class="w-ev-l" href="#/watch/ev">近期新訊號 1 檔、處置／注意 1 檔、重大訊息 3 檔（11/20 新出現 2 檔） →</a>' in o["all"]   # 第 6～8 檔也算；ETF 不算
             and '<a class="w-ev-l" href="#/watch/ev">重大訊息 1 檔 →</a>' in o["one"] and "w-ev-l" not in o["none"])
 
 
@@ -258,7 +258,7 @@ def test_data():
 def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "ea91f2c8"), ("stock.js", "5a81cbdf"), ("tools.js", "246ff133"),
+            and all(f"{n}?v={h}" in html for n, h in (("app.css", "ea91f2c8"), ("stock.js", "0cb9c8f9"), ("tools.js", "246ff133"),
                                                       ("help.js", "4083c8e4"), ("compare.js", "01827439"))))
 
 
@@ -272,7 +272,7 @@ def _new_lines(exp=EXP, app=APP):
 def check_words(exp=EXP, app=APP):
     seg = _new_lines(exp, app)
     bad = [w for w in WORDS if w in seg]
-    if "注意" in seg.replace("處置／注意", "").replace("注意：${esc(r)}", ""):
+    if "注意" in seg.replace("處置／注意", "").replace("注意：${esc(r)}", "").replace("當天列為注意股", ""):
         bad.append("注意")
     if any(x in seg for x in (".at(", "replaceAll", "||=", "&&=", "??=")):
         bad.append("node14")
@@ -307,10 +307,10 @@ def test_contrast():
         ("D278 還原成 if not ix:", check_dt, EXP, "    if not ix or d_[-1] < d:", "    if not ix:"),
         ("D278 寫成 <=（當天有行情也不輸出）", check_dt, EXP, "    if not ix or d_[-1] < d:", "    if not ix or d_[-1] <= d:"),
         ("ev 篩選拿掉 s.mnr", check_watch, APP, "s.hl || s.dsp || s.ntc || s.mnr);", "s.hl || s.dsp || s.ntc);       "),
-        ("說明沒有 mnr 也顯示", check_watch, APP, "${ev.some(([, s]) => s.mnr) ? `<div", "${ev.length ? `<div"),
+        ("說明沒有 mnr 也顯示", check_watch, APP, "${ev.some(([, s]) => s.mnr) ? `。", "${ev.length ? `。"),
         ("有 hl 時沒加全形空白", check_watch, APP, "${s.hl ? '　' : ''}<span class=\"small nw\">重大訊息", "<span class=\"small nw\">重大訊息"),
         ("重大訊息段移到注意原因之後", check_watch, APP, MNR + WHY, WHY + MNR),
-        ("說明前多關一個 </div>", check_watch, APP, "}).join('')}${ev.some(", "}).join('')}</div>${ev.some("),
+        ("說明前多關一個 </div>", check_watch, APP, "開始處置${ev.some(", "開始處置</div>${ev.some("),
         ("標題沒改", check_watch, APP, "<h2>近期新訊號、處置／注意、重大訊息</h2>", "<h2>近期新訊號、處置／注意</h2>"),
         ("今日小卡拿掉重大訊息", check_today, APP, ", m && `重大訊息 ${m} 檔`]", "]"),
         ("今日小卡只數前 5 檔", check_today, APP, "const m = S.filter(s => s.mnr).length;", "const m = S.slice(0, 5).filter(s => s.mnr).length;"),
@@ -322,7 +322,7 @@ def test_contrast():
         ("D287：'nx' 不在不上色清單", check_color, APP, "'hd', 'nx', 'mn'", "'hd', 'mn'"),
         ("?v= 沒更新", lambda h: check_files(APP, h), HTML, "app.js?v=", "app.js?v=0"),
         ("用詞（清單中的任一詞）", lambda a: check_words(EXP, a) == [], APP, "含更正與補充，不分類；", f"含更正與補充，不分類，{sorted(WORDS)[0]}；"),
-        ("用詞（新段落寫注意）", lambda a: check_words(EXP, a) == [], APP, "主旨請點股票看。", "主旨請注意。"),
+        ("用詞（新段落寫注意）", lambda a: check_words(EXP, a) == [], APP, "其他請點股票看。", "主旨請注意。"),
     ]
     for name, check, src, old, new in rows:
         bad = _mut(src, old, new)

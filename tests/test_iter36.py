@@ -198,8 +198,8 @@ def test_kline_marks():
     assert "const ev = data.ev || (data.dv || []).map(r => ({ d: r.d, t: r.t, p: r.p, r: r.r }));" in STK
     assert "gx: gx.has(d) && !e.length ? (ch == null ? '息?' : '調?') : ''" in STK
     assert "raw[i].ev.some(e => e.t === '息') ? '除息日官方未提供漲跌'" in STK
-    assert "const dvLast = (data.dv || []).find(r => r.d === P.d[last]);" in STK and "|| !!dvLast;" in STK
-    assert "不比價（今天除息）" in STK and "今天除息，每單位配息 ${dfmt(dvLast.c)} 元，除息前收盤 ${pfmt(dvLast.p)}" in STK
+    assert "const dvLast = (data.dv || []).find(r => r.d === P.d[last]);" in STK and "|| !!(!data.ev && dvLast);" in STK
+    assert "不比價（除息日）" in STK and "，每${E ? '單位配息' : '股現金股利'} ${dfmt(dvLast.c)} 元`" in STK and "`昨收 ${pfmt(exLast.p)}，參考價 ${pfmt(exLast.r)}`" in STK
     note = STK[STK.index("const ETF_NOTE = "):STK.index("\n\n", STK.index("const ETF_NOTE = "))]
     assert "本站無法辨識除息日" not in note and "本站還沒有 ETF 的除息資料" not in note
     assert "圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}" in note

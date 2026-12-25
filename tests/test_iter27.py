@@ -155,7 +155,7 @@ console.log(JSON.stringify(alertBoard({json.dumps(L, ensure_ascii=False)})));"""
 
 
 def test_watch_event_card():
-    names = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge", "hlTag",
+    names = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge", "hlTag", "evNew",
              "segHTML", "onSeg", "flowNote", "wCtl", "stockTable", "spanSeg", "onEtfRow", "watchGestures", "renderWatch", "etfWatchTable"]
     st = {"c": 100, "p": 1.0, "tv": 1.5, "f1": 0, "t1": 0, "d1": 0, "n1": 0, "fs": 0, "ts": 0, "s": 0, "i": "電子"}
     latest = {"date": "2026-11-13", "nd": "2026-11-16", "flow_date": "2026-11-13", "holdings": {},
@@ -167,7 +167,7 @@ def test_watch_event_card():
     js = "\n".join(_grab(APP, n) for n in names) + f"""
 const HL_KINDS = {{}};
 const App = {{ latest: {json.dumps(latest, ensure_ascii=False)}, watch: new Set(['2360', '3008', '1709', '0050']) }};
-const view = {{ innerHTML: '', addEventListener() {{}} }};
+const window = {{}}, view = {{ innerHTML: '', addEventListener() {{}} }};
 const $ = s => s === '#view' ? view : view.innerHTML.includes(`id="${{s.slice(1)}}"`) ? {{ addEventListener() {{}} }} : null;
 const localStore = (k, f) => f, onRowClick = () => {{}};
 renderWatch(); const a = view.innerHTML;

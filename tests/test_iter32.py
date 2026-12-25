@@ -37,7 +37,7 @@ def _node(js):
     return json.loads(subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout)
 
 
-NAMES = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge", "hlTag",
+NAMES = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge", "hlTag", "evNew",
          "segHTML", "onSeg", "flowNote", "wCtl", "stockTable", "spanSeg", "onEtfRow", "watchGestures", "renderWatch", "etfWatchTable",
          "isNum", "MARGIN_BASE", "screenRow", "revMonth", "mon", "finQ", "finTag", "REV_BASE", "revLow", "epsLow", "spct", "int0", "SCR_COLS",
          "CAP_TAG", "screenTable", "WATCH_COLS", "watchColTable", "watchAddList", "watchAddNote"]
