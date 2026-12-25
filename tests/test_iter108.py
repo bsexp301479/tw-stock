@@ -88,7 +88,7 @@ const Q = {json.dumps(Q)}, by = Q.map(q => SCREEN_CONDS.filter(c => scrFind(c, q
 function run(fq, fOn, on) {{
   const G = SCREEN_GROUPS.map(g => {{ const L = SCREEN_CONDS.filter(c => c.g === g).map(c => {{ const row = {{ hidden: false }}; return {{ dataset: {{ c: c.id }}, checked: on.includes(c.id), row, closest: () => row }}; }});
     return {{ g, L, hidden: false, querySelector: () => L.find(e => !e.row.hidden) || null }}; }});
-  const no = {{}}, btn = {{ classList: {{ toggle: (c, v) => {{ btn[c] = v; }} }}, setAttribute: (k, v) => {{ btn[k] = String(v); }} }};
+  const key = '', no = {{}}, btn = {{ classList: {{ toggle: (c, v) => {{ btn[c] = v; }} }}, setAttribute: (k, v) => {{ btn[k] = String(v); }} }};
   const $ = s => s === '#scrNo' ? no : btn, det = {{ querySelectorAll: s => s === '.scr-grp' ? G : G.flatMap(g => g.L) }};
   {body}
   return [G.filter(g => !g.hidden).map(g => g.g), G.flatMap(g => g.L).filter(e => !e.row.hidden).map(e => e.dataset.c), no.textContent, btn.on, btn['aria-pressed']];
@@ -111,12 +111,12 @@ def check_wire(app=APP):
     """篩選只影響顯示：輸入與按鈕只呼叫 filt，不存檔、不重畫；重畫（勾選後）保留篩選字；列在條件面板內、第一組之前。"""
     r = _grab(app, "renderScreen")
     i = [r.find(x) for x in (
-        "let fq = '', fOn = false;", "const draw = () => {",
+        "let [fq, fOn] = App.scrF?.[2] === k0 ? App.scrF : ['', false];", "const draw = () => {",
         '</summary>\n        <div class="scr-f"><input id="scrQ" class="sel" type="search" placeholder="篩選條件名稱" aria-label="篩選條件名稱" value="${esc(fq)}">',
         '<div class="muted small" id="scrNo" role="status"></div>', "${SCREEN_GROUPS.map(",
         "    filt();\n    $('#scrQ').addEventListener('input', e => { fq = e.target.value; filt(); });\n    $('#scrOn').addEventListener('click', () => { fOn = !fOn; filt(); });")]
     return (i[0] > -1 and i == sorted(i) and -1 not in i
-            and "fq" not in _grab(app, "scrQuery") and "JSON.stringify(st))" in r and r.count("fq") == 6 and r.count("fOn") == 7)
+            and "fq" not in _grab(app, "scrQuery") and "JSON.stringify(st))" in r and r.count("fq") == 8 and r.count("fOn") == 9)
 
 
 def test_filter():

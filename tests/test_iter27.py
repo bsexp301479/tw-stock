@@ -60,7 +60,7 @@ const mk = (top, height, rows) => ({ style: { v: null, setProperty(k, v) { this.
   getBoundingClientRect() { return { top: this.top, height: this.height }; },
   querySelector(s) { return s === 'thead' ? { offsetHeight: 30 } : rows >= 25 ? {} : null; } });
 const long = mk(400, 2000, 40), short = mk(400, 300, 10);
-const document = { querySelectorAll: () => [long, short] };
+const document = { querySelectorAll: () => [long, short], querySelector: () => null };   // 第 165 輪：沒有展開的成分股
 const $ = () => ({ getBoundingClientRect: () => ({ bottom: 56 }) });
 const out = [];
 for (const t of [400, 56, -500, -1990]) { long.top = t; stickHeads(); out.push(long.style.v); }

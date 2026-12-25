@@ -148,7 +148,7 @@ def check_active(app=APP):
     js = _grab(app, "fmt") + "\nconst esc = s => s, R = { held: [{ c: '2330', n: '台積電', k: 2, l: 1, v: 1, e: [{ e: '00403A', w: 16.83 }, { e: '00981A', w: 5 }] }] };\n" + \
         "console.log(JSON.stringify(" + app[i:app.index(".join('') +", i)] + ".join('')));"
     o = _node(js)
-    return o is None or o != "ERR" and o.endswith('<td class="small" style="white-space:normal;min-width:15em"><span class="nw"><a href="#/etf/00403A">00403A</a> 16.83%</span>、'
+    return o is None or o != "ERR" and o.endswith('<td class="small act-l" style="white-space:normal;min-width:15em"><span class="nw"><a href="#/etf/00403A">00403A</a> 16.83%</span>、'
                                                   '<span class="nw"><a href="#/etf/00981A">00981A</a> 5.00%</span></td></tr>') and ".nw{white-space:nowrap}" in SRC("site/app.css")
 
 

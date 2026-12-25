@@ -6,6 +6,7 @@
 """
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -221,6 +222,8 @@ def check_same(cmp=CMP):
         return None in r and "ERR" not in r
     new, old2, full, old = r
     keys = [n for n, *_ in CASES] + ["q1", "mix2"]
+    for n in keys:                                                       # 第 167 輪：多了基本資料小表（一律顯示），拿掉再比
+        new[n]["h"] = re.sub(r'<div class="ch-label" style="margin-top:14px">基本資料.*?</table></div>\s*<div class="muted small">.*?</div>', "", new[n]["h"], flags=re.S)
     return (all(new[n]["h"] == old2[n]["h"] and new[n]["ch"] == old2[n]["ch"] and full[n]["ch"][:1] == old2[n]["ch"][:1] for n in keys)
             and all(full[n]["h"] == old[n]["h"] for n in ("noix", "empty")))
 
@@ -244,7 +247,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=d3fd110c", "app.css?v=ea91f2c8", "stock.js?v=febb2a3d", "tools.js?v=c31e85ad", "help.js?v=4083c8e4")))
+            and all(s in html for s in ("app.js?v=19afe237", "app.css?v=60e0098e", "stock.js?v=1565d093", "tools.js?v=c31e85ad", "help.js?v=4083c8e4")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):

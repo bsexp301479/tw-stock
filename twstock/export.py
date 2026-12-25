@@ -65,7 +65,7 @@ EPS_ADJ_MIN, EPS_EV_DAYS, EPS_SIGN_TOL = 0.03, 100, Decimal("0.02")   # 第 83 �
 PF_DAYS = (5, 20, 60, 120)       # 第 23 輪 F23-1：個股頁近期表現的 N 日區間（另有今年以來 y、52 週 w、上市以來 s）
 EPF_KEYS = {20: "r20", 60: "r60", "y": "ry", "w": "rw"}   # 第 46 輪 F46-3：ETF 列表的含息報酬欄（epf 的區間 → latest.json ETF 列的鍵）
 CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視為官方已換算
-SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "nh", "nl",
+SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "u20", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "top",                                                                                 # 第 142 輪 F142-3：近 4 季 EPS 占六成以上的那一季
                "kh4",                                                                                 # 第 150 輪 C148-4：持股超過 1,000 張比率 4 週增減（百分點）
@@ -1558,6 +1558,10 @@ def price_stats(d_, adj, tv, days, idx):
             ma.append(ma[-1] if x is None else x)
     for n in (20, 60):
         out[f"b{n}"] = _f((lc / (sum(ma[-n:]) / n) - 1) * 100) if len(ma) >= n else None
+    u = 0                                                # 第 165 輪 A163-4（R963）：收盤連續幾個交易日高於當天的 MA20（今天剛站上 = 1；剛好相等不算，容許誤差同技術面卡）
+    while len(ma) >= 20 + u and ma[-1 - u] > sum(ma[len(ma) - 20 - u:len(ma) - u]) / 20 * (1 + 1e-9):
+        u += 1
+    out["u20"] = u if traded and len(ma) >= 20 + u else None   # 今天無成交、收盤不到 20 個，或一直都在上面（看不到站上那天）→ 沒有
     out["nh"] = next((n for n in NH_DAYS if traded and len(px) > n and px[-1] > max(px[-n - 1:-1])), 0)
     out["nl"] = next((n for n in NH_DAYS if traded and len(px) > n and px[-1] < min(px[-n - 1:-1])), 0)
     return out

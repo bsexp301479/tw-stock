@@ -141,7 +141,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .fut-sub b{font-weight:500;color:var(--text)}
 
 /* 泡泡圖 */
-#bubble{width:100%;height:min(72vh,680px)}
+#bubble{width:100%;height:clamp(480px,72vh,680px)}
 @media (max-width:720px){#bubble{height:680px}}   /* 第 135 輪 F135-1：手機瀏覽器扣掉網址列後圖太矮，名稱放不下 */
 .panel-list{max-height:420px;overflow:auto}
 
@@ -226,7 +226,6 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .span-all{grid-column:1/-1}                             /* 並排卡片下方的共同說明 */
 .page-tabs{margin:12px 0 4px;overflow-x:auto}          /* 首頁、個股頁分頁 */
 .page-tabs .seg button{padding:6px 16px;font-size:14px;white-space:nowrap}
-.night-old{opacity:.7}               /* P20：前一夜盤淡化 */
 .al{display:inline-block;font-style:normal;font-size:11px;line-height:16px;padding:0 4px;border-radius:3px;margin-left:4px;color:var(--on-fill);vertical-align:1px}
 .al-d{background:var(--up)}.al-n{background:var(--amber)}
 .al:not([class*="al-"]){background:var(--flat)}                    /* QA25-02：沒有類別的「清」也要有底色 */
@@ -346,6 +345,7 @@ table.dv-tbl{max-width:720px}.dv-tbl td span{white-space:normal}.dv-tbl th,.dv-t
 @media (max-width:520px){table.oi-tbl th,table.oi-tbl td{padding:8px 4px}table.bl-tbl>*>tr>*{padding-left:5px;padding-right:5px}}   /* D28-02 375 寬「增減」最後一位數不被切（表 321 → 301，框 309）；原本的 5px 被後面的 .tbl 6px 蓋掉 */
 .bl-tbl tr[data-bl]{cursor:pointer}.bl-tbl tr.on>td{background:var(--card2)}.bl-tbl tr{scroll-margin-top:calc(var(--top-h,56px) + 44px)}.bl-tbl td.nm i{font-style:normal}   /* D28-04 泡泡清單 */
 .bl-x>td{text-align:left;white-space:normal;padding:2px 0 10px}.bl-x .tbl-wrap{width:0;min-width:100%}.panel-list{--th-y:0px}   /* 展開的成分股表不撐寬外層清單，自己橫捲 */
+.bl-x .tbl-wrap.panel-list thead th{transform:translateY(var(--th-x,0px))}   /* 第 165 輪 A163-1：展開區內固定成分股自己的欄名 */
 @media (max-width:520px){.bl-x table.tbl{font-size:12px}.bl-x table.tbl th,.bl-x table.tbl td{padding-left:4px;padding-right:4px}}@media (max-width:380px){table.bl-tbl>*>tr>*{padding-left:4px;padding-right:4px}.bl-x table.tbl th,.bl-x table.tbl td{padding-left:3px;padding-right:3px}}   /* QA28-02：手機展開的成分股表、360 寬清單數字完整不被切 */
 /* 第 30 輪 UI/UX 全站體檢 */
 .page-tabs.pt-stick{position:sticky;top:var(--top-h,56px);z-index:15;display:flex;align-items:center;gap:10px;background:var(--bg);padding:4px 0;margin:6px 0 0}   /* D30-01 */
@@ -409,4 +409,11 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 @media (min-width:721px) and (max-width:1020px){.g2:has(#gTable,.oi-tbl,#revBox){grid-template-columns:minmax(0,1fr)}}
 /* 第 120 輪：主動 ETF 持股表的小圖（桌機在數字右邊，手機在數字下方）、平板的海外股長名稱換行，最後一欄不被切；從個股頁過來時標示那一檔 */
 .h-sp{float:right;width:72px;height:18px;margin-left:12px;border-bottom:1px solid var(--border2)}.h-sp .spark{display:block;width:100%;height:100%}@media (max-width:720px){.h-sp{float:none;display:block;width:64px;margin:2px 0 0 auto}}@media (min-width:721px) and (max-width:1020px){.tbl:has(.h-sp) td.nm{white-space:normal}}.tbl tr[data-code].q-hit>td{background:var(--card2)}.tbl tr[data-code].q-hit>td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+@media (max-width:520px){.cmp-bi .sub2{white-space:normal}}   /* 第 167 輪 QA167-2：比較頁基本資料的長註記換行，375 寬放得下市值 */
+/* 第 166 輪：C163-1 回放鈕滑過時的底色（圖表程式庫不能設定）；C163-3 鍵盤焦點避開頂欄、固定的分頁列、底部選單（寫在 :where，排在前面各條 scroll-margin 之後才輪到它；固定列上的按鈕只留下方）；C163-4 手機的 ETF 代號連結；C163-6 輸入框提示字 */
+.updatemenu-button:hover rect{fill:var(--card2)!important}
+:where(#view,.foot) :focus-visible{scroll-margin:calc(var(--top-h,56px) + 64px) 0 80px}:where(.pt-stick,.scr-panel>summary) :focus-visible{scroll-margin-top:0}
+@media (max-width:720px){.act-l{line-height:28px}.act-l a{padding:6px 0}}
+@media (max-width:720px){td.act-l{min-width:19em!important}}   /* QA166-1：一行放得下兩檔 ETF，列不會變高 */
+::placeholder{color:var(--text2);opacity:1}
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */

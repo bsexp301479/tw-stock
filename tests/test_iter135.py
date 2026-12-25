@@ -67,7 +67,7 @@ def bubble(app=APP):
 
 
 def css_ok(css=CSS):
-    a, b = "#bubble{width:100%;height:min(72vh,680px)}", "@media (max-width:720px){#bubble{height:680px}}"
+    a, b = "#bubble{width:100%;height:clamp(480px,72vh,680px)}", "@media (max-width:720px){#bubble{height:680px}}"
     return css.count("#bubble{") == 2 and 0 <= css.find(a) < css.find(b)                 # 手機那一條要在後面才蓋得過
 
 

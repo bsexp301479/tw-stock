@@ -104,6 +104,25 @@ function cmpDt(days, b, x) {
   ((x.dt && x.dt.ra) || []).forEach((v, i) => { if (v != null) at[x.prices.d[i]] = v; });
   return days.filter(d => d > b).map(d => d in at ? at[d] : null);
 }
+// 第 167 輪 U163-B5（R980～R986）：基本資料小表，S = [{c, x}]（順序同上方的表）。數字取自已載入的個股檔與 latest 的 ETF 列，股票格式用選股的 SCR_COLS、規模同 ETF 列表；
+// 註記同個股頁本益比卡（EPS 集中一季、股本變動、配股未反映）。營收月份都相同時寫在欄名，不同時每格各自標出
+function cmpInfo(S, L) {
+  const R = L.etfs?.rows || {}, sd = L.etfs?.sd, st = S.filter(s => L.stocks[s.c]), ye = d => String(d).slice(0, 4), s2 = (t, tip) => t ? `<span class="sub2"${tip ? ` title="${esc(tip)}"` : ''}>${t}</span>` : '';
+  const rv = x => { const a = x.revenue || [], r = a[a.length - 1], p = r && a.find(q => q[0] === r[0] - 1 && q[1] === r[1]); return r ? { ry: r[4], rm: r[0] * 100 + r[1], rb: p && p[2] } : {}; };
+  const mo = k => ye(k) === ye(L.date) ? `${k % 100} 月` : `${ye(k)}/${String(k).slice(4)}`, M = [...new Set(st.map(s => rv(s.x)).filter(r => r.ry != null).map(r => r.rm))];
+  const fd = st.map(s => (s.x.fund || {}).date).filter(Boolean).sort().pop(), td = (k, v, x, s = '', c = '') => `<td class="num ${c}">${v == null ? '--' : SCR_COLS[k][2](v, x)}${s}</td>`;
+  const row = ({ c, x }) => {
+    if (!L.stocks[c]) { const e = R[c], z = e.sz;
+      return (st.length ? '<td class="num">--</td>'.repeat(3) : '') + `<td class="num">${z == null ? '--' : fmt(z, z >= 100 ? 0 : z >= 10 ? 1 : 2) + '億'}${s2(z == null ? /[KC]$/.test(c) ? '外幣計價，不估計' : '等下一次集保資料' : e.szd ? md(e.szd) + ' 投信公布' : '估計')}</td>`; }
+    const f = x.fund || {}, r = rv(x), cap = x.capchg, old = f.date && f.date !== fd ? s2('資料 ' + md(f.date)) : '';
+    return td('pe', f.pe, { top: x.top }, old + (cap ? s2('股本變動', `${md(cap.d)} ${evName((x.ev || []).find(e => e.d === cap.d) || cap)}，官方值可能尚未調整`) : '') + (x.uw ? s2('未反映配股', `官方本益比、淨值比還沒反映 ${md(x.uw)} 的配股`) : '')) + td('pb', f.pb, {}, old + (x.uw ? s2('未反映配股', `官方本益比、淨值比還沒反映 ${md(x.uw)} 的配股`) : '')) +
+      td('ry', r.ry, { ry: r.ry, rb: r.rb }, r.ry != null && M.length > 1 ? s2(`（${mo(r.rm).replace(' ', '')}）`) : '', cls(r.ry)) + td('mc', (x.mt || {}).mc, {}, x.mt && x.name.endsWith('-DR') ? s2('台灣掛牌股數', '收盤 × 在台灣掛牌的股數') : '');
+  };
+  const et = S.length > st.length;
+  return { head: st.length ? `<th>本益比</th><th>淨值比</th><th>營收年增${M.length === 1 ? s2(`（${mo(M[0])}）`) : ''}</th><th>市值${et ? '／規模' : ''}</th>` : '<th>規模</th>', rows: S.map(row),
+    note: (st.length ? `本益比、淨值比是${fd ? ' ' + md(fd) + ' ' : ''}官方值；營收年增是各股最新月份的官方值${M.length > 1 ? '，各檔月份不同，標在數字下方' : ''}；市值 = 收盤 × 目前發行股數（今天無成交時用最後成交的收盤），手機可向右滑看。本益比「--」多半是近 4 季 EPS ≤ 0，官方不計算${st.some(s => !(s.x.fund || {}).date) ? '；本益比與淨值比都是「--」的，是官方沒有提供' : ''}。${st.some(s => s.x.top) ? '「占六成以上」「以外三季合計虧損」指近 4 季 EPS（本站季報）。' : ''}` : '') +
+      (et ? `標「估計」的 ETF 規模 = ${sd ? md(sd) + ' ' : ''}集保單位數 × 收盤，不是投信公布的淨資產。${st.length ? 'ETF 沒有本益比、淨值比與營收。' : ''}` : '') };
+}
 
 // ─── 畫面 ───────────────────────────────────────────────
 window.renderCompare = async (arg, sub) => {
@@ -137,6 +156,7 @@ window.renderCompare = async (arg, sub) => {
   const DT = X && S.map(s => cmpDt(ix.d, X.b, s.x)), DD_ = X && ix.d.filter(d => d > X.b), dtOn = DT && DT.some(a => a.some(v => v != null));
   const QO = X ? [['roe', 'ROE'], ['dr', '負債比']].filter(([q]) => S.some(s => s.x.bt && s.x.bt[q] && s.x.bt[q].some(v => v != null))) : [], qk = (QO.find(o => o[0] === App.cmpQk) || QO[0] || [])[0];
   const fq = X ? S.filter(s => s.x.bt && !s.x.bt.dr).map(s => s.c) : [], eq = X ? S.filter(s => !L.stocks[s.c]).map(s => s.c) : [], nq = X ? S.filter(s => L.stocks[s.c] && !s.x.bt).map(s => s.c) : [];
+  const BI = X && cmpInfo(S, L);
   const td = s => `<td class="num ${cls(s.ret)}">${pc(s.ret)}%</td>` + (s.dd[1] ? `<td class="num" title="${s.dd[1]} 高點 → ${s.dd[2]}">${pc(s.dd[0])}%</td>` : '<td class="num">0.00%</td>') +
     `<td class="num">${s.vol == null ? '--' : fmt(cmpR(s.vol), 2) + '%'}</td>`;
   const s2 = s => s ? `<span class="sub2">${s}</span>` : '';
@@ -160,6 +180,9 @@ window.renderCompare = async (arg, sub) => {
     <div class="muted small">表格依加入順序排列，手機可向右滑看配息率與最近除息。最大跌幅滑過或點一下可看高點與低點日期；年化波動在區間內少於 20 個交易日時不計算（--）。</div>
     <div class="muted small">配息率 = 近一年（365 天）每單位配息或每股現金股利合計 ÷ 收盤，不跟上方期間切換；用過去的配息，不代表未來，股價下跌時會變高。ETF 和 ETF 列表相同（配息倍數的算法也相同）；股票同個股頁股利卡的「以收盤計算」，和官方殖利率（用最近一個股利所屬年度）算法不同。「未滿一年」= 只含掛牌以來的配息；只寫「--」= 近一年沒有現金配息。面額變更前的股利已換成目前的每股；股票近一年有配股、減資等股本變動，或官方表沒有拆開現金與配股時不計算（--）。</div>${XR ? '<div class="muted small">點線 = 證交所「發行量加權股價報酬指數」：把成分股的現金股利再投入指數計算，口徑接近股票還原價與 ETF 含息報酬；兩條加權線起點都是 0%，分開的幅度大致是期間內成分股發放的現金股利。</div>' : miss ? `<div class="muted small">加權報酬指數（含息）在 ${miss} 沒有資料，這個區間不畫點線。</div>` : ''}
     <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>` +
+    `<div class="ch-label" style="margin-top:14px">基本資料（各檔最新，不跟上方期間切換）</div>
+    <div class="tbl-wrap"><table class="tbl oi-tbl cmp-bi"><thead><tr><th>名稱</th>${BI.head}</tr></thead><tbody>${S.map((s, j) => `<tr><td style="white-space:normal;min-width:6em"><i class="cmp-dot" style="background:${col(j)}"></i><b>${esc(nm(s.c))}</b></td>${BI.rows[j]}</tr>`).join('')}</tbody></table></div>
+    <div class="muted small">${BI.note}</div>` +
     (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
     <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。</div>` : '') +
     (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>

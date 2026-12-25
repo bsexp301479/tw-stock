@@ -98,7 +98,7 @@ def check_draw(app=APP):
     return all(app.count(s) == 1 for s in (
         "const key = conds.map(c => c.id + '=' + st[c.id]).join('&'), codes = hits.map(x => x.code);", "conds.some(c => c.g !== '排除') ? scrSeen(key, S.d, codes) : null",
         "const nOn = App.scrNew === key && nw.size > 0, list = nOn ? hits.filter(x => nw.has(x.code)) : hits;", "screenTable(list.slice(0, 100), cols,", "${was ? `<div class=\"small\" id=\"scrDiff\"",
-        "${o.nw?.has(x.code) ? '<i class=\"al al-new\"", "<h2>符合 ${fmt(hits.length)} 檔</h2>")) and app.count("scrSeen") == 5
+        "${o.nw?.has(x.code) ? '<i class=\"al al-new\"", "<h2>符合 ${fmt(hits.length)} 檔</h2>")) and app.count("scrSeen") == 8
 
 
 # ─── C148-6 ────────────────────────────────────────────────

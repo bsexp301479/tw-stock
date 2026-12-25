@@ -251,9 +251,12 @@ function saveScroll() {
 // .tbl-wrap 要保留橫向捲動，CSS sticky 只能貼在框內，所以捲動時把表頭位移到頂欄下方（--th-y，最多到表格最後兩列）
 function stickHeads() {
   const top = Math.max($('.top').getBoundingClientRect().bottom, $('#view .pt-stick')?.getBoundingClientRect().bottom ?? 0);   // 第 30 輪 D30-01
+  // 第 165 輪 A163-1（R960）：族群清單展開成分股時，外層欄名停在展開區上緣，展開區內改固定成分股自己的欄名（--th-x，不限 25 列）
+  const p = document.querySelector('#view .bl-x .panel-list'), x = p?.closest('tr').getBoundingClientRect(), pr = p?.getBoundingClientRect(), ph = p?.querySelector('thead')?.offsetHeight || 0;
   [...document.querySelectorAll('#view .tbl-wrap:not(.panel-list)')].filter(w => w.querySelector('tbody tr:nth-child(25)'))
     .map(w => [w, w.getBoundingClientRect(), w.querySelector('thead')?.offsetHeight || 0])
-    .forEach(([w, r, h]) => w.style.setProperty('--th-y', Math.max(0, Math.min(top - r.top, r.height - 2 * h)) + 'px'));
+    .forEach(([w, r, h]) => w.style.setProperty('--th-y', Math.max(0, Math.min(top - r.top, r.height - 2 * h, x && top < x.bottom - h ? x.top - r.top - h : Infinity)) + 'px'));
+  p?.style.setProperty('--th-x', Math.max(0, Math.min(top - pr.top, pr.height - 2 * ph)) + 'px');
 }
 
 // 第 108 輪 F104-9（R516）：自選頁的表格右邊還有欄位時加 .more（手機把右緣淡出）；捲到底就拿掉
@@ -986,7 +989,7 @@ function futuresHTML(F) {
     const from = [...F.d].reverse().find(d => d < N.date);
     const to = from ? new Date(Date.parse(from + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : N.date;   // 第 47 輪 F47-4（R61）：開始日的隔一個日曆日，週五夜盤到週六 05:00
     const np = N.ch != null && N.c !== N.ch ? N.ch / (N.c - N.ch) * 100 : null;
-    night = `<span class="${old ? 'night-old' : ''}">${old ? '前一夜盤' : '最新夜盤'}（${from ? md(from) + ' 15:00～' : ''}${md(to)} 05:00）　收 <b class="num ${cls(N.ch)}">${fmt(N.c)}</b>
+    night = `<span>${old ? '前一夜盤' : '最新夜盤'}（${from ? md(from) + ' 15:00～' : ''}${md(to)} 05:00）　收 <b class="num ${cls(N.ch)}">${fmt(N.c)}</b>
       <span class="num ${cls(N.ch)}">${sgn(N.ch, 0)} (${sgn(np)}%)</span></span>`;
   }
   const roll = k > 0 && F.m[k] !== F.m[k - 1];                 // 第 14 輪 F14-3：近月和前一個交易日不同 = 今天換月
@@ -1250,6 +1253,7 @@ function renderBubble() {
   ['#blBox', '#gMeta'].forEach(s => $(s)?.addEventListener('change', e => subPick(e)));   // 第 153 輪
   onSeg('bvSeg', v => { App.bubbleView = v; if (window.Plotly && $('#bubble')) Plotly.purge('bubble'); renderBubble(); $('#bvSeg .on').focus(); });   // 重畫後焦點留在切換鈕
   if (list) {
+    new MutationObserver(stickHeads).observe($('#blBox'), { childList: true });   // 第 165 輪：換排序、展開後重畫，欄名馬上回到固定的位置
     onSeg('blSeg', v => { App.blP = v === 'perf' ? ['p', -1] : null; renderBubble(); $('#blSeg .on').focus(); });
     $('#blBox').addEventListener('click', e => {
       const s = e.target.closest('th[data-bk]')?.dataset.bk;
@@ -1508,7 +1512,7 @@ function groupCols(codes) {
   if (!S) return `<tbody><tr><td>${S === null ? failHTML(App.screenErr) : '<div class="empty">載入中…</div>'}</td></tr></tbody>`;
   const get = SCR_COLS[k]?.[1] || (x => x[k]);
   const X = codes.map(c => screenRow(c, App.latest.stocks[c], S)).sort((a, b) => { const x = get(a), y = get(b); return !isNum(x) - !isNum(y) || (isNum(x) && isNum(y) ? d * (x - y) : 0) || (b.tv ?? 0) - (a.tv ?? 0); });
-  box.innerHTML = screenTable(X, WATCH_COLS[App.gCols], { sort: k, cap: App.gCols === 'fund' }).replace(`<tr data-code="${App.gHit}"`, '$&' + G_HIT);
+  box.innerHTML = screenTable(X, WATCH_COLS[App.gCols], { sort: k, dir: d, cap: App.gCols === 'fund' }).replace(`<tr data-code="${App.gHit}"`, '$&' + G_HIT);
   const t = box.querySelector('table');
   keyCol(t.querySelector(`[data-k="${k}"]`).cellIndex, t);
   return t.innerHTML;
@@ -1820,6 +1824,7 @@ const SCR_COLS = {
   a20: ['20日均額', x => x.a20, v => tvf(v, 1, 2)],
   r5: ['5日報酬', x => x.r5, spct], r20: ['20日報酬', x => x.r20, spct], r60: ['60日報酬', x => x.r60, spct],
   b20: ['MA20乖離', x => x.b20, spct], b60: ['MA60乖離', x => x.b60, spct],
+  u20: ['站上MA20(日)', x => x.u20, int0],   // 第 165 輪 A163-4：收盤連續幾個交易日高於當天的 MA20，今天剛站上 = 1
   nh: ['新高(日)', x => x.nh, int0], nl: ['新低(日)', x => x.nl, int0],
   hd: ['距52週高', x => isNum(x.h52) && x.h52 > 0 && isNum(x.c) ? (x.h52 - x.c) / x.h52 * 100 : null, v => v == null ? '--' : fmt(v, 2) + '%', 1],
   vr: ['量比', x => x.vr, v => fmt(v, 2)],
@@ -1867,16 +1872,16 @@ const STOCK_KEYS = ['', 'c', 'p', 'tv', 'f', 't', 'd', 'n', 'fs', 'ts', 's'];
 const rankKeyCol = (by, field, src, byAmt) => !src ? STOCK_KEYS.indexOf(/^[ftdn][15]$/.test(field) ? field[0] : field)
   : src === 'm' ? { m: byAmt ? 6 : 5, mr: 7, s: 8, sr: 9, mu: 10 }[by.replace(/[+-]$/, '')]
   : src === 'l' ? { 'l+': 6, lp: 7 }[by] : 4;
-// 固定欄（股票｜收盤｜漲跌｜成交額）＋ cols；o = {sort: 目前排序欄, cap: 是否標示股本變動, rm: 自選頁（加移除、排序鈕，不列成交額）}；sort 有值時欄名可點排序
+// 固定欄（股票｜收盤｜漲跌｜成交額）＋ cols；o = {sort: 目前排序欄, dir: 1 由小到大, cap: 是否標示股本變動, rm: 自選頁（加移除、排序鈕，不列成交額）}；sort 有值時欄名可點排序
 function screenTable(list, cols, o = {}) {
   const head = k => { const c = SCR_COLS[k], M = revMonth(), Fq = finQ();
     return k === 'ry' && M ? `營收年增（${mon(M)}）` : (k === 'eq' || k === 'ey') && Fq ? `${c[0]}（Q${Number(Fq.slice(4))}）` : c[0]; };
-  const th = (k, t) => o.sort ? `<th class="sort" data-k="${k}">${t}</th>` : `<th>${t}</th>`;
+  const th = (k, t) => o.sort ? `<th class="sort" data-k="${k}"${k === o.sort ? ` aria-sort="${o.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${t}</th>` : `<th>${t}</th>`;
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>收盤</th>${th('p', '漲跌')}${o.rm ? '' : th('tv', '成交額')}${cols.map(k => th(k, head(k))).join('')}</tr></thead><tbody>` +
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}${o.nw?.has(x.code) ? '<i class="al al-new" title="上次的名單裡沒有">新進</i>' : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${tvf(x.tv, x.v, 1)}</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
-        return `<td class="num ${k === 'dy' || ['fh', 'kh', 'dv5'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+        return `<td class="num ${k === 'dy' || ['fh', 'kh', 'dv5', 'u20'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
     '</tbody></table></div>';
 }
 
@@ -1908,8 +1913,9 @@ const SCREEN_CONDS = [
   { id: 'r5', g: '價量', label: '5 日報酬 ≥ {v}%', opts: 'num', def: 10, f: scrGe('r5'), cols: ['r5'] },
   { id: 'r20', g: '價量', label: '20 日報酬 ≥ {v}%', opts: 'num', def: 10, f: scrGe('r20'), cols: ['r20'] },
   { id: 'r60', g: '價量', label: '60 日報酬 ≥ {v}%', opts: 'num', def: 20, f: scrGe('r60'), cols: ['r60'] },
-  { id: 'ma', g: '價量', label: '均線 {v}', opts: [[1, '收盤 > MA20'], [2, '收盤 > MA60'], [3, '收盤 > MA20 > MA60']], def: 1, cols: ['b20', 'b60'],
-    f: (x, v) => v === 1 ? isNum(x.b20) && x.b20 > 0 : v === 2 ? isNum(x.b60) && x.b60 > 0 : isNum(x.b20) && isNum(x.b60) && x.b20 > 0 && x.b60 > x.b20 },
+  { id: 'ma', g: '價量', label: '均線 {v}', opts: [[1, '收盤 > MA20'], [2, '收盤 > MA60'], [3, '收盤 > MA20 > MA60'], [4, '今日剛站上 MA20']], def: 1, cols: ['b20', 'b60', 'u20'],
+    title: '今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20（還原價；今日無成交的不算）。只描述價格位置',   // 第 165 輪 A163-4（R963、R964）
+    f: (x, v) => v === 4 ? x.u20 === 1 : v === 1 ? isNum(x.b20) && x.b20 > 0 : v === 2 ? isNum(x.b60) && x.b60 > 0 : isNum(x.b20) && isNum(x.b60) && x.b20 > 0 && x.b60 > x.b20 },
   { id: 'bx', g: '價量', label: 'MA20 乖離 ≤ {v}%', opts: 'num', def: 10, f: (x, v) => isNum(x.b20) && x.b20 <= v, cols: ['b20'] },
   { id: 'nh', g: '價量', label: '創 {v} 日新高', opts: [20, 60, 120, 240], def: 60, f: scrGe('nh'), cols: ['nh'] },
   { id: 'nl', g: '價量', label: '創 {v} 日新低', opts: [20, 60, 120, 240], def: 20, f: scrGe('nl'), cols: ['nl'] },
@@ -2041,6 +2047,16 @@ function scrSeen(key, d, codes) {
   return was;
 }
 
+// 第 165 輪 A163-5（R965～R967）：最近用過的條件（tw.scrSeen 由新到舊，最多 5 組），key = 現在這一組。
+// 略過預設鈕、已經找不到的族群，以及同一個資料日裡是後來某一組的一部分、或只差數字門檻的（邊勾邊調的中間步驟，QA165-1）
+function scrRecent(key) {
+  let M; try { M = JSON.parse(localStore('scrSeen', null)) || {}; } catch (e) { M = {}; }
+  const K = Object.keys(M).reverse(), day = k => M[k]?.[0]?.[0], set = s => s.split('&').sort().join('&'), P = SCREEN_PRESETS.map(p => set(p[2] + '&xd=1&xn=1&xc=1'));
+  const U = K.filter(k => !P.includes(set(k))), nk = k => k.split('&').map(x => { const c = x.split('=')[0]; return SCREEN_CONDS.find(o => o.id === c)?.opts === 'num' ? c : x; }).sort().join('&');
+  return U.filter((k, i) => k !== key && !U.slice(0, i).some(j => day(j) === day(k) && (nk(j) === nk(k) || k.split('&').every(x => j.split('&').includes(x)))))
+    .map(scrParse).filter(s => SCREEN_CONDS.some(c => c.id in s && c.g !== '排除') && (!('gp' in s) || grpOf(s.gp))).slice(0, 5);
+}
+
 async function renderScreen(q) {
   const S = await loadScreen(), L = App.latest;
   if (!S) {
@@ -2056,7 +2072,8 @@ async function renderScreen(q) {
   const lost = 'gp' in st && !grpOf(st.gp);                          // 第 157 輪 G157-6：族群改名或網址不完整
   if (lost) delete st.gp;
   let open = App.scrOpen ?? matchMedia('(min-width:721px)').matches;  // 桌面預設展開、手機收合；QA121-2：這次瀏覽記住，返回時版面高度相同，捲動位置才對得上
-  let fq = '', fOn = false;                                            // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）
+  const k0 = SCREEN_CONDS.filter(c => c.id in st).map(c => c.id + '=' + st[c.id]).join('&');   // QA165-2：從別頁帶別的條件進來就不沿用篩選字
+  let [fq, fOn] = App.scrF?.[2] === k0 ? App.scrF : ['', false];                             // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）；第 165 輪 A163-2（R961）：這次瀏覽記住，理由同 App.scrOpen
   const X = screenRows(), M = revMonth();
   const mdx = d => d ? md(d) : '--';
   const notes = [S.d !== L.date || S.fd !== L.flow_date
@@ -2072,6 +2089,7 @@ async function renderScreen(q) {
     const hits = X.filter(x => conds.every(c => pass(c, x)));
     const cols = [...new Set(conds.flatMap(c => c.cols || []))];
     const o = st.o && (st.o === 'p' || st.o === 'tv' || SCR_COLS[st.o]) ? st.o : 'tv';
+    if (SCR_COLS[o] && !cols.includes(o)) cols.push(o);              // 第 165 輪 A163-3（R962）：取消條件後仍照那一欄排時，欄位留著
     const get = o === 'p' || o === 'tv' ? x => x[o] : SCR_COLS[o][1];
     const dir = st.od === 'a' ? 1 : st.od === 'd' ? -1 : SCR_COLS[o]?.[3] || -1;
     const vals = new Map(hits.map(x => [x, get(x)]));
@@ -2103,9 +2121,10 @@ async function renderScreen(q) {
       return `<label class="scr-c"${c.title ? ` title="${c.title}"` : ''}><input type="checkbox" data-c="${c.id}"${c.id in st ? ' checked' : ''}>${pre}${ctl(c)}${post}` +
         `<span class="scr-n">${c.g === '排除' ? '排除' : '單獨'} ${fmt(cnt(c))}${c.id === 'xd' && nEnd ? `（${nEnd} 檔最後一天）` : ''}</span></label>`; };
     // 第 27 輪 D27-03：條件與排除分開計數；收合時列出已選條件（可按 ✕ 移除）
-    const nx = conds.filter(c => c.g === '排除').length, cTxt = c => { const v = st[c.id], o = Array.isArray(c.opts) && c.opts.find(x => Array.isArray(x) && x[0] === v);
+    const nx = conds.filter(c => c.g === '排除').length, cTxt = (c, s = st) => { const v = s[c.id], o = Array.isArray(c.opts) && c.opts.find(x => Array.isArray(x) && x[0] === v);
       return c.label.replace('{v}', c.id === 'gp' ? grpTxt(v) : o ? o[1] : v.toLocaleString('zh-TW')); };
     const tags = conds.filter(c => c.g !== '排除').map(c => `<button class="chip" data-x="${c.id}" aria-label="移除條件">${cTxt(c)} ✕</button>`).join('');
+    const rec = scrRecent(key), recTxt = s => SCREEN_CONDS.filter(c => c.id in s && !(c.id in SCREEN_DEFAULT)).map(c => cTxt(c, s)).join('、') + (['xd', 'xn', 'xc'].every(k => k in s) ? '' : '（預設的排除沒有全開）');
     const chip = ([id, name], ref) => `<button class="chip${ref ? ' ref' : ''}${st.ps === id ? ' on' : ''}" data-ps="${id}"${ref ? ' title="風險檢查，不是買賣訊號"' : ''}>${name}</button>`;
     $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('screen')}</div>
@@ -2113,6 +2132,8 @@ async function renderScreen(q) {
       <div style="margin-top:8px">${lost && !('gp' in st) ? '<div class="flow-note">找不到指定的族群，這次沒有用族群篩選</div>' : ''}${notes}</div>
       <div class="sec-h" style="margin:8px 0 0;gap:6px"><span class="muted small">預設：</span>${SCREEN_PRESETS.filter(p => p[0][0] !== 'r').map(p => chip(p)).join('')}
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
+      ${rec.length ? `<details class="small" id="scrRec"${App.scrRec ? ' open' : ''} style="margin-top:8px"><summary>最近用過的條件 ${rec.length} 組</summary>${rec.map((s, i) => `<div style="margin-top:6px"><button class="chip" data-rc="${i}" style="border-radius:12px;text-align:left">${recTxt(s)}</button></div>`).join('')}
+        <div class="muted" style="margin-top:6px"><button class="chip" id="scrRecX">清除</button> 只存在這個瀏覽器；清除後，「和上次的名單比」也會重新開始</div></details>` : ''}
       <details class="scr-panel card"${open ? ' open' : ''}><summary>條件 ${conds.length - nx} 個${nx ? `＋排除 ${nx} 個` : ''}
         <button class="chip scr-go" id="scrGo">符合 ${fmt(hits.length)} 檔 ↓</button> <button class="chip" id="scrClear">重設</button> <button class="chip" id="scrCopy">複製條件連結</button>${tags ? `<div class="scr-tags">${tags}</div>` : ''}</summary>
         <div class="scr-f"><input id="scrQ" class="sel" type="search" placeholder="篩選條件名稱" aria-label="篩選條件名稱" value="${esc(fq)}"><button class="chip" type="button" id="scrOn">只看已勾選</button></div>
@@ -2126,9 +2147,9 @@ async function renderScreen(q) {
       <div class="sec-h" id="scrRes" style="margin:8px 0"><h2>符合 ${fmt(hits.length)} 檔</h2>${list.length > 100 ? `<span class="muted small">依「${oName}」排序顯示前 100 檔</span>` : ''}</div>
       ${was ? `<div class="small" id="scrDiff" style="margin-bottom:8px">和上次 ${md(was[0])} 的名單比：新進 ${fmt(nw.size)} 檔${nw.size ? ` <button class="chip${nOn ? ' on' : ''}" id="scrNew" aria-pressed="${nOn}">只看新進</button>` : ''}
         ${left.length ? `<details style="margin-top:4px"><summary>不在這次名單的 ${fmt(left.length)} 檔</summary>${left.map(c => `<a href="#/stock/${c}" style="color:var(--blue)">${esc((L.stocks[c] || L.gone?.[c])?.n || c)}</a>`).join('、')}<div class="muted">上次 = 這個瀏覽器較早的資料日最後一次用相同條件看到的名單。不在名單可能是數字變了，也可能是停牌、無成交或進入處置。</div></details>` : ''}</div>` : ''}
-      <div class="card">${hits.length ? screenTable(list.slice(0, 100), cols, { sort: o, cap: conds.some(c => c.val), nw })
+      <div class="card">${hits.length ? screenTable(list.slice(0, 100), cols, { sort: o, dir, cap: conds.some(c => c.val), nw })
         : '<div class="empty">沒有同時符合所有條件的股票。參考各條件的「單獨」檔數，放寬最少的那一個。</div>'}</div>
-      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
+      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20；「站上MA20(日)」從那天算第 1 日；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
     const changed = () => { const { id, dataset: { c, v } } = document.activeElement; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
       $(id === 'scrQ' ? '#scrQ' : `#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件
@@ -2137,6 +2158,9 @@ async function renderScreen(q) {
       st = { ...scrParse(SCREEN_PRESETS.find(p => p[0] === b.dataset.ps)[2]), xd: 1, xn: 1, xc: 1, o: 'tv', ps: b.dataset.ps };
       open = App.scrOpen = false; save(); draw();                                        // 第 25 輪 D25-14：收合條件，結果緊接在預設鈕下方
     }));
+    $('#view').querySelectorAll('[data-rc]').forEach(b => b.addEventListener('click', () => { st = { ...rec[b.dataset.rc], o: 'tv' }; App.scrOpen = open = App.scrRec = false; save(); draw(); }));   // 同預設鈕
+    $('#scrRec')?.addEventListener('toggle', e => { App.scrRec = e.target.open; });   // 返回時版面高度相同
+    $('#scrRecX')?.addEventListener('click', () => { localStore('scrSeen', null, '{}'); draw(); $('.scr-panel>summary').focus({ preventScroll: true }); });
     $('#view').querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => {
       const c = SCREEN_CONDS.find(x => x.id === el.dataset.c);
       if (!el.checked) delete st[c.id];
@@ -2162,6 +2186,7 @@ async function renderScreen(q) {
     const det = $('#view details.scr-panel');
     det.addEventListener('toggle', () => { open = App.scrOpen = det.open; });
     const filt = () => {
+      App.scrF = [fq, fOn, key];
       const grps = [...det.querySelectorAll('.scr-grp')];
       det.querySelectorAll('[data-c]').forEach(el => { el.closest('.scr-c').hidden = (fOn && !el.checked) || !scrFind(SCREEN_CONDS.find(c => c.id === el.dataset.c), fq); });
       grps.forEach(g => { g.hidden = !g.querySelector('.scr-c:not([hidden])'); });
@@ -2174,7 +2199,7 @@ async function renderScreen(q) {
     $('#scrNew')?.addEventListener('click', () => { App.scrNew = nOn ? null : key; draw(); $('#scrNew').focus({ preventScroll: true }); });
     $('#scrGo').addEventListener('click', e => { e.preventDefault(); $('#scrRes').scrollIntoView(); });
     $('#view').querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); delete st[b.dataset.x]; changed(); }));
-    $('#scrClear').addEventListener('click', e => { e.preventDefault(); st = { ...SCREEN_DEFAULT }; save(); draw(); });   // P23：回到預設（保留共同排除）
+    $('#scrClear').addEventListener('click', e => { e.preventDefault(); st = { ...SCREEN_DEFAULT }; fq = ''; fOn = false; save(); draw(); });   // P23：回到預設（保留共同排除）
     $('#scrCopy').addEventListener('click', e => {
       e.preventDefault();
       const say = t => { if ($('#scrCopy')) $('#scrCopy').textContent = t; };   // 按下後可能剛好重畫
@@ -2303,7 +2328,7 @@ const actCnt = r => { const u = r.e.filter(x => (x.d1 ?? x.d5) > 0).length, d = 
 const actEtfs = r => actCnt(r) + r.e.map(x => `<span style="white-space:nowrap"><a href="#/etf/${x.e}">${x.e} ${esc((App.latest.holdings?.[x.e]?.n || '').replace(/^主動/, ''))}</a> ${sgn(x.d1 ?? x.d5, 0)}${x.new ? '<i class="al al-new">新</i>' : x.out ? '<i class="al">清</i>' : ''}</span>`).join('、');   // 第 106 輪 F104-12：短名
 const actRows = (list, full) => list.map(r => `<tr data-code="${r.c}"><td class="nm"><b>${esc(r.n)}</b><span>${r.c}</span></td>
     <td class="num ${cls(r.a)}">${sgn(r.a, 2)}</td><td class="num ${cls(r.l1)}">${sgn(r.l1, 0)}</td>` +
-  (full ? `<td class="num ${cls(r.l5)}">${r.l5 == null ? '--' : sgn(r.l5, 0)}</td><td class="small" style="min-width:15em;white-space:normal">${actEtfs(r)}</td>` : '') + '</tr>').join('');
+  (full ? `<td class="num ${cls(r.l5)}">${r.l5 == null ? '--' : sgn(r.l5, 0)}</td><td class="small act-l" style="min-width:15em;white-space:normal">${actEtfs(r)}</td>` : '') + '</tr>').join('');
 
 // F8-1：標題的投信與檔數、各檔單位數 1 日變化（申購影響）
 const actTitle = R => `${[...new Set([...R.etfs, ...R.stale].map(x => x.t))].join('、')} ${Object.keys(App.latest.holdings || {}).length} 檔`;
@@ -2315,7 +2340,7 @@ function unitsLine(L) {
     .map(([c, h]) => `<a href="#/etf/${c}">${c}</a> <span class="${cls(h.u1)}">${h.u1 == null ? '--' : sgn(h.u1) + '%'}</span>`).join('、');
   const cur = H.filter(([, h]) => h.d === top), other = H.filter(([, h]) => h.d !== top);
   const od = [...new Set(other.map(([, h]) => md(h.d)))].join('、');
-  return `<details class="note"><summary>各檔單位數 1 日<i>展開</i></summary><div class="small num" style="margin-top:4px">單位數 1 日：${part(cur)}${other.length ? `；跨境（${od}）：${part(other)}` : ''}</div></details>
+  return `<details class="note"><summary>各檔單位數 1 日<i>展開</i></summary><div class="small num act-l" style="margin-top:4px">單位數 1 日：${part(cur)}${other.length ? `；跨境（${od}）：${part(other)}` : ''}</div></details>
     <div class="muted small">單位數增加 = 淨申購。申購的資金會由經理人用來增加持股，所以多檔單位數同時增加的日子，「合計增持」會偏多，不全是看好。</div>`;
 }
 
@@ -2341,7 +2366,7 @@ function renderActive() {
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>主動 ETF 彙總（${actTitle(R)}）</h2><span class="muted small">${R.etfs.length} 檔</span><span class="sp"></span><a class="muted small" href="#/etf">← ETF 列表</a></div>
       <div class="muted small">持股日：${actDates(R)}</div>
-      <div class="small">看各檔持股，以及和其他主動 ETF 的重疊：${Object.keys(App.latest.holdings || {}).sort().map(c => `<a href="#/etf/${c}" style="color:var(--blue)">${c}</a>`).join('、')}</div>${unitsLine(App.latest)}${R.buy5 ? `
+      <div class="small act-l">看各檔持股，以及和其他主動 ETF 的重疊：${Object.keys(App.latest.holdings || {}).sort().map(c => `<a href="#/etf/${c}" style="color:var(--blue)">${c}</a>`).join('、')}</div>${unitsLine(App.latest)}${R.buy5 ? `
       <div class="sec-h" style="margin:10px 0 0">${segHTML('actSeg', [['1', '1 日'], ['5', '5 日']], String(n))}<span class="muted small">增持、減持${five ? '和往前第 5 個' : '和前一個'}持股日比</span></div>` : ''}</section>
     ${[['合計增持', R.buy], ['合計減持', R.sell]].map(([t, list]) => `<section class="sec card"><div class="sec-h"><h2>${t}</h2>${list.length >= 20 ? '<span class="muted small">依金額列前 20 檔</span>' : ''}</div>
       <div class="tbl-wrap"><table class="tbl">${head}<tbody>${actRows(list, true) || '<tr><td colspan="5" class="muted">無</td></tr>'}</tbody></table></div></section>`).join('')}
@@ -2349,7 +2374,7 @@ function renderActive() {
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>檔數</th><th>合計張數</th><th>估算市值</th><th>各 ETF 權重</th></tr></thead><tbody>` +
       R.held.map(r => `<tr data-code="${r.c}"><td class="nm"><b>${esc(r.n)}</b><span>${r.c}</span></td><td class="num">${r.k}${(k => k ? `<div class="muted small nw">其中 ${k} 檔不到 0.05%</div>` : '')(r.e.filter(x => x.w != null && x.w < 0.05).length)}</td>
         <td class="num">${fmt(r.l)}</td><td class="num">${fmt(r.v, 1)}</td>
-        <td class="small" style="white-space:normal;min-width:15em">${r.e.map(x => `<span class="nw"><a href="#/etf/${x.e}">${x.e}</a> ${fmt(x.w, 2)}%</span>`).join('、')}</td></tr>`).join('') +
+        <td class="small act-l" style="white-space:normal;min-width:15em">${r.e.map(x => `<span class="nw"><a href="#/etf/${x.e}">${x.e}</a> ${fmt(x.w, 2)}%</span>`).join('、')}</td></tr>`).join('') +
       `</tbody></table></div>
       <div class="muted small" style="margin-top:6px">${ACT_NOTE}標「新」= 比較的那一天沒有持有，「清」= 最新持股日已出清。</div></section>`;
   if (R.buy5) onSeg('actSeg', v => { localStore('actSpan', null, v); renderActive(); });
@@ -3116,6 +3141,24 @@ function rowTabs() {                                                    // 畫�
   $('#view').querySelectorAll('th.sort').forEach(t => { t.tabIndex = 0; });   // 第 146 輪 F145-13（R784）
   document.querySelectorAll('[data-tab]').forEach(a => a.setAttribute('aria-current', a.classList.contains('on') ? 'page' : 'false'));
 }
+// 第 166 輪 C163-5（R974～R977）：給報讀軟體的名稱與狀態，畫面更新後補，看得到的內容不變。
+// 欄名依 ▼▲ 標目前的排序（選股與成分股的欄名沒有箭頭，由 screenTable 標）；自選的兩顆鈕帶股名、條件標籤帶條件文字；選股檔數寫到 #say（index.html，不會被重畫換掉，改變時才會念）
+function ariaMore() {
+  const all = (s, f) => $('#view').querySelectorAll(s).forEach(f), nm = b => b.parentNode.querySelector('b').textContent;
+  all('th.sort', t => { const d = t.textContent.match(/[▼▲]/); if (d) t.setAttribute('aria-sort', d[0] === '▼' ? 'descending' : 'ascending'); });
+  all('[data-unwatch]', b => b.setAttribute('aria-label', '從自選移除 ' + nm(b)));
+  all('[data-drag]', b => b.setAttribute('aria-label', '調整順序 ' + nm(b)));
+  all('.scr-tags [data-x]', b => b.setAttribute('aria-label', '移除條件 ' + b.textContent.replace(' ✕', '')));
+  const t = $('#scrRes h2')?.textContent || '';
+  if ($('#say').textContent !== t) $('#say').textContent = t;
+}
+function ariaList() {                                                   // 搜尋清單：焦點留在輸入框，用 aria-activedescendant 指出上下鍵選到的那一筆
+  const q = $('#q'), l = $('#qList'), A = l.hidden ? [] : [...l.querySelectorAll('a')], i = A.findIndex(a => a.classList.contains('on'));
+  A.forEach((a, j) => { a.id = 'qo' + j; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', String(j === i)); });
+  A.length ? l.setAttribute('role', 'listbox') : l.removeAttribute('role');
+  q.setAttribute('aria-expanded', String(!!A.length));
+  i < 0 ? q.removeAttribute('aria-activedescendant') : q.setAttribute('aria-activedescendant', 'qo' + i);
+}
 // 第 146 輪 F145-13（R783、R784）：用鍵盤按了會重畫的按鈕、選單、欄名，重畫後焦點放回同一個；它不見了就放到同類的下一個。不捲動；滑鼠、觸控、輸入框不管
 function focMark(e) {
   const el = e.target.closest?.('#view button, #view select, #view th.sort, #view a[data-add]');
@@ -3200,6 +3243,7 @@ async function init(again) {
   new MutationObserver(helpMore).observe($('#view'), { childList: true, subtree: true });    // 第 70 輪 F70-2
   new MutationObserver(rowTabs).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class', 'hidden'] });   // 第 113 輪
   new MutationObserver(focBack).observe($('#view'), { childList: true, subtree: true });     // 要在 rowTabs 之後：欄名要先能停
+  new MutationObserver(ariaMore).observe($('#view'), { childList: true, subtree: true }); new MutationObserver(ariaList).observe($('#qList'), { childList: true, attributeFilter: ['hidden'] });   // 第 166 輪 C163-5
   document.addEventListener('keydown', () => { App.kb = true; App.foc = null; }, true); document.addEventListener('pointerdown', () => { App.kb = false; App.foc = null; }, true);
   ['click', 'change'].forEach(t => document.addEventListener(t, focMark, true));
   document.addEventListener('mousedown', e => { App.down = e.target; }, true); document.addEventListener('mouseup', () => { App.down = null; }, true);   // F145-14

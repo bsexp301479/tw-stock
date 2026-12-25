@@ -55,6 +55,8 @@ console.log(JSON.stringify([run({}), run({ sxSort: { k: 'p', d: 1 } }), run({ sx
 BUB = r"""
 let raf = [], mob, purged = 0; const out = [], hit = [], seg = {}, ls = { focus: 'B' };
 const requestAnimationFrame = f => raf.push(f), matchMedia = () => ({ matches: mob }), esc = x => x, setGroup = () => {}, onRowClick = () => {}, gClick = () => {}, gzFoot = () => {}, groupSeg = () => '<G>';
+class MutationObserver { observe() {} }   // 第 165 輪
+const stickHeads = () => {};
 const window = { Plotly: 1 }, Plotly = { purge() { purged++; } }, localStore = (k, d) => ls[k] ?? d, md = x => x, bubbleList = () => 'LIST', drawBubble = () => out.push('draw'), showGroup = g => out.push('show ' + g.name);
 const onSeg = (id, f) => { seg[id] = f; }, view = { innerHTML: '', addEventListener() {} };
 const el = (n, on) => on ? { addEventListener() {}, scrollIntoView: () => hit.push(n), focus: () => hit.push('focus ' + n), closest: s => ({ scrollIntoView: () => hit.push(n + ' ' + s) }) } : null;

@@ -1351,6 +1351,7 @@ function renderRevenueYoY(rows, amt, pc) {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { size: 10, color: text2 },
     margin: { l: 44, r: 8, t: 24, b: 28 }, barmode: 'group', bargap: 0.25, hovermode: 'x unified', dragmode: false,
     showlegend: true, legend: { orientation: 'h', x: 0, y: 1.15 },
+    hoverlabel: { bgcolor: css('--card2'), bordercolor: css('--border2'), font: { color: css('--text') } },   // 第 166 輪 C163-1（R970）：沒指定時是白底，深色模式看不清楚
     xaxis: { type: 'category', fixedrange: true }, yaxis: { gridcolor: grid, fixedrange: true, rangemode: 'tozero' },
   }, { responsive: true, displayModeBar: false });
 }
@@ -1370,6 +1371,7 @@ function drawRevenue(rows, ym) {
   ], {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { size: 10, color: text2 },
     margin: { l: 44, r: 48, t: 8, b: 28 }, showlegend: false, hovermode: 'x unified', dragmode: false,
+    hoverlabel: { bgcolor: css('--card2'), bordercolor: css('--border2'), font: { color: css('--text') } },
     xaxis: { type: 'category', tickvals: x.filter(s => /\/(01|07)$/.test(s)), fixedrange: true },
     yaxis: { gridcolor: grid, fixedrange: true, rangemode: 'tozero' },
     yaxis2: { overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, zeroline: true, zerolinecolor: grid, fixedrange: true },
