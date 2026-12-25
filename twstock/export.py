@@ -64,7 +64,7 @@ HL_EPS_YOY, HL_EPS_BASE = 50, 0.1   # 第 22 輪 F22-11：EPS 年增事件門檻
 EPS_ADJ_MIN, EPS_EV_DAYS, EPS_SIGN_TOL = 0.03, 100, Decimal("0.02")   # 第 83 輪 F82-1：股數變動未滿 3% 不換算；減資、面額變更最晚到申報截止後幾天；捨入造成的正負相反（元）不算
 PF_DAYS = (5, 20, 60, 120)       # 第 23 輪 F23-1：個股頁近期表現的 N 日區間（另有今年以來 y、52 週 w、上市以來 s）
 EPF_KEYS = {20: "r20", 60: "r60", "y": "ry", "w": "rw"}   # 第 46 輪 F46-3：ETF 列表的含息報酬欄（epf 的區間 → latest.json ETF 列的鍵）
-CONV_MIN = 0.1                  # 融資融券換算：|k − 1| ≥ 10% 才視為官方已換算
+CONV_MIN = 0.03                 # 融資融券換算：|k − 1| ≥ 3% 才視為官方已換算（第 185 輪 U185-2：原本 10%，漏掉 3591、4207；3% 用全部歷史事件驗過沒有誤判）
 SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "u20", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "top",                                                                                 # 第 142 輪 F142-3：近 4 季 EPS 占六成以上的那一季
@@ -335,6 +335,17 @@ def limit_flag(close, change, new=False, ex=None):
         if c == (x / tick).quantize(Decimal(1), rounding=rnd) * tick:
             return sign
     return None
+
+
+def cut_ref(e, cut):
+    """第 185 輪 U185-1（R1100）：上櫃減資、面額變更（沒有官方參考價，由漲跌反推的「調」）當天取整前的參考價，給 limit_flag 用。
+    減資用 hold_cut 的倍數 k：彌補虧損 = 前收 ÷ k；退還現金 = （前收 − 10 ×（1 − k））÷ k。沒有倍數 → None（照舊用收盤 − 漲跌）。"""
+    if e["r"] < SPLIT_LO * e["p"]:
+        x = e["p"] / split_mult(e["p"], e["r"])
+    else:
+        k, m = next(((k, m) for d, k, m, _ in cut or () if d == e["d"]), (0, 0))
+        x = (e["p"] - 10 * (1 - k) * m) / k if k else 0
+    return (round(x, 2),) * 2 if x else None
 
 
 def _changes(d_, c, ch, market, ev):
@@ -2976,6 +2987,8 @@ def export_all() -> float:
         w52 = [(float(h[i]) * af[i], float(l[i]) * af[i]) for i in range(len(d_))
                if d_[i] >= w52_start and h[i] is not None and l[i] is not None]
         ex_ref = next(((e["r"], e["dr"] if e.get("k") in ("c", "sc") else e["r"]) for e in events.get(code, []) if len(d_) > 1 and d_[-2] < e["d"] <= latest_date), None)     # 第 184 輪 U184-A1；遇臨時休市時順延到下一個交易日
+        if not ex_ref and ev and ev[-1]["t"] == "調" and ev[-1]["d"] == str(latest_date):
+            ex_ref = cut_ref(ev[-1], hold_cut(ev, jumps.get(code, ()), w52_start))
         snapshot[code] = {
             "n": info["name"], "m": info["market"], "i": info["industry"],
             # 今天無成交時 c 是最後成交日的收盤，nt 記該日期

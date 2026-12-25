@@ -1,4 +1,4 @@
-"""第 184 輪：除權息日的漲跌停、減資的股數倍數、融資換算、股利減少的排除、說明文字（R1094～R1099）。不連外、不連資料庫。"""
+"""第 184、185 輪：除權息日的漲跌停、減資的股數倍數、融資換算、股利減少的排除、說明文字（R1094～R1101）。不連外、不連資料庫。"""
 import json, sys
 from datetime import date as D
 from pathlib import Path
@@ -38,6 +38,24 @@ console.log(JSON.stringify([{json.dumps(A)}, {json.dumps(B)}, {json.dumps(C)}].m
     assert round(a[0], 6) == 6 * 10 * .6 + 40 and round(b[0], 6) == round(c[0], 6) == 6 * 10 * .8 + 40, r
     assert "（倍數為本站推測）" in b[1] and "推測" not in c[1] and "已換算成現在的張數" in c[1] and "沒有換算倍數" not in c[1]
     assert a[2] == b[2] == 3 and c[2] == 5       # 融資：5 × 0.6；沒有融資倍數時不換算
+
+
+def test_cut_ref():
+    """第 185 輪：3152 退還現金、8059 與 8277 彌補虧損、8932 面額 1 變 2；倍數 0、沒有倍數照舊。"""
+    f, lf = export.cut_ref, export.limit_flag
+    e = lambda p, r: {"d": "2026-09-21", "t": "調", "p": p, "r": r}
+    c = lambda k, m: [["2026-09-21", k, m, 1]]
+    for p, r, k, m, ref, close, low, want in ((208, 360, .565319, 1, 360.24, 324.5, 324.5, -1), (13.4, 22.35, .600201, 0, 22.33, 20.15, 20.1, None), (8.05, 18.7, .431087, 0, 18.67, 16.85, 16.85, -1)):
+        x = f(e(p, r), c(k, m))
+        assert x == (ref, ref) and lf(close, close - r, False, x) == want and low >= round(ref * .9, 2) - 1e-9, (p, x)
+    assert f(e(199.5, 99.8), None) == (99.75, 99.75) and lf(89.8, -10, False, (99.75, 99.75)) == -1
+    assert f(e(13.4, 22.35), c(0, 0)) is None and f(e(13.4, 22.35), None) is None
+
+
+def test_conv_min():
+    rows = {D(2026, 9, 18): (0, 1000, 0, 0, 0, None), D(2026, 9, 21): (950, 955, 0, 0, 0, None)}
+    ev = [{"d": "2026-09-21", "t": "減", "p": 20.0, "r": 21.0}]
+    assert export.margin_conv(rows, ev)[0]["k"] == .95 and not export.margin_conv({**rows, D(2026, 9, 21): (980, 955, 0, 0, 0, None)}, ev)
 
 
 def test_text():
