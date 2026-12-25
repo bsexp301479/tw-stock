@@ -52,12 +52,27 @@ function perfHTML(pf, mkt, nt, etf = false) {
 }
 
 // 第 152 輪 A148-7（R852）：近期表現表格下一行 52 週最大跌幅、年化波動。直接用比較頁的 cmpCalc，數字和 #/compare/代號/w 相同；52 週前還沒有成交、成交日太少、讀不到 ix.json 就不寫
-// 第 170 輪 U169-A1（R1000）：上櫃股票括號內改用櫃買指數，和上面的表格一致；沒有櫃買指數時只寫本股、不寫括號
+// 第 170 輪 U169-A1（R1000）：上櫃股票括號內改用櫃買指數，和上面的表格一致；沒有櫃買指數時只寫本股、不寫括號。第 181 輪 U181-X（R1079）：ETF（有 epf）一律加權指數，也和表格一致
 async function riskLine(sec, code, data) {
   const ix = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(() => null));
-  const X = ix && cmpCalc(ix, [{ c: code, d_: data.prices.d, adj: cmpAdj(data) }], 'w'), r = X && X.rows[0], otc = data.market === 'TPEx', I = X && (otc ? cmpOtc(ix, X) : X.ix), t = (n, v, i) => `<span class="nw">${n} <b class="num">${fmt(cmpR(v), 2)}%</b>${I ? `（${otc ? '櫃買指數' : '加權指數'} <span class="num">${fmt(cmpR(i), 2)}%</span>）` : ''}</span>`;
+  const X = ix && cmpCalc(ix, [{ c: code, d_: data.prices.d, adj: cmpAdj(data) }], 'w'), r = X && X.rows[0], otc = data.market === 'TPEx' && !data.epf, I = X && (otc ? cmpOtc(ix, X) : X.ix), t = (n, v, i) => `<span class="nw">${n} <b class="num">${fmt(cmpR(v), 2)}%</b>${I ? `（${otc ? '櫃買指數' : '加權指數'} <span class="num">${fmt(cmpR(i), 2)}%</span>）` : ''}</span>`;
   if (r && !X.late.length && r.vol != null) sec.querySelector('.tbl-wrap').insertAdjacentHTML('afterend',
     `<div class="small pf-risk" style="margin-top:6px">${t('52 週最大跌幅', r.dd[0], I?.dd[0])}　${t('年化波動', r.vol, I?.vol)}　<a class="nw" style="color:var(--blue)" href="#/help/mdd">名詞說明 →</a></div>`);
+}
+
+// 第 181 輪 U181-3（R1078）：同類股中位數（匯出的 latest.pfm，上市＋上櫃、含本股）；沒有這個類股就不寫
+function pfMed(data) {
+  const M = data.pf && App.latest.pfm?.[data.industry];
+  return !M ? '' : `<div class="muted small pf-med" style="margin-top:6px" title="同一類股（上市＋上櫃，含本股）每檔報酬由小到大排列、正中間的數字；不依市值加權，所以和頁首類股今天的漲跌算法不同。不含已沒有最新行情的股票">同類股中位數（${esc(data.industry)} ${M[0]} 檔，不依市值加權）：${data.pf.slice(0, 6).map(([k], i) => `<span class="nw">${PF_NAME[k]} ${M[1][i] == null ? '--' : sgn(M[1][i]) + '%'}</span>`).join('、')}</div>`;
+}
+// 第 181 輪 U181-2（R1077）：近一年有配息的 ETF，另寫只看價格的報酬（只還原分割、合併，不還原除息），起點和表格的 52 週、今年以來相同；區間內沒有除息就不寫
+function epPrice(data) {
+  const P = data.prices, dv = new Set((data.dv || []).map(e => e.d));
+  const adj = cmpAdj({ prices: P, dv: [], gx: (data.gx || []).filter(d => !dv.has(d)) });
+  const t = (data.epf || []).filter(r => (r[0] === 'w' || r[0] === 'y') && r[2] != null && [...dv].some(d => d > r[1])).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, b, v]) => {
+    const p = (cmpAt(P.d, adj, P.d.at(-1))[1] / cmpAt(P.d, adj, b)[1] - 1) * 100;
+    return `<span class="nw">${PF_NAME[k]} <b class="num ${cls(cmpR(p))}">${sgn(cmpR(p))}%</b>（含息 <span class="num">${sgn(v)}%</span>）</span>`; });
+  return t.length ? `<div class="small pf-px" style="margin-top:6px" title="只還原分割、合併，沒有把配息加回去；和含息報酬的差距是配息在除息日再投入的效果，不等於配息率">只看價格、不計配息：${t.join('　')}　<span class="muted">差距是配息再投入的效果，不等於配息率</span></div>` : '';
 }
 
 // 第 170 輪 U169-A2（R1003）：沒有最新行情的股票，頁首引用本站收錄的最近一則相關主旨 [日期, 時間, 主旨, 是否為終止上市（櫃）或停止買賣]，只引用、不判定原因；沒有就 undefined。
@@ -573,6 +588,7 @@ window.renderStock = async function (code, sub) {
   if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend', data.nx.map(n => `<div class="small dv-nx">${esc(nxText(n, E))}</div>`).join(''));   // 第 40 輪 F40-3：卡片標題列下一行
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
   if (pfh) pfh.parentElement.insertAdjacentHTML('beforeend', `<span class="sp"></span><a class="small cmp-go" href="#/compare/${code}">比較 →</a>`);
+  if (pfh) pfh.closest('section').querySelector('.tbl-wrap').insertAdjacentHTML('afterend', E ? epPrice(data) : pfMed(data));
   if (pfh) riskLine(pfh.closest('section'), code, data);
   if (dvh && !E && data.dv) dvh.closest('section').querySelector('.val-note')?.insertAdjacentHTML('afterend', dvOver(data.dv, data.ev, F));   // 第 158 輪 H158-3：接在現金股利合計那一行後面
   // 第 105 輪 F104-5（R507）：籌碼、基本面分頁列下方的卡片跳轉列（只列這檔有的卡，照畫面順序；捲到固定的分頁列下方，焦點移到卡片標題）

@@ -2969,6 +2969,7 @@ function holdWire(sec) {
       holdMark(cutKey(k), App.latest.cr[k].at(-1)[0]);
       sec.querySelector('.h-cap').outerHTML = holdCap(holdView(), App.latest);
       sec.querySelector('.h-cap details')?.toggleAttribute('open', !!x);
+      dvDraw(); dyDraw();                                                          // QA181-5
       return (sec.querySelector('[data-hcut]') || $('#watchEdit')).focus();
     }
     const b = e.target.closest('[data-hfill]');
@@ -3072,6 +3073,7 @@ function dvDraw() {
 // 同時最多讀 4 檔：一次全部送出時，排隊的檔會先碰到 20 秒沒有回應的限制。換頁後 getJSON 不再往下跑；換到別的欄位時讀完手上的就停
 async function dvLoad() {
   dvDraw();
+  if (App.cmpIx) dyDraw();                                              // QA181-3：改完持股先重算已讀取的
   const nav = App.nav, busy = new Set();
   if (dvLoad.on === nav) return;                                        // 這一頁已經在讀；新填的持股會接著讀
   dvLoad.on = nav;
@@ -3081,7 +3083,49 @@ async function dvLoad() {
     try { await loadStock(x.c, x.e ? 'etfp' : 'stocks'); } catch (e) { dvBad.add(nav + x.c); }
     dvDraw();
   } }));
-  if (dvLoad.on === nav) dvLoad.on = null;
+  if (dvLoad.on === nav) { dvLoad.on = null; dyLoad(nav); }
+}
+// 第 181 輪 U181-1（R1076）：以現在的股數回看近 20 個交易日每天增減。每檔每天的價值 = 現在的股數 × 還原收盤（cmpAdj，同近期表現；沒有成交的日子沿用前一個收盤），所以除息不會變成虧損
+// 只算合計裡的持股（外幣、沒有收盤價的不算）；20 日前還沒有成交、讀不到的整檔不算並列出名稱。個股檔沿用股利卡讀過的，只多讀沒有配息的 ETF 與 ix.json
+function holdDy(V) {
+  const ix = App.cmpIx, D = ix && ix.d.at(-1) === App.latest.date ? ix.d.slice(-21) : [], o = { D, S: D.map(() => 0), n: 0, C: [], wait: [], bad: [], nw: [] };
+  if (D.length < 21) return o;
+  V.s.rows.concat(V.e.rows).filter(x => !x.fx && x.h && x.v != null).forEach(x => {
+    const d = App.stockCache[x.c], n = esc(x.x.n);
+    if (!d) return dvBad.has(App.nav + x.c) ? o.bad.push(n) : o.wait.push(x);
+    const adj = cmpAdj(d), v = D.map(t => cmpAt(d.prices.d, adj, t)?.[1] * x.h[0]);
+    if (!(v[0] > 0)) return o.nw.push(n);
+    v.forEach((a, i) => { o.S[i] += a; });
+    o.n++; o.C.push([n, v[20] - v[0]]);
+  });
+  return o;
+}
+function holdDyHTML(V) {
+  const o = holdDy(V), S = o.S, T = App.cmpIx?.TAIEX.slice(-21), y = v => `<b class="num ${cls(Math.round(v))}">${tlS(Math.round(v), 0)}</b>`, li = (a, t) => a.length ? `<div>${t}：${a.join('、')}</div>` : '';
+  const re = '<button type="button" class="chip" data-retry>重新載入</button>';
+  if (!o.n) return o.bad.length ? `<div class="muted">近 20 日增減：${o.bad.length} 檔暫時讀不到資料　${re}</div>` : '';
+  const ex = o.nw.length + V.all.fx, R = k => { const i = 20 - k, p = (S[20] / S[i] - 1) * 100, x = T[20] && T[i] ? (T[20] / T[i] - 1) * 100 : null;
+    return `<span class="nw">近 ${k} 日 ${y(S[20] - S[i])} 元</span><span class="nw">（${sgn(cmpR(p))}%${x == null ? '' : `，加權指數 ${sgn(cmpR(x))}%`}）</span>`; };
+  const d = S.slice(1).map((v, i) => [o.D[i + 1], v - S[i]]), max = Math.max(1, ...d.map(r => Math.abs(r[1]))), top = [1, -1].map(k => o.C.filter(r => k * Math.round(r[1]) > 0).sort((a, b) => k * (b[1] - a[1]))[0]).filter(Boolean);
+  return `<details class="note"><summary>以現在的股數回看：${o.wait.length ? `讀取中，還有 ${o.wait.length} 檔　` : ''}${o.bad.length ? `<b>${o.bad.length} 檔讀不到、沒有計入</b>　` : ''}${ex ? `不含 ${ex} 檔　` : ''}${R(5)}、${R(20)}<i>每天</i></summary><div>` +
+    `<div class="dv-m">${d.reverse().map(([t, v]) => `<div><span>${md(t)}</span> ${y(v)}<i style="width:${Math.abs(v) / max * 100}%;background:var(--${Math.round(v) > 0 ? 'up' : Math.round(v) < 0 ? 'dn' : 'flat'})"></i></div>`).join('')}</div>` +
+    (o.n > 1 && top.length ? `<div>近 20 日影響最大：${top.map(r => `<span class="nw">${r[0]} ${y(r[1])}</span>`).join('、')}（元）</div>` : '') +
+    li(o.nw, '沒有計入（20 個交易日前還沒有成交）') + (V.all.fx ? '<div>沒有計入外幣 ETF</div>' : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割、配股或減資換算，見上方提醒</div>' : '') +
+    (o.bad.length ? `<div>沒有計入（暫時讀不到資料）：${o.bad.join('、')}　${re}</div>` : '') +
+    `<div class="muted">不是實際賺賠：每天都用現在的股數計算，這段期間有買賣、或還沒買的日子也照算。用還原收盤，除息、除權不算虧損；金額四捨五入到元，未扣手續費與稅。最後一天可能和上方的今日損益不同：除息當天的 ETF 這裡會計入；前一天沒有成交的上櫃股票，這裡和上次成交的收盤比，今日損益用官方漲跌；現金增資除權的參考價有進位差。</div></div></details>`;
+}
+function dyDraw() {
+  if (!$('#view .w-dy')) $('#view .h-cap')?.insertAdjacentHTML('afterend', '<div class="small w-dy" hidden></div>');
+  const el = $('#view .w-dy'), op = el?.querySelector('details')?.open, fo = el?.contains(document.activeElement);
+  if (!el) return;
+  el.innerHTML = holdDyHTML(holdView()); el.hidden = !el.innerHTML;
+  if (op && !el.hidden) el.querySelector('details').open = true;
+  if (fo) el.querySelector('summary')?.focus({ preventScroll: true });
+}
+async function dyLoad(nav) {
+  if (!App.cmpIx) App.cmpIx = await getJSON('data/ix.json').catch(() => null);
+  for (let x; dyDraw(), nav === App.nav && $('#view .w-dy') && (x = holdDy(holdView()).wait[0]);)
+    try { await loadStock(x.c, x.e ? 'etfp' : 'stocks'); } catch (e) { dvBad.add(nav + x.c); }
 }
 // 第 115 輪 F114-5（R548）：個股、ETF 頁首的一行持股；沒填持股 = 空字串。數字和自選頁持股表同一個 holdCalc
 function holdHead(c) {

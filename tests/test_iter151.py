@@ -39,7 +39,7 @@ function mk(hold, files = F) {
   T.run(SRC.stk.match(/^const dvYear = .*$/m)[0] + '\n' + SRC.stk.match(/^const dfmt = .*$/m)[0]);
   T.run(`Object.assign(App.latest, { stocks: ${JSON.stringify(st)}, gone: {}, etfs: { rows: { '0056': { n: '高股息', c: 50, ch: 0, dvc: 4, dvm: 1.53 }, '0057': { n: '沒配息', c: 50, ch: 0 }, '0058K': { n: '外幣檔', c: 9, ch: 0, dvc: 1 }, '0059B': { n: '沒收盤', c: null, dvc: 1 } } } });
     App.nav = 1; App.watch = new Set(${JSON.stringify(Object.keys(hold))}); saveWatch(); localStore('hold', null, '${JSON.stringify(hold)}');
-    holdLoad = () => (${JSON.stringify(hold)}); holdSp = () => '';`);
+    holdLoad = () => (${JSON.stringify(hold)}); holdSp = () => ''; dyLoad = () => {};`);   // 第 181 輪的近 20 日增減由 test_iter181 測
   T.run('(f => { loadStock = f; })')(async (c, dir) => { T.log.push(c + '/' + dir); T.max = Math.max(T.max, ++T.now); await (T.hang.includes(c) ? new Promise(r => { T.go2 = r; }) : wait()); T.now--;
     if (!T.files[c]) throw Error('x'); return T.run('App.stockCache')[c] = T.files[c]; });
   T.html = () => txt(el.innerHTML); T.dv = () => big(T.run('holdDv(holdView())'));
@@ -177,7 +177,7 @@ def _new(app=APP):
 def test_private():
     """卡片不寫入瀏覽器、不印、不組網址；讀檔只用代號。"""
     n = _new()
-    assert not any(t in n for t in ("localStore(", "localStorage", "console.", "fetch(", "location", "holdSave")) and re.findall(r"loadStock\((.*?)\);", n) == ["x.c, x.e ? 'etfp' : 'stocks'"]
+    assert not any(t in n for t in ("localStore(", "localStorage", "console.", "fetch(", "location", "holdSave")) and re.findall(r"loadStock\((.*?)\);", n) == ["x.c, x.e ? 'etfp' : 'stocks'"] * 2
 
 
 def test_files():

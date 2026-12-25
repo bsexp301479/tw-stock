@@ -1751,6 +1751,18 @@ def is_new_listing(listed, d0, days, fallback):
     return 1 <= len(days) - bisect_left(days, listed) <= 5
 
 
+def pf_medians(rows) -> dict:
+    """
+    第 181 輪 U181-3：latest.json 的 pfm = {類股: [檔數, [5、20、60、120 日、今年以來、52 週本股報酬的中位數]]}，rows = [(類股, pf)]（上市＋上櫃，含本股）。
+    某區間沒有數字的股票不算；不到 5 檔的類股、「其他」與沒有分類的不輸出；某區間不到 5 檔有數字 → None。
+    """
+    by = {}
+    for ind, pf in rows:
+        by.setdefault(ind, []).append([r[2] for r in pf[:6]])
+    med = lambda v: round(statistics.median(v), 2) if len(v) >= 5 else None
+    return {k: [len(v), [med([x for x in col if x is not None]) for col in zip(*v)]] for k, v in sorted(by.items()) if len(v) >= 5 and k and k != "其他"}
+
+
 def pf_listed(pf, listed, d0, days):
     """第 59 輪 F59-5：pf 最後一列是 "s"（上市以來），但本站第一筆日線 d0 不是官方 listed 之後的第一個交易日 → 改成 "r"（本站資料）；listed None 不改。"""
     if pf and pf[-1][0] == "s" and listed is not None:
@@ -2792,6 +2804,7 @@ def export_all() -> float:
 
     hcr = {}                                                    # 第 171 輪 U169-A4：減資的持股提醒（latest.json 的 cr）
     hsp = {}                                                    # 第 132 輪 F130-4：持股換算提醒（latest.json 的 sp）
+    pf_all = []                                                 # 第 181 輪 U181-3：[(類股, pf)]
     gone = {}                                                   # 第 99 輪 F82-10：有個股頁、沒有最新行情
     for code, rows in prices.items():
         info = stocks.get(code)
@@ -2883,6 +2896,8 @@ def export_all() -> float:
         _write(SITE_DATA_DIR / "stocks" / f"{code}.json", sj)
         if dts and dts["r"] is not None:
             dt_seen.append((mk_, code, dts["r"]))
+        if "pf" in sj:
+            pf_all.append((info["industry"], sj["pf"]))              # 第 181 輪 U181-3：同類股中位數
         # 市場寬度：還原收盤（無成交日不列入）、成交額
         b_series[info["market"]].append({d_[i]: float(c[i]) * af[i] for i in range(len(d_)) if d_[i] >= b_from and c[i] is not None})
         for i in range(len(d_)):
@@ -3128,6 +3143,7 @@ def export_all() -> float:
         _write(SITE_DATA_DIR / "sx.json", sx_hist(p_days, sxp, idx_close["TWSE"], sx))   # 第 80 輪 F80-1：類股指數歷史（今日頁點類股才載入）
     if latest_date in ixr_close:
         latest["ixr"] = {"d": str(latest_date), "pf": ixr_perf(p_days, ixr_close, w52_start)}   # 第 51 輪 F51-5：近期表現的加權報酬指數同期
+    latest["pfm"] = pf_medians(pf_all)                          # 第 181 輪 U181-3：近期表現的同類股中位數
     if mn_latest:
         latest["mn"] = mn_latest                                 # 第 53 輪 F53-4：今日卡的重大訊息（最新一個交易日發言日）
     if ir := {c: r for c, r in ir_export(ir_rows, latest_date).items() if c in snapshot}:
