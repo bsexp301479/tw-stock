@@ -91,7 +91,7 @@ def test_watch_edit_mode_source():
     w = APP[APP.index("function watchGestures(sec)"):APP.index("// 第 20 輪 F20-1：自選頁的 ETF 表")]
     assert "$('#view').addEventListener" not in w and "sec.addEventListener('click'" in w
     assert "sec.classList.contains('editing')" in w and "!e.target.closest('.wdel')" in w      # 編輯中點列不進個股頁
-    assert "setPointerCapture" in w and "'ArrowUp'" in w and "'ArrowDown'" in w and "saveWatchOrder(tb)" in w
+    assert "setPointerCapture" in w and "'ArrowUp'" in w and "'ArrowDown'" in w and "saveWatchOrder(tb, tr, e.key === 'ArrowUp')" in w
     assert "--dy" in w and ".animate?.(" in w                                                    # 動態拖曳
     assert "watchGestures($('#view .watch'));" in APP and "<section class=\"sec watch${App.watchEdit ? ' editing' : ''}\">" in APP
     assert ".watch:not(.editing) .wdel,.watch:not(.editing) .wh" in CSS and "touch-action:none" in CSS
@@ -100,20 +100,21 @@ def test_watch_edit_mode_source():
 
 
 def test_watch_order():
-    """saveWatchOrder：股票表的新順序排前、ETF 表的新順序排後，另一張表與不存在的代號保留。"""
+    """saveWatchOrder：移動的那一檔放到越過的鄰列旁邊，另一張表與不存在的代號不動（第 178 輪 QA174-2 改成只移動一檔）。"""
     js = _grab(APP, "wCtl") + "\n" + _grab(APP, "saveWatchOrder") + """
 const App = { watch: new Set(['2330', '0050', '2421', '9999', '00878', '2317']) };
 let saved = [];
 const saveWatch = () => saved.push([...App.watch]);
-const tb = (k, codes) => ({ rows: codes.map(c => ({ dataset: { [k]: c } })) });
-saveWatchOrder(tb('code', ['2317', '2330', '2421']));
+const syncWatch = () => {};
+const tb = (k, codes) => { const R = codes.map(c => ({ dataset: { [k]: c } })); R.forEach((r, i) => { r.previousElementSibling = R[i - 1]; r.nextElementSibling = R[i + 1]; }); return { rows: R }; };
+let T = tb('code', ['2317', '2330', '2421']); saveWatchOrder(T, T.rows[0], true);
 const a = [...App.watch];
-saveWatchOrder(tb('etf', ['00878', '0050']));
+T = tb('etf', ['00878', '0050']); saveWatchOrder(T, T.rows[1], false);
 console.log(JSON.stringify({ a, b: [...App.watch], n: saved.length, h: wCtl('2330') }));"""
     o = _node(js)
     if o is None:
         return
-    assert o["a"] == ["2317", "2330", "2421", "0050", "9999", "00878"], o
+    assert o["a"] == ["2317", "2330", "0050", "2421", "9999", "00878"], o
     assert o["b"] == ["2317", "2330", "2421", "9999", "00878", "0050"], o
     assert o["n"] == 2, o
     assert 'class="wh" data-drag="2330"' in o["h"] and 'class="wdel" data-unwatch="2330"' in o["h"] and ">✕</button>" in o["h"]

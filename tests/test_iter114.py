@@ -70,7 +70,7 @@ const S = {
   // 只填了一格（有錯誤訊息）時，另一格不換成別的分頁的值（QA114-4）；重畫後說明維持展開（QA114-5）
   half() { const [A, B] = open(), q = input(A, 'q', '0050', '7', ''), k = input(A, 'c', '0050', ''); A.set('App.watchEdit', true); edit(A, '0050'); B.hold('0050', 5, 1000); flush(); const d = A.els['.h-cap details'] = { open: true }; A.run("renderWatch = () => { __d.open = false; }", A.set('__d', d)); A.set('App.watchEdit', false); A.click(); return [q.value, k.value, d.open]; },
   // 編輯中：列還在畫面上，但名單已被別的分頁改過
-  stale() { const [A, B] = open(); A.set('__tb', { rows: ['2317', '2330'].map(code => ({ dataset: { code } })) }); B.del('2330'); B.add('2409'); flush(); A.run('saveWatchOrder(__tb)'); const w = W(); A.row('2330'); return [w, W(), A.run('App.watchUndo')]; },
+  stale() { const [A, B] = open(); const R = ['2317', '2330'].map(code => ({ dataset: { code } })); R[0].nextElementSibling = R[1]; A.set('__tb', { rows: R }); B.del('2330'); B.add('2409'); flush(); A.run('saveWatchOrder(__tb, __tb.rows[0], true)'); const w = W(); A.row('2330'); return [w, W(), A.run('App.watchUndo')]; },
   // 編輯中不重畫；沒動過的輸入框換成新的值，動過的與正在輸入的留著；按「完成」（點擊）後才重畫
   edit() { const [A, B] = open(), q = input(A, 'q', '2330', '3000', '1000'), k = input(A, 'c', '2330', '950.00'), n = input(A, 'q', '2409', ''); A.set('App.watchEdit', true); A.active = q; A.draws.length = 0;
     B.add('2409'); B.hold('2330', 1000, 90000); B.hold('2409', 5, 1550); flush(); const o = [q.value, k.value, n.value, A.draws.length, A.watch()]; edit(A, '2330'); o.push(H(), q.defaultValue); A.active = null; A.click(); A.active = q; o.push(A.draws.length); A.set('App.watchEdit', false); A.click(); o.push(A.draws.length); A.active = null; A.els['#view [aria-invalid="true"]'] = {}; A.click(); o.push(A.draws.length); delete A.els['#view [aria-invalid="true"]']; A.click(); A.click(); o.push(A.draws.length); return o; },
@@ -156,7 +156,7 @@ def test_contrast():
         ("復原帶回自己移除的", "undo3", "syncWatch(); undoWatch(); localStore", "syncWatch(); localStore"), ("✕ 沒有刪持股", "undo3", "{ delete H[c]; holdSave(H); }", "{}"),
         ("壞內容出錯", "bad", "catch (e) { return null; } }   // QA114-2", "finally {} }   // QA114-2"), ("不是陣列", "bad", "Array.isArray(a) ? a : null", "a"), ("壞內容清掉持股", "bad", " || !Array.isArray(W) || W.includes(c)", " || Array.isArray(W) && W.includes(c)"),
         ("只填一格就被補上", "half", " && !el.matches('[aria-invalid=\"true\"]')", ""), ("說明被收合", "half", "if (op && $('.h-cap details'))", "if (0)"),
-        ("拖曳帶回別人移除的", "stale", ".filter(c => App.watch.has(c)), rest", ", rest"), ("空的復原", "stale", "if (App.watch.has(c)) { App.holdUndo", "{ App.holdUndo"),
+        ("排到別人移除的旁邊", "stale", "while (s && !App.watch.has(id(s)))", "while (0)"), ("空的復原", "stale", "if (App.watch.has(c)) { App.holdUndo", "{ App.holdUndo"),
         ("編輯中重畫", "edit", "!App.watchLate || App.watchEdit || ", "!App.watchLate || "), ("輸入中重畫", "edit", "document.activeElement?.matches('#view input') || ", ""), ("錯誤訊息被清", "edit", " || $('#view [aria-invalid=\"true\"]')", ""),
         ("蓋掉輸入內容", "edit", "el.value === el.defaultValue && ", ""), ("舊成本蓋掉新成本", "edit", "el.value = el.defaultValue = t.firstChild.value;", ""), ("存過的不再更新", "edit", " qi.defaultValue = qi.value;", ""),
         ("完成後沒更新", "edit", "  document.addEventListener('click', watchDraw);\n", ""), ("填好又被清掉", "back", "App.watch.add(c); saveWatch(); }              // 第 114 輪", "}  //"),

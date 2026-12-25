@@ -72,7 +72,7 @@ async function getJSON(url, bg) {
 }
 // 第 176 輪 U173-B1（R1050～R1053）：網頁開著時重新匯出，各頁讀到的檔會比 App.latest 新。讀每個檔都在這裡核對，新資料不和舊的 latest.json 一起顯示。
 // 較新 = 檔案的資料日比較晚，或伺服器寫的修改時間（Last-Modified）晚於 latest.json（匯出時最後寫）；沒有修改時間的主機最多每分鐘重讀一次 latest.json（沒變時只回 304）。
-// latest.json 也換了 → 剛換頁而且沒有輸入過就重新載入（App.typed；10 分鐘內最多自動一次，不會一直重來），其他情況丟出 stale 2；latest.json 還沒換（匯出中，或中途停下）→ stale 1；latest.json 內容相同、修改時間也一樣新（整份重新複製）→ 照常顯示（QA176-1）。較舊的檔（沒有最新行情的股票）照常顯示
+// latest.json 也換了 → 剛換頁而且沒有輸入過就重新載入（App.typed；10 分鐘內最多自動一次，不會一直重來），其他情況丟出 stale 2；latest.json 還沒換（匯出中，或中途停下）→ stale 1；latest.json 內容相同、修改時間也一樣新（整份重新複製）→ 照常顯示（QA176-1）；檔案時間比伺服器現在的時間還晚 → 時間不準，不拿來判斷（第 178 輪 QA176-3，R1062）。較舊的檔（沒有最新行情的股票）照常顯示
 const newKey = L => [L.date, L.flow_date, L.updated_at, L.status?.exported_at].join('|');
 async function checkNew(url, d, h, nav) {
   const t = k => Date.parse(h?.get(k)), lm = t('last-modified'), L = App.latest;
@@ -88,7 +88,7 @@ async function checkNew(url, d, h, nav) {
     if (nav === App.nav && App.slow && App.redraw !== nav && !App.typed && !$('#q').value && Date.now() - App.reAt > 600000 && reloadKeep(Date.now())) await new Promise(() => {});
     throw Object.assign(new Error('stale'), { stale: 2 });
   }
-  if (late || lm > App.at && !(lm <= App.lmNow)) throw Object.assign(new Error('stale'), { stale: 1 });
+  if (late || lm > App.at && !(lm <= App.lmNow) && !(lm > t('date'))) throw Object.assign(new Error('stale'), { stale: 1 });
 }
 // 重新載入時帶著各頁的捲動位置（scrollAt），返回上一頁仍在原處；at = 自動重新載入的時間。存不進去就不自動載入
 function reloadKeep(at) {
@@ -2679,11 +2679,15 @@ function bakWire(el) {
 }
 // 自選頁每列：「✕」移除（走 onRowClick 的 data-unwatch，可復原）、「≡」拖曳排序；兩顆鈕只在編輯模式顯示
 const wCtl = c => `<button class="wdel" data-unwatch="${c}" title="從自選移除" aria-label="從自選移除">✕</button><button class="wh" data-drag="${c}" title="拖曳調整順序（也可按上下鍵）" aria-label="調整順序">≡</button>`;
-// 依表格目前的列序存回自選順序：股票表的代號排在前，ETF 表的排在後（兩張表分開顯示，互不影響）
-function saveWatchOrder(tb) {
-  const codes = [...tb.rows].map(r => r.dataset.code || r.dataset.etf).filter(c => App.watch.has(c)), rest = [...App.watch].filter(c => !codes.includes(c));
-  App.watch = new Set(tb.rows[0]?.dataset.code ? [...codes, ...rest] : [...rest, ...codes]);
-  tb.closest?.('.watch')?.querySelector(tb.rows[0]?.dataset.code ? '#cmpS' : '#cmpE')?.setAttribute('href', '#/compare/' + codes.slice(0, 4).join(','));   // 第 107 輪：「比較 →」跟著新順序
+// 第 178 輪 QA174-2（R1060、R1061）：只移動被拖的那一檔（tr），放到畫面上越過的鄰列旁邊；其他檔照瀏覽器裡最新的順序，別的分頁剛排好的不會被蓋掉。up = 往上移；鄰列已被別的分頁移除時再看下一列
+function saveWatchOrder(tb, tr, up) {
+  syncWatch();
+  const id = r => r.dataset.code || r.dataset.etf, c = id(tr), W = [...App.watch].filter(x => x !== c);
+  let s = tr;
+  do s = up ? s.nextElementSibling : s.previousElementSibling; while (s && !App.watch.has(id(s)));
+  if (s && App.watch.has(c)) { W.splice(W.indexOf(id(s)) + (up ? 0 : 1), 0, c); App.watch = new Set(W.sort((a, b) => !App.latest?.stocks[a] - !App.latest?.stocks[b])); }   // QA178-1：股票排在 ETF 前面（今日頁只列前 5 檔），同類的順序不變
+  const T = [...tb.rows].map(id), codes = [...App.watch].filter(x => T.includes(x));
+  tb.closest?.('.watch')?.querySelector(tr.dataset.code ? '#cmpS' : '#cmpE')?.setAttribute('href', '#/compare/' + codes.slice(0, 4).join(','));   // 第 107 輪：「比較 →」跟著新順序
   saveWatch();
 }
 // 監聽掛在每次重畫的 section 上（不掛 #view，避免累積）
@@ -2706,7 +2710,7 @@ function watchGestures(sec) {
   };
   sec.querySelectorAll('.wh').forEach(h => {
     const tr = h.closest('tr'), tb = tr.parentElement;
-    let y0 = 0, top0 = 0, cy = 0, raf = 0;   // y0 用頁面座標（含捲動量）：拖到邊緣自動捲動時，列仍跟著手指
+    let y0 = 0, top0 = 0, cy = 0, raf = 0, i0 = 0;   // y0 用頁面座標（含捲動量）：拖到邊緣自動捲動時，列仍跟著手指
     const move = () => {
       const c = top0 + cy + scrollY - y0 + tr.offsetHeight / 2, mid = r => r.offsetTop + r.offsetHeight / 2;
       let s;            // 搬動相鄰列、不搬被拖的列（被拖的列離開 DOM 會失去 pointer capture）；一次移動很遠時連跳多列
@@ -2719,7 +2723,7 @@ function watchGestures(sec) {
       raf = v && tr.classList.contains('dragging') ? (scrollBy(0, v), move(), requestAnimationFrame(edge)) : 0; };
     h.addEventListener('pointerdown', e => {
       e.preventDefault(); h.setPointerCapture(e.pointerId);
-      cy = e.clientY; y0 = cy + scrollY; top0 = tr.offsetTop;
+      cy = e.clientY; y0 = cy + scrollY; top0 = tr.offsetTop; i0 = tr.rowIndex;
       tr.classList.add('dragging');
     });
     h.addEventListener('pointermove', e => {
@@ -2733,7 +2737,7 @@ function watchGestures(sec) {
       const d = parseFloat(tr.style.getPropertyValue('--dy')) || 0;
       tr.classList.remove('dragging'); tr.style.removeProperty('--dy');
       if (d) tr.querySelectorAll('td').forEach(td => td.animate?.([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }));   // 放開後落回定位
-      saveWatchOrder(tb);
+      if (tr.rowIndex !== i0) saveWatchOrder(tb, tr, tr.rowIndex < i0);
     };
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => h.addEventListener(t, end));
     h.addEventListener('keydown', e => {
@@ -2741,7 +2745,7 @@ function watchGestures(sec) {
       if (!s) return;
       e.preventDefault();
       flip(s, () => e.key === 'ArrowUp' ? tr.after(s) : tr.before(s));
-      saveWatchOrder(tb);
+      saveWatchOrder(tb, tr, e.key === 'ArrowUp');
     });
   });
 }
@@ -2918,6 +2922,7 @@ function holdCap(V, L) {
     `證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 ${b.until.replace(/-/g, '/')}；主動式自 2027/1/1 起）。`,
     '未實現損益只比較股價與成本，不含持有期間領到的股利，也不會因除息自動調整。市值下方的「占」= 該檔市值 ÷ 合計的市值（不含外幣與沒有收盤價的），各自四捨五入，加總可能差 0.1 個百分點左右；不看 ETF 裡的成分股。'].map(t => `<div>${t}</div>`).join('')),
     x.some(r => r.fx) && '標「外幣」的 ETF（代號 K 或 C 結尾）：平均成本、收盤、市值與損益都是該檔計價的外幣，本站沒有匯率，不換算成新台幣；手續費不套最低金額。',
+    x.length && tlLow(V.f, 1),
     b.over && x.some(r => r.e && /[BCD]$/.test(r.c)) && '債券 ETF 證交稅停徵期限已過，請確認最新稅率（本表仍以 0 試算）。',
     x.some(r => r.x.dsp) && '處置、全額交割股的出售方式另有限制，本表只做價格試算。'].filter(Boolean).map(t => `<div>${t}</div>`).join('') + '</div>';
 }
@@ -3079,7 +3084,7 @@ function holdHead(c) {
   if (!h) return '';
   const V = holdCalc(L, [c], H, localStore('fee', null), tlToday()), x = V.s.rows[0] || V.e.rows[0] || {};
   return `<div style="overflow-x:auto">我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? `--</span>${x.fx ? '　<span class="muted">平均成本是外幣，不是新台幣</span>' : ''}` :
-    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}${holdFix(x.sp)}</div>` : '');   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
+    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}${holdFix(x.sp)}</div>` : '') + (x.u == null ? '' : tlLow(V.f, 1));   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
 }
 const holdLine = (V, L) => !V.n ? V.fx ? `<a class="w-hold" href="#/watch">外幣 ETF 持股 ${V.fx} 檔，不列合計</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元　` +
   `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準</b>` : ''}</a>` +
@@ -3263,7 +3268,7 @@ function ariaMore() {
   all('[data-drag]', b => b.setAttribute('aria-label', '調整順序 ' + nm(b)));
   all('.scr-tags [data-x]', b => b.setAttribute('aria-label', '移除條件 ' + b.textContent.replace(' ✕', '')));
   const t = $('#scrRes h2')?.textContent || '';
-  if ($('#say').textContent !== t) $('#say').textContent = t;
+  if ($('#say') && $('#say').textContent !== t) $('#say').textContent = t;
 }
 function ariaList() {                                                   // 搜尋清單：焦點留在輸入框，用 aria-activedescendant 指出上下鍵選到的那一筆
   const q = $('#q'), l = $('#qList'), A = l.hidden ? [] : [...l.querySelectorAll('a')], i = A.findIndex(a => a.classList.contains('on'));
@@ -3271,6 +3276,8 @@ function ariaList() {                                                   // 搜�
   A.length ? l.setAttribute('role', 'listbox') : l.removeAttribute('role');
   q.setAttribute('aria-expanded', String(!!A.length));
   i < 0 ? q.removeAttribute('aria-activedescendant') : q.setAttribute('aria-activedescendant', 'qo' + i);
+  const no = l.hidden || !l.querySelector('.qnone') ? '' : '找不到符合的搜尋結果';   // 第 178 輪 QA166-3（R1065）：沒有結果時用 #say 念一次，接著打字還是沒有就不重複念
+  if ($('#say') && (no || App.sayNo)) { if (!no !== !App.sayNo) $('#say').textContent = no; App.sayNo = !!no; }
 }
 // 第 146 輪 F145-13（R783、R784）：用鍵盤按了會重畫的按鈕、選單、欄名，重畫後焦點放回同一個；它不見了就放到同類的下一個。不捲動；滑鼠、觸控、輸入框不管
 function focMark(e) {

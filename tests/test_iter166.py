@@ -49,7 +49,7 @@ const el = (t, d = {}) => ({ textContent: t, dataset: d, attr: {}, hidden: false
 const row = n => ({ querySelector: () => ({ textContent: n }) }), a = el('✕'), b = el('≡'); a.parentNode = b.parentNode = row('台<泥');
 const M = { 'th.sort': [el('漲跌 ▼'), el('5 日 ▲'), el('20 日')], '[data-unwatch]': [a], '[data-drag]': [b], '.scr-tags [data-x]': [el('收盤 ≥ 10 元 ✕')] };
 let res = { textContent: '符合 188 檔' }, sets = 0; const say = { get textContent() { return this.t || ''; }, set textContent(v) { this.t = v; sets++; } };
-const q = el(''), l = el(''), L = [0, 1, 2].map(i => ({ ...el('x'), classList: { contains: () => i === l.on } })); l.querySelectorAll = () => L;
+const q = el(''), l = el(''), L = [0, 1, 2].map(i => ({ ...el('x'), classList: { contains: () => i === l.on } })); l.querySelectorAll = () => L; l.querySelector = () => null; const App = {};
 const $ = s => ({ '#view': { querySelectorAll: s => M[s] }, '#say': say, '#scrRes h2': res, '#q': q, '#qList': l })[s];
 """ + _grab(app, "ariaMore") + "\n" + _grab(app, "ariaList") + """
 const R = []; ariaMore(); ariaMore(); R.push(M['th.sort'].map(t => t.attr['aria-sort'] ?? null), a.attr['aria-label'], b.attr['aria-label'], M['.scr-tags [data-x]'][0].attr['aria-label'], say.t, sets); res = null; ariaMore(); R.push(say.t);
@@ -92,7 +92,7 @@ def test_contrast():
          ("README 沒寫", check_files, "readme", README, "- 第 166 輪", "- ")]
     if _node("console.log(1)") is not None:
         L += [("排序方向相反", check_aria, "app", APP, "d[0] === '▼' ? 'descending'", "d[0] === '▲' ? 'descending'"), ("移除鈕沒有股名", check_aria, "app", APP, "'從自選移除 ' + nm(b)", "'從自選移除'"), ("排序鈕沒有股名", check_aria, "app", APP, "'調整順序 ' + nm(b)", "'調整順序'"),
-              ("條件沒有文字", check_aria, "app", APP, "'移除條件 ' + b.textContent.replace(' ✕', '')", "'移除條件'"), ("每次都重寫檔數", check_aria, "app", APP, "if ($('#say').textContent !== t) ", ""),
+              ("條件沒有文字", check_aria, "app", APP, "'移除條件 ' + b.textContent.replace(' ✕', '')", "'移除條件'"), ("每次都重寫檔數", check_aria, "app", APP, "if ($('#say') && $('#say').textContent !== t) ", ""),
               ("沒有指出選到哪一筆", check_aria, "app", APP, "q.setAttribute('aria-activedescendant', 'qo' + i)", "0"), ("收起後還是展開", check_aria, "app", APP, "l.hidden ? [] : ", ""), ("screenTable 沒標", check_sort, "app", APP, "k === o.sort ? ` aria-sort", "0 ? ` aria-sort")]
     for name, f, k, src, a, b in L:
         assert src.count(a) == 1, (name, src.count(a))

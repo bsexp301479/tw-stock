@@ -124,9 +124,10 @@ def check_watch(app=APP):
     S = list(T47.LATEST["stocks"])[:5]
     R = list(T47.LATEST["etfs"]["rows"]); F, G = R[:2], R[:5]
     js = _grab(app, "saveWatchOrder") + f"""
+const syncWatch = () => {{}};
 const S = {json.dumps(S)}, F = {json.dumps(F)}, out = [run(S.concat(F), {{}}), run(S.slice(0, 4), {{}}), run(F, {{}}), run([], {{}}), run(S.concat({json.dumps(G)}), {{}})];
 const el = {{}}, tb = (k, a) => ({{ rows: a.map(c => ({{ dataset: {{ [k]: c }} }})), closest: () => ({{ querySelector: s => ({{ setAttribute(a, v) {{ el[s] = [a, v]; }} }}) }}) }});
-saveWatchOrder(tb('code', S.slice().reverse())); saveWatchOrder(tb('etf', F.slice().reverse()));
+const T = tb('code', [S[1], S[0], ...S.slice(2)]), U = tb('etf', F.slice().reverse()); [T, U].forEach(t => {{ t.rows[0].nextElementSibling = t.rows[1]; App.watch = new Set([...S, ...F]); saveWatchOrder(t, t.rows[0], true); }});   // 第 178 輪：只移動一檔
 console.log(JSON.stringify([out, el]));"""
     try:
         o = T47._watch(js, app)
@@ -138,7 +139,7 @@ console.log(JSON.stringify([out, el]));"""
     j = ",".join
     return (LINK("cmpS", j(S[:4]), "比較股票前 4 檔") + LINK("cmpE", j(F), "比較 ETF") + '<button class="chip" id="watchEdit">' in a
             and LINK("cmpS", j(S[:4]), "比較") in b and "cmpE" not in b and LINK("cmpE", j(F), "比較") in c and "cmpS" not in c and "#/compare" not in d and LINK("cmpE", j(G[:4]), "比較 ETF 前 4 檔") in g      # QA107-3
-            and e == {"#cmpS": ["href", "#/compare/" + j(S[::-1][:4])], "#cmpE": ["href", "#/compare/" + j(F[::-1])]})
+            and e == {"#cmpS": ["href", "#/compare/" + j([S[1], S[0], S[2], S[3]])], "#cmpE": ["href", "#/compare/" + j(F[::-1])]})
 
 
 def check_links(app=APP, tools=TOOLS, css=CSS):

@@ -418,9 +418,9 @@ function tlAcForm(st) {
     (r < 10 ? `<div class="tl-segs" data-g="r"><button class="chip" data-v="${r + 1}">＋ 新增一筆</button></div>` : '') +
     tlIn('d', '手續費折扣（折）', st.d, '不打折 = 10') + tlIn('m', '整股最低手續費（元）', st.m) + tlIn('mo', '零股最低手續費（元）', st.mo) + tlIn('cur', TL.hold ? '目前價格（元，可改成想出售的價格）' : '目前價格（元）', st.cur, '選填');
 }
-// 第 164 輪 U163-B4（R959）：折扣填 1 以下時提醒單位（65 折要填 6.5），不擋、不改值
-const tlLow = st => { const c = Math.round(tlNum(st.d, 2) * 100);
-  return c > 0 && c <= 100 ? `<div class="flow-note">${pfmt(c / 100)} 折 = 手續費原價的 ${pfmt(c / 10)}%${c < 10 ? '' : `。如果是${c === 100 ? '不打折' : ` ${c % 10 ? c : c / 10} 折`}，請填 ${pfmt(c / 10)}`}</div>` : ''; };
+// 第 164 輪 U163-B4（R959）：折扣填 1 以下時提醒單位（65 折要填 6.5），不擋、不改值。第 178 輪 QA164-3（R1063）：at = 自選頁與個股頁首，寫明到哪裡改
+const tlLow = (st, at) => { const c = Math.round(tlNum(st.d, 2) * 100);
+  return c > 0 && c <= 100 ? `<div class="flow-note">${pfmt(c / 100)} 折 = 手續費原價的 ${pfmt(c / 10)}%${c < 10 ? '' : `。如果是${c === 100 ? '不打折' : ` ${c % 10 ? c : c / 10} 折`}，請${at ? '到<a href="#/tools/dt" style="color:var(--blue)">工具 › 交易成本</a>改' : ''}填 ${pfmt(c / 10)}`}</div>` : ''; };
 const TL_VIEW = { dt: ['交易成本與損益兩平', tlDtForm, (st, I, t) => tlLow(st) + tlDtOut(st, I, t)], cp: ['複利', tlCpForm, tlCpOut], pl: ['股票質借（單檔擔保品）', tlPlForm, tlPlOut], dv: ['除權息試算', tlDvForm, (st, I, t) => tlSp(I, st.n, st.cost) + tlDvOut(st, I, t)], ac: ['平均成本（多筆合計）', tlAcForm, (st, I, t) => tlSp(I, st.n0, st.p0) + tlLow(st) + tlAcOut(st, I, t)] };
 const TL_FOOT = '試算僅供參考，不代表實際成交、扣款或核貸金額；費率、稅率、折扣與規則以券商與主管機關公告為準。';
 
@@ -436,13 +436,14 @@ async function tlLoad(code) {
   Object.assign(TL.ac, { r: '3', cur: '', h: '' });
   if (TL.hold) Object.assign(TL.dv, { n: '1000', cost: '' });                          // 第 115 輪：上一檔帶入的持股不留到下一檔
   TL.hold = '';
-  if (!code) return fx && clear();                                                     // QA127-2：外幣的價格沒有代號可以註明，不留
+  clear();   // QA178-2：先清掉，下一檔還沒讀完就離開也不留
+  if (!code) return;                                                           // QA127-2；第 178 輪 QA164-4（R1064）：離開代號、或下一檔讀不到時，上一檔帶入的都不留
   const L = App.latest, E = !L.stocks[code] && L.etfs && L.etfs.rows && L.etfs.rows[code];
   let d = null;
   if (/^[0-9A-Za-z]{4,6}$/.test(code) && (L.stocks[code] || E)) try { d = await loadStock(code, E ? 'etfp' : 'stocks'); } catch (e) { if (e.net || e.miss) throw e; }
   TL.code = code;
   const P = d && d.prices, i = P ? P.c.map(c => c != null).lastIndexOf(true) : -1;
-  if (i < 0) { TL.info = { miss: code }; return clear(); }
+  if (i < 0) { TL.info = { miss: code }; return; }
   const c = String(P.c[i]), k = holdKind(code, L.stocks[code] || E, !!E), last = P.d[P.d.length - 1];
   TL.info = { code, name: d.name, e: !!E, fx: tlFx(code, E), c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, dyk: d.dyk, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
   const nw = tlNewDay(P.d, d.co && d.co.l, E);                                         // 第 164 輪 U163-B2（R956）：和個股頁首同樣的條件、同樣的順序
