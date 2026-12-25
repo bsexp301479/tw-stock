@@ -81,7 +81,7 @@ def run_financials(start: date, end: date, force=False) -> tuple:
         try:
             collect_financials(y, q, None, (m,))
         except FetchError as e:
-            return False, f"在 {y}Q{q} {m} 停止：疑似被限流封鎖（{e}）"
+            return False, f"在 {y}Q{q} {m} 停止：疑似被限流封鎖或連線失敗（{e}）"
         except PARSE_ERRORS as e:
             return False, f"在 {y}Q{q} {m} 停止：官方欄位不符（{e}），需要修改程式"
     return True, ""
@@ -114,7 +114,7 @@ def run_balance(start: date, end: date, force=False) -> tuple:
         try:
             collect_balance(y, q, None, (m,))
         except FetchError as e:
-            return False, f"在 {y}Q{q} {m} 停止：疑似被限流封鎖（{e}）", date(y, q * 3 - 2, 1)
+            return False, f"在 {y}Q{q} {m} 停止：疑似被限流封鎖或連線失敗（{e}）", date(y, q * 3 - 2, 1)
         except PARSE_ERRORS as e:
             return False, f"在 {y}Q{q} {m} 停止：官方欄位不符（{e}），需要修改程式", None
     return True, "", None
@@ -262,7 +262,7 @@ def run_history(start: date, end: date, datasets=ALL_DATASETS, force=False,
         print(f"❌ 在 {schema_err[0]} 停止：官方欄位不符（{schema_err[1]}），需要修改程式")
         return False
     if blocked_at:
-        print(f"❌ 在 {blocked_at} 停止：疑似被限流封鎖\n"
+        print(f"❌ 在 {blocked_at} 停止：疑似被限流封鎖或連線失敗\n"
               "   建議等 30 分鐘以上，再用同樣的指令重跑；已寫入的日期會自動跳過。")
         if force:                                       # 第 51 輪 D202：--force 時上一句不成立（重跑會從 --start 重抓）
             print(f"   這次有 --force：重跑會從頭重抓，請改用 --start {blocked_at} 接續。")

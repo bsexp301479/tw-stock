@@ -21,6 +21,7 @@ COLLECT_FROM = time(15, 0)      # 當天資料最早的收集時間；之前「�
 DEADLINE = time(22, 0)          # 之前算尚未公布，之後算異常
 ALERTS_SETTLED = time(19, 0)    # 處置／注意股當日公告大致底定的時間
 COUNT_RATIO, FILL_MIN, MEDIAN_DAYS = 0.8, 0.5, 20
+HOLD_RATIO = 0.6                # 第 180 輪：主動 ETF 會一次減少兩成持股（00988A 2026/01 由 48 檔減到 38 檔），不是漏收
 OK, PENDING, ABNORMAL = "ok", "pending", "abnormal"
 
 Row = namedtuple("Row", "n pe pb dy gap", defaults=(0, 0, 0, 0, None))     # gap：投信確定沒有明細（A／B），算齊全
@@ -131,7 +132,7 @@ def assess(spec: Spec, row: Row, median: float):
         return None                     # 來源確定沒有：不算缺
     if not row.n:
         return ("none", "無資料")
-    need = max(spec.min_rows, median * COUNT_RATIO)
+    need = max(spec.min_rows, median * (HOLD_RATIO if spec.key.startswith("holdings.") else COUNT_RATIO))
     if row.n < need:
         return ("count", f"筆數 {row.n:,}（近 {MEDIAN_DAYS} 日中位數 {median:,.0f}，門檻 {need:,.0f}）")
     if spec.fills:

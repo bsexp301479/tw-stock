@@ -127,7 +127,7 @@ def check_lazy(app=APP, html=HTML):
 libWait('lib', '#none', () => {}); const a = S.src; libWait('lib', '#c', () => {}); const b = S.src; S.src = 'keep'; libWait('lib', '#c', () => {}); libWait('lc', '#c', () => {});
 console.log(JSON.stringify([a ?? null, b, S.src, n, 'src' in L])); process.exit(0);""")
     return ((o is None or o == [None, "u", "keep", 4, False]) and html.count('<script data-src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" ') == 1
-            and html.count('<script src="https://') == 1)
+            and html.count('<script src="https://') == 0)   # 第 180 輪：線圖程式庫也改成要畫圖時才下載
 
 
 def check_store(app=APP, stk=STK):                                             # QA158-3、4：瀏覽器存的值壞掉時用預設值

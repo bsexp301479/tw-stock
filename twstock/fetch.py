@@ -81,6 +81,7 @@ RETRY_BACKOFF = (30, 60, 120)   # 失敗後依序等待秒數，用完仍失敗�
 _last_request: dict = {}
 _requests = 0                   # 本次執行的請求次數（寫入執行紀錄）
 _dead_hosts: set = set()        # 本次執行已重試用盡的主機，不再請求（避免延長封鎖、每個資料集都等 3.5 分鐘）
+_offline = 0                    # 第 180 輪：1 = 上一個主機因連不上而重試用盡，下一個主機只重試一次；2 = 兩個主機都連不上，當作網路斷了，之後不再等待。任何一次有回應就歸 0
 
 
 def request_count() -> int:
@@ -89,7 +90,7 @@ def request_count() -> int:
 
 def request(method: str, url: str, expect_json: bool = True, isolated: bool = False, **kwargs):
     """isolated=True：附屬查詢（例如休市表），失敗不重試、不標記主機，不可拖累同主機的行情收集。"""
-    global _requests
+    global _requests, _offline
     host = urlparse(url).hostname
     if host in _dead_hosts:
         raise FetchError(f"{host} 本次執行已連續失敗，不再請求")
@@ -103,21 +104,29 @@ def request(method: str, url: str, expect_json: bool = True, isolated: bool = Fa
         _requests += 1
         try:
             resp = _SESSION.request(method, url, timeout=30, **kwargs)
+            _offline = 0
             if resp.status_code in (403, 429) or resp.status_code >= 500:
                 raise FetchError(f"HTTP {resp.status_code}（可能被限流）")
             resp.raise_for_status()
             return resp.json() if expect_json else resp   # 封鎖頁是 HTML → json() 會丟 ValueError
         except (requests.RequestException, ValueError, FetchError) as e:
             last_err = e
+            unreachable = isinstance(e, requests.ConnectionError) and not isinstance(e, requests.exceptions.SSLError)
+            if unreachable and not isolated and _offline > (attempt == 0):
+                _offline = 2
+                _dead_hosts.add(host)
+                raise FetchError(f"連不上網路（{host} 也沒有回應），請確認網路後再跑")
             if attempt < len(backoff):
                 pause = backoff[attempt]
                 print(f"  ⏳ {host} 請求失敗（{e}），{pause} 秒後重試 [{attempt + 1}/{len(backoff)}]")
                 time.sleep(pause)
     if not isolated:
         _dead_hosts.add(host)
+        _offline = int(unreachable)
     if isolated:            # 第 24 輪 F24-7c：附屬查詢不重試，失敗不代表被封鎖
         raise FetchError(f"{host} 附屬查詢失敗（不重試，收集繼續）：{last_err}")
-    raise FetchError(f"{host} 連續失敗，可能已被封鎖，請稍後再跑：{last_err}")
+    why = "連不上（網路中斷或對方暫停服務），請確認網路後再跑" if unreachable else "可能已被封鎖，請稍後再跑"
+    raise FetchError(f"{host} 連續失敗，{why}：{last_err}")
 
 
 # ─── 資料清理 ─────────────────────────────────────────────

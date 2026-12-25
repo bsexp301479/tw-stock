@@ -31,7 +31,9 @@
 """
 import argparse
 import sys
+import traceback
 from datetime import date, datetime
+from pathlib import Path
 
 from .config import tw_now
 
@@ -43,6 +45,9 @@ def _utf8_console():
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+
+
+EXPORT_HINT = "；若停在匯出，請先重跑 export，再部署網站"
 
 
 def _date(s: str) -> date:
@@ -279,11 +284,21 @@ def main(argv=None):
 
     args = p.parse_args(argv)
     import pyodbc
+    from .fetch import FetchError
+    hint = EXPORT_HINT if args.cmd in ("collect", "export") else ""
     try:
         return args.fn(args) or 0
     except pyodbc.Error as e:        # QA-05：history、export 等連不上資料庫時不印 Traceback（collect、check、backup 各自已處理）
         print(f"❌ 連不上資料庫或資料表不存在（請確認 Docker 與容器已啟動，並執行過 setup-db）：{str(e).splitlines()[0][:200]}")
         return 2
+    except (FetchError, OSError) as e:      # 第 180 輪：連線失敗、磁碟滿不印 Traceback
+        at = [f for f in traceback.extract_tb(e.__traceback__) if "twstock" in f.filename]
+        where = "" if isinstance(e, FetchError) or not at else f"（{type(e).__name__}，{Path(at[-1].filename).name}:{at[-1].lineno}）"
+        print(f"\n❌ {e}{where}\n   排除原因後用同樣的指令重跑即可" + hint)
+        return 1
+    except KeyboardInterrupt:
+        print("\n⏹️  已中斷，可直接重跑" + hint)
+        return 130
 
 
 if __name__ == "__main__":

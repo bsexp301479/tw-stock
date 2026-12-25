@@ -44,7 +44,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* 頂部列 */
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 16px;
-  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+  background:var(--bg);border-bottom:1px solid var(--border)}
 .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;white-space:nowrap}
 .search{position:relative;flex:1;max-width:420px}
 .search input{width:100%;padding:8px 12px;border-radius:999px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:14px;outline:none}

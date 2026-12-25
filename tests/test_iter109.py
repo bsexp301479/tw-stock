@@ -139,9 +139,9 @@ def check_wire(app=APP, stk=STK, cmp=CMP, html=HTML):
     calls = [(app, "drawFutures", "'libLC', '#fC'"), (app, "drawOI", "'libLC', '#oiC'"), (app, "drawBubble", "'libPlotly', '#bubble'"), (app, "sxDraw", "'libLC', '#sxC'"),
              (stk, "renderBand", "'libLC', '#bandC'"), (stk, "buildCharts", "'libLC', '#kC'"), (stk, "buildChip", "'libLC', '#view .chart-box'"),
              (stk, "renderRevenueYoY", "'libPlotly', '#revC'"), (stk, "drawRevenue", "'libPlotly', '#revC'")]
-    tag = re.findall(r'<script src="(https://[^"]+)"([^>]*)>', html)
+    tag = re.findall(r'<script data-src="(https://[^"]+)"([^>]*)>', html)   # 第 180 輪：兩個都是要畫圖時才下載
     return (all(_grab(s, f).count(x) == 1 for s, f, x in calls) and cmp.count("'libLC', '#cmpC', redrawKeepScroll") == 1
-            and [(("plotly" in u), a) for u, a in tag] == [(False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')] and "<script data-src=" in html and [(True, ' id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async'), (False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')]
+            and [(("plotly" in u), a) for u, a in tag] == [(True, ' id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async'), (False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')]
             and len(re.findall(r'<script src="\w+\.js\?v=\w{8}" defer>', html)) == 5)
 
 

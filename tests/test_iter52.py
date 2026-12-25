@@ -311,7 +311,7 @@ def check_history(src=HIS):
             and "\n📑 資產負債表：待抓 22 次（季別 × 市場）；⏱️  預估約 1.6 分鐘\n" in o and o.rstrip().endswith("🎉 補抓完成！")
             and ok2 and c2 == [] and ok3 and [x[1] for x in c3] == [(2025, 2, None, ("TPEx",))] and ok4 and len(c4) == 22
             and ok5 is False and c5 == [] and o5 == "❌ 尚未建立 quarterly_balance，請先執行 python3 -m twstock setup-db\n"
-            and f1 is False and "❌ 在 2024Q1 TWSE 停止：疑似被限流封鎖（HTTP 429）\n" + hint + "\n" in of1 and "--force" not in of1 and "🎉" not in of1
+            and f1 is False and "❌ 在 2024Q1 TWSE 停止：疑似被限流封鎖或連線失敗（HTTP 429）\n" + hint + "\n" in of1 and "--force" not in of1 and "🎉" not in of1
             and f2 is False and of2.endswith(hint + "\n   這次有 --force：重跑會從頭重抓，請改用 --start 2024-01-01 接續。\n")
             and f3 is False and of3.endswith("❌ 在 2024Q1 TWSE 停止：官方欄位不符（表頭不符），需要修改程式\n")
             and ok6 and [t for t, _, _ in c6] == ["f", "b"] and c6[0][1] == (2026, 3, None, ("TWSE",)) and c6[1][1] == (2026, 3, None, ("TPEx",))
@@ -322,7 +322,7 @@ def test_history():
     assert check_history()
     with mock.patch.object(history, "load_balance_have", lambda: set()), mock.patch.object(history, "tw_now", lambda: W3.T(11, 27)), \
             mock.patch.object(history, "collect_balance", side_effect=FetchError("x")), contextlib.redirect_stdout(io.StringIO()):
-        assert history.run_balance(date(2025, 7, 1), date(2025, 9, 30)) == (False, "在 2025Q3 TWSE 停止：疑似被限流封鎖（x）", date(2025, 7, 1))
+        assert history.run_balance(date(2025, 7, 1), date(2025, 9, 30)) == (False, "在 2025Q3 TWSE 停止：疑似被限流封鎖或連線失敗（x）", date(2025, 7, 1))
     assert history.BALANCE == "balance" and "balance" not in daily.DATASET_KEYS and "balance" not in daily.ALL_DATASETS
     assert "            collect_financials(y, q, None, (m,))\n" in HIS
     assert '"tpex_index", "financials", "balance", "etf", "qfii", "margin", "holdings", "sbl"]' in MAIN
@@ -506,7 +506,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("app.css?v=923c340d", "tools.js?v=df6dcb3c", "help.js?v=3e00d577", "compare.js?v=c345c299"):
+    for s in ("app.css?v=71e1a42d", "tools.js?v=df6dcb3c", "help.js?v=3e00d577", "compare.js?v=c345c299"):
         assert s in HTML, s
     assert "app.js?v=ce42c6a3" not in HTML and "stock.js?v=c7a90ebc" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

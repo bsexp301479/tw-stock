@@ -115,7 +115,7 @@ function libWait(id, sel, draw) {
   }
   const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'; };
   if (s.dataset.bad || s.dataset.ran) return bad();                      // QA109-1：載完了卻沒有這個程式庫（內容不完整，或被換成網頁）也算失敗
-  if (s.dataset.src) { s.dataset.nav = App.nav; s.src = s.dataset.src; delete s.dataset.src; }    // 第 158 輪 H158-4（R940）：Plotly 第一次要畫圖時才下載
+  if (s.dataset.src) { s.dataset.nav = App.nav; s.src = s.dataset.src; delete s.dataset.src; }    // 第 158 輪 H158-4（R940）：第一次要畫圖時才下載（第 180 輪起線圖程式庫也是）
   const t = setTimeout(() => { box.innerHTML = '<div class="empty">圖表載入中…</div>'; }, 200);
   s.addEventListener('load', () => { clearTimeout(t); if (box.isConnected) { box.innerHTML = ''; draw(); } });
   s.addEventListener('error', () => { clearTimeout(t); bad(); });
@@ -248,6 +248,8 @@ async function route() {
   if (share) { App.watchAdd = share[1].split(','); history.replaceState(history.state, '', '#/watch'); }
   const tl = location.hash.match(/^#\/tools(?:\/([^?]*))?(\?.*)?$/);   // 第 34 輪：#/tools、#/tools?c=、不認得的分頁補成 #/tools/dt（保留 ?c=）
   if (tl && !['dt', 'ac', 'cp', 'pl', 'dv'].includes(tl[1])) history.replaceState(history.state, '', '#/tools/dt' + (tl[2] || ''));
+  const cd = location.hash.match(/^#\/(stock|etf)\/(\d[\da-z]*)([^/]*)(.*)$/i);   // 第 180 輪 U180-A4：代號小寫，或連結後面多了標點、?x=1，整理成正確的網址
+  if (cd && (cd[3] || cd[2] !== cd[2].toUpperCase())) history.replaceState(history.state, '', `#/${cd[1]}/${cd[2].toUpperCase()}${cd[4]}`);
   const [, page = 'today', arg, sub] = location.hash.split('/');
   const k = history.state?.k;
   // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從自選、選股、排行、新訊號、族群進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留

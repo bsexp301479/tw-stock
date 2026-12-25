@@ -12,10 +12,11 @@
 | 路徑 | 說明 |
 |---|---|
 | `twstock/fetch.py` | HTTP 請求：每個主機各自節流、被封鎖時退避重試 |
-| `twstock/collectors/` | `daily` 行情／本益比／法人／加權與櫃買指數、上市、上櫃三大法人買賣金額、ETF 行情、融資融券、借券賣出、官方漲跌家數、`holdings` 主動型 ETF 持股（統一、群益、復華投信）、`alerts` 處置／注意股、`events` 除權息／減資／面額變更事件（還原價格用）、`revenue` 月營收、`financials` 季報（綜合損益表彙總）、`industry` 產業別與發行股數、`chains` 產業鏈族群、`futures` 期貨日 K 與法人未平倉、`history` 補抓歷史、`catchup` 缺什麼補什麼 |
+| `twstock/collectors/` | `daily` 行情／本益比／法人／加權與櫃買指數、上市、上櫃三大法人買賣金額、ETF 行情、融資融券、借券賣出、官方漲跌家數、`holdings` 主動型 ETF 持股（統一、群益、復華投信）、`alerts` 處置／注意股、`events` 除權息／減資／面額變更事件（還原價格用）、`revenue` 月營收、`financials` 季報（綜合損益表彙總）、`balance` 資產負債表、`openfin` 每晚的季報新來源、`news` 重大訊息、`notices` 除權除息預告、`tdcc` 集保股權分散、`profile` 公司基本資料、`newlisting` 承銷價、`industry` 產業別與發行股數、`chains` 產業鏈族群、`futures` 期貨日 K 與法人未平倉、`history` 補抓歷史、`catchup` 缺什麼補什麼 |
 | `twstock/tradingcal.py` | 交易日曆（官方休市表、手寫表、臨時休市） |
 | `twstock/health.py` | 資料完整性判斷、`check`、執行紀錄、通知 |
-| `twstock/export.py` | 匯出 `site/data/latest.json`、`screen.json`（條件選股與排行擴充用）、`stocks/{代號}.json`、`etfs/{代號}.json`、`etfp/{代號}.json`（第 15 輪 ETF 個股頁） |
+| `twstock/export.py` | 匯出 `site/data/latest.json`、`screen.json`（條件選股與排行擴充用）、`stocks/{代號}.json`、`etfs/{代號}.json`、`etfp/{代號}.json`（第 15 輪 ETF 個股頁）、`ix.json`／`ixr.json`（大盤指數與報酬指數）、`sx.json`（類股指數） |
+| `twstock/backup.py` | 備份資料庫 |
 | `twstock/analysis/` | `flow` 資金流象限、`forecast` 依期貨法人未平倉的大盤漲跌預測、`chanlun` 纏論 |
 | `site/` | 網站：今日（含加權與櫃買指數、台指期日 K、期貨法人未平倉、籌碼因子觀察、信用交易、市場寬度）、泡泡圖、排行（含條件選股、融資融券排行、借券排行、近期新訊號）、ETF（含主動型 ETF 持股頁、主動 ETF 彙總）、自選、個股頁（含主動 ETF 持有、融資融券與借券賣出圖、借券指標卡、季報卡）。今日頁指數卡下方分「總覽／法人資金／信用估值／期貨」四頁，個股頁頁首下方分「走勢／籌碼／基本面」三頁，瀏覽器會記住上次選的分頁；個股「基本面」的月營收可切換「今年 vs 去年」（逐月對照去年同月與同期累計）和「近 36 個月」。第 13 輪：表格第一欄（名稱）固定，排行、選股、ETF 表的排序欄放在名稱後的第 2 欄，手機不用橫向捲動；較長的口徑說明預設收合，點「說明」展開（防誤讀的句子保持可見）；個股頁頁首列出當天開、高、低、昨收、量，「走勢」分頁只留 52 週高低、市值、週轉率四張卡；首頁「錢流去哪」預設各顯示 5 個產業，可按「顯示全部」。第 14 輪：營收年增排行只列欄名月份與更新的月份（表下列出未列入的檔數），去年同月營收不到 1,000 萬元的標「基期低」；單季 EPS 年增在去年同季 EPS 大於 0、小於 0.1 元時改顯示「基期低（去年同季 X 元）」；期貨卡加期現貨價差、下次結算日、換月標示與價差迷你圖；殖利率一年位置加方向說明；季報進度附申報截止日。第 15 輪：個股季報卡的累計 EPS 年增套用和單季相同的基期規則（去年同期 > 0 且 < 0.1 元顯示「基期低（去年同期 X 元）」，去年同期 ≤ 0 且本期 > 0 顯示「轉盈」）；ETF 可從搜尋、ETF 列表、`#/stock/{ETF 代號}` 進入 ETF 個股頁（原始價 K 線、量、融資融券與借券；見下方 ETF 一段）；期貨卡價差迷你圖的 0 軸加深；季報截止日加星期與週末順延。第 16 輪：今日頁「總覽」最下方加處置／注意股清單（即將處置、處置中、今日注意三組；`latest.json` 的 `alerts`：`d` = [代號, 起日, 迄日, 措施, 原因]、`n` = [代號, 原因]，原因只取第一句、最多 60 字，完整原因在個股頁），注意組預設 10 檔可按「注意顯示全部」；同一檔多段處置重疊時，`dsp` 與清單合併為 [最早起日, 最晚迄日]。第 17 輪：清單加「接近處置（推算）」組（`latest.json` 的 `alerts.w` = [代號, 1 已達條件／0 差一次, 條件文字]），依注意原因的「第 N 款」推算：第一款（6 日累積漲跌幅）連 3 個交易日，或第 1～8 款連 5 日、10 個交易日內 6 次、30 個交易日內 12 次為「已達條件」，再 1 次即達為「差一次」；處置中、即將處置的股票不列；原因解析不到款別的那筆不計入。注意紀錄起點（上市 2026-10-12、上櫃 10-28）之前不足的天數不補，只會少算。只是推算，是否處置以官方公告為準；`export.COUNT_DOWN` = False 時第一款的跌幅不計入「第一款連續」。選股不提供此條件。第 34 輪：新增「工具」頁（`#/tools`，頂欄與手機底欄都有，`site/tools.js`），分「交易成本」（`#/tools/dt`，手續費、證交稅、淨損益、逐檔驗算的實際可成交損益兩平價、漲跌停試算）、「複利」（`#/tools/cp`，單筆／定期定額、股利再投入）、「股票質借」（`#/tools/pl`，可借上限、利息、擔保維持率、追繳價）三頁；個股頁首「試算」連結帶入代號與最新收盤（`?c={代號}`，只讀同站 JSON）。全部在瀏覽器計算，不預填報酬率與利率；只記住手續費折扣與最低手續費（`tw.fee`），質借頁不存任何輸入；僅供參考，以券商與主管機關公告為準 |
 | `tests/` | 純邏輯測試（不連網、不連資料庫）：`python3 tests/test_iter01.py`、`python3 tests/test_iter02.py`、`python3 tests/test_iter03.py`、`python3 tests/test_iter04.py`、`python3 tests/test_iter05.py`、`python3 tests/test_iter06.py`、`python3 tests/test_iter07.py`、`python3 tests/test_iter08.py`、`python3 tests/test_iter09.py`、`python3 tests/test_iter10.py`、`python3 tests/test_iter34.py`（第 34 輪試算工具） |
@@ -37,7 +38,7 @@
    - Mac：`bash scripts/mac/setup.sh`
    - Windows：雙擊 `scripts\windows\setup.bat`
 
-更新程式後若有新增資料表（例如第 1 輪的 `market_index`、`stock_alerts`，第 2 輪的 `price_events`、`insti_amount`，第 3 輪的 `collect_runs`、`market_holidays`，第 4 輪的 `etfs`、`etf_daily`、`margin_trades`、`etf_margin`、`margin_market`，第 5 輪的 `etf_holdings`、`etf_holding_summary`、`market_breadth`，第 6 輪的 `etf_holding_gaps`，第 10 輪的 `quarterly_financials`，第 11 輪的 `sbl_trades`、`etf_sbl` 與 `stocks.shares` 欄，第 19 輪的 `price_events.div_ref` 欄，第 24 輪的 `etf_events` 與 `price_events.div_total`、`div_cash`、`stock_div` 欄，第 29 輪的 `foreign_holdings`，第 40 輪的 `dividend_notices`，第 43 輪的 `share_distribution`），請再執行一次 `python -m twstock setup-db`（可重複執行，不影響既有資料），否則 `collect`、`check`、`export` 會失敗（第 43 輪的 `share_distribution` 例外：還沒建立時收集不抓集保股權分散、匯出不輸出 `sh`，`check` 提示執行 `setup-db`）。第 9 輪：`insti_amount` 加 `market` 欄（既有列為 `TWSE`），唯一鍵改成 `(trade_date, market, unit)`；`setup-db` 可重複執行，改表前請先 `backup`，改表後不可再執行舊版程式。
+更新程式後都執行一次 `setup-db` 最省事，不用逐輪核對。若有新增資料表或欄位（例如第 1 輪的 `market_index`、`stock_alerts`，第 2 輪的 `price_events`、`insti_amount`，第 3 輪的 `collect_runs`、`market_holidays`，第 4 輪的 `etfs`、`etf_daily`、`margin_trades`、`etf_margin`、`margin_market`，第 5 輪的 `etf_holdings`、`etf_holding_summary`、`market_breadth`，第 6 輪的 `etf_holding_gaps`，第 10 輪的 `quarterly_financials`，第 11 輪的 `sbl_trades`、`etf_sbl` 與 `stocks.shares` 欄，第 19 輪的 `price_events.div_ref` 欄，第 24 輪的 `etf_events` 與 `price_events.div_total`、`div_cash`、`stock_div` 欄，第 29 輪的 `foreign_holdings`，第 40 輪的 `dividend_notices`，第 43 輪的 `share_distribution`，以及之後的 `twse_index`、`quarterly_balance`、`material_news`、當沖、公司基本資料、承銷價等表與 `monthly_revenue.ytd_revenue`、`ytd_prev` 欄），請再執行一次 `python -m twstock setup-db`（可重複執行，不影響既有資料），否則 `collect`、`check`、`export` 會失敗（第 43 輪的 `share_distribution` 例外：還沒建立時收集不抓集保股權分散、匯出不輸出 `sh`，`check` 提示執行 `setup-db`）。第 9 輪：`insti_amount` 加 `market` 欄（既有列為 `TWSE`），唯一鍵改成 `(trade_date, market, unit)`；`setup-db` 可重複執行，改表前請先 `backup`，改表後不可再執行舊版程式。
 
 ## 日常使用
 
@@ -57,7 +58,7 @@ python -m twstock history --start 2025-10-30 --only pe      # 只補本益比／
 python -m twstock history --start 2026-02-23 --only index   # 只補加權指數歷史（一天一個請求）
 python -m twstock history --start 2025-10-30 --only tpex_index  # 只補櫃買指數（一個月一個請求）
 python -m twstock history --start 2026-07-31 --only amount  # 只補三大法人買賣金額（上市、上櫃；已有的市場自動略過；每市場一天一個請求）
-python -m twstock history --start 2024-01-01 --only financials   # 只補季報（季底日在範圍內、窗口已開始的季別；每季上市、上櫃各 1 個請求；已有的季別自動略過，--force 重抓；約 22 次、2 分鐘）
+python -m twstock history --start 2024-01-01 --only financials   # 只補季報（季底日在範圍內、窗口已開始的季別；每季上市、上櫃各 1 個請求；已有的季別自動略過，--force 重抓；第 52 輪起同時補資產負債表，約 44 次、3 分半）
 python -m twstock history --start 2025-10-30 --only sbl   # 只補借券賣出（上市、上櫃各 1 個請求／天；晚上 8 點半後才有當天資料；一年約 490 次、30 分鐘）；不指定 --only 時不補借券
 python -m twstock history --start 2025-10-30 --only qfii  # 只補外資及陸資持股（上市、上櫃各 1 個請求／天；一年約 510 次、30 分鐘）；不指定 --only 時不補
 python -m twstock events --start 2025-10-30      # 補抓除權息／減資／面額變更事件（約 1 分鐘，可重跑；每半年一段 × 4 個端點，這個區間 12 次請求。第 19 輪 setup-db 後執行一次，補齊減除股利參考價）。第 24 輪起一併寫入股利金額與 ETF 除息（`etf_events`），和收集共用鎖：收集進行中時不執行。第 90 輪起歷年股利也用舊年度：2021 起每半年下一個指令回補（例如 `--start 2021-01-01 --end 2021-07-02`，4 次請求）
@@ -66,7 +67,7 @@ python -m twstock futures --start 2020-01-01     # 補抓台指期日 K 與期�
 python -m twstock chains                         # 立即更新產業鏈族群（collect 每 30 天會自動更新）
 python -m twstock newlisting                     # 只更新最近上市公司的承銷價（證交所 1 個請求；有寫入日線的 collect 會自動一併更新）
 python -m twstock export                         # 只重新匯出網站 JSON（含選股用的 screen.json）；history、export 連不上資料庫時印一行說明並回傳 2
-python -m twstock serve                          # 本機預覽 http://localhost:8000（第 23 輪起回應都帶 Cache-Control: no-cache；改了 serve 要重新啟動才生效）
+python -m twstock serve                          # 本機預覽 http://localhost:8000（--port 換埠號、--no-browser 不開瀏覽器；第 23 輪起回應都帶 Cache-Control: no-cache；改了 serve 要重新啟動才生效）
 python -m twstock chanlun 2330                   # 產生 output/chanlun_2330.svg
 python -m twstock backup                         # 備份資料庫到專案上一層的 _backups/（COPY_ONLY＋RESTORE VERIFYONLY；只新增不覆寫；--out 指定資料夾）
 python -m twstock setup-db                       # 建立／補建資料表
@@ -210,10 +211,17 @@ python3 tests/test_iter175.py                    # 第 175 輪測試（比較頁
 python3 tests/test_iter176.py                    # 第 176 輪測試（網頁開著時重新匯出、只有一個市場有行情時先不匯出、今天與今年以來的寫法）
 python3 tests/test_iter178.py                    # 第 178 輪測試（兩分頁排序自選、檔案時間在未來、折扣單位提醒、試算離開代號、搜尋沒有結果）
 python3 tests/test_iter179.py                    # 第 179 輪：法人日、持股影響最大、最近看過、近 5 日
+python3 tests/test_iter180.py                    # 第 180 輪測試（斷網、持股門檻、指令錯誤訊息）
 python3 tests/test_iter156.py                    # 第 156 輪測試（除權息當天的漲跌與昨收、自選的除權息標記、過期預告、事件卡分新出現與前幾天、重大訊息主旨、淨值比位置）
 python3 tests/test_iter150.py                    # 第 150 輪測試（選股千張比率 4 週增加、和上次的名單比新進、處置最後一天）
 python3 tests/test_iter148.py                    # 第 148 輪測試（每晚收集的季報、資產負債表改用 OpenAPI）
 python3 tests/test_iter139.py                    # 第 139 輪測試（族群漲跌幅改用市值加權、漲跌家數、象限說明）
+```
+
+執行全部測試（Mac，要幾分鐘；沒有印出 FAIL 就是全部通過）：
+
+```bash
+for f in tests/test_iter*.py; do python3 "$f" >/dev/null 2>&1 || echo "FAIL $f"; done
 ```
 
 也可以直接雙擊：Mac 的 `scripts/mac/preview.command`、`collect.command`，Windows 的 `scripts\windows\preview.bat`、`collect.bat`。`collect.command`、`collect.bat` 補齊最近缺的資料（等同 `collect --catch-up`）；帶參數時照傳。
@@ -261,9 +269,16 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 
 **還原（沒有提供指令，請手動執行；會覆蓋現有資料，請先停用排程並確認備份檔正確）**：
 
-1. `docker cp _backups/TwStock_….bak MySqlServer:/var/opt/mssql/data/restore.bak`
-2. 用 SQL 工具連到 `master` 執行 `RESTORE DATABASE [TwStock] FROM DISK = N'/var/opt/mssql/data/restore.bak' WITH REPLACE`
+1. 在專案資料夾執行 `docker cp ../_backups/TwStock_….bak MySqlServer:/var/opt/mssql/data/restore.bak`（備份在專案的上一層；容器名稱不同時請換掉 `MySqlServer`）
+2. 用能連 SQL Server 的工具（例如 Azure Data Studio、VS Code 的 SQL Server 擴充功能）連到 `master`，執行 `RESTORE DATABASE [TwStock] FROM DISK = N'/var/opt/mssql/data/restore.bak' WITH REPLACE`。若出現無法開啟備份檔（Access is denied），先執行 `docker exec -u 0 MySqlServer chown mssql /var/opt/mssql/data/restore.bak`
 3. 執行 `python -m twstock check` 確認資料
+
+以上步驟還沒有實際演練過。想先練習又不碰現有資料，可以把第 2 步改成還原到另一個名稱：
+
+```sql
+RESTORE DATABASE [TwStock_test] FROM DISK = N'/var/opt/mssql/data/restore.bak'
+WITH MOVE 'TwStock' TO '/var/opt/mssql/data/TwStock_test.mdf', MOVE 'TwStock_log' TO '/var/opt/mssql/data/TwStock_test_log.ldf'
+```
 
 ## 注意事項
 
@@ -406,6 +421,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 - 第 177 輪說明對齊算法：殖利率寫明含配股（以面額折算），選股寫明殖利率另外排除近一年有過股本變動的；「營收創新高」寫明只和本站收錄的月份比。算法與名單都沒有改。
 - 第 178 輪待辦小項：兩個分頁同時調整自選順序時，只移動被拖的那一檔，不蓋掉另一個分頁剛排好的；檔案修改時間比伺服器現在還晚（時鐘不準）時不拿來判斷新舊，不再一直寫「正在更新」（資料日較晚、或 `latest.json` 已換的照舊擋下）；自選「持股」與個股頁首在手續費折扣填 1 以下時提醒單位（65 折要填 6.5），不改計算；試算從某一檔離開、或下一檔讀不到時，清掉上一檔帶入的價格、股利與殖利率；搜尋沒有結果時報讀軟體會念一次。只改網站。
 - 第 179 輪今日頁持股寫出「影響最大」的是哪一檔，指數與三大法人卡加近 5 日；比較頁多一行「最近看過」。匯出時法人日只到上市與上櫃都有法人的最後一天，當晚只收到一邊時顯示「法人資料尚未更新」。
+- 第 180 輪出錯時的訊息：斷網時第 2 個主機只重試一次，之後不再等待，寫「連不上網路」（原本約 24 分鐘才結束，改後約 4 分鐘）；手動指令連線失敗、磁碟滿或按 Ctrl-C 只印一兩行，`collect`、`export` 另提醒是否要重跑 `export`；主動 ETF 持股的筆數門檻改 60%；還原步驟的路徑更正。網站：線圖程式庫改成要畫圖時才下載；代號小寫或後面多了標點的個股、ETF 網址會自動整理；頂欄改成不透明，舊版 iPhone 捲動時文字不再疊在一起。
 - 第 157 輪族群到個股：泡泡圖回放到過去日期時，成分股卡最上面寫圖上那一天的族群數字，並寫明下面是最新資料。法人資料日比行情早時，總覽類股漲跌、錢流、個股頁的類股漲跌都寫出日期。一檔占族群市值一半以上時，`latest.json` 的族群多 `rest` = 扣掉那一檔後的市值加權漲跌 %（算法同 `chg_1d`），清單寫「其餘」。清單可切「漲跌、成交占比」：5 日、20 日 = `frames` 的每日漲跌連乘（起點同類股指數的 5 日、20 日；除權息用參考價，不算下跌；停牌當天算 0%）；占比 = 族群成交額 ÷ 34 個類股成交額合計（每檔股票只屬於一個類股，不含 ETF），第二行是前 19 日平均。選股加「族群」條件（網址 `gp=分組:名稱`，分組是 `industry`、`chain`、`concept`；不含子類別；找不到的族群不套用並寫出來），成分股卡可直接帶到選股。總覽 20 日新高、新低家數連到選股，條件是收盤高於（低於）前 20 個收盤，家數相同。
 - 第 156 輪除權息當天與自選事件：股票除權息當天，個股頁首照寫漲跌（和參考價比，同自選、排行、K 線圖例），「昨收」寫真正的前一日收盤，另外寫明參考價與每股現金股利；ETF 除息日維持不比價。資料日當天除權息的股票與 ETF 在 `latest.json` 多 `xd`（`[類型, 每股現金]`，只有除權是 0、沒有拆開現金是 null），自選名稱旁標「息／權／權息」，除權息卡列出估計可領金額；今日損益不加股利。過了除權息日（台灣日期）的預告不再寫「即將」。自選事件卡分「資料日新出現」與「前幾天」，並列最新一個發言日的重大訊息主旨（每檔最多 2 則）。90 天內有股本變動的股票，自選與選股不列淨值比位置，同個股頁。
 - 第 155 輪 ETF：個股頁與 ETF 列表加規模（估）＝ 每週集保庫存單位數 × 當天收盤（`latest.json` 的 `etfs.rows` 的 `sz` 億元、`su` 單位數 4 週變化 %，已換算分割；`etfs.sd` 集保資料日），外幣計價、剛上市、集保週前 7 天內剛分割的不估計；有持股資料的主動 ETF 改用投信公布的淨資產（`szd` 持股日）。主動 ETF 持股頁加單位數 5 日、20 日（`sum.u5`、`u20`）與近 20 日折溢價平均、最低、最高（`sum.p20`）。股權分散：兩週中間有分割、合併的 ETF，和集保庫存合計差 3% 以上的股票（個股 `sh.q`，規則同選股的持股超過 1,000 張比率變化），比例的變化寫「--」並說明原因。沒有最新行情的 ETF 也留 `etfp/` 檔並列進 `gone`（`e` = 1），搜尋得到、個股頁打得開，不列入 ETF 列表。ETF 篩選與搜尋把「高股息」「高息」當作同一種說法，搜尋可直接開「高股息 ETF」「主動式 ETF」，原有結果的順序不變。
@@ -447,7 +463,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 - 主動型 ETF 持股：取自投信每日申購買回清單，間隔 3 秒：統一投信（`www.ezmoney.com.tw` 的 `GetPCF`）00981A、00403A、00411A、00988A；群益投信（`www.capitalfund.com.tw` 的 `CFWeb/api/etf/buyback`，第 7 輪）00982A、00992A、00415A、00997A。群益的明細只有股數與權重，**沒有市值**（資料庫存 NULL，不推算）。復華投信（`www.fhtrust.com.tw` 的 `api/assetsExcel`，第 103 輪）00991A、00998A、00409A、00418A，直接用持股日查詢，金額是台幣，持有的 ETF 和股票列在一起。**00406A（中信）與其他投信尚未支援**，ETF 頁標示「持股尚未支援」。日期以**持股日**為準：國內 ETF（00981A、00403A、00982A、00992A、00415A、00991A、00418A）當天傍晚公布當天的持股；跨境 ETF（00411A、00988A、00997A、00998A、00409A）晚一個交易日（11/03 晚上公布的是 11/02 的持股）。單位：台股為張（股數 ÷ 1,000）、海外股票為股，海外與期貨只在 ETF 持股頁顯示原文。持股頁（`#/etf/代號`）列淨資產、每單位淨值、股票權重合計、持股檔數、期貨，以及每檔的持有張數、權重、1 日增減、1 日權重變化、5 日增減、「新」與出清；個股頁「主動 ETF 持有」卡列出持有該股的已支援 ETF。統一、群益的 8 檔都是現金申購買回（復華 00991A 也是，另外 3 檔未查證）：申購的資金由經理人用來增加持股，**申購多的日子增持會偏多**（例：2026-11-04 00982A 單位數 +2.23%，31 檔增持中 24 檔的增幅在 1.1%～2.9%），所以張數增減不全是經理人看好或看壞。持股頁摘要、主動 ETF 彙總與今日小卡列出各檔「單位數 1 日」變化（相對前一持股日），可對照。權重變化另含股價漲跌的影響。個股頁「主動 ETF 持有」卡另列「投信買超中已收主動 ETF 的張數」：只計入國內 7 檔、持股日與法人資料日相同的 ETF（含新進與出清），同向且不超過投信合計時顯示百分比；投信買賣超（T86）含所有投信基金與 ETF。新增統一、群益或復華投信的主動 ETF：在 `twstock/health.py` 的 `HOLDINGS` 加一列（代號 → 基金代碼、delay、上市日、投信），再執行 `history --start 上市日 --only holdings`。**海外休市日**（跨境 ETF 當天沒有持股清單，例如美國感恩節）與**臺股臨時休市前一個交易日**（投信只公布彙總、沒有明細）會記在 `etf_holding_gaps`（復華的休市日是「查無資料」或淨資產為 0，過了生效日才記），`check` 視為正常並另列一行，不再請求；持股頁與 1 日增減以前一個有明細的持股日為準。臨時休市前一日的明細在生效日之前都當成尚未公布，所以當晚 22:00 後可能先顯示異常，隔天收集後自動消失。
 - 主動 ETF 彙總（`#/etf/active`，今日頁另有增持、減持前 5 名小卡；第 7 輪）：把已支援持股的主動 ETF 最新一天的張數增減合計（只算台股），列出合計增持、減持各 20 名與被最多檔持有的 20 檔。**估算金額 = 各 ETF 張數增減 × 該 ETF 持股日收盤**（無成交用最近收盤），不是實際成交金額；沒有收盤的股票不列入增持、減持排行。各 ETF 用自己的最新持股日（跨境 ETF 晚一個交易日）；某檔當天還沒收到持股（持股日比同類 ETF 舊）時不列入，頁首標示「未更新」。標題列出已收的投信與檔數，頂端列出各檔單位數 1 日變化（多檔同時淨申購的日子，合計增持會偏多）。5 日張數 = 和往前第 5 個持股日比，這幾天內出清的也算（第 149 輪）。
 - 市場寬度：今日頁成交額卡的漲跌家數改用**官方**（股票）：上市取自與行情同一個 `MI_INDEX` 回應的「漲跌證券數合計」（不增加請求）、上櫃取自櫃買 `afterTrading/highlight`（每日 +1 請求），2026-11-03 起，歷史不補；沒有官方家數時退回網站自算並註明。**官方與網站自算的差別**：上市官方「股票」欄不含 TDR、另列「無比價」，網站自算把 TDR 算成股票、無比價依參考價算漲跌，2026-11-03 網站自算多 3 漲 3 跌（上櫃一致）。市場寬度卡為自算（股票，不含 ETF，還原收盤）：站上 MA20／MA60 = 收盤 > 含當天的 20／60 日均價的比例，分母 = 當天有收盤且有 20／60 個以上收盤的股票；20 日新高／新低 = 收盤高於／低於前 20 個收盤；量能 = 當天成交額 ÷ 前 20 個交易日平均。
-- 資料完整性：每個資料集分市場判斷。**齊全** = 筆數 ≥ max(下限, 近 20 日中位數 × 80%)，且本益比、淨值比、殖利率的非空比例都 ≥ 50%。狀態：**正常**；**尚未公布**（當天 22:00 前還沒有）；**異常**（22:00 後或隔日仍缺、抓取失敗、欄位不符）；**休市**（不列入）。`collect --catch-up` 回傳 0 = 正常、尚未公布、休市或另一個程序正在執行；1 = 有異常；2 = 連不上資料庫（`history`、`export` 等指令連不上資料庫或資料表不存在時也印一行說明並回傳 2，不印 Traceback）。第 4 輪新增上市／上櫃 ETF、上市／上櫃融資融券 4 個資料集。第 5 輪新增上市／上櫃漲跌家數（2026-11-03 起）與 4 檔主動 ETF 持股 6 個資料集；持股在 ETF 上市日之前不算缺；跨境 ETF（00411A、00988A）的持股日晚一個交易日，公布日 22:00 後仍沒有才算異常。`check` 開頭列最後一次收集（時間、指令、有無新資料）與排程狀態（只看 `~/Library/LaunchAgents/com.twstock.collect.plist` 是否存在，不呼叫 `launchctl`；非 Mac 顯示「無法判斷」）；同一交易日所有資料集都缺時合併成一行；有異常時最後印建議指令（缺口 10 天內 `collect --catch-up`、30 天內加 `--days N`、更早用 `history --start`）。網站橫幅在「可能尚未收集」後提示「請在收集資料的電腦執行 python3 -m twstock collect --catch-up」。第 6 輪：主動 ETF 持股遇到投信確定沒有明細的日期（見「主動型 ETF 持股」），算齊全，涵蓋數含這些日期，`check` 另列「投信沒有持股明細（不算缺）」。第 9 輪：新增「上櫃法人金額」一列（2026-07-31 以前不判缺；上市「法人金額」一列只計上市）；「處置／注意股最後成功」之後加「月營收」一行：該月家數 ≥ 前一月 × 98% 為 ✅ 已齊；未達且今天是 1～10 日為 ⏳ 公布期間；已過 10 日但最後一次收集營收是今天或前一個交易日為 ⏳ 晚交公司陸續補進；其餘為 ❌（計入異常，建議執行 `collect --catch-up`）。第 10 輪：月營收一行之後加「季報」一行（例如「第 3 季財報 2026Q3：已收 404 家（前一季 1,984 家的 20%），金融業 3／38 家，⏳ 公布期間（一般業 11/14、金融業 11/29 截止）」；窗口內顯示該季，窗口外顯示最近一個窗口的季別）：收齊條件成立為 ✅ 已齊；窗口外未齊為 ℹ️ 收集期間已結束（**不計異常、不影響回傳碼**）；今天 ≤ 一般業截止後第一個交易日，或總家數已達 98% 且今天 ≤ 金融業截止後第一個交易日為 ⏳ 公布期間；最後一次收集季報是今天或前一個交易日為 ⏳ 晚交公司陸續補進；其餘為 ❌（計入異常，建議執行 `collect --catch-up`）。第 11 輪：新增上市／上櫃借券 2 個資料集（下限上市 800、上櫃 550 檔）。
+- 資料完整性：每個資料集分市場判斷。**齊全** = 筆數 ≥ max(下限, 近 20 日中位數 × 80%；主動 ETF 持股為 60%，因為經理人可能一次減少兩成持股)，且本益比、淨值比、殖利率的非空比例都 ≥ 50%。狀態：**正常**；**尚未公布**（當天 22:00 前還沒有）；**異常**（22:00 後或隔日仍缺、抓取失敗、欄位不符）；**休市**（不列入）。`collect --catch-up` 回傳 0 = 正常、尚未公布、休市或另一個程序正在執行；1 = 有異常；2 = 連不上資料庫（`history`、`export` 等指令連不上資料庫或資料表不存在時也印一行說明並回傳 2，不印 Traceback；連線失敗、磁碟滿回傳 1，按 Ctrl-C 回傳 130，也只印一兩行）。斷網時第 2 個主機只重試一次，之後的主機不再等待，並寫「連不上網路」。第 4 輪新增上市／上櫃 ETF、上市／上櫃融資融券 4 個資料集。第 5 輪新增上市／上櫃漲跌家數（2026-11-03 起）與 4 檔主動 ETF 持股 6 個資料集；持股在 ETF 上市日之前不算缺；跨境 ETF（00411A、00988A）的持股日晚一個交易日，公布日 22:00 後仍沒有才算異常。`check` 開頭列最後一次收集（時間、指令、有無新資料）與排程狀態（只看 `~/Library/LaunchAgents/com.twstock.collect.plist` 是否存在，不呼叫 `launchctl`；非 Mac 顯示「無法判斷」）；同一交易日所有資料集都缺時合併成一行；有異常時最後印建議指令（缺口 10 天內 `collect --catch-up`、30 天內加 `--days N`、更早用 `history --start`）。網站橫幅在「可能尚未收集」後提示「請在收集資料的電腦執行 python3 -m twstock collect --catch-up」。第 6 輪：主動 ETF 持股遇到投信確定沒有明細的日期（見「主動型 ETF 持股」），算齊全，涵蓋數含這些日期，`check` 另列「投信沒有持股明細（不算缺）」。第 9 輪：新增「上櫃法人金額」一列（2026-07-31 以前不判缺；上市「法人金額」一列只計上市）；「處置／注意股最後成功」之後加「月營收」一行：該月家數 ≥ 前一月 × 98% 為 ✅ 已齊；未達且今天是 1～10 日為 ⏳ 公布期間；已過 10 日但最後一次收集營收是今天或前一個交易日為 ⏳ 晚交公司陸續補進；其餘為 ❌（計入異常，建議執行 `collect --catch-up`）。第 10 輪：月營收一行之後加「季報」一行（例如「第 3 季財報 2026Q3：已收 404 家（前一季 1,984 家的 20%），金融業 3／38 家，⏳ 公布期間（一般業 11/14、金融業 11/29 截止）」；窗口內顯示該季，窗口外顯示最近一個窗口的季別）：收齊條件成立為 ✅ 已齊；窗口外未齊為 ℹ️ 收集期間已結束（**不計異常、不影響回傳碼**）；今天 ≤ 一般業截止後第一個交易日，或總家數已達 98% 且今天 ≤ 金融業截止後第一個交易日為 ⏳ 公布期間；最後一次收集季報是今天或前一個交易日為 ⏳ 晚交公司陸續補進；其餘為 ❌（計入異常，建議執行 `collect --catch-up`）。第 11 輪：新增上市／上櫃借券 2 個資料集（下限上市 800、上櫃 550 檔）。
 - 交易日曆：優先用證交所官方休市表（`market_holidays`；官方一次只回傳一個年度，1～11 月是當年、12 月起是下一年（2026-12-02 實測）；當年有官方資料、而且最近一次抓取未超過 30 天時不重抓），抓不到時只印警告、不影響當次收集，沿用已存的官方表；沒有該年資料時用程式內的手寫表；都沒有時平日一律視為交易日並印警告，**每年年底請確認新年度的休市表**。
 - 臨時休市（颱風假）：日期已過，且上市、上櫃、期交所都沒有資料、查詢都沒有失敗時，自動登記為臨時休市，不再算缺漏。判定錯誤時執行 `python -m twstock collect --date 該日`，查到資料就會移除判定。
 - 網站的「更新於」是**最後一次收集到新資料的時間**，不是匯出時間；還沒有執行紀錄時退回資料寫入時間，並標示「（依資料寫入時間）」。`history` 補抓不算。依交易日曆資料落後時（交易日 18:00 前看前一交易日，之後看當天，台灣時間），顯示橘色提示；部分資料異常時顯示局部提示。分頁回到前景時會重新檢查，有新資料會提示重新整理，不會自動跳轉。
