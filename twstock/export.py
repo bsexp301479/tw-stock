@@ -2284,6 +2284,15 @@ def mn_ended(rows, w: date) -> dict:
     return out
 
 
+def mn_swap(rows, last: str, ev):
+    """第 187 輪 U187-B2（R1107）：停止交易的股票，近 60 天「減資換股、面額變更」最近一則公告 [發言日, 主旨, 1]；沒有就 None。rows = 同一檔的 [(發言日, 主旨)]，新到舊。
+    規則同 stock.js goneMn：最後成交日（含）以前就公告過，而且公告以後沒有減資、面額變更事件（含本站反推的「調」）。"""
+    R = [(str(d), s) for d, s in rows if re.search("減資.*換[股發]|換[股發].*減資|面額.*變更|變更.*面額", s) and not re.search("子公司|公司債|權證|特別股|限制員工|庫藏股|買回", s)]
+    if not R or R[-1][0] > last or any(e["t"] in ("減", "面", "調") and e["d"] >= R[-1][0] for e in ev):
+        return None
+    return [*R[0], 1]
+
+
 def news_note(news, base: dict, mn) -> str:
     """第 53 輪 F53-4：匯出 📌 一行。news = news_state 的結果。"""
     ok, mks = news
@@ -2835,6 +2844,7 @@ def export_all() -> float:
     hsp = {}                                                    # 第 132 輪 F130-4：持股換算提醒（latest.json 的 sp）
     xr = {}                                                     # 第 182 輪 B6：近 14 天已除權息
     pf_all = []                                                 # 第 181 輪 U181-3：[(類股, pf)]
+    gone_ev = {}                                                # 第 187 輪 U187-B2：同上，股本變動事件
     gone = {}                                                   # 第 99 輪 F82-10：有個股頁、沒有最新行情
     for code, rows in prices.items():
         info = stocks.get(code)
@@ -2952,6 +2962,7 @@ def export_all() -> float:
             for arr, src in ((f_value, fn), (t_value, tn), (d_value, dn)):
                 arr.append((src[i] or 0) * close / YI if close else 0.0)
 
+        gone_ev[code] = ev
         if d_[-1] != latest_date:
             gone[code] = {"n": info["name"], "i": info["industry"], "d": str(next((d_[i] for i in range(len(d_) - 1, -1, -1) if c[i] is not None), d_[-1]))}   # 第 99 輪 F82-10：搜尋用
             continue    # 今天沒有資料列（停牌、下市）的股票不列入
@@ -3170,6 +3181,9 @@ def export_all() -> float:
         latest["etfs"]["sd"] = she_d                            # 第 155 輪 E154-2：規模（估）的集保資料日
     for code in gone.keys() & mn_gone.keys():                  # 第 186 輪 U186-B1（R1103）：m = [發言日, 主旨]，自選頁引用
         gone[code]["m"] = [mn_gone[code][0], mn_gone[code][2]]
+    for code in gone.keys() & gone_ev.keys() - mn_gone.keys():
+        if m := mn_swap([(d, mn_line(s)) for _, c_, _, d, _, s in mn_yr if c_ == code and d >= latest_date - timedelta(days=59)], gone[code]["d"], gone_ev[code]):
+            gone[code]["m"] = m
     if gone:
         latest["gone"] = gone                                   # 第 99 輪 F82-10：搜尋找得到沒有最新行情、但有個股頁的股票；第 155 輪加 ETF（e = 1）
     if nx := nx_latest(nx_stock, nx_etf):

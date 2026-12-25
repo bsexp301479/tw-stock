@@ -155,7 +155,7 @@ def check_gap(stk=STK):
 const t = (q, ...m) => { out.length = 0; renderGap({ q: [[202603, 0, 0, 0, 0, q]] }, m.map((v, i) => [2026, 7 + i, v]).concat([[2026, 6, 9e9], [2026, 10, 9e9]])); return out.join(); };
 console.log(JSON.stringify([t(922e3, 2e6, 2e6, 1864e3), t(-23e3, 6e5, 6e5, 497e3), t(6e6, 2e6, 2e6, 2e6), t(1e5, 1e4, 1e4, 1e4), t(922e3, 2e6, 2e6), t(null, 1e6, 1e6, 1e6), t(1e6, 5e5, 5e5, 49e4)]));"""
     o = _node(js)
-    return (o is None or o == ["2026 Q3 季報營收 9.22 億，和三個月的月營收合計 58.64 億差很多；兩個都是官方值", "2026 Q3 季報營收 -0.23 億，和三個月的月營收合計 16.97 億差很多；兩個都是官方值", "", "", "", "", ""]) and "renderGap(F, data.revenue);" in stk
+    return (o is None or o == ["2026 Q3 季報營收 9.22 億，和三個月的月營收合計 58.64 億差很多；單季是本季累計減上一季累計", "2026 Q3 季報營收 -0.23 億，和三個月的月營收合計 16.97 億差很多；單季是本季累計減上一季累計，累計比上一季少時會是負數", "", "", "", "", ""]) and "renderGap(F, data.revenue);" in stk
 
 
 def check_site(stk=STK):

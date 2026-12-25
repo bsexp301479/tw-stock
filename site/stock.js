@@ -348,7 +348,7 @@ window.renderStock = async function (code, sub) {
   const prevClose = P.c[traded.at(-2)] ?? null;
   // 優先用官方漲跌價差（除權息日「收盤 − 昨收」會失真）
   const gone = !s && P.d[last] < App.latest.date;                               // 第 85 輪 F82-4：最新資料日的行情清單沒有這檔
-  const GM = gone && !E && goneMn({ r: [...data.mn?.r || [], ...data.mne ? [data.mne] : []] }, P.d[lt], data.ev);                   // 第 170 輪 U169-A2
+  const GM = gone && !E && goneMn({ r: [...data.mn?.r || [], ...data.mne ? [data.mne] : []] }, P.d[lt], data.ev) || (App.latest.gone?.[code]?.m?.[2] ? [App.latest.gone[code].m[0], '', App.latest.gone[code].m[1], false] : undefined);                   // 第 170 輪 U169-A2
   const change = noTrade || gxLast || gone ? null : s?.ch ?? (prevClose != null ? close - prevClose : null);
   const pct = noTrade || gxLast || gone ? null : s?.p ?? (change != null && prevClose ? change / prevClose * 100 : null);
   // 第 172 輪 U169-B2（R1023）：前一交易日沒有成交、漲跌又不是和上次成交比（多為上櫃，櫃買用調整過的參考價）→ 昨收寫上次成交收盤，參考價寫在 exTxt
@@ -1298,7 +1298,7 @@ function renderCut(F, B, T, ev) {
 function renderGap(F, rows) {
   const L = F.q.at(-1), y = Math.floor(L[0] / 100), m0 = L[0] % 100 * 3, M = rows.filter(r => r[0] === y && r[1] > m0 - 3 && r[1] <= m0 && r[2] != null), s = M.reduce((a, r) => a + r[2], 0), g = Math.abs(s - L[5]);
   if (L[5] == null || M.length < 3 || g < 1e5 || g < Math.abs(L[5]) / 2) return;
-  [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${qName(L[0])} 季報營收 ${fmt(L[5] / 1e5, 2)} 億，和三個月的月營收合計 ${fmt(s / 1e5, 2)} 億差很多；兩個都是官方值</div>`);
+  [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${qName(L[0])} 季報營收 ${fmt(L[5] / 1e5, 2)} 億，和三個月的月營收合計 ${fmt(s / 1e5, 2)} 億差很多；${L[0] % 100 === 1 ? '兩個都是官方值' : '單季是本季累計減上一季累計' + (L[5] < 0 ? '，累計比上一季少時會是負數' : '')}</div>`);
 }
 
 // ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───

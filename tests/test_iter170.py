@@ -96,7 +96,7 @@ def check_gone(app=APP, stk=STK):
     old = "可能已停止買賣、下市或改代號"
     new = "可能是減資、面額變更、合併等原因暫停交易，也" + old
     return ((o is None or o == [[[c[2], c[3]] for c in C], None, [new, new, old, old, old]])
-            and "const GM = gone && !E && goneMn({ r: [...data.mn?.r || [], ...data.mne ? [data.mne] : []] }, P.d[lt], data.ev);" in stk and "${GM?.[3] || E ? GONE_OLD : goneWhy(P.d[lt])}，以下是" in stk and "「${esc(GM[2])}」" in stk)
+            and "const GM = gone && !E && goneMn({ r: [...data.mn?.r || [], ...data.mne ? [data.mne] : []] }, P.d[lt], data.ev) ||" in stk and "${GM?.[3] || E ? GONE_OLD : goneWhy(P.d[lt])}，以下是" in stk and "「${esc(GM[2])}」" in stk)
 
 
 def check_watch(app=APP):

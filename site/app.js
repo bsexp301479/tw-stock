@@ -21,10 +21,11 @@ function localStore(key, fallback, value) {
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 第 133 輪 F130-7（R667）：tvf = 成交額 tv（億，匯出到 0.01 億）不到 0.1 億改寫萬；有成交量 v 但 tv 是 0（不到 0.005 億）寫「不到50萬」。d = 其他金額的小數位
-const fmt = (n, d = 0) => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-(?=[0.]+$)/, ''),   // 第 145 輪 F145-20：四捨五入後是 0 的負數不寫「-0.0」
+const fmt = (n, d = 0) => n == null || isNaN(n) ? '--' : (fmt[d] ??= new Intl.NumberFormat('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d })).format(n).replace(/^-(?=[0.]+$)/, ''),   // 第 145 輪 F145-20：四捨五入後是 0 的負數不寫「-0.0」
   tvf = (tv, v, d) => tv > 0 && tv < 0.1 ? fmt(tv * 1e4) + '萬' : tv === 0 && v > 0 ? '不到50萬' : fmt(tv, d) + '億';
+// 第 187 輪 U187-B1（R1106）：fmt、pfmt 的格式物件只建立一次，ETF 列表換排序約快 3 倍
 // 股價最多兩位小數，尾數的 0 不顯示（2,415、90.9、12.35）
-const pfmt = n => n == null || isNaN(n) ? '--' : Number(n).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+const pfmt = n => n == null || isNaN(n) ? '--' : (pfmt.f ??= new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 })).format(n);
 const psgn = n => n == null ? '--' : (n > 0 ? '+' : '') + pfmt(n);                 // 價差：+1.2、-10
 // QA111-1：匯出的 -0.0 不寫成「-0.00」（第 145 輪起由 fmt 處理）
 const sgn = (n, d = 2) => n == null ? '--' : (n > 0 ? '+' : '') + fmt(n, d);
@@ -2801,7 +2802,7 @@ const GONE_OLD = '可能已停止買賣、下市或改代號', goneWhy = d => d 
 function watchGone(gone) {
   const H = holdLoad(), G = App.latest.gone || {};   // 第 101 輪 Q99-4：有 latest.json gone 的補名稱
   return `<div class="card w-gone" style="margin-top:12px"><div class="sec-h"><h2>沒有最新行情</h2><span class="muted small">${md(App.latest.date)} 的行情清單沒有這 ${gone.length} 個代號${gone.every(c => G[c]?.m) ? '' : (gone.some(c => G[c]?.m) ? '，下方沒有列公告的' : '，') + goneWhy(gone.filter(c => !G[c]?.m).map(c => G[c] && !G[c].e ? G[c].d : '').sort().at(-1))}</span></div>` +
-    gone.map(c => `<div class="al-row"><a href="#/stock/${esc(c)}"><b>${esc(c)}</b>${G[c] ? ` ${esc(G[c].n)}` : ''}</a>${H[c] ? `　<span class="small nw">持股 ${fmt(H[c][0])} 股，不在合計內</span>` : ''}　<button class="chip" data-unwatch="${esc(c)}">移除</button></div>${G[c]?.m ? `<div class="muted small">本站收錄的重大訊息 ${G[c].m[0].replaceAll('-', '/')}：「${esc(G[c].m[1])}」（官方主旨原文）</div>` : ''}`).join('') +
+    gone.map(c => `<div class="al-row"><a href="#/stock/${esc(c)}"><b>${esc(c)}</b>${G[c] ? ` ${esc(G[c].n)}` : ''}</a>${H[c] ? `　<span class="small nw">持股 ${fmt(H[c][0])} 股，不在合計內</span>` : ''}　<button class="chip" data-unwatch="${esc(c)}">移除</button></div>${G[c]?.m ? `<div class="muted small">本站收錄的重大訊息 ${G[c].m[0].replaceAll('-', '/')}：「${esc(G[c].m[1])}」（官方主旨原文${G[c].m[2] ? '，不代表恢復交易的日期' : ''}）</div>` : ''}`).join('') +
     '<div class="muted small">這些代號不列入行情表與持股合計。按代號看本站留存的最後資料（不一定有）；按「移除」會從自選刪除，已填的持股一起刪除，可按「復原」。</div></div>';
 }
 // 第 182 輪 B5（R1084）：自選「表現」的大盤同期（latest.index 的近 60 日收盤，5、20 日算得出來）；只列清單裡有的市場
