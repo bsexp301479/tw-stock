@@ -388,6 +388,7 @@ window.renderStock = async function (code, sub) {
   const chipSec = (h, note, cards, chart, foot = '') => !cards.length ? '' : `<section class="sec card chip-g"><div class="sec-h"><h2>${h}</h2><span class="muted small">${note}</span></div>
       <div class="metrics kv">${cardsHTML(cards)}</div>${chart}${foot}</section>`;
   const chLeg = (t, id, h) => `<div class="ch-label">${t}<span id="${id}L" style="display:contents"></span></div><div id="${id}" class="chart-box" style="height:${h}px"></div>`;
+  const tip = matchMedia('(min-width:721px)').matches ? '' : '<span class="muted small">長按圖看當天數字</span>';   // 第 154 輪 D154-4（R879）
   const GK = data.mg?.k ? '，面額變更、減資前依官方換算' : '';
   const SH = data.sh && data.sh.d.length ? data.sh : null, shN = SH ? SH.d.length : 0;   // 第 43 輪 F43-3：集保股權分散（每週）
   // 第 55 輪 F55-5：當沖（股票與 ETF 共用；比例不上漲跌色；長條縱軸固定 0～100%）
@@ -459,7 +460,7 @@ window.renderStock = async function (code, sub) {
         : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
          ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy))]])}
     </section>`}
-    ${tab === 'chip' ? `<div class="sec chip-rng"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}</div>
+    ${tab === 'chip' ? `<div class="sec chip-rng" style="flex-wrap:wrap"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}${tip}</div>
     ${chipSec('法人買賣超', `${fd}，億，估算（張數 × 收盤）`, inCards, chLeg(E ? '收盤（原始價）' : '收盤（還原）', 'cpC', 64) + `<div class="chip-inv">${segHTML('chipInv', CHIP_I, chipI)}</div>` + chLeg('每日買賣超（張，未還原）', 'ciC', 120) +
       chLeg('<span id="cuCT">區間累計（張）</span>', 'cuC', 72), '<div class="muted small val-note">累計線的高度取決於起算日，看斜率不看高度；最近每天的買賣看上方柱狀圖。</div>' +
       (FH ? chLeg('外資及陸資持股比率（%，以當日發行股數為分母，增資、減資時會跳動）', 'fhC', 90) : ''))}
@@ -484,18 +485,18 @@ window.renderStock = async function (code, sub) {
         ${segHTML('kSeg', [['日', '日'], ['週', '週'], ['月', '月']], mode)}
         ${segHTML('adjSeg', [['還原', '還原'], ['原始', '原始']], adjMode)}
         <button class="seg" id="latestBtn" style="padding:4px 12px;font-size:12px">回到最新</button>
-        <span class="sp"></span><span class="muted small hint">拖曳平移、滾輪縮放</span>
+        <span class="sp"></span><span class="muted small hint">拖曳平移、滾輪縮放</span>${tip}
       </div>
       ${E ? `<div class="muted small val-note" id="etfNote"></div>` : ''}
       <div class="kleg" id="kLegend"></div>
       <div id="kC" class="chart-box" style="height:320px"></div>
-      <div class="ch-label">成交量（張，未還原）</div>
+      <div class="ch-label">成交量（張，未還原）<span id="vLegend" style="display:contents"></span></div>
       <div id="vC" class="chart-box" style="height:80px"></div>
       ${E ? '' : `<div class="ch-label">三大法人買賣超（張，未還原）<span id="iLegend" style="display:contents"></span></div>
-      <div id="iC" class="chart-box" style="height:90px"></div>`}
+      <div id="iC" class="chart-box" style="height:120px"></div>`}
       ${data.mg ? `<div class="ch-label mg-l">${segHTML('mgSeg', [['mb', '融資'], ['sb', '融券'], ...data.mg.lb ? [['lb', '借券賣出']] : []], mgView(data.mg))}<span id="gUnit"></span><span id="gLegend" style="display:contents"></span></div>
       <div id="gC" class="chart-box" style="height:90px"></div>` : ''}
-      <div class="ch-label">${E ? '' : segHTML('oscSeg', OSC_OPTS, localStore('osc', 'MACD'))}<span id="oscLeg" style="display:contents"></span></div>
+      <div class="ch-label mg-l">${E ? '' : segHTML('oscSeg', OSC_OPTS, localStore('osc', 'MACD'))}<span id="oscLeg" style="display:contents"></span></div>
       <div id="mC" class="chart-box" style="height:120px"></div>
     </section>
 
@@ -569,17 +570,19 @@ window.renderStock = async function (code, sub) {
   if (matchMedia('(min-width:721px)').matches) $('#view .s-head').after($('#view .metrics.kv')); else $('#vC').after($('#view .metrics.kv'));   // 第 27 輪 D27-06：手機放在主圖下方；第 28 輪 D28-05：改到成交量之後，K 線和成交量相鄰、十字線不斷開
   $('#adjSeg').title = E ? '還原：依官方除息與推測的分割、合併調整歷史價格，最新收盤不變。頁首 52 週高低一律用還原價' : '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';
   // 日／週／月與還原／原始切換都重畫；技術面訊號一律用還原價（P13）
-  const draw = () => {
+  const draw = keep => {   // 第 154 輪 D154-8（R885）：keep = 保留目前看到的區間（換指標、還原／原始、融資／融券時）；換日／週／月照舊回到最新
+    const rg = keep && charts[0]?.timeScale().getVisibleLogicalRange();
     const m = localStore('kmode', '日'), adj = localStore('kadj', '還原') === '還原';   // 第 124 輪 F124-1（R590）：ETF 也可切換，沒有技術面訊號
     if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp, eEv.length > 0);
     document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '還原') === adj));   // QA124-1：鈕和畫面一致（別的分頁改過、存的值不認得）
     buildCharts(aggregate(data, m, adj), m, data.mg, adj, E ? 'MACD' : localStore('osc', 'MACD'), E);   // 第 18 輪 F18-1：子圖 MACD／KD／RSI
+    if (rg) charts.forEach(c => c.timeScale().setVisibleLogicalRange(rg));   // QA154-2：滑鼠停在子圖上時各圖也對齊
     if (!E) renderSignals(aggregate(data, m, true), m, gone && P.d[lt]);
   };
   onSeg('kSeg', m => { localStore('kmode', null, m); document.querySelectorAll('#kSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === m)); draw(); });
-  if (data.mg) onSeg('mgSeg', v => { localStore('mgv', null, v); document.querySelectorAll('#mgSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
-  if (!E) onSeg('oscSeg', v => { localStore('osc', null, v); document.querySelectorAll('#oscSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(); });
-  onSeg('adjSeg', v => { localStore('kadj', null, v); draw(); });
+  if (data.mg) onSeg('mgSeg', v => { localStore('mgv', null, v); document.querySelectorAll('#mgSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(true); });
+  if (!E) onSeg('oscSeg', v => { localStore('osc', null, v); document.querySelectorAll('#oscSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(true); });
+  onSeg('adjSeg', v => { localStore('kadj', null, v); draw(true); });
   $('#latestBtn').addEventListener('click', () => { syncLeader = charts[0]; charts[0]?.timeScale().scrollToRealTime(); });
   CHART_IDS.filter(id => $('#' + id)).forEach((id, idx) => ['mouseenter', 'pointerdown', 'touchstart', 'wheel'].forEach(t =>
     $('#' + id).addEventListener(t, () => { syncLeader = charts[idx]; }, { passive: true })));
@@ -610,9 +613,12 @@ function aggregate(data, mode, adj) {
   const ev = data.ev || (data.dv || []).map(r => ({ d: r.d, t: r.t, p: r.p, r: r.r }));   // 第 36 輪 F36-4：ETF 沒有 ev，官方除息（dv）當成「息」事件
   const af = adj ? adjFactors(P.d, data.ev ? ev : cmpEvents(data)) : P.d.map(() => 1);   // 第 124 輪 F124-1（R591）：ETF 用比較頁的事件（官方除息＋推測的價格調整）
   // F8-3：融資融券餘額；還原時乘上該日之後所有官方換算的 k（面額變更、減資），原始為官方原值
-  const gk = d => adj && G?.k ? G.k.reduce((a, x) => x.d > d ? a * x.k : a, 1) : 1;
+  const gk = d => adj ? uk(d) : 1;
   const sc = (a, i) => a?.[i] == null ? null : Math.round(a[i] * gk(P.d[i]));
   const mgAt = i => ({ mb: sc(G?.mb, i), sb: sc(G?.sb, i), lb: sc(G?.lb, i) });   // 第 11 輪：借券（lb）同樣依官方換算
+  // 第 154 輪 D154-1（R871、R872）：u = 這一天的張數換算成現在的張數要乘的倍數（官方換算 k，和融資、借券同一份）；ub = 這一天起張數單位改變、官方沒有倍數（減資、面額變更、股本變動，ETF 推測的分割）
+  const uk = d => (G?.k || []).reduce((a, x) => x.d > d ? a * x.k : a, 1), noK = d => { const e = evAt[d];
+    return e && '減面調'.includes(e.t) ? !(G?.k || []).some(x => x.d >= d && !ev.some(o => o.d > d && o.d <= x.d)) && EV_LABEL[e.t] : sp[d]; };
   const evAt = Object.fromEntries(ev.map(e => [e.d, e])), gx = new Set(data.gx || []),   // 第 15 輪：ETF 推測的價格調整日
     sp = Object.fromEntries(gx.size ? cmpEvents(data).filter(e => gx.has(e.d) && (e.r / e.p < 0.7 || e.r / e.p > 1.4)).map(e => [e.d, e.r < e.p ? '分割' : '合併']) : []);   // 第 145 輪 F145-21：和頁首同一個判斷
   // 無成交的日子（開高低收為 --）以前一個收盤價畫一字線，時間軸保持連續；上市前的空值略過
@@ -622,6 +628,7 @@ function aggregate(data, mode, adj) {
     const has = I?.f[i] != null;                     // ETF 沒有法人資料
     const inst = { f: has ? I.f[i] : null, t: has ? I.t[i] ?? 0 : null, dl: has ? I.dl[i] ?? 0 : null };
     inst.net = has ? I.n?.[i] ?? inst.f + inst.t + inst.dl : null;      // 第 24 輪 F24-8：官方合計；舊 JSON 沒有 n 時三者相加
+    Object.assign(inst, { u: uk(d), ub: noK(d) });
     const e = evAt[d] ? [evAt[d]] : [];
     if (P.c[i] != null && P.o[i] != null) {
       const k = af[i], ch = P.ch?.[i] ?? null;
@@ -647,12 +654,13 @@ function aggregate(data, mode, adj) {
       key = dt.toISOString().slice(0, 10);
     }
     const g = out.get(key);
-    if (!g) out.set(key, { ...r, d: key, ev: [...r.ev] });
+    if (!g) out.set(key, { ...r, d: key, d0: r.d, ev: [...r.ev] });
     else {
-      g.h = Math.max(g.h, r.h); g.l = Math.min(g.l, r.l); g.c = r.c; g.v += r.v; g.ev = g.ev.concat(r.ev);
+      const q = g.u / r.u; g.u = r.u;   // R873：週、月中間有官方換算時，之前幾天的張數先換成之後的單位再相加（沒有換算時 q = 1）
+      g.h = Math.max(g.h, r.h); g.l = Math.min(g.l, r.l); g.c = r.c; g.v = g.v * q + r.v; g.ev = g.ev.concat(r.ev);
       g.nt = g.nt && r.nt;   // 整週/整月都沒成交才算一字線
       g.gx = g.gx || r.gx; g.gn = g.gn || r.gn;
-      for (const k of ['f', 't', 'dl', 'net']) if (r[k] != null) g[k] = (g[k] ?? 0) + r[k];
+      for (const k of ['f', 't', 'dl', 'net']) if (g[k] != null || r[k] != null) g[k] = (g[k] ?? 0) * q + (r[k] ?? 0);
       for (const k of ['mb', 'sb', 'lb']) if (r[k] != null) g[k] = r[k];   // 融資融券、借券：期間最後一個有值的餘額
     }
   }
@@ -664,7 +672,7 @@ function aggregate(data, mode, adj) {
 function barChange(raw, i, mode, adj) {
   if (mode === '日') return [raw[i].ch, raw[i].pc, 1];
   if (raw[i].gx && !adj) return [null, null, 1];
-  if (!i) return [0, 0, 1];
+  if (!i) return [null, null, 1];   // 第 154 輪 D154-2（R874）：第一根沒有前一根可以比
   const f = adj ? 1 : raw[i].ev.reduce((a, e) => a * e.r / e.p, 1), base = raw[i - 1].c * f;
   return [raw[i].c - base, (raw[i].c - base) / base * 100, f];
 }
@@ -723,6 +731,8 @@ function evLabelPos(items, W, bars = [], h = 18) {
   });
 }
 
+// 第 154 輪 D154-6（R880）：張數的刻度，1 萬以上寫「10萬」「2.5萬」；完整張數看圖例
+const LOTS = { type: 'custom', minMove: 1, formatter: v => Math.abs(v) >= 1e4 ? pfmt(v / 1e4) + '萬' : fmt(v) };
 function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   disposeKCharts();
   $('#kC .ev-lbls')?.remove();   // 第 33 輪 F33-1：上一次的週／月 K 事件標籤
@@ -798,8 +808,12 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   }
 
   const vc = mk('vC', false);
-  const vSer = vc.addHistogramSeries({ priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
+  const vSer = vc.addHistogramSeries({ priceFormat: LOTS, priceLineVisible: false, lastValueVisible: false });
   vSer.setData(raw.map((r, i) => ({ time: T[i], value: V[i], color: (NT[i] ? FLAT : C[i] === O[i] ? eqC(i) : C[i] > O[i] ? UP : DN) + '99' })));
+  // R881：5 日、20 日均量（含當天，只有日 K）。跨過官方換算時，之前的張數先換成當天的單位；跨過沒有倍數的單位變動時不畫
+  const vMA = p => raw.map((r, i) => { const w = raw.slice(i - p + 1, i + 1); return mode !== '日' || i < p - 1 || w.slice(1).some(x => x.ub) ? null : w.reduce((a, x) => a + x.v * x.u, 0) / p / r.u; });
+  const v5 = vMA(5), v20 = vMA(20);
+  if (mode === '日') { line(vc, v5, '#888780', LOTS); line(vc, v20, '#EF9F27', LOTS); }
 
   // 堆疊：買超與賣超各自累加，先畫最外層（合計），再畫內層蓋上去
   const ic = $('#iC') ? mk('iC', false) : null;      // 第 15 輪：ETF 頁沒有法人圖
@@ -809,7 +823,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   let iSer = null;
   for (const sign of ic ? [1, -1] : []) {
     for (let k = INVESTORS.length; k >= 1; k--) {
-      const ser = ic.addHistogramSeries({ priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: symScale });
+      const ser = ic.addHistogramSeries({ priceFormat: LOTS, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: symScale });
       ser.setData(raw.map((r, i) => {
         if (r.net == null) return { time: T[i] };
         const v = INVESTORS.slice(0, k).reduce((a, [key]) => a + (sign * r[key] > 0 ? r[key] : 0), 0);
@@ -825,7 +839,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   if (G && $('#gC')) {
     gc = mk('gC', false);
     GV = { mb: [MB, '#1C7ED6'], sb: [SB, '#AE3EC9'], lb: [LB, '#E8590C'] }[mgView(G)];
-    mbSer = gc.addLineSeries({ color: GV[1], lineWidth: 1, priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
+    mbSer = gc.addLineSeries({ color: GV[1], lineWidth: 1, priceFormat: LOTS, priceLineVisible: false, lastValueVisible: false });
     mbSer.setData(GV[0].map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v }));
     // 換算事件標在包含該日期的那一根（T 中 ≤ 事件日的最後一根）
     mbSer.setMarkers((G.k || []).map(x => { let j = -1; T.forEach((t, i) => { if (t <= x.d) j = i; }); return [j, x]; }).filter(([j]) => j >= 0)
@@ -836,7 +850,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
 
   const mc = mk('mC', true);
   const lg = (c, t) => `<span class="lg"><i style="background:${c}"></i>${t}</span>`;
-  let oSer, oVal;
+  let oSer, oVal, oLeg;   // 第 154 輪 D154-4（R878）：oLeg(i) = 指標圖例，跟著十字線換數字
   if (osc === 'KD' || osc === 'RSI') {   // 第 18 輪 F18-1：KD 20／80、RSI 30／70 參考線
     const f1 = { type: 'price', precision: 1, minMove: 0.1 };
     const { k, d } = calcKD(H, L, C), rsi = calcRSI(C);
@@ -845,16 +859,19 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     if (osc === 'KD') line(mc, d, '#EF9F27', f1);
     refs.forEach(p => oSer.createPriceLine({ price: p, color: text2, lineWidth: 1, lineStyle: 2, axisLabelVisible: true }));
     oVal = i => vals[i];
-    $('#oscLeg').innerHTML = osc === 'KD' ? `KD (9, 3, 3)${lg('#378ADD', 'K')}${lg('#EF9F27', 'D')}`
-      : `RSI (14)${lg('#7F77DD', 'RSI')}`;   // 參考線的值標在右側刻度
+    oLeg = i => osc === 'KD' ? `KD (9, 3, 3)${lg('#378ADD', `K <b class="num">${fmt(k[i], 1)}</b>`)}${lg('#EF9F27', `D <b class="num">${fmt(d[i], 1)}</b>`)}`
+      : `RSI (14)${lg('#7F77DD', `RSI <b class="num">${fmt(rsi[i], 1)}</b>`)}`;   // 參考線的值標在右側刻度
   } else {
-    const macdFmt = { type: 'price', precision: 2, minMove: 0.01 };
+    // D154-3（R876、R877）：前 34 根暖身不足不畫；根數的算法和下方技術面卡相同（最後的無成交不算），不到 35 根時整張不畫
+    const nd = Math.min(...C) < 5 ? 3 : 2, macdFmt = { type: 'price', precision: nd, minMove: 10 ** -nd }, cnt = NT.lastIndexOf(false) + 1;
+    const [mf, me, mh] = [dif, dea, hist].map(a => a.map((v, i) => cnt < MACD_MIN || i < MACD_MIN - 1 ? null : v));
     const hSer = mc.addHistogramSeries({ priceFormat: macdFmt, priceLineVisible: false, lastValueVisible: false });
-    hSer.setData(hist.map((v, i) => ({ time: T[i], value: v, color: (v >= 0 ? UP : DN) + 'a6' })));
-    oSer = line(mc, dif, '#378ADD', macdFmt);
-    line(mc, dea, '#EF9F27', macdFmt);
-    oVal = i => dif[i];
-    $('#oscLeg').innerHTML = `MACD (12, 26, 9)${E && !adj ? '，原始價' : ''}${lg('#378ADD', 'DIF')}${lg('#EF9F27', 'DEA')}`;
+    hSer.setData(mh.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v, color: (v >= 0 ? UP : DN) + 'a6' }));
+    oSer = line(mc, mf, '#378ADD', macdFmt);
+    line(mc, me, '#EF9F27', macdFmt);
+    oVal = i => mf[i];
+    oLeg = i => `MACD (12, 26, 9)${E && !adj ? '，原始價' : ''}` + (cnt < MACD_MIN ? `<span>${mode}線只有 ${cnt} 根，MACD 需 ${MACD_MIN} 根以上</span>`
+      : `${lg('#378ADD', `DIF <b class="num">${fmt(mf[i], nd)}</b>`)}${lg('#EF9F27', `DEA <b class="num">${fmt(me[i], nd)}</b>`)}<span class="lg">柱 <b class="num ${cls(mh[i])}">${sgn(mh[i], nd)}</b></span>`);
   }
 
   charts = [kc, vc, ...(ic ? [ic] : []), ...(gc ? [gc] : []), mc];   // 順序與 CHART_IDS 中存在的圖一致
@@ -878,6 +895,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     legend.innerHTML = `<span><b>${mode === '月' ? T[i].slice(0, 7) + ' 月' : mode === '週' ? T[i] + ' 當週' : T[i]}</b></span><span>開 <b>${pfmt(O[i])}</b></span><span>高 <b class="up">${pfmt(H[i])}</b></span>` +
       `<span>低 <b class="dn">${pfmt(L[i])}</b></span><span>收 <b class="${c}">${pfmt(C[i])}</b></span>` +
       (NT[i] ? '<span class="flat">無成交</span>'
+        : !i && mode !== '日' ? `<span class="flat">漲跌 --</span>${raw[0].d0 > T[0] ? `<span class="muted">只含 ${md(raw[0].d0)} 起的資料</span>` : ''}`
         : chg == null ? `<span class="flat" title="${gxBar ? '期間含推測的價格調整（除息、分割等），原始價相減會失真' : raw[i].ev.some(e => e.t === '息') ? '除息日官方未提供漲跌' : '官方未提供漲跌，且找不到對應的除權息、減資、面額變更事件'}">不比價</span>`
         : `<span class="${c}"${f !== 1 ? ' title="期間含除權息等事件：前一根收盤先乘上參考價 ÷ 前收再相減"' : ''}>${psgn(chg)} (${sgn(p)}%)</span>`) +
       (mode === '日' && raw[i].rel ? `<span class="muted">相對 ${md(raw[i].rel)} 收盤</span>` : '') +
@@ -887,6 +905,8 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
       `<span>量 <b>${fmt(V[i])}</b> 張</span>` +
       (N[i] != null ? `<span>法人 <b class="${cls(N[i])}">${sgn(N[i], 0)}</b> 張</span>` : '') +
       ma('MA5', ma5[i], '#888780') + ma('MA20', ma20[i], '#EF9F27') + ma('MA60', ma60[i], '#7F77DD');
+    $('#oscLeg').innerHTML = oLeg(i);
+    $('#vLegend').innerHTML = [['5', v5, '#888780'], ['20', v20, '#EF9F27']].map(([n, a, c]) => a[i] == null ? '' : lg(c, `${n} 日均量 <b class="num">${fmt(a[i])}</b>`)).join('');
     // 法人資料比行情晚公布：最新一根還沒有時，改顯示最近有資料的那天
     let j = i;
     if (N[j] == null && i === raw.length - 1) while (j > 0 && N[j] == null) j--;
@@ -924,7 +944,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
 
   // 初始畫面：最近 N 根，往左拖曳可看更早的資料
   const VIEW = mode === '日' ? 90 : 60;
-  kc.timeScale().setVisibleLogicalRange({ from: Math.max(0, raw.length - VIEW), to: raw.length - 1 + 3 });
+  charts.forEach(c => c.timeScale().setVisibleLogicalRange({ from: Math.max(0, raw.length - VIEW), to: raw.length - 1 + 3 }));
 }
 
 // 第 43 輪 F43-3：集保股權分散 4 張卡（i = 最新一週；1週、4週 = 和日期最接近 1 週、4 週前的那一筆比，差 4 天以上寫 --）
@@ -985,26 +1005,28 @@ function buildChip(data, E) {
   if ($('#cpC')) {
     const C = raw.map(r => r.c), cp = mk('cpC', false), ci = mk('ciC', true), cu = mk('cuC', true);
     anchors.push([cp, line(cp, C, text2, 1, px), C]);
-    const V = raw.map(r => r[chipI]), up = css('--up'), dn = css('--dn'), name = CHIP_I.find(x => x[0] === chipI)[1];
+    const W = raw.map(r => r[chipI]), V = raw.map((r, i) => W[i] == null ? null : W[i] * r.u), up = css('--up'), dn = css('--dn'), name = CHIP_I.find(x => x[0] === chipI)[1];
     let a = null;
     const z = at(V, last), cum = V.map((v, i) => v == null && (a == null || i > z) ? null : (a += v ?? 0));   // 第 134 輪 D1198：中間官方沒有這檔的日子累計不變，畫水平線（原本空值，圖表程式庫用斜線連過去）
     for (let i = z + 1; i <= last && T[i] <= data.pub; i++) cum[i] = a;   // 第 136 輪 F134-2：官方已公布、只是沒有這檔的日子也是累計不變；之後（還沒公布）留空
     const bar = ci.addHistogramSeries({ priceFormat: lots, priceLineVisible: false, lastValueVisible: false });
-    bar.setData(V.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v, color: v >= 0 ? up : dn }));
+    bar.setData(W.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v, color: v >= 0 ? up : dn }));
     bar.createPriceLine({ price: 0, color: text2, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
     const cl = line(cu, cum, text2, 1);
     cl.createPriceLine({ price: 0, color: text2, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    anchors.push([ci, bar, V], [cu, cl, cum]);
+    anchors.push([ci, bar, W], [cu, cl, cum]);
     if (data.fh && $('#fhC')) {          // 第 29 輪 F29-4：外資持股比率（水位，不受區間起點影響）
       const fm = Object.fromEntries(data.prices.d.map((d, i) => [d, data.fh[i]])), F = raw.map(r => fm[r.d] ?? null), fh = mk('fhC', true);
       anchors.push([fh, line(fh, F, '#4C6EF5', 2, { type: 'custom', minMove: 0.01, formatter: v => fmt(v, 2) + '%' }), F]);
       legs.push(i => { const j = at(F, i); $('#fhCL').innerHTML = `${j !== i ? `<span class="muted">${md0(i, j)}</span>` : ''}<span>外資持股 <b class="num">${F[j] == null ? '--' : fmt(F[j], 2) + '%'}</b></span>`; });
     }
-    $('#cuCT').textContent = `區間累計（張，自 ${T[0].slice(0, 4) === T[last].slice(0, 4) ? md(T[0]) : T[0].replace(/-/g, '/')} 起加總）`;   // 跨年寫年份
+    const dy = d => T[0].slice(0, 4) === T[last].slice(0, 4) ? md(d) : d.replace(/-/g, '/');   // 跨年寫年份
+    $('#cuCT').textContent = `區間累計（張，自 ${dy(T[0])} 起加總${(data.mg?.k || []).filter(x => x.d > T[0]).map(x => `；${dy(x.d)} ${EV_LABEL[x.t]}前的張數已換算成現在的張數`).join('')}${
+      raw.slice(1).filter(r => r.ub).map(r => `；${dy(r.d)} ${r.ub}前後的股數基準不同，官方沒有換算倍數，這裡直接相加，只能參考`).join('')}）`;   // 第 154 輪 D154-1
     legs.push(i => { $('#cpCL').innerHTML = `${day(i, i)}<span>收 <b>${pfmt(C[i])}</b></span>`; },
       i => { const j = at(V, i);
         const lag = j !== i ? `<span class="muted">${md0(i, j)}</span>` : '';
-        $('#ciCL').innerHTML = `${lag}<span>${name} <b class="num ${cls(V[j])}">${V[j] == null ? '--' : sgn(V[j], 0)}</b></span>`;
+        $('#ciCL').innerHTML = `${lag}<span>${name} <b class="num ${cls(W[j])}">${W[j] == null ? '--' : sgn(W[j], 0)}</b></span>`;
         $('#cuCL').innerHTML = `${lag}<span>累計 <b class="num ${cls(cum[j])}">${cum[j] == null ? '--' : sgn(cum[j], 0)}</b></span>`; });
   }
   if ($('#cmC')) {

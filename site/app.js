@@ -459,6 +459,7 @@ function renderToday(t) {
 
   $('#view').innerHTML = `
     <section class="sec grid g-stats">${indexCard(L.index?.TAIEX, '加權指數', tab === 'ov')}${indexCard(L.index?.TPEX, '櫃買指數', tab === 'ov')}</section>
+    ${tab === 'ov' && App.ixOn ? '<section class="sec card" id="ixBox"></section>' : ''}
     ${pageTabsHTML('todayTabSeg', TODAY_TABS, tab)}
     ${body[tab]}`;
 
@@ -491,6 +492,8 @@ function renderToday(t) {
     d.lastElementChild.onclick = () => { d.open = false; d.parentNode.scrollIntoView({ block: 'nearest' }); d.firstElementChild.focus({ preventScroll: true }); }; });
   $('#view').addEventListener('click', onRowClick);
   if (tab === 'fut') { drawFutures(L.futures); drawOI(L.futures_oi); }
+  $('#ixBtn')?.addEventListener('click', () => { App.ixOn = !App.ixOn; renderToday(); $('#ixBtn').focus(); });   // 第 154 輪 D154-7
+  ixDraw();
 }
 
 // 第 141 輪 F139-8（R716、R717）：總覽「今天類股漲跌」，漲、跌最多各 3 個；數字同泡泡圖清單的類股（chg_1d、漲跌家數）
@@ -526,6 +529,7 @@ let futChart = null, oiChart = null;
 function disposeFuturesChart() { futChart?.remove(); oiChart?.remove(); futChart = oiChart = null; }
 
 const md = d => d.slice(5).replace('-', '/');
+const dayTick = (t, type) => { const [y, m, d] = t.split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; };   // 走勢圖時間軸的日期（年、月、月/日）
 
 // 法人資料比行情晚公布時的提示；兩者同日回傳空字串
 function flowNote() {
@@ -616,7 +620,37 @@ function indexCard(x, name, full = true) {   // full = false：省略迷你圖�
       <div class="s num ${cls(x.ch)}">${x.ch > 0 ? '▲' : x.ch < 0 ? '▼' : ''} ${fmt(Math.abs(x.ch ?? 0), 2)} (${sgn(x.p)}%)</div>
       ${spark(x.s)}
       ${full && x.s.length >= 2 ? `<div class="s"><span class="${x.s.at(-1) >= x.s[0] ? 'up' : 'dn'}">自 ${md(x.from)} 起 ${sgn((x.s.at(-1) / x.s[0] - 1) * 100, 1)}%</span>${x.s.length < 60 ? `（${x.s.length} 個交易日）` : ''}</div>` : ''}
+      ${full && name === '加權指數' ? `<button class="chip" id="ixBtn" style="margin-top:6px" aria-expanded="${!!App.ixOn}">${App.ixOn ? '收起走勢圖' : '看走勢圖'}</button>` : ''}
     </div>`;
+}
+
+// 第 154 輪 D154-7（R882～R884）：加權指數走勢圖（總覽，按「看走勢圖」展開）。收盤讀 data/ix.json（比較頁同一份，只有收盤、沒有開高低），均線用全部日期算好再取區間；圖表放在 stock.js 的 charts（重畫、換頁時釋放）
+async function ixDraw() {
+  const box = $('#ixBox');
+  if (!box) return;
+  box.innerHTML = '<div class="muted small">載入中…</div>';
+  const X = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(() => null));
+  if (!box.isConnected) return;
+  if (!X) { box.innerHTML = failHTML(App.err); return; }
+  const k = App.ixK || '60', C = X.TAIEX, n = C.length, a = k === 'all' ? 0 : Math.max(0, n - k), T = X.d.slice(a), sl = d => d.split('-').join('/'), LC = window.LightweightCharts;
+  const L = [['收盤', C, '--text', 2], ['MA20', calcMA(C, 20), '#EF9F27', 1], ['MA60', calcMA(C, 60), '#7F77DD', 1]].map(([t, v, c, w]) => [t, v.slice(a), c[0] === '#' ? c : css(c), w]);
+  box.innerHTML = `<div class="sec-h"><h2>加權指數走勢</h2><span class="sp"></span>${segHTML('ixSeg', [['60', '60 日'], ['120', '120 日'], ['all', '全部']], k)}</div>
+    <div class="kleg" id="ixL"></div><div id="ixC" class="chart-box" style="height:220px;cursor:crosshair"></div>
+    <div class="muted small">每天的收盤，不含股息；本站從 ${sl(X.d[0])} 開始有資料${matchMedia('(min-width:721px)').matches ? '' : '。長按圖看當天數字'}</div>`;
+  onSeg('ixSeg', v => { App.ixK = v; disposeKCharts(); ixDraw(); });
+  const show = i => { const p = C[a + i - 1], d = p ? C[a + i] - p : null;
+    $('#ixL').innerHTML = `<span><b>${sl(T[i])}</b></span>` + L.map(([t, v, c]) => `<span class="lg"><i style="background:${c}"></i>${t} <b>${fmt(v[i], 2)}</b></span>${t === '收盤' ? `<span class="${cls(d)}">${sgn(d)}${d == null ? '' : ` (${sgn(d / p * 100)}%)`}</span>` : ''}`).join(''); };
+  show(T.length - 1);
+  if (!LC) return window.libWait?.('libLC', '#ixC', () => { disposeKCharts(); ixDraw(); });
+  const c = LC.createChart($('#ixC'), { autoSize: true, handleScroll: false, handleScale: false,
+    layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
+    grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } }, rightPriceScale: { borderVisible: false, entireTextOnly: true },
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: dayTick }, localization: { locale: 'zh-TW', timeFormatter: sl } });
+  L.forEach(([, v, color, w]) => c.addLineSeries({ color, lineWidth: w, priceFormat: { type: 'custom', minMove: 0.01, formatter: x => fmt(x) }, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+    .setData(v.map((x, i) => x == null ? { time: T[i] } : { time: T[i], value: x })));
+  charts = [c];
+  c.timeScale().fitContent();
+  c.subscribeCrosshairMove(p => { const i = p.logical == null ? -1 : Math.round(p.logical); show(p.time !== undefined && i >= 0 && i < T.length ? i : T.length - 1); });
 }
 
 // 第 13 輪 F13-3：說明收合。short = 可見的一行（防誤讀的句子放這裡）；full = 原本的完整說明（逐字保留，預設收合）
@@ -1075,7 +1109,7 @@ function oiHTML(O, FC) {
         <div class="tbl-wrap"><table class="tbl oi-tbl"><thead><tr><th></th><th>大台多單</th><th>大台空單</th><th>淨額</th><th>增減</th><th>約當大台</th><th>增減</th></tr></thead>
           <tbody>${rows}</tbody></table></div>
         <div class="ch-label">約當大台淨未平倉（大台 + 小台/4 + 微台/20）
-          ${O.inv.map(r => `<span class="lg"><i style="background:${OI_COLORS[r.k]}"></i>${r.n}</span>`).join('')}</div>
+          <span id="oiL" style="display:contents">${O.inv.map(r => `<span class="lg"><i style="background:${OI_COLORS[r.k]}"></i>${r.n}</span>`).join('')}</span></div>
         <div id="oiC" class="chart-box" style="height:160px"></div>
       </div>
       <div class="card"><div class="sec-h"><h2>${beat ? '大盤漲跌預測' : '籌碼因子觀察'}</h2><span class="muted small">台指期近月日盤</span></div>${fc}</div>
@@ -1083,6 +1117,9 @@ function oiHTML(O, FC) {
 }
 
 function drawOI(O) {
+  // 第 154 輪 D154-5（R879）：圖例寫第 i 天的日期與三方口數，沒有移動時是最新一天
+  const n = O?.d.length, leg = i => { $('#oiL').innerHTML = `<span><b>${O.d[i].split('-').join('/')}</b></span>` + O.inv.map(r => `<span class="lg"><i style="background:${OI_COLORS[r.k]}"></i>${r.n} <b class="num ${cls(O[r.k][i])}">${sgn(O[r.k][i], 0)}</b></span>`).join(''); };
+  if (n) leg(n - 1);
   if (O && !window.LightweightCharts) return libWait('libLC', '#oiC', () => drawOI(O));
   if (!O || !$('#oiC') || !window.LightweightCharts) return;
   const LC = window.LightweightCharts, grid = css('--border');
@@ -1091,14 +1128,15 @@ function drawOI(O) {
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 10, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: grid } },
     rightPriceScale: { borderVisible: false },
-    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true },
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: dayTick },
     handleScroll: false, handleScale: false,
-    localization: { locale: 'zh-TW', priceFormatter: v => fmt(v) },
+    localization: { locale: 'zh-TW', priceFormatter: v => fmt(v), timeFormatter: t => t.split('-').join('/') },
   });
   for (const k of ['foreign', 'trust', 'dealer'])
     oiChart.addLineSeries({ color: OI_COLORS[k], lineWidth: k === 'foreign' ? 2 : 1, priceLineVisible: false, lastValueVisible: k === 'foreign' })
       .setData(O.d.map((t, i) => ({ time: t, value: O[k][i] })));
   oiChart.timeScale().fitContent();
+  oiChart.subscribeCrosshairMove(p => { const i = p.logical == null ? -1 : Math.round(p.logical); leg(p.time !== undefined && i >= 0 && i < n ? i : n - 1); });
 }
 
 function onRowClick(e) {

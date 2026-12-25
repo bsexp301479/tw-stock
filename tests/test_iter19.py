@@ -139,7 +139,7 @@ console.log(JSON.stringify({{ out, gx: barChange(gx, 1, '週', false), first: ba
     assert got[("週", True)][1][1] == 10.0                                # 還原的漲跌幅相同
     assert got[("月", False)][1] == [5.0, 10.0, 0.5] and got[("月", True)][1][1] == 10.0
     assert got[("日", False)][2] == [5, 10, 1]                            # 日線照舊用匯出的漲跌（ch）與 aggregate 的 pc
-    assert r["gx"] == [None, None, 1] and r["first"] == [0, 0, 1]        # gx 不比價；第一根 0
+    assert r["gx"] == [None, None, 1] and r["first"] == [None, None, 1]  # gx 不比價；第一根沒有前一根可以比（第 154 輪 D154-2）
     assert r["multi"] == [30 - 100 * 0.5 * 0.8, (30 - 40) / 40 * 100, 0.4]   # 多事件：比值相乘
     assert r["names"] == ["除權（現金增資）", "除權（配股）", "除權（配股＋現金增資）", "除權", "除權息（含現金增資）", "除權息", "除權息", "除息"]
     assert r["marks"] == ["現增", "權", "權息", "息"]
