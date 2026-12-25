@@ -90,7 +90,7 @@ console.log(JSON.stringify({{ m: marginCard(App.latest), b: breadthCard(App.late
     assert '<tr><th>借券賣出餘額<div class="s2"><a class="muted" href="#/rank/l+">看排行 →</a></div></th>' in m and '<br>融券的 106 倍' in m
     assert m.index('<table class="mx num">') < m.index('借券賣出含避險、套利，不等於看空')
     assert '<tr><th>站上 MA20</th><td><b>13.3%</b><div class="s2">前日 20.3%</div></td><td><b>17.4%</b><div class="s2">前日 26.0%</div></td></tr>' in b
-    assert '<tr><th>20 日新低</th><td><span class="dn">375</span></td><td><span class="dn">289</span></td></tr>' in b
+    assert '<tr><th>20 日新低</th><td><a href="#/rank/screen?nl=20&mk=1" style="color:var(--blue)" title="在選股看這些股票">375</a></td><td><a href="#/rank/screen?nl=20&mk=2" style="color:var(--blue)" title="在選股看這些股票">289</a></td></tr>' in b
     assert '<tr><th>本益比</th><td><b>15.59</b><div class="s2">一年位置 0.8%</div></td><td><b>16.81</b><div class="s2">一年最低</div></td></tr>' in v
     assert '<th>殖利率<div class="s2">一年位置，越高 = 殖利率相對越高</div></th>' in v
     assert '<tr><th>加權本益比<div class="s2">市值加權</div></th><td><b>19.48</b><div class="s2">一年位置 1.2%</div></td><td>--</td></tr>' in v

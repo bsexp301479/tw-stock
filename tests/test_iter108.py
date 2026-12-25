@@ -103,7 +103,7 @@ console.log(JSON.stringify([by, SCREEN_CONDS.length, run('', false, ['s']), run(
     b = dict(zip(Q, by))
     return (b["漲停"] == ["lm"] and b["ＫＤ"] == ["kx"] and b["rsi"] == ["rl", "ru"] and b["融 資"] == ["m5d", "m5u", "sr", "mu"] and b["信用"] == ["m5d", "m5u", "sr", "mu", "lp", "l5"]
             and b["上櫃"] == ["mk"] and b["MA60"] == ["ma"] and b["{v}"] == b["zzz"] == b["臺"] == b["融資 zzz"] == [] and len(b["外資 買超"]) == 1 and len(b[""]) == n
-            and len(every[0]) == 7 and len(every[1]) == n and every[2:] == ["", False, "false"] and on == [["法人", "排除"], ["s", "xd"], "", True, "true"]
+            and len(every[0]) == 8 and len(every[1]) == n and every[2:] == ["", False, "false"] and on == [["法人", "排除"], ["s", "xd"], "", True, "true"]
             and both[:2] == [["法人"], ["s"]] and rsi[:2] == [["技術"], ["rl", "ru"]] and none[:3] == [[], [], "沒有符合篩選的條件"] and zero[2] == "還沒有勾選條件" and zq[2] == "沒有符合篩選的條件")
 
 

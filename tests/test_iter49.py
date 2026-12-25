@@ -80,7 +80,7 @@ const els = {}, $ = s => els[s] || (els[s] = { innerHTML: '', textContent: '', c
   querySelectorAll(q) { const h = els[s].innerHTML; return { length: (h.match(q === 'tr.z' ? /<tr [^>]*class="z"/g : q === 'tbody tr' ? /<tr data-code=/g : /<tr[ >]/g) || []).length }; } });   // 其他選擇器（例如 'tr'）連表頭一起算
 const txt = s => s.replace(/<[^>]+>/g, '');
 """
-FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "showGroup", "gzFoot", "bubbleList"]
+FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "showGroup", "gOld", "gzFoot", "bubbleList"]
 
 
 def _latest():
@@ -215,7 +215,7 @@ def test_screen():
     check_cond()
     assert COND + "   // 第 49 輪 F47-12（R71）" in APP.splitlines()
     assert "`" + COND.strip() + "`" in PM
-    assert "const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
+    assert "const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
 
 
 def test_screen_data():

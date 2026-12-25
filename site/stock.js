@@ -268,7 +268,7 @@ function dayHTML(mkt, ind, etf) {
   const L = App.latest, tw = etf || mkt === 'TWSE', X = L.index?.[tw ? 'TAIEX' : 'TPEX'], v = p => `<b class="${cls(p)}">${sgn(p)}%</b>`;
   const g = !etf && (L.groups?.industry || []).find(g => g.name === ind), f = g && g.frames.at(-1);
   return `<div class="small num" id="sDay">今天　<span class="nw">${tw ? '加權指數' : '櫃買指數'} ${X?.date === L.date ? v(X.p) : '尚未更新'}</span>` + (!f ? '' :
-    `　<span class="nw"><a href="#/bubble" data-gk="industry" data-gn="${esc(ind)}" style="color:var(--blue)" title="本站類股（含上櫃），成分股依市值加權；點了看成分股">${esc(ind)}</a> ${v(g.chg_1d)}</span> ` +
+    `　<span class="nw"><a href="#/bubble" data-gk="industry" data-gn="${esc(ind)}" style="color:var(--blue)" title="本站類股（含上櫃），成分股依市值加權；點了看成分股">${esc(ind)}</a> ${v(g.chg_1d)}${L.flow_date < L.date ? `（${md(L.flow_date)}）` : ''}</span> ` +
     `<span class="nw muted">漲${f[4]} 跌${f[5]}</span>${g.big ? ` <span class="nw muted">${esc(L.stocks[g.big[0]]?.n || g.big[0])}占 ${g.big[1]}%</span>` : ''}`) + '</div>';
 }
 
@@ -304,7 +304,8 @@ window.renderStock = async function (code, sub) {
   const traded = P.c.map((c, i) => c != null ? i : -1).filter(i => i >= 0);
   const dvLast = (data.dv || []).find(r => r.d === P.d[last]);        // 第 36 輪 F36-4：ETF 最新一天是官方除息日（上櫃官方漲跌為空，收盤 − 前收會含配息）
   const lt = traded.at(-1) ?? last, noTrade = lt !== last, gxLast = (data.gx || []).includes(P.d[last]) || !!(!data.ev && dvLast);   // gxLast：最新一天是價格調整日（官方不比價）；第 156 輪 F156-1：股票的漲跌是和參考價比，照寫
-  const exLast = data.ev ? data.ev.find(e => e.d === P.d[last]) : dvLast;   // 當天的除權息、減資、面額變更
+  const pd = noTrade ? null : P.d[traded.at(-2)];                               // QA156-2：前一個成交日之後的事件也算（事件當天沒有成交時，最新一天才第一次和參考價比）
+  const exLast = data.ev ? data.ev.find(e => e.d === P.d[last]) || data.ev.find(e => pd && e.d > pd && e.d < P.d[last]) : dvLast;   // 當天的除權息、減資、面額變更
   const close = P.c[lt];
   const prevClose = P.c[traded.at(-2)] ?? null;
   // 優先用官方漲跌價差（除權息日「收盤 − 昨收」會失真）
@@ -313,7 +314,7 @@ window.renderStock = async function (code, sub) {
   const pct = noTrade || gxLast || gone ? null : s?.p ?? (change != null && prevClose ? change / prevClose * 100 : null);
   const prev = noTrade ? close : exLast ? exLast.p : change != null ? close - change : prevClose;   // 昨收；第 156 輪 F156-1：有事件時寫真正的昨收，參考價寫在 exTxt
   const exTxt = !exLast ? '' : `<span class="muted small"${E || change == null ? '' : ` title="官方參考價 ${pfmt(exLast.r)}，依升降單位取到 ${pfmt(close - change)}"`}>${md(exLast.d)} ${evName(exLast)}${dvLast?.c > 0 ? `，每${E ? '單位配息' : '股現金股利'} ${dfmt(dvLast.c)} 元` : ''}${dvLast?.s > 0 ? `，每千股配股 ${dfmt(dvLast.s)} 股` : ''}，${
-    change == null ? `昨收 ${pfmt(exLast.p)}，參考價 ${pfmt(exLast.r)}` : `漲跌是和參考價 ${pfmt(close - change)} 比，不是和昨收 ${pfmt(exLast.p)} 比`}</span>`;
+    change == null ? `昨收 ${pfmt(exLast.p)}，參考價 ${pfmt(exLast.r)}` : pfmt(close - change) === pfmt(exLast.p) ? `參考價 ${pfmt(exLast.p)}，和昨收相同` : `漲跌是和參考價 ${pfmt(close - change)} 比，不是和昨收 ${pfmt(exLast.p)} 比`}</span>`;
   const mode = localStore('kmode', '日');
   const adjMode = localStore('kadj', '還原');
   const fund = data.fund || {};

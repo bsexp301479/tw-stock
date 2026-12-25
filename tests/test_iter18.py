@@ -113,7 +113,7 @@ def test_no_advice_words():
 
 
 def test_screen_source():
-    assert "const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
+    assert "const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
     for cid, opts in (("kx", "[20, 30, 50], def: 20"), ("rl", "[20, 30], def: 30"), ("ru", "[70, 80], def: 70")):
         assert f"{{ id: '{cid}', g: '技術'" in APP and opts in APP
     assert "x.kx === 1 && isNum(x.k) && x.k < v" in APP

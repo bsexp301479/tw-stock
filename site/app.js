@@ -393,7 +393,7 @@ function renderToday(t) {
   localStore('todayTab', null, App.todayTab = t0);
   if (t !== t0) history.replaceState(null, '', '#/today/' + t0);
   const span = localStore('span', '5');
-  const key = span === '1' ? 'net_1d' : 'net_5d';
+  const key = span === '1' ? 'net_1d' : 'net_5d', d1 = L.flow_date < L.date ? md(L.flow_date) : '今天';   // 第 157 輪 G157-2
   const counts = Object.fromEntries(QUADS.map(([q]) => [q, groups.filter(g => g.quadrant === q).length]));
   const sorted = [...groups].sort((a, b) => b[key] - a[key]);
   const inflow = sorted.filter(g => g[key] > 0).slice(0, 8);
@@ -449,7 +449,7 @@ function renderToday(t) {
   body.flow = `<section class="sec grid ${L.insti_official ? 'g2' : 'g-one'}">${instiCard(L)}</section>
     <section class="sec grid g2">
       <div class="card">
-        <div class="sec-h"><h2>錢流去哪</h2><span class="muted small">${span === '1' ? '今天' : '近 5 日'}，估算，不含 ETF</span><span class="sp"></span>${segHTML('spanSeg', [['1', '今天'], ['5', '近 5 日']], span)}</div>
+        <div class="sec-h"><h2>錢流去哪</h2><span class="muted small">${span === '1' ? d1 : '近 5 日'}，估算，不含 ETF</span><span class="sp"></span>${segHTML('spanSeg', [['1', d1], ['5', '近 5 日']], span)}</div>
         <div class="bars">${inflow.slice(0, nFlow).map(g => bar(g, 'var(--up)')).join('') || '<div class="empty">沒有淨流入的板塊</div>'}</div>
       </div>
       <div class="card">
@@ -509,9 +509,10 @@ function renderToday(t) {
 // 第 141 輪 F139-8（R716、R717）：總覽「今天類股漲跌」，漲、跌最多各 3 個；數字同泡泡圖清單的類股（chg_1d、漲跌家數）
 function groupDay(L) {
   const a = (L.groups.industry || []).filter(g => g.frames?.at(-1)).sort((x, y) => y.chg_1d - x.chg_1d);
-  const one = (t, r) => `<div class="card stat"><div class="l">今天${t}最多的類股</div>${r.slice(0, 3).map(g => `<a class="s num" href="#/bubble" data-gn="${esc(g.name)}" style="display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:6px;padding:3px 0">
-        <span style="color:var(--blue);margin-right:auto">${esc(g.name)}</span><b class="${cls(g.chg_1d)}">${sgn(g.chg_1d)}%</b><span style="min-width:84px;text-align:right">漲 ${g.frames.at(-1)[4]} 跌 ${g.frames.at(-1)[5]}</span></a>`).join('') || `<div class="s">今天沒有${t}的類股</div>`}</div>`;
-  return !a.length ? '' : `<div class="mk-cards" id="gDay">${one('漲', a.filter(g => g.chg_1d > 0))}${one('跌', a.filter(g => g.chg_1d < 0).reverse())}</div><div class="muted small">本站類股（含上櫃），成分股依市值加權；點了看成分股</div>`;
+  const late = L.flow_date < L.date, day = late ? md(L.flow_date) + ' ' : '今天';   // 第 157 輪 G157-2：族群只算到法人資料日
+  const one = (t, r) => `<div class="card stat"><div class="l">${day}${t}最多的類股</div>${r.slice(0, 3).map(g => `<a class="s num" href="#/bubble" data-gn="${esc(g.name)}" style="display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:6px;padding:3px 0">
+        <span style="color:var(--blue);margin-right:auto">${esc(g.name)}</span><b class="${cls(g.chg_1d)}">${sgn(g.chg_1d)}%</b><span style="min-width:84px;text-align:right">漲 ${g.frames.at(-1)[4]} 跌 ${g.frames.at(-1)[5]}</span></a>`).join('') || `<div class="s">${day}沒有${t}的類股</div>`}</div>`;
+  return !a.length ? '' : `<div class="mk-cards" id="gDay">${one('漲', a.filter(g => g.chg_1d > 0))}${one('跌', a.filter(g => g.chg_1d < 0).reverse())}</div><div class="muted small">本站類股（含上櫃），成分股依市值加權；點了看成分股${late ? `。法人資料更新後才有 ${md(L.date)} 的類股漲跌` : ''}</div>`;
 }
 
 // 第 25 輪 D25-03：總覽最上方的大盤摘要。數字和口徑沿用各分頁的卡片（官方法人、期貨法人大台淨額、價差、股票融資），點了切到該分頁
@@ -873,11 +874,12 @@ function breadthCard(L) {
   if (!B) return '';
   const pct = v => v == null ? '--' : fmt(v, 1) + '%';
   const T = B.TWSE, s = T?.s20.filter(v => v != null) || [];
-  const c = f => [T, B.TPEx].map(x => !x ? '--' : f(x));
+  const c = f => [T, B.TPEx].map((x, i) => !x ? '--' : f(x, i + 1));
+  const go = (n, k, m) => n ? `<a href="#/rank/screen?${k}=20&mk=${m}" style="color:var(--blue)" title="在選股看這些股票">${fmt(n)}</a>` : fmt(n);   // 第 157 輪 G157-7
   return `<div class="card stat idx margin">
       <div class="l">市場寬度 ${md(T?.d || B.TPEx?.d)}（自算，股票，不含 ETF）</div>
       ${mxTbl(['上市', '上櫃'], [['站上 MA20', ...c(x => `<b>${pct(x.ma20)}</b>${s2(`前日 ${pct(x.s20.at(-2))}`)}`)], ['站上 MA60', ...c(x => `<b>${pct(x.ma60)}</b>`)],
-        ['20 日新高', ...c(x => `<span class="up">${fmt(x.hi)}</span>`)], ['20 日新低', ...c(x => `<span class="dn">${fmt(x.lo)}</span>`)],
+        ['20 日新高', ...c((x, m) => go(x.hi, 'nh', m))], ['20 日新低', ...c((x, m) => go(x.lo, 'nl', m))],
         ['量能', ...c(x => `<b>${x.vr == null ? '--' : fmt(x.vr, 2) + ' 倍'}</b>`)]])}
       ${spark(s)}${s.length ? `<div class="s">上市站上 MA20 比例，近 ${s.length} 個交易日（${md(T.from)} 起）</div>` : ''}
       <div class="s">分母 = 當天有收盤、且有 20（MA60 為 60）個以上收盤的股票（上市 ${fmt(T?.n20)}、上櫃 ${fmt(B.TPEx?.n20)} 檔）；新高／新低 = 收盤高於／低於前 20 個收盤；量能 = 成交額 ÷ 前 20 日平均</div>
@@ -1177,16 +1179,29 @@ const symlog = v => Math.sign(v) * Math.log10(1 + Math.abs(v) / SYMLOG_C);
 // 第 28 輪 D28-04：手機（≤720）加「圖｜清單」，預設清單（手機泡泡太小、標籤互相遮住，大小也看不出差別）；選擇只在這次瀏覽記住。
 // 第 111 輪 F109-7（R527）：桌機也有「圖｜清單」，預設圖
 // 清單每列一個族群（最新一天，近 5 日由大到小），點一列在下方展開成分股，不捲走；再點收合
+// 第 157 輪 G157-4、5：App.blP = [欄, 方向] 時改列漲跌與成交占比（預設法人資金；只在這次瀏覽記住）
+function groupPerf(groups) {
+  const L = App.latest, T = L.dates.map((d, i) => L.groups.industry.reduce((s, g) => s + (g.frames[i]?.[3] || 0), 0));   // 每檔股票只屬於一個類股，相加就是全部股票的成交額
+  return new Map(groups.map(g => { const F = g.frames, sh = F.map((f, i) => f && T[i] ? f[3] / T[i] * 100 : null), S = sh.slice(0, -1).filter(v => v != null);
+    const r = n => F.length < n || F.slice(-n).some(f => !f) ? null : (F.slice(-n).reduce((a, f) => a * (1 + f[2] / 100), 1) - 1) * 100;
+    return [g.name, { p: F.at(-1)?.[2], p5: r(5), p20: r(20), s: sh.at(-1), n: S.length, s0: S.length ? S.reduce((a, b) => a + b, 0) / S.length : null }]; }));
+}
+function perfNote(L, n) {
+  const short = `資料日 ${md(L.dates.at(-1))}。占比 = 占全部上市櫃股票成交額，下面是前 ${n} 日平均。點欄名換排序，點一列看成分股`;
+  const full = `漲跌 = 成分股依市值加權，第二行是漲跌家數。5 日、20 日 = 每天的漲跌連乘，從往前第 5、20 個交易日的收盤起算，成分股用現在的名單；除權息、減資當天和參考價比，不算下跌；停牌、沒有成交的股票當天算 0%；剛上市的從第一天開始算，第一天和承銷價等參考價比。${App.group === 'industry' ? '含上櫃股票，而且除息不算下跌，所以和證交所的類股指數不會相同。' : '同一檔股票可以屬於好幾個產業鏈、概念股，所以占比相加不是 100%。'}成交額不含 ETF。名稱下面的「占 N%」= 那一檔占全族群市值，一半以上才寫；「其餘」= 扣掉它以後當天的漲跌。`;
+  return `<div class="tbl-cap">${noteHTML(short, full)}</div>`;
+}
 function bubbleList(groups) {
+  const P = App.blP, V = P && groupPerf(groups), pv = (v, d) => v == null ? '--' : sgn(v, d) + '%', bh = (c, t) => `<th class="sort" data-bk="${c}">${t}${P[0] === c ? (P[1] < 0 ? ' ▼' : ' ▲') : ''}</th>`;
   const L = App.latest, k = L.dates.length - 1, open = App.blOpen;
   const QC = { 漲潮: 'var(--up)', 輪動: 'var(--amber)', 觀望: 'var(--blue)', 退潮: 'var(--dn)' };
   const nHit = App.blHit ? groups.filter(g => g.frames[k] && g.quadrant === App.blHit).length : 0;
-  return `${nHit ? `<div class="small bl-hit">已標示「${App.blHit}」${nHit} 個</div>` : ''}<div class="muted small tbl-cap">資料日 ${md(L.dates[k])}。近5日 = 近 5 日法人累計（億）；日均差 = 近 5 日日均 − 20 日日均（億/天），正 = 偏流入；漲跌 = 成分股依市值加權，下面是漲跌家數；成交 = 成交額（億）；名稱下面的「占 N%」= 那一檔占全族群市值，一半以上才寫。點一列看成分股</div>
-    <div class="tbl-wrap"><table class="tbl bl-tbl"><thead><tr><th>${{ industry: '類股', chain: '產業鏈', concept: '概念股' }[App.group]}</th><th>近5日</th><th>日均差</th><th>漲跌</th><th>成交</th></tr></thead><tbody>` +
-    groups.filter(g => g.frames[k]).sort((a, b) => b.frames[k][0] - a.frames[k][0]).map(g => { const [n5, dv, ch, tv, up, dn] = g.frames[k];
-      const x = g.sub && g.name === open ? subOf(g) : g, d1 = Math.abs(dv) < 0.05 ? 0 : dv;   // 第 84 輪 F82-6：四捨五入後是 0 寫「0.0」、灰色
-      return `<tr data-bl="${esc(g.name)}"${g.name === open || g.quadrant === App.blHit ? ` class="${[g.name === open && 'on', g.quadrant === App.blHit && 'q-hit'].filter(Boolean).join(' ')}"` : ''}><td class="nm"><b>${esc(g.name)}</b><span><i style="color:${QC[g.quadrant]}">${g.quadrant}</i></span>${g.big ? `<div class="muted" style="font-size:11px;white-space:normal">${esc(L.stocks[g.big[0]]?.n || g.big[0])}占 ${g.big[1]}%</div>` : ''}</td>
-        <td class="num ${ycls(n5)}">${yi(n5)}</td><td class="num ${cls(d1)}">${sgn(d1, 1)}</td><td class="num ${cls(ch)}">${sgn(ch)}%<div class="muted" style="font-size:11px;white-space:normal"><span class="nw">漲${up}</span> <span class="nw">跌${dn}</span></div></td><td class="num">${fmt(tv)}</td></tr>` +
+  return `${nHit ? `<div class="small bl-hit">已標示「${App.blHit}」${nHit} 個</div>` : ''}${P ? perfNote(L, V.get(groups[0]?.name)?.n) : `<div class="muted small tbl-cap">資料日 ${md(L.dates[k])}。近5日 = 近 5 日法人累計（億）；日均差 = 近 5 日日均 − 20 日日均（億/天），正 = 偏流入；漲跌 = 成分股依市值加權，下面是漲跌家數；成交 = 成交額（億）；名稱下面的「占 N%」= 那一檔占全族群市值，一半以上才寫，「其餘」= 扣掉它以後的漲跌。點一列看成分股</div>`}
+    <div class="tbl-wrap"><table class="tbl bl-tbl"><thead><tr><th>${{ industry: '類股', chain: '產業鏈', concept: '概念股' }[App.group]}</th>${P ? bh('p', '漲跌') + bh('p5', '5日') + bh('p20', '20日') + bh('s', '占比') : '<th>近5日</th><th>日均差</th><th>漲跌</th><th>成交</th>'}</tr></thead><tbody>` +
+    groups.filter(g => g.frames[k]).sort((a, b) => P ? P[1] * ((V.get(a.name)[P[0]] ?? P[1] * 1e9) - (V.get(b.name)[P[0]] ?? P[1] * 1e9)) : b.frames[k][0] - a.frames[k][0]).map(g => { const [n5, dv, ch, tv, up, dn] = g.frames[k];
+      const x = g.sub && g.name === open ? subOf(g) : g, d1 = Math.abs(dv) < 0.05 ? 0 : dv, v = P && V.get(g.name), pc_ = `<td class="num ${cls(ch)}">${sgn(ch)}%<div class="muted" style="font-size:11px;white-space:normal"><span class="nw">漲${up}</span> <span class="nw">跌${dn}</span></div></td>`;   // 第 84 輪 F82-6：四捨五入後是 0 寫「0.0」、灰色
+      return `<tr data-bl="${esc(g.name)}"${g.name === open || g.quadrant === App.blHit ? ` class="${[g.name === open && 'on', g.quadrant === App.blHit && 'q-hit'].filter(Boolean).join(' ')}"` : ''}><td class="nm"><b>${esc(g.name)}</b><span><i style="color:${QC[g.quadrant]}">${g.quadrant}</i></span>${g.big ? `<div class="muted" style="font-size:11px;white-space:normal">${esc(L.stocks[g.big[0]]?.n || g.big[0])}占 ${g.big[1]}%${g.rest == null ? '' : `<br>其餘&nbsp;<i class="${cls(g.rest)}">${sgn(g.rest)}%</i>`}</div>` : ''}</td>
+        ${P ? pc_ + `<td class="num ${cls(v.p5)}">${pv(v.p5, 1)}</td><td class="num ${cls(v.p20)}">${pv(v.p20, 1)}</td><td class="num">${v.s == null ? '--' : fmt(v.s, 1) + '%'}<span class="sub2">${v.s0 == null ? '' : fmt(v.s0, 1) + '%'}</span></td>` : `<td class="num ${ycls(n5)}">${yi(n5)}</td><td class="num ${cls(d1)}">${sgn(d1, 1)}</td>${pc_}<td class="num">${fmt(tv)}</td>`}</tr>` +
         (g.name === open ? `<tr class="bl-x"><td colspan="5"><div class="muted small">${groupMeta(x)}</div><div class="tbl-wrap panel-list"><table class="tbl">${groupRows(x)}</table></div>` +
           (x.codes.filter(c => L.stocks[c]).length > 10 ? `<button class="chip" data-blall="${App.blAll ? 1 : 0}">${App.blAll ? '只顯示前 10 檔' : `顯示全部 ${x.codes.filter(c => L.stocks[c]).length} 檔`}</button>` : '') + gCap() + '</td></tr>' : ''); }).join('') +
     '</tbody></table></div>';
@@ -1205,15 +1220,15 @@ function renderBubble() {
   const L = App.latest, groups = L.groups[App.group];
   const focus = localStore('focus', '');
   const mob = matchMedia('(max-width:720px)').matches, list = (App.bubbleView || (mob ? 'list' : 'chart')) === 'list';
-  App.blHit = App.blQ; App.blQ = null;                                  // D30-06：從今日頁象限進來才標示，換頁回來不標示
-  $('#view').innerHTML = `
+  App.bDay = null; App.blHit = App.blQ; App.blQ = null;                                  // D30-06：從今日頁象限進來才標示，換頁回來不標示
+  $('#view').innerHTML = `${L.flow_date < L.date ? `<div class="flow-note">法人資料尚未更新：族群的資金、漲跌、成交額都是 ${md(L.flow_date)}，成分股的收盤、漲跌是 ${md(L.date)}</div>` : ''}
     <section class="sec">
-      <div class="sec-h"><h2>板塊資金${list ? '' : '泡泡圖'}</h2><span class="muted small">${list ? '近 5 日法人淨流入由大到小' : 'X：近 5 日法人淨流入　Y：近 5 日日均比 20 日日均偏流入或偏流出　大小：成交額　顏色：漲跌幅（成分股依市值加權）'}</span>
+      <div class="sec-h"><h2>板塊資金${list ? '' : '泡泡圖'}</h2><span class="muted small">${list ? App.blP ? '點欄名換排序' : '近 5 日法人淨流入由大到小' : 'X：近 5 日法人淨流入　Y：近 5 日日均比 20 日日均偏流入或偏流出　大小：成交額　顏色：漲跌幅（成分股依市值加權）'}</span>
         <span class="sp"></span>${segHTML('bvSeg', [['chart', '圖'], ['list', '清單']], list ? 'list' : 'chart')}${groupSeg()}</div>
-      ${list ? `<div class="card" id="blBox">${bubbleList(groups)}</div>` : `<div class="card" style="padding:6px">${bubbleLegend()}<div id="bubble"></div><div class="muted small" id="bNote"></div></div>`}
+      ${list ? `<div style="margin-bottom:8px">${segHTML('blSeg', [['flow', '法人資金'], ['perf', '漲跌、成交占比']], App.blP ? 'perf' : 'flow')}</div><div class="card" id="blBox">${bubbleList(groups)}</div>` : `<div class="card" style="padding:6px">${bubbleLegend()}<div id="bubble"></div><div class="muted small" id="bNote"></div></div>`}
     </section>
     <section class="sec grid g2">
-      ${list ? '' : `<div class="card"><div class="sec-h"><h2 id="gTitle">點泡泡看成分股</h2><span class="sp"></span><span id="gMeta" class="muted small"></span></div>
+      ${list ? '' : `<div class="card"><div class="flow-note" id="gOld" hidden></div><div class="sec-h"><h2 id="gTitle">點泡泡看成分股</h2><span class="sp"></span><span id="gMeta" class="muted small"></span></div>
         <div class="tbl-wrap panel-list"><table class="tbl" id="gTable"></table></div><div class="muted small g-z" id="gZ"></div></div>`}
       <div class="card"><div class="sec-h"><h2>象限說明</h2></div>
         <div class="small" style="line-height:1.9">
@@ -1230,7 +1245,10 @@ function renderBubble() {
   ['#blBox', '#gMeta'].forEach(s => $(s)?.addEventListener('change', e => subPick(e)));   // 第 153 輪
   onSeg('bvSeg', v => { App.bubbleView = v; if (window.Plotly && $('#bubble')) Plotly.purge('bubble'); renderBubble(); $('#bvSeg .on').focus(); });   // 重畫後焦點留在切換鈕
   if (list) {
+    onSeg('blSeg', v => { App.blP = v === 'perf' ? ['p', -1] : null; renderBubble(); $('#blSeg .on').focus(); });
     $('#blBox').addEventListener('click', e => {
+      const s = e.target.closest('th[data-bk]')?.dataset.bk;
+      if (s) { App.blP = [s, s === App.blP[0] ? -App.blP[1] : -1]; $('#blBox').innerHTML = bubbleList(groups); return; }
       if (e.target.closest('[data-blall]')) { App.blAll = !App.blAll; $('#blBox').innerHTML = bubbleList(groups); return; }   // D30-08
       const tr = e.target.closest('tr[data-bl]');
       if (!tr) return;
@@ -1419,7 +1437,7 @@ function drawBubble(groups, dates) {
   };
   Plotly.newPlot('bubble', [], layout, { responsive: true, displayModeBar: false }).then(gd => {
     S = { ...gd._fullLayout._size };
-    const run = App.bRun = {}, size = () => gd.clientWidth + 'x' + gd.clientHeight, was = size(), say = k => { if (App.bRun === run) { cur = k; $('#bNote').textContent = note[k]; } };
+    const run = App.bRun = {}, size = () => gd.clientWidth + 'x' + gd.clientHeight, was = size(), say = k => { if (App.bRun === run) { cur = k; $('#bNote').textContent = note[k]; App.bDay = k; gOld(); } };
     let cur = at, hit;
     const add = k => {                                                    // 由新到舊一天一天算（文字位置沿用後一天的），每天之間讓出畫面，手機不卡
       if (App.bRun !== run || !gd._fullLayout) return;                    // 已換頁、換分組或重畫
@@ -1449,7 +1467,7 @@ function drawBubble(groups, dates) {
   });
 }
 
-const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%　` : ''}<span class="pill">${g.quadrant}</span>　5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>　連${g.streak >= 0 ? '買' : '賣'} ${Math.abs(g.streak)} 天　`}法人 ${md(App.latest.flow_date)}　${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面']], App.gCols || 'flow')}`;
+const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>　連${g.streak >= 0 ? '買' : '賣'} ${Math.abs(g.streak)} 天　`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
 // 第 153 輪 A148-5（R861～R866）：產業鏈的子類別。g.sub = {區段: {子類別: [g.codes 的序號]}}，沒有子類別的公司放在 ''。選了哪一個和族群存在同一個 focus：「產業鏈⇥區段⇥子類別」，
 // 所以改點別的族群就回到整條產業鏈。key = 選到的那一個，codes 換成它的成分股；找不到（舊資料、名稱改了）就照整條產業鏈
 const subKey = (...a) => a.filter(Boolean).join('\t'), subPath = k => k.split('\t').join(' › ');
@@ -1508,7 +1526,16 @@ function showGroup(g) {
   $('#gMeta').innerHTML = g.key ? groupMeta(g) : `漲 ${g.frames.at(-1)[4]} 跌 ${g.frames.at(-1)[5]}　` + groupMeta(g);
   $('#gTable').innerHTML = groupRows(g);
   $('#gTable').closest('.card').style.gridColumn = App.gCols ? '1/-1' : '';   // 第 121 輪：欄位多，占滿整列
+  gOld();
   gzFoot();
+}
+// 第 157 輪 G157-1：圖上是過去的日期（App.bDay）時，成分股卡最上面寫那一天的族群數字，並寫明下面是最新資料；回到最新一天就收起
+function gOld() {
+  const el = $('#gOld'), k = App.bDay, L = App.latest;
+  if (!el) return;
+  const n = k != null && k < L.dates.length - 1 && $('#gTitle').textContent.split(' › ')[0], f = n && L.groups[App.group].find(g => g.name === n)?.frames[k];
+  el.hidden = !f;
+  if (f) el.innerHTML = `圖上是 <b>${md(L.dates[k])}</b>：${esc(n)} ${sgn(f[2])}%、漲 ${f[4]} 跌 ${f[5]}，近 5 日法人 ${yi(f[0])}。<br>下面的數字都是最新的 <b>${md(L.date)}</b>${L.flow_date < L.date ? `（法人 ${md(L.flow_date)}）` : ''}`;
 }
 // 第 49 輪 F47-10（R72）：點泡泡看成分股卡，法人 1 日、5 日都顯示 0億 的列（tr.z）預設收起，表尾可展開；只在這次瀏覽記住
 function gzFoot() {
@@ -1855,8 +1882,13 @@ const DV_NOTE = '股利條件只看近 365 天最近一次除息或除權息（�
 const DVS_TITLE = '依除權息日歸年，從今年往前數每年都有除息或除權息的年數，今年還沒有就從去年數起；上市除權息那一年（官方表現金和配股拆不開）也算，純配股不算；本站除權息資料自 2021 年起，年數最多數到 2021 年；和個股頁「歷年股利」卡同一算法';
 const DV_TITLE = '填息 = 除息後原始收盤回到除息前收盤；只看近 365 天最近一次，之後遇到除權、減資等股本變動就停止計算';
 const m5Base = x => isNum(x.m5) && isNum(x.mb) ? x.mb - x.m5 : null;
-// opts：數字陣列或 [值, 文字]（下拉）、'num'（數字欄）；sw = 開關；val = 估值條件（受 xc 影響）
+// 第 157 輪 G157-6：族群條件的值 = 「分組:名稱」（「半導體」在類股與產業鏈都有），成分股用 latest.json 的 groups；網址或記住的族群不在名單時 grpOf 是 undefined
+const GRP3 = { industry: '類股', chain: '產業鏈', concept: '概念股' };
+const grpOf = v => { const [k, ...n] = String(v).split(':'); return Object.hasOwn(GRP3, k) ? App.latest.groups[k]?.find(g => g.name === n.join(':')) : undefined; };
+const grpTxt = v => `${GRP3[v.split(':')[0]]}「${esc(v.slice(v.indexOf(':') + 1))}」`;
+// opts：數字陣列或 [值, 文字]（下拉）、'num'（數字欄）、'grp'（族群下拉）；sw = 開關；val = 估值條件（受 xc 影響）
 const SCREEN_CONDS = [
+  { id: 'gp', g: '族群', label: '只看 {v}', opts: 'grp', def: 'industry:半導體', f: (x, v) => !!grpOf(v)?.codes.includes(x.code), title: '成分股和泡泡圖的類股、產業鏈、概念股相同（現在的名單），不含產業鏈的子類別' },
   { id: 'tv', g: '流動性', label: '成交額 ≥ {v} 億', opts: [0.5, 1, 3, 5, 10], def: 0.5, f: scrGe('tv') },
   { id: 'a20', g: '流動性', label: '20 日均成交額 ≥ {v} 億', opts: [0.5, 1, 3, 5], def: 1, f: scrGe('a20'), cols: ['a20'] },
   // 第 12 輪 B11：目前股數計算；null（沒有股數）不符合
@@ -1948,7 +1980,7 @@ const SCR_HELP = { to: 'to', lm: 'lm', r5: 'adj', r20: 'adj', r60: 'adj', ma: 'b
   s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', fh: 'fh', kh: 'big', kh4: 'big', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
   ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd', dvs: 'dvs',
   nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld', xc: 'cchg', xm: 'mstop' };
-const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];
+const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];
 // [id, 按鈕, 條件]；套用時取代全部條件並加上 xd、xn、xc；r1、r2 為參考組（風險檢查）
 const SCREEN_PRESETS = [
   ['1', '法人連買＋營收創新高', 's=3&rh=1&tv=0.5'], ['2', '投信認養', 'ts=3&t5=1&t5r=5&tv=0.5'], ['3', '帶量突破', 'nh=60&vr=1.5&tv=1'],
@@ -1971,7 +2003,8 @@ function oscShare(conds, X, cnt, st) {
 function scrParse(q) {
   const st = {};
   for (const [k, v] of new URLSearchParams(q)) {
-    if (SCREEN_CONDS.some(c => c.id === k)) { if (v !== '' && !isNaN(v)) st[k] = Number(v); }
+    if (k === 'gp') st[k] = v;
+    else if (SCREEN_CONDS.some(c => c.id === k)) { if (v !== '' && !isNaN(v)) st[k] = Number(v); }
     else if (k === 'o' || k === 'ps' || (k === 'od' && (v === 'a' || v === 'd'))) st[k] = v;
   }
   return st;
@@ -1979,7 +2012,7 @@ function scrParse(q) {
 const scrQuery = st => [...SCREEN_CONDS.map(c => c.id), 'o', 'od', 'ps'].filter(k => k in st).map(k => `${k}=${encodeURIComponent(st[k])}`).join('&');
 
 // 第 108 輪 F104-10（R517）：篩選框比對條件名稱、分組與文字選項（例如「漲停價」），寫法同頂端搜尋
-const scrFind = (c, q) => { const s = App.norm([c.g, c.label.replace('{v}', ''), ...(Array.isArray(c.opts) ? c.opts.map(o => o[1] || '') : [])].join('|')); return q.trim().split(/\s+/).every(w => s.includes(App.norm(w))); };
+const scrFind = (c, q) => { const s = App.norm([c.g, c.label.replace('{v}', ''), ...(Array.isArray(c.opts) ? c.opts.map(o => o[1] || '') : c.opts === 'grp' && App.latest ? Object.entries(GRP3).flatMap(([k, t]) => [t, ...App.latest.groups[k].map(g => g.name)]) : [])].join('|')); return q.trim().split(/\s+/).every(w => s.includes(App.norm(w))); };
 
 // 第 150 輪 C148-5（R820～R823）：同一組條件上次（較早的資料日）看到的名單 [資料日, '代號,代號…']，沒有就是 undefined；這次的一併存起來。
 // tw.scrSeen = {條件（不含排序）: [這個資料日最後看到的, 較早那次的]}，只存在這個瀏覽器。資料日比存的舊就不寫。最多 20 組，超過時先丟只看過一個資料日的，再丟最久沒看的
@@ -2008,6 +2041,8 @@ async function renderScreen(q) {
   if (q.startsWith('?')) st = scrParse(q.slice(1));                  // 網址有條件：只用網址的條件（不和預設合併）
   else { try { st = JSON.parse(localStore('screen', 'null')); } catch (e) { st = null; } }
   if (!st || typeof st !== 'object') st = { ...SCREEN_DEFAULT };
+  const lost = 'gp' in st && !grpOf(st.gp);                          // 第 157 輪 G157-6：族群改名或網址不完整
+  if (lost) delete st.gp;
   let open = App.scrOpen ?? matchMedia('(min-width:721px)').matches;  // 桌面預設展開、手機收合；QA121-2：這次瀏覽記住，返回時版面高度相同，捲動位置才對得上
   let fq = '', fOn = false;                                            // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）
   const X = screenRows(), M = revMonth();
@@ -2046,6 +2081,8 @@ async function renderScreen(q) {
       const v = c.id in st ? st[c.id] : c.def;
       if (c.sw) return '';
       if (c.opts === 'num') return `<input type="number" step="any" data-v="${c.id}" value="${v}">`;
+      if (c.opts === 'grp') return `<select class="sel" data-v="gp" style="max-width:100%">${Object.entries(GRP3).map(([k, t]) => `<optgroup label="${t}">${[...L.groups[k]].sort((a, b) => a.name.localeCompare(b.name, 'zh-TW')).map(g =>
+        `<option value="${esc(k + ':' + g.name)}"${k + ':' + g.name === v ? ' selected' : ''}>${esc(g.name)}（${t}）</option>`).join('')}</optgroup>`).join('')}</select>`;
       return `<select class="sel" data-v="${c.id}">${c.opts.map(x => { const [ov, ol] = Array.isArray(x) ? x : [x, x];
         return `<option value="${ov}"${ov === v ? ' selected' : ''}>${ol}</option>`; }).join('')}</select>`;
     };
@@ -2055,13 +2092,13 @@ async function renderScreen(q) {
         `<span class="scr-n">${c.g === '排除' ? '排除' : '單獨'} ${fmt(cnt(c))}${c.id === 'xd' && nEnd ? `（${nEnd} 檔最後一天）` : ''}</span></label>`; };
     // 第 27 輪 D27-03：條件與排除分開計數；收合時列出已選條件（可按 ✕ 移除）
     const nx = conds.filter(c => c.g === '排除').length, cTxt = c => { const v = st[c.id], o = Array.isArray(c.opts) && c.opts.find(x => Array.isArray(x) && x[0] === v);
-      return c.label.replace('{v}', o ? o[1] : v.toLocaleString('zh-TW')); };
+      return c.label.replace('{v}', c.id === 'gp' ? grpTxt(v) : o ? o[1] : v.toLocaleString('zh-TW')); };
     const tags = conds.filter(c => c.g !== '排除').map(c => `<button class="chip" data-x="${c.id}" aria-label="移除條件">${cTxt(c)} ✕</button>`).join('');
     const chip = ([id, name], ref) => `<button class="chip${ref ? ' ref' : ''}${st.ps === id ? ' on' : ''}" data-ps="${id}"${ref ? ' title="風險檢查，不是買賣訊號"' : ''}>${name}</button>`;
     $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('screen')}</div>
       <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}${S.fhd ? `｜外資持股 ${[...new Set(Object.values(S.fhd))].map(md).join('、')}` : ''}${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}</div>
-      <div style="margin-top:8px">${notes}</div>
+      <div style="margin-top:8px">${lost && !('gp' in st) ? '<div class="flow-note">找不到指定的族群，這次沒有用族群篩選</div>' : ''}${notes}</div>
       <div class="sec-h" style="margin:8px 0 0;gap:6px"><span class="muted small">預設：</span>${SCREEN_PRESETS.filter(p => p[0][0] !== 'r').map(p => chip(p)).join('')}
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
       <details class="scr-panel card"${open ? ' open' : ''}><summary>條件 ${conds.length - nx} 個${nx ? `＋排除 ${nx} 個` : ''}
@@ -2090,12 +2127,12 @@ async function renderScreen(q) {
     $('#view').querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => {
       const c = SCREEN_CONDS.find(x => x.id === el.dataset.c);
       if (!el.checked) delete st[c.id];
-      else { const v = $(`[data-v="${c.id}"]`)?.value; st[c.id] = c.sw ? 1 : v !== undefined && v !== '' && !isNaN(v) ? Number(v) : c.def; }
+      else { const v = $(`[data-v="${c.id}"]`)?.value; st[c.id] = c.sw ? 1 : c.id === 'gp' ? v : v !== undefined && v !== '' && !isNaN(v) ? Number(v) : c.def; }
       changed();
     }));
     $('#view').querySelectorAll('[data-v]').forEach(el => el.addEventListener('change', () => {
-      if (el.value === '' || isNaN(el.value)) return;
-      st[el.dataset.v] = Number(el.value);                              // 改門檻即啟用該條件
+      if (el.dataset.v !== 'gp' && (el.value === '' || isNaN(el.value))) return;
+      st[el.dataset.v] = el.dataset.v === 'gp' ? el.value : Number(el.value);                              // 改門檻即啟用該條件
       if (!App.down || App.down === el) return changed();
       // 第 146 輪 F145-14（R785）：改了數字直接去點別的地方時，等這一下點完再重畫，不然按鈕會被換掉、點不到。已換頁或已重畫過（el 不在畫面上）就不用
       delete st.ps; save();

@@ -165,7 +165,7 @@ console.log(JSON.stringify(out));""")
     assert o["dvk1"] == "ABCEF" and o["dvf1"] == "BE" and o["dvu1"] == "AF"
     assert o["dvr30"] == "B" and o["dvr60"] == "BF" and o["dvr90"] == "ABF"
     assert o["cols"] == ["dy,dv,dvg", "dv", "dv", "dv,dvg", "dv"] and o["def"] == 60
-    assert "const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP      # 不加新組
+    assert "const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP      # 不加新組
 
 
 def test_rank():

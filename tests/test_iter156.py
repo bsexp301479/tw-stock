@@ -40,6 +40,11 @@ def check_head(stk=STK):
     b = _head(stk, {"ev": [ev("權", 418, 417)], "dv": []}, {"ch": -20, "p": -4.8, "c": 397}, c=(418, 397))
     n = _head(stk, {"ev": []}, {"ch": -5, "p": -5, "c": 95})
     e = _head(stk, {"dv": dv(t="息", c=0.5, p=20, r=19.5), "gx": ["2026-12-23"]}, {"ch": None, "p": None, "c": 19.6}, "{}", (20, 19.6))
+    q = _head(stk, {"ev": [ev("息", 79, 78.96)], "dv": []}, {"ch": 1, "p": 1.27, "c": 80}, c=(79, 80))              # QA156-1
+    g = {"prices": {"d": ["2026-12-21", "2026-12-22", "2026-12-23"], "c": [59, None, 58]}, "ev": [{**ev("息", 59, 57), "d": "2026-12-22"}], "dv": []}   # QA156-2：除息當天沒有成交
+    g = _head(stk.replace("P.d[last]", "P.d[2]").replace("lt !== last", "lt !== 2"), g, {"ch": 1, "p": 1.75, "c": 58})
+    if q[2] != "12/23 除息，參考價 79，和昨收相同" or g[1:3] != ["59", "12/22 除息，漲跌是和參考價 57 比，不是和昨收 59 比"]:
+        return False
     return ("▼ 1 (-0.59%)" in a[0] and a[1] == "175.5" and a[2] == "12/23 除息，每股現金股利 4.9524 元，漲跌是和參考價 170.5 比，不是和昨收 175.5 比" and a[3]
             and "▼ 20 (-4.8" in b[0] and b[1] == "418" and b[2] == "12/23 除權，漲跌是和參考價 417 比，不是和昨收 418 比"
             and "▼ 5 (-5" in n[0] and n[1:] == ["100", "", False]
@@ -165,6 +170,7 @@ def test_contrast():
     if _node("console.log(1)") is None:
         return
     rows = [
+        ("參考價和昨收相同還寫不是", check_head, STK, "pfmt(close - change) === pfmt(exLast.p) ?", "false ?"), ("除息當天沒成交就不寫", check_head, STK, "pd && e.d > pd", "0 && e.d > pd"),
         ("股票除息日又寫不比價", check_head, STK, "|| !!(!data.ev && dvLast)", "|| !!dvLast"), ("昨收寫成參考價", check_head, STK, "exLast ? exLast.p : change", "change"),
         ("ETF 除息日收平又寫 0", check_legend, STK, "P.ch?.[i] || null : P", "P.ch?.[i] : P"), ("減資也標", check_export, EXP, ' and e["t"] in ("息", "權", "權息")', ""),
         ("現金沒取 4 位", check_export, EXP, "round(c + 1e-9, 4)", "c"), ("沒拆開現金寫 0", check_export, EXP, "c if c is None else", "0 if c is None else"),

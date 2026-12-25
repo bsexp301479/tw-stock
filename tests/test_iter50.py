@@ -229,7 +229,7 @@ def test_cond_note():
     assert check_cond()
     assert COND in PM and NOTE in PM
     assert DV_LINE + "\n" + NOTE + "\n" in APP and APP.count(NOTE) == 1             # :1016 原字不變，下一行新增
-    assert "const SCREEN_GROUPS = ['流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
+    assert "const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
 
 
 # ─── F50-12a holding_export、:1749（驗收 15、16）─────────────────────────

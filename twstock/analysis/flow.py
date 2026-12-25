@@ -50,7 +50,7 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
     groups: {板塊: [代號...]}
     daily:  {代號: {日期: {"net": 億, "turnover": 億, "pct": %（沒有成交是 None）, "cap": 漲跌前的市值 億}}}
     dates:  由舊到新的交易日（至少 replay + LONG - 1 天）
-    回傳每個板塊的最新指標（big：市值占一半以上的那一檔與占比 %，沒有就不輸出），以及最近 replay 天的 (x, y, 漲跌%, 成交額, 漲家數, 跌家數) 供泡泡圖回放。
+    回傳每個板塊的最新指標（big：市值占一半以上的那一檔與占比 %，rest：扣掉它以後的漲跌 %；沒有就不輸出），以及最近 replay 天的 (x, y, 漲跌%, 成交額, 漲家數, 跌家數) 供泡泡圖回放。
     """
     out = []
     for name, codes in groups.items():
@@ -89,6 +89,8 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
         cap = {c: daily[c][dates[-1]]["cap"] for c in codes if dates[-1] in daily[c]}
         top = max(cap, key=cap.get, default=None)
         share = cap[top] / sum(cap.values()) * 100 if top and cap[top] else 0
+        other = sum(cap[c] for c in cap if c != top)          # 第 157 輪 G157-3：扣掉最大那一檔後的漲跌，算法同 pct
+        rest = {"rest": round(sum((daily[c][dates[-1]]["pct"] or 0) * cap[c] for c in cap if c != top) / other, 2)} if other else {}
         out.append({
             "name": name,
             "codes": codes,
@@ -101,7 +103,7 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
             "quadrant": quadrant(last[0], last[1]),
             "flows": [round(v, 2) for v in net[-LONG:]],
             "frames": frames,
-            **({"big": [top, round(share)]} if share >= BIG and len(codes) > 1 else {}),   # 第 139 輪 QA139-1：最新一天市值占一半以上的那一檔
+            **({"big": [top, round(share)], **rest} if share >= BIG and len(codes) > 1 else {}),   # 第 139 輪 QA139-1：最新一天市值占一半以上的那一檔
         })
     out.sort(key=lambda g: g["net_5d"], reverse=True)
     return out
