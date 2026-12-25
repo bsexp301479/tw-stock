@@ -28,6 +28,7 @@ def _record(r: dict) -> dict:
         "revenue":     clean_number(r.get("營業收入-當月營收"), int),
         "revenue_mom": _pct(r.get("營業收入-上月比較增減(%)")),
         "revenue_yoy": _pct(r.get("營業收入-去年同月增減(%)")),
+        "prev":        clean_number(r.get("營業收入-上月營收"), int),       # 第 163 輪：公司更正過的上月營收，只給 _revise 用
     }
 
 
@@ -71,9 +72,36 @@ def revenue_month_for(d: date):
     return (d.year - 1, 12) if d.month == 1 else (d.year, d.month - 1)
 
 
+def _revise(cursor, market: str, year: int, month: int, prev: dict) -> int:
+    """第 163 輪 F163-1（R952）：公司在下個月申報時更正的上月營收寫回 (year, month)；只改已有而且不同的列，回傳家數。
+    官方檔沒有更正後的月增、年增，依營收比例換算（比較基期不變）；新舊營收不是都大於 0 時比例沒有意義，存 NULL。官方寫 0 視為沒有資料。"""
+    if not any(prev.values()):
+        return 0
+    cursor.execute("""
+        SELECT s.stock_code, mr.stock_id, mr.revenue, mr.revenue_mom, mr.revenue_yoy
+        FROM monthly_revenue mr JOIN stocks s ON s.stock_id = mr.stock_id
+        WHERE mr.revenue_year = ? AND mr.revenue_month = ? AND s.market_type = ?
+    """, year, month, market)
+    fixed = []
+    for code, sid, old, *pct in cursor.fetchall():
+        new = prev.get(code)
+        if not new or old is None or new == old:
+            continue
+        mom, yoy = (round((100 + float(p)) * new / old - 100, 2) if p is not None and new > 0 < old else None for p in pct)
+        mom, yoy = (v if v is None or abs(v) < 1e8 else None for v in (mom, yoy))      # QA163-3：超過 DECIMAL(10,2) 存 NULL
+        cursor.execute("""
+            UPDATE monthly_revenue SET revenue = ?, revenue_mom = ?, revenue_yoy = ?
+            WHERE stock_id = ? AND revenue_year = ? AND revenue_month = ?
+        """, new, mom, yoy, sid, year, month)
+        fixed.append(f"{code} {old:,}→{new:,}")
+    if fixed:
+        print(f"    ✏️  {market} {year}/{month:02d} 公司更正營收 {len(fixed)} 家（千元）：{'、'.join(fixed)}")
+    return len(fixed)
+
+
 def collect_monthly_revenue(year: int, month: int, force: bool = False) -> int:
     """
-    寫入指定月份營收，只補資料庫還沒有的公司（ETF 不在 stocks 表，不會寫入）。
+    寫入指定月份營收，只補資料庫還沒有的公司（ETF 不在 stocks 表，不會寫入）；同一份檔案裡更正過的上月營收一併寫回（第 163 輪）。
     force=True 時已有的資料也以最新抓到的數字覆寫。
     """
     conn = db.connect()
@@ -122,7 +150,8 @@ def collect_monthly_revenue(year: int, month: int, force: bool = False) -> int:
                         INSERT (stock_id, revenue_year, revenue_month, revenue, revenue_mom, revenue_yoy)
                         VALUES (s.stock_id, ?, ?, s.revenue, s.revenue_mom, s.revenue_yoy);
                 """, db.to_json(rows), year, month, year, month)
-                conn.commit()
+            _revise(cursor, market, *revenue_month_for(date(year, month, 1)), {c: r["prev"] for c, r in revenue.items()})
+            conn.commit()
             print(f"    📋 {market} {year}/{month:02d}：{'重抓' if force else '待補'} {len(pending)} 家，寫入 {len(rows)} 家")
             total += len(rows)
     finally:

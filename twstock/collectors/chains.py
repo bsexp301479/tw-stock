@@ -78,6 +78,14 @@ def update_chains() -> int:
     conn = db.connect()
     try:
         cursor = conn.cursor()
+        # 第 163 輪 F163-2（R953）：首頁還列著、本站原本有公司、這次卻 0 家的產業鏈，當作頁面異常，整批不寫、舊資料不動，下次收集再試
+        had = {r[0] for r in cursor.execute("SELECT DISTINCT chain_id FROM industry_chains").fetchall()}
+        got = {r["chain_id"] for r in rows}
+        lost = [n for c, n in chains.items() if c in had - got]
+        if lost:
+            raise RuntimeError(f"產業鏈頁面沒有公司：{'、'.join(lost)}，沿用上次的資料")
+        if len(got) < len(had) * 0.8:                      # QA163-1：首頁只解析到一部分
+            raise RuntimeError(f"產業鏈只抓到 {len(got)} 條（原本 {len(had)} 條），沿用上次的資料")
         cursor.execute("DELETE FROM industry_chains")
         cursor.execute("""
             INSERT INTO industry_chains (chain_id, chain_name, segment_id, segment_name, sub_id, sub_name, stock_code)

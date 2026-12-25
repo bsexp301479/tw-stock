@@ -71,10 +71,10 @@ def run(y, m, api_ym, stocks=STOCKS, csv_text=SII9, src=REV):
     rev, calls = _mod(src, "twstock.collectors.revenue", "twstock.collectors"), []
     sq = sqlite3.connect(":memory:")
     sq.executescript("CREATE TABLE stocks (stock_id, stock_code, market_type, created_at);"
-                     "CREATE TABLE monthly_revenue (stock_id, revenue_year, revenue_month);")
+                     "CREATE TABLE monthly_revenue (stock_id, revenue_year, revenue_month, revenue, revenue_mom, revenue_yoy);")
     for i, (c, ca, ms) in enumerate(stocks):
         sq.execute("INSERT INTO stocks VALUES (?, ?, 'TWSE', ?)", (i, c, ca))
-        sq.executemany("INSERT INTO monthly_revenue VALUES (?, ?, ?)", [(i, *ym) for ym in ms])
+        sq.executemany("INSERT INTO monthly_revenue (stock_id, revenue_year, revenue_month) VALUES (?, ?, ?)", [(i, *ym) for ym in ms])
     cur = _Cur(sq)
     rev.db = types.SimpleNamespace(connect=lambda: types.SimpleNamespace(cursor=lambda: cur, commit=lambda: None, close=lambda: None), to_json=json.dumps)
 

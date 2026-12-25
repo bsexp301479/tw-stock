@@ -178,7 +178,7 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
     # 第 40 輪 F40-1：預告表兩個市場各抓各的（isolated，不重試）；失敗只印 ⚠️，不列入 undated_errors（不算異常、不通知）
     for mk in ("TWSE", "TPEx") if plan.get("notices") else ():
         n = []
-        if _guard(f"notices.{mk}", errors, lambda: n.append(collect_notices(mk, now.date()))):
+        if _guard(f"notices.{mk}", errors, lambda: n.append(collect_notices(mk, now.date()))) and n[0]:       # 第 163 輪 F163-3（R954）：0 筆不記抓取日，網站沿用上次快照（已過的除權息日匯出時會濾掉）
             undated.setdefault("notices", {})[mk] = {"on": str(now.date()), "n": n[0]}
     # 第 43 輪 F43-1：集保股權分散（isolated，不重試）；失敗只印 ⚠️，不列入 undated_errors，沒有 undated.tdcc → 下一次執行再試
     sd = []
