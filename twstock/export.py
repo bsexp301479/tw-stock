@@ -1751,6 +1751,12 @@ def is_new_listing(listed, d0, days, fallback):
     return 1 <= len(days) - bisect_left(days, listed) <= 5
 
 
+def xr_recent(ev, dv, latest) -> list:
+    """第 182 輪 B6：latest.json 的 xr = {代號: [[除權息日, 類型, 每股現金]]}，資料日之前 14 天內（不含當天，當天是 xd）；類型、金額和 xd 同一套，含只有現金增資的除權。"""
+    lo = str(date.fromisoformat(str(latest)) - timedelta(days=14))
+    return [[d, *x] for d in sorted({e["d"] for e in ev if lo <= e["d"] < str(latest)}) if (x := ex_today(ev, dv, d))]
+
+
 def pf_medians(rows) -> dict:
     """
     第 181 輪 U181-3：latest.json 的 pfm = {類股: [檔數, [5、20、60、120 日、今年以來、52 週本股報酬的中位數]]}，rows = [(類股, pf)]（上市＋上櫃，含本股）。
@@ -2804,6 +2810,7 @@ def export_all() -> float:
 
     hcr = {}                                                    # 第 171 輪 U169-A4：減資的持股提醒（latest.json 的 cr）
     hsp = {}                                                    # 第 132 輪 F130-4：持股換算提醒（latest.json 的 sp）
+    xr = {}                                                     # 第 182 輪 B6：近 14 天已除權息
     pf_all = []                                                 # 第 181 輪 U181-3：[(類股, pf)]
     gone = {}                                                   # 第 99 輪 F82-10：有個股頁、沒有最新行情
     for code, rows in prices.items():
@@ -2898,6 +2905,8 @@ def export_all() -> float:
             dt_seen.append((mk_, code, dts["r"]))
         if "pf" in sj:
             pf_all.append((info["industry"], sj["pf"]))              # 第 181 輪 U181-3：同類股中位數
+        if r_ := xr_recent(sj["ev"], sj["dv"], latest_date):
+            xr[code] = r_
         # 市場寬度：還原收盤（無成交日不列入）、成交額
         b_series[info["market"]].append({d_[i]: float(c[i]) * af[i] for i in range(len(d_)) if d_[i] >= b_from and c[i] is not None})
         for i in range(len(d_)):
@@ -3067,6 +3076,8 @@ def export_all() -> float:
             n_etf, kb_etf = n_etf + 1, kb_etf + p.stat().st_size / 1024
             if xd := ex_today(E.get("dv", []), E.get("dv", []), latest_date):
                 edv[code]["xd"] = xd                           # 第 156 輪 F156-2
+            if r_ := xr_recent(E.get("dv", []), E.get("dv", []), latest_date):
+                xr[code] = r_
             e_ch, e_rel = etf_changes(*([r[k] for r in epx[code]] for k in (0, 4, 6)), m, eev.get(code, ()), E.get("gx", []))
             if e_rel[-1] or e_ch[-1] is not None and e_ch[-1] != _f(epx[code][-1][6]):
                 edv[code].update(ch=e_ch[-1], p=_f(_pct(epx[code][-1][4], e_ch[-1])), **({"rel": str(e_rel[-1])} if e_rel[-1] else {}))   # 第 172 輪 U169-B1：蓋過 etf_block 的官方 0；列表、自選、持股今日損益、頁首都讀這一列
@@ -3143,6 +3154,7 @@ def export_all() -> float:
         _write(SITE_DATA_DIR / "sx.json", sx_hist(p_days, sxp, idx_close["TWSE"], sx))   # 第 80 輪 F80-1：類股指數歷史（今日頁點類股才載入）
     if latest_date in ixr_close:
         latest["ixr"] = {"d": str(latest_date), "pf": ixr_perf(p_days, ixr_close, w52_start)}   # 第 51 輪 F51-5：近期表現的加權報酬指數同期
+    latest["xr"] = xr                                           # 第 182 輪 B6
     latest["pfm"] = pf_medians(pf_all)                          # 第 181 輪 U181-3：近期表現的同類股中位數
     if mn_latest:
         latest["mn"] = mn_latest                                 # 第 53 輪 F53-4：今日卡的重大訊息（最新一個交易日發言日）

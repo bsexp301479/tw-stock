@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -41,7 +42,7 @@ const go = async (url, d, lm, o = {}) => {
 
 
 def check_new(app=APP):
-    js = "\n".join(_grab(app, n) for n in ("newKey", "checkNew", "reloadKeep")) + "\n" + ENV + r"""(async () => {
+    js = "\n".join(_grab(app, n) for n in ("newKey", "checkNew", "reloadKeep")) + "\n" + re.search(r"^const reloadSave = .*$", app, re.M)[0] + "\n" + ENV + r"""(async () => {
   const S = 'data/stocks/A.json', N = LT('2026-12-28', 'b'), n = px('2026-12-28'), same = LT('2026-12-24', 'b');
   out.same = [await go(S, px('2026-12-24'), LMO), await go(S, px('2026-10-01'), LMO)];                                          // 沒有更新；沒有最新行情的股票日期較舊
   out.new_ = [await go(S, n, LMN, { F: N }), await go(S, n, null, { F: N, nolm: 1 }), await go(S, px('2026-10-01'), LMN, { F: N })];
@@ -61,7 +62,7 @@ def check_new(app=APP):
 
 def check_back(app=APP):
     """重新載入後放回捲動位置，只放一次；自動重新載入的時間留著；內容壞掉當作沒有。"""
-    o = _node("let store = { 'tw.re': '[123,{\"k1\":500}]' }; const sessionStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, App = {}, scrollAt = {}, out = [];\n" + _grab(app, "reloadBack")
+    o = _node("let store = { 'tw.re': '[123,{\"k1\":500}]' }; const sessionStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, App = {}, scrollAt = {}, out = [], document = { documentElement: { style: {} } }, addEventListener = () => {};\n" + _grab(app, "reloadBack")
               + "\nreloadBack(); out.push({ ...scrollAt }, App.reAt, store['tw.re']); store = { 'tw.re': '{' }; reloadBack(); out.push(App.reAt); console.log(JSON.stringify(out));")
     return o is None or o == [{"k1": 500}, 123, "[123,{}]", 0]
 
@@ -193,7 +194,7 @@ def test_contrast():
         L += [("只看日期", check_new, APP, "if (!late && (lm ? lm <= App.lm : Date.now() - App.readAt < 60000)) return;", "if (!late) return;"), ("較舊也算", check_new, APP, "day > (own", "day !== (own"), ("持股日比資料日", check_new, APP, "own ? L.holdings?.[d.code]?.d : L.date", "L.date"),
               ("匯出中照畫", check_new, APP, "if (late || lm > App.at && !(lm <= App.lmNow) && !(lm > t('date'))) throw", "if (0) throw"), ("複製過的檔一直擋", check_new, APP, "if (late || lm > App.at && !(lm <= App.lmNow) && !(lm > t('date'))) throw", "throw"), ("整份重新複製一直擋", check_new, APP, " && !(lm <= App.lmNow)", ""), ("匯出中也重新載入", check_new, APP, "if (f && newKey(f) !== App.key) {", "if (f) {"), ("沒看匯出時間", check_new, APP, ", L.status?.exported_at]", "]"),
               ("輸入過仍載入", check_new, APP, "!App.typed && ", ""), ("頁內讀取也載入", check_new, APP, "App.slow && App.redraw", "App.redraw"), ("重畫也載入", check_new, APP, "App.redraw !== nav && ", ""), ("搜尋中也載入", check_new, APP, "!$('#q').value && ", ""),
-              ("一直重新載入", check_new, APP, "Date.now() - App.reAt > 600000 && ", ""), ("換頁後還載入", check_new, APP, "nav === App.nav && App.slow", "App.slow"), ("存不進去也載入", check_new, APP, "catch (e) { if (at) return false; }", "catch (e) { /* 略 */ }"), ("捲動沒帶", check_new, APP, "JSON.stringify([at || App.reAt, scrollAt])", "JSON.stringify([at || App.reAt])"),
+              ("一直重新載入", check_new, APP, "Date.now() - App.reAt > 600000 && ", ""), ("換頁後還載入", check_new, APP, "nav === App.nav && App.slow", "App.slow"), ("存不進去也載入", check_new, APP, "catch (e) { if (at) return false; }", "catch (e) { /* 略 */ }"), ("捲動沒帶", check_new, APP, "JSON.stringify([App.reAt, scrollAt, App.watchCols])", "JSON.stringify([App.reAt])"),
               ("捲動沒放回", check_back, APP, "  Object.assign(scrollAt, r?.[1]);", ""), ("沒接上", check_wire, APP, "    await checkNew(url, d, r.headers, nav);\n", ""), ("公開網站寫指令", check_wire, APP, "${atHome() ? '。如果沒有在匯出", "${1 ? '。如果沒有在匯出"),
               ("永遠寫今天", check_day, APP, "d === twParts(App.now()).date ? '今天' : md(d)", "'今天'"), ("個股頁沒換", check_day, STK, 'id="sDay">${dayOf(L.date)}　', 'id="sDay">今天　'), ("年份沒換", check_year, APP, "  PF_NAME.y = EPF_COLS", "  EPF_COLS"), ("平常也換", check_year, APP, "  if (d.slice(0, 4) === twParts(App.now()).date.slice(0, 4)) return;\n", "")]
     for name, f, s, a, b in L:

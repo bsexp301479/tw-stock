@@ -241,7 +241,7 @@ def test_watch():
 
 def check_storage(app=APP):
     w, n = _grab(app, "renderWatch"), _grab(app, "watchNx")
-    return set(re.findall(r"localStore\('(\w+)'", w)) <= {"rspan"} and "localStore" not in n and "const H = holdLoad();" in n and "!W.length) return '';\n  const H" in n
+    return set(re.findall(r"localStore\('(\w+)'", w)) <= {"rspan"} and "localStore" not in n and "const H = holdLoad();" in n and "!W.length && !P.length) return '';\n  const H" in n
 
 
 def test_storage():
@@ -421,7 +421,7 @@ MUTANTS = [
     ("卡片放在 ETF 表之前", "app", "      ${etfs.length ? `${stk ? '<div class=\"sec-h\" style=\"margin-top:12px\"><h2>ETF</h2>'",
      "      ${App.latest.nx ? watchNx() : ''}${etfs.length ? `${stk ? '<div class=\"sec-h\" style=\"margin-top:12px\"><h2>ETF</h2>'"),
     ("renderWatch 直接讀持股", "app", "  const pf = Object.values(R)", "  localStore('hold', null); const pf = Object.values(R)"),
-    ("沒有 nx 也先讀持股", "app", "  if (!T.length && !W.length) return '';\n  const H = holdLoad();", "  const H = holdLoad();\n  if (!T.length && !W.length) return '';"),
+    ("沒有 nx 也先讀持股", "app", "  if (!T.length && !W.length && !P.length) return '';\n  const H = holdLoad();", "  const H = holdLoad();\n  if (!T.length && !W.length) return '';"),
     ("改持股不更新估計", "app", "  if (nx) nx.outerHTML = watchNx();", "  if (nx) nx.outerHTML;"),
     ("今日卡只算前 5 檔", "app", "const X = W.flatMap(c =>", "const X = W.slice(0, 5).flatMap(c =>"),
     ("表現仍用行情表", "app", "ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)", "etfWatchTable(etfs)"),

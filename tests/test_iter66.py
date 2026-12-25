@@ -18,7 +18,7 @@ APP, STK, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js",
 _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
 OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
 NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
-KEEP_V = {"app.css": "7090df07", "tools.js": "df6dcb3c", "help.js": "3e00d577", "compare.js": "c345c299"}
+KEEP_V = {"app.css": "8b9e836a", "tools.js": "df6dcb3c", "help.js": "3e00d577", "compare.js": "55a7f1c2"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 A_PAIRS = [   # (改前, 改後)，site/app.js
@@ -42,7 +42,7 @@ R_PAIRS = [   # README.md 223、224
     ("不列入加減碼排行", "不列入增持、減持排行"), ("合計加碼會偏多", "合計增持會偏多"),
 ]
 KEEP_W = [("site/index.html", "不構成投資建議", 1), ("site/app.js", "篩選結果只是條件的機械比對，不是投資建議", 1), ("site/app.js", "不是投資建議", 1),
-          ("site/app.js", "非投資建議", 1), ("site/stock.js", "不是投資建議", 1), ("site/stock.js", "不代表股價便宜", 3), ("site/tools.js", "不提供投資建議", 1)]
+          ("site/app.js", "非投資建議", 1), ("site/stock.js", "不是投資建議", 1), ("site/stock.js", "不代表股價便宜", 2), ("site/tools.js", "不提供投資建議", 1)]
 README_T = "python3 tests/test_iter66.py                     # 第 66 輪測試（既有用詞改字、個股頁暫停先賣後買標籤）"
 README_R = ("- 第 66 輪網站小項整理：主動 ETF 相關說明與表頭的用詞改成「增持／減持」「用來增加持股」（今日頁小卡、主動 ETF 彙總、持股頁、個股頁主動 ETF 持有卡、選股說明），"
             "選股頁風險檢查按鈕的提示改成「不是買賣訊號」；個股頁頁首標籤列在產業（ETF）標籤之後加「暫停先賣後買 M/D」標籤（最新一天官方當沖名單有註記時才出現，"

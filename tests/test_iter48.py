@@ -248,7 +248,7 @@ def check_dom(cmp=CMP):
     if o is None or o == "ERR":
         return o is None
     (h1, r1, l1), (h2, r2, _), (h3, r3, _), (h4, r4, _), (h5, _, _), (h6, _, _) = o
-    rows = re.findall(r'<td><i class="cmp-dot"[^>]*></i><b>([^<]+)</b> <span class="muted small">(\w+)</span>', h1)
+    rows = re.findall(r'<td><i class="cmp-dot"[^>]*></i><a href="#/stock/\w+"><b>([^<]+)</b></a> <span class="muted small">(\w+)</span>', h1)
     chip = ('<span class="chip cmp-c"><i class="cmp-dot" style="background:var(--cmp3)"></i>2330 台積電<button type="button" class="cmp-x" data-x="2330" '
             'aria-label="移除 2330">×</button></span>')
     return (all(s in h1 for s in PM_TXT) and f"<div>{NOTE_PM}</div>" in h1 and "<summary>股票用還原價（含股息）、ETF 含配息；加權指數不含股息<i>說明</i>" in h1

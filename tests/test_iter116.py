@@ -85,7 +85,7 @@ def check_skip(cmp=CMP):
     if o is None or o == "ERR":
         return o is None
     chips = lambda h: re.findall(r'<span class="chip cmp-c">(?:<i class="cmp-dot" style="background:var\((--cmp\d)\)"></i>)?(\w+) .*?data-x="(\w+)"', h)
-    rows = lambda h: re.findall(r'<tr><td><i class="cmp-dot" style="background:var\((--cmp\d)\)"></i><b>[^<]+</b> <span class="muted small">(\w+)</span>', h)
+    rows = lambda h: re.findall(r'<tr><td><i class="cmp-dot" style="background:var\((--cmp\d)\)"></i><a href="#/stock/\w+"><b>[^<]+</b></a> <span class="muted small">(\w+)</span>', h)
     say = lambda s: f'<div class="small cmp-msg" role="alert">暫時讀不到 {s} 的資料，先比較其他檔　{RETRY}</div>'
     one, ok, none, two, no = o
     return (chips(one[0]) == [("--cmp1", "2330", "2330"), ("", "2454", "2454"), ("--cmp2", "0050", "0050")] and rows(one[0]) == [("--cmp1", "2330"), ("--cmp2", "0050")] and say("2454 聯發科") in one[0]

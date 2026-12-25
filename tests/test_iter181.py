@@ -51,15 +51,16 @@ const a = T(epPrice(data)); data.epf[1][1] = '2026-06-01'; const b = T(epPrice(d
 def check_med(f=pf_medians, stk=STK):
     r = lambda v: [[k, "", x] for k, x in zip((5, 20, 60, 120, "y", "w", "s"), (v, v, v, v, v, None, 99))]
     M = f([("水泥", r(v)) for v in (5, 1, 9, 3, 100)] + [("其他", r(1))] * 6 + [("少", r(1))] * 4 + [("", r(1))] * 6 + [("雙", r(v)) for v in (1, 2, 3, 4, 5, 6)])
-    o = _node(PRE + re.search(r"^const PF_NAME = .*$", stk, re.M)[0] + "\n" + _grab(stk, "pfMed") + """
+    o = _node(PRE + _grab(stk, "pfMed") + """
 const App = { latest: { pfm: { 水泥: [5, [5, -1.5, 0, 1, 2, null]] } } }, pf = [5, 20, 60, 120, 'y', 'w', 's'].map(k => [k, '', 1]);
-const a = [T(pfMed({ pf, industry: '水泥' })), pfMed({ pf, industry: '其他' }), pfMed({ industry: '水泥' })]; App.latest = {}; console.log(JSON.stringify([...a, pfMed({ pf, industry: '水泥' })]));""")
+const mk = () => { const L = [], el = f => ({ classList: { add: c => L.push(c) }, insertAdjacentHTML: (w, h) => L.push(T(h)) }), R = pf.map(el); return { L, querySelector: el, querySelectorAll: () => R }; };
+const go = d => { const s = mk(); return [T(pfMed(s, d)), s.L]; }, a = [go({ pf, industry: '水泥' }), go({ pf, industry: '其他' }), go({ industry: '水泥' })]; App.latest = {}; console.log(JSON.stringify([...a, go({ pf, industry: '水泥' })]));""")
     return M == {"水泥": [5, [5, 5, 5, 5, 5, None]], "雙": [6, [3.5, 3.5, 3.5, 3.5, 3.5, None]]} and (
-        o is None or o == ["同類股中位數（水泥 5 檔，不依市值加權）：5 日 +5.00%、20 日 -1.50%、60 日 0.00%、120 日 +1.00%、今年以來 +2.00%、52 週 --", "", "", ""])
+        o is None or o == [["同類股 = 水泥 5 檔報酬的中位數，不依市值加權", ["pf-4", "同類股", "+5.00%", "-1.50%", "0.00%", "+1.00%", "+2.00%", "--", ""]], ["", []], ["", []], ["", []]])
 
 
 def check_wire(app=APP, stk=STK):
-    return ("dvLoad.on = null; dyLoad(nav);" in app and "E ? epPrice(data) : pfMed(data)" in stk and "otc = data.market === 'TPEx' && !data.epf" in stk
+    return ("dvLoad.on = null; dyLoad(nav);" in app and "E ? epPrice(data) : pfMed(" in stk and "otc = data.market === 'TPEx' && !data.epf" in stk
             and "$('#view .h-cap')?.insertAdjacentHTML('afterend', '<div class=\"small w-dy\" hidden></div>')" in app)
 
 

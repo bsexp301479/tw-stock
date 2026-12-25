@@ -44,7 +44,7 @@ function perfHTML(pf, mkt, nt, etf = false) {
     `${at('r') ? `；本站資料從本站第一個成交日 ${at('r')} 的收盤起算，不是${ls}：官方${ls.slice(0, 2)}日期之後的第一個交易日不是這一天（停止交易後恢復、轉換市場，或在本站日線起始日 2025-10-30 之前就已${ls.slice(0, 2)}）` : ''}。`;   // 第 59 輪 F59-5
   const tip = etf && { B: '債券 ETF 和股價指數走勢不同，差距只能當參考。', L: '槓桿、反向 ETF 每日追蹤指數報酬的倍數，區間報酬不等於指數報酬乘以倍數。',
     U: '期貨 ETF 追蹤期貨價格，和股價指數走勢不同，差距只能當參考。' }[etf.slice(-1).replace('R', 'L')], me = etf ? '本檔' : '本股';
-  const X = App.latest.ixr, xr = X && X.d === App.latest.date && (mkt === 'TWSE' || etf) ? `<div class="muted small" style="margin-top:6px" title="證交所發行量加權股價報酬指數：成分股的現金股利再投入指數計算；表格的加權指數欄是價格指數，不含股息">加權報酬指數（含息）同期：${X.pf.map(([k, , v]) => `${PF_NAME[k]} ${v == null ? '--' : sgn(v) + '%'}`).join('、')}</div>` : '';   // 第 51 輪 F51-5：上市股票與所有 ETF；沒有 latest.ixr 時輸出不變
+  const X = App.latest.ixr, xr = X && X.d === App.latest.date && (mkt === 'TWSE' || etf) ? `<div class="muted small" style="margin-top:6px" title="證交所發行量加權股價報酬指數：成分股的現金股利再投入指數計算；表格的加權指數欄是價格指數，不含股息">加權報酬指數（含息）同期：${X.pf.filter(r => r[0] === 'y' || r[0] === 'w').map(([k, , v]) => `${PF_NAME[k]} ${v == null ? '--' : sgn(v) + '%'}`).join('、')}</div>` : '';   // 第 51 輪 F51-5：上市股票與所有 ETF；沒有 latest.ixr 時輸出不變
   return `<section class="sec card"><div class="sec-h"><h2>${etf ? '近期表現（含息）' : '近期表現'}</h2><span class="muted small">至 ${md(App.latest.date)}${nt ? `，${me}最後成交 ${md(nt)}` : ''}</span></div>${tip ? `<div class="muted small">${tip}</div>` : ''}
     <div class="tbl-wrap"><table class="tbl pf-tbl"><thead><tr><th>區間</th><th>${me}</th><th>${ix}</th><th>差距</th></tr></thead><tbody>` +
     pf.map(([k, b, s, i, g]) => `<tr><td>${k === 's' ? `${ls}<span>${md(b)} 起</span>` : k === 'r' ? `本站資料<span>${md(b)} 起</span>` : PF_NAME[k]}</td>${td(s, '%')}${td(i, '%')}${td(g, '')}</tr>`).join('') +
@@ -61,9 +61,13 @@ async function riskLine(sec, code, data) {
 }
 
 // 第 181 輪 U181-3（R1078）：同類股中位數（匯出的 latest.pfm，上市＋上櫃、含本股）；沒有這個類股就不寫
-function pfMed(data) {
+function pfMed(sec, data) {
   const M = data.pf && App.latest.pfm?.[data.industry];
-  return !M ? '' : `<div class="muted small pf-med" style="margin-top:6px" title="同一類股（上市＋上櫃，含本股）每檔報酬由小到大排列、正中間的數字；不依市值加權，所以和頁首類股今天的漲跌算法不同。不含已沒有最新行情的股票">同類股中位數（${esc(data.industry)} ${M[0]} 檔，不依市值加權）：${data.pf.slice(0, 6).map(([k], i) => `<span class="nw">${PF_NAME[k]} ${M[1][i] == null ? '--' : sgn(M[1][i]) + '%'}</span>`).join('、')}</div>`;
+  if (!M) return '';
+  sec.querySelector('.pf-tbl').classList.add('pf-4');                   // 第 182 輪 B2（R1081）：改成表格的一欄，不用自己對回區間
+  sec.querySelector('.pf-tbl thead tr').insertAdjacentHTML('beforeend', '<th>同類股</th>');
+  sec.querySelectorAll('.pf-tbl tbody tr').forEach((tr, i) => { const v = M[1][i]; tr.insertAdjacentHTML('beforeend', i > 5 ? '<td></td>' : `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v) + '%'}</td>`); });
+  return `<div class="muted small pf-med" style="margin-top:6px" title="同一類股（上市＋上櫃，含本股）每檔報酬由小到大排列、正中間的數字，所以和頁首類股今天的漲跌算法不同。不含已沒有最新行情的股票；某區間還沒有成交的不算">同類股 = ${esc(data.industry)} ${M[0]} 檔報酬的中位數，不依市值加權</div>`;
 }
 // 第 181 輪 U181-2（R1077）：近一年有配息的 ETF，另寫只看價格的報酬（只還原分割、合併，不還原除息），起點和表格的 52 週、今年以來相同；區間內沒有除息就不寫
 function epPrice(data) {
@@ -527,7 +531,7 @@ window.renderStock = async function (code, sub) {
       `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : drT('占股本以目前發行股數計算。')}</div>`)}
     ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
     ${acHTML}` : tab === 'fund' ? `${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}${data.vu ? unitHTML(data.vu) : ''}
-    ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）：本益比會因獲利增加而下降，位置低不代表股價便宜；請看下方季報卡的單季 EPS 是否已經轉弱。</div>` : ''}
+    ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）；請看下方季報卡的單季 EPS 是否已經轉弱。</div>` : ''}
     ${data.co ? coHTML(data.co, data.market) : ''}
     ${bandHTML(data, capSub)}
     <section class="sec grid ${F ? 'g2' : 'g-one'}">
@@ -588,7 +592,7 @@ window.renderStock = async function (code, sub) {
   if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend', data.nx.map(n => `<div class="small dv-nx">${esc(nxText(n, E))}</div>`).join(''));   // 第 40 輪 F40-3：卡片標題列下一行
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
   if (pfh) pfh.parentElement.insertAdjacentHTML('beforeend', `<span class="sp"></span><a class="small cmp-go" href="#/compare/${code}">比較 →</a>`);
-  if (pfh) pfh.closest('section').querySelector('.tbl-wrap').insertAdjacentHTML('afterend', E ? epPrice(data) : pfMed(data));
+  if (pfh) pfh.closest('section').querySelector('.tbl-wrap').insertAdjacentHTML('afterend', E ? epPrice(data) : pfMed(pfh.closest('section'), data));
   if (pfh) riskLine(pfh.closest('section'), code, data);
   if (dvh && !E && data.dv) dvh.closest('section').querySelector('.val-note')?.insertAdjacentHTML('afterend', dvOver(data.dv, data.ev, F));   // 第 158 輪 H158-3：接在現金股利合計那一行後面
   // 第 105 輪 F104-5（R507）：籌碼、基本面分頁列下方的卡片跳轉列（只列這檔有的卡，照畫面順序；捲到固定的分頁列下方，焦點移到卡片標題）

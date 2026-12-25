@@ -64,7 +64,7 @@ def check_export(src=EXP):
     d = lambda c: [{"d": "2026-12-23", "c": c}]
     return (f(e("息"), d(4.95238095), "2026-12-23") == ["息", 4.9524] and f(e("權"), d(None), "2026-12-23") == ["權", 0] == f(e("權"), [], "2026-12-23")
             and f(e("權息"), d(None), "2026-12-23") == ["權息", None] and f(e("息"), d(5), "2026-12-24") is None
-            and all(f(e(t), [], "2026-12-23") is None for t in ("減", "面", "調")) and src.count("ex_today(") == 3)
+            and all(f(e(t), [], "2026-12-23") is None for t in ("減", "面", "調")) and src.count("ex_today(") == 4)
 
 
 def _watch(app, W, st=None, rows=None, extra=""):

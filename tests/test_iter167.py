@@ -75,7 +75,7 @@ console.log(JSON.stringify([f(['A', 'E1', 'B', 'E3K']), f(['C', 'D', 'E4']), f([
 def check_page(cmp=CMP):
     """只用已載入的檔（不讀 screen.json）；只列讀得到的檔，列序與顏色同上方的表。"""
     return ("screen.json" not in cmp and "loadScreen" not in cmp and cmp.count("const BI = X && cmpInfo(S, L);") == 1 and "<th>名稱</th>${BI.head}</tr>" in cmp
-            and "${S.map((s, j) => `<tr><td style=\"white-space:normal;min-width:6em\"><i class=\"cmp-dot\" style=\"background:${col(j)}\"></i><b>${esc(nm(s.c))}</b></td>${BI.rows[j]}</tr>`).join('')}" in cmp)
+            and "${S.map((s, j) => `<tr><td style=\"white-space:normal;min-width:6em\"><i class=\"cmp-dot\" style=\"background:${col(j)}\"></i><a href=\"#/stock/${s.c}\"><b>${esc(nm(s.c))}</b></a></td>${BI.rows[j]}</tr>`).join('')}" in cmp)
 
 
 def check_files(html=HTML, readme=README):

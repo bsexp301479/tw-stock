@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=7090df07", "stock.js?v=e31c6a8a", "tools.js?v=df6dcb3c", "help.js?v=3e00d577", "compare.js?v=c345c299")))
+            and all(s in html for s in ("app.css?v=8b9e836a", "stock.js?v=d41ba25b", "tools.js?v=df6dcb3c", "help.js?v=3e00d577", "compare.js?v=55a7f1c2")))
 
 
 def check_words(app=APP, readme=README, it=ITER):
@@ -229,7 +229,7 @@ def test_contrast():
         ("說明不判斷 latest.mn", check_cols, APP, "const mn = App.latest?.mn ?", "const mn = true ?"),
         ("說明日期用 S.d", check_cols, APP, "（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期", "（到 ${md(S.d)} 發言日為止）公開資訊觀測站的公告則數，日期"),
         ("基本面沒有上市櫃日期句", check_cols, APP, "；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}", "`}"),
-        ("表現也有上市櫃日期句", check_cols, APP, "÷ 52 週高`\n    : `營收", "÷ 52 週高；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`\n    : `營收"),
+        ("表現也有上市櫃日期句", check_cols, APP, "÷ 52 週高${App.wIx?.(list) || ''}`\n    : `營收", "÷ 52 週高；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`\n    : `營收"),
         ("watchColTable 傳 sort", check_cols, APP, "{ rm: true, cap: wc === 'fund' }", "{ rm: true, cap: wc === 'fund', sort: 'mn' }"),
         ("列序不照自選", check_cols, APP, "screenTable(list.map(([c, s])", "screenTable(list.slice().reverse().map(([c, s])"),
         ("SCR_COLS.mn 改字", check_cols, APP, "mn: ['重大訊息', x => x.mna", "mn: ['重大訊息（7 天）', x => x.mna"),
