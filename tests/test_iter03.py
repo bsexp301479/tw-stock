@@ -969,7 +969,7 @@ def test_s3_gap_hint():
     for d in tradingcal.trading_days(D(10, 5), FIRST_DAY, CLOSED):
         w.publish(d)
     rc, out = run_world(w, T(11, 2, 18, 0), days=3)
-    assert rc == 1 and "python3 -m twstock history --start 2026-10-05" in out
+    assert rc == 1 and "python3 -m twstock collect --catch-up --days 23\n" in out
 
 
 def test_history_pe_only():

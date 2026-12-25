@@ -882,7 +882,7 @@ function watchGrp(W, S) {
       ${near.length ? `<div class="al-near small muted">差一次：</div>${near.map(x => `<a class="al-row" href="#/stock/${x[0]}"><div class="al-l"><b>${nm(x[0])}</b><span class="muted small">${x[0]}・${mk(x[0])}</span><span class="sp"></span><span class="small">差 1 次</span></div>
         <div class="muted small al-why">目前 ${why(x[2])}</div></a>`).join('')}` : ''}
       ${W.length ? '' : '<div class="muted small">無</div>'}
-      <div class="muted small">依注意款別推算（第 1 款連 3 日，或第 1～8 款連 5 日、10 日內 6 次、30 日內 12 次）；是否處置以官方公告為準</div></div>`;
+      <div class="muted small">依注意款別推算（第 1 款連 3 日，或第 1～8 款連 5 日、10 日內 6 次、30 日內 12 次）；是否處置以官方公告為準。處置過的股票，次數從上一次處置公告後重新起算</div></div>`;
 }
 
 // 市場寬度卡（A3＋A8）：全部為網站自算（還原收盤、股票、不含 ETF）；官方家數在成交額卡
@@ -1690,21 +1690,25 @@ async function renderRank(arg) {
   if (arg !== by) history.replaceState(null, '', '#/rank/' + by);   // D27-05：網址補成實際顯示的排行
   const unit = localStore('munit', 'amt'), byAmt = (by === 'm+' || by === 'm-') && unit === 'amt';
   const field = (byAmt ? 'ma*' : f).replace('*', span);
-  let table, foot = '';
+  let table, foot = '', none = false;
+  // 第 183 輪 U183-B2（R1093）：有方向的排行只列同方向的（買超 > 0、賣超 < 0），不用 0 或反方向的補滿 50 檔
+  const signed = !['tv', 'vr', 'nh', 'to', 'dtr', 'dy', 'dv', 'pe', 'sr', 'mu', 'lp'].includes(by), way = v => !signed || dir * v < 0;
   if (!src) {
     // 連買排行同天數再比較該法人的 5 日金額
     const tie = { fs: 'f5', ts: 't5', s: 'n5' }[field];
     const list = Object.entries(App.latest.stocks)
-      .filter(([, s]) => s[field] != null && (mkt === 'all' || s.m === mkt) && (s.tv ?? 0) >= Number(minTv))
+      .filter(([, s]) => s[field] != null && (mkt === 'all' || s.m === mkt) && (s.tv ?? 0) >= Number(minTv) && way(s[field]))
       .sort((a, b) => dir * (a[1][field] - b[1][field]) || (tie ? (b[1][tie] ?? 0) - (a[1][tie] ?? 0) : 0)).slice(0, 50);
     table = stockTable(list, span);
+    none = !list.length;
   } else if (!S) {
     table = failHTML(App.screenErr);
     foot = ' ';
   } else {
     const inMkt = x => mkt === 'all' || x.m === mkt;
-    const list = screenRows().filter(x => isNum(x[field]) && (RANK_FILTER[by] || (() => true))(x) && inMkt(x) && (x.tv ?? 0) >= Number(minTv))
+    const list = screenRows().filter(x => isNum(x[field]) && (RANK_FILTER[by] || (() => true))(x) && inMkt(x) && (x.tv ?? 0) >= Number(minTv) && way(x[field]))
       .sort((a, b) => dir * (a[field] - b[field]) || (src === 'm' ? (a.code < b.code ? -1 : 1) : b.tv - a.tv)).slice(0, 50);
+    none = !list.length;
     if (src === 'l') {
       const sds = [...new Set(Object.entries(S.sd || {}).filter(([m]) => mkt === 'all' || m === mkt).map(([, d]) => md(d)))].join('、');
       table = sblTable(list, span);
@@ -1736,8 +1740,8 @@ async function renderRank(arg) {
 </div>
       <div class="rk-q"><select id="rankSel" class="sel">${RANK_GROUPS.map(([g, ids]) => { const rs = ids.map(id => avail.find(r => r[0] === id)).filter(Boolean);
           return rs.length ? `<optgroup label="${g}">${rs.map(r => `<option value="${r[0]}"${r[0] === by ? ' selected' : ''}>${r[1]}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>${['n+', 'f+', 't+', 'p+', 'p-', 'tv', 'm+'].filter(id => avail.some(r => r[0] === id)).map(id => `<button class="chip${id === by ? ' on' : ''}" data-rk="${id}">${RANKS.find(r => r[0] === id)[1]}</button>`).join('')}</div>
-      <div class="card">${table}</div>
-      <div class="muted small" style="margin-top:6px">${foot}</div></section>`;
+      <div class="card">${none ? '<p class="muted" style="padding:12px">目前沒有符合的股票。</p>' : table}</div>
+      <div class="muted small" style="margin-top:6px">${foot}${signed && (!src || S) ? `只列${{ fs: '連買', ts: '連買', s: '連買', rs20: '高於大盤', ry: '年增' }[by] || RANKS.find(r => r[0] === by)[1]}的股票，不到 50 檔時照實際檔數。` : ''}</div></section>`;
   keyCol(rankKeyCol(by, field, src, byAmt));
   $('#view').querySelectorAll('[data-rk]').forEach(b => b.addEventListener('click', () => { location.hash = '#/rank/' + b.dataset.rk; }));   // D25-13 常用排行
   $('#rankSel').addEventListener('change', e => { location.hash = '#/rank/' + e.target.value; });

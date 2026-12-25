@@ -84,6 +84,11 @@ _dead_hosts: set = set()        # 本次執行已重試用盡的主機，不再�
 _offline = 0                    # 第 180 輪：1 = 上一個主機因連不上而重試用盡，下一個主機只重試一次；2 = 兩個主機都連不上，當作網路斷了，之後不再等待。任何一次有回應就歸 0
 
 
+def offline() -> bool:
+    """第 183 輪 U183-A2：這次執行認定連不上網路（_offline = 2），收集最後一行直接說明。"""
+    return _offline == 2
+
+
 def request_count() -> int:
     return _requests
 

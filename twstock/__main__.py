@@ -110,6 +110,8 @@ def cmd_history(args):
                          force=args.force, revenue=not args.no_revenue, delay=args.delay)
     finally:
         release_lock(lock)
+    if ok and args.only != ["news"]:        # 重大訊息那一行已經寫了
+        print("🌐 網站還沒更新，請執行 python3 -m twstock export")
     return 0 if ok else 1
 
 

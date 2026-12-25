@@ -2696,11 +2696,16 @@ def export_all() -> float:
                                  "r": reason, "m": measure})
     watch_days = [r[0] for r in cur.execute(
         "SELECT DISTINCT TOP 30 trade_date FROM daily_prices WHERE trade_date <= ? ORDER BY trade_date DESC", latest_date)][::-1]
-    watch_notes = defaultdict(dict)
-    for code, ann, reason in cur.execute("""
-        SELECT s.stock_code, a.announce_date, a.reason FROM stock_alerts a JOIN stocks s ON s.stock_id = a.stock_id
-        WHERE a.alert_type = 'notice' AND a.announce_date >= ? AND a.announce_date <= ?""", watch_days[0], latest_date):
-        watch_notes[code][ann] = clauses(reason)
+    watch_notes, disposed = defaultdict(dict), {}
+    for code, kind, ann, reason in cur.execute("""
+        SELECT s.stock_code, a.alert_type, a.announce_date, a.reason FROM stock_alerts a JOIN stocks s ON s.stock_id = a.stock_id
+        WHERE a.announce_date >= ? AND a.announce_date <= ?""", watch_days[0], latest_date):
+        if kind == "notice":
+            watch_notes[code][ann] = clauses(reason)
+        else:
+            disposed[code] = max(ann, disposed.get(code, ann))
+    for code, d in disposed.items():        # 第 183 輪 U183-B1（R1092）：處置過的股票，次數從上一次處置公告的隔天重新起算
+        watch_notes[code] = {a: c for a, c in watch_notes[code].items() if a > d}
     events = defaultdict(list)
     for code, d, t, p, r, src, dr, *amt in cur.execute("""
         SELECT s.stock_code, e.event_date, e.event_type, e.prev_close, e.ref_price, e.source, e.div_ref,

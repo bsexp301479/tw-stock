@@ -27,9 +27,9 @@ APP, STK, EXP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock
 _grab, _node, _mut, WORDS = T56._grab, T56._node, T52._mut, T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 PY = ("twstock/health.py", "twstock/collectors/catchup.py", "twstock/collectors/history.py", "twstock/__main__.py")
-NEW_CMD = ("可用 python3 -m twstock history --start {end} --end {end} --only balance --force 重抓", "請補抓：python3 -m twstock history --start {a} --end {b}",
+NEW_CMD = ("可用 python3 -m twstock history --start {end} --end {end} --only balance --force 重抓", "請補抓：python3 -m twstock collect --catch-up --days {n}",
            "請執行 python3 -m twstock history --start {min(bad)} --end {max(bad)} ", "--only index --force，再執行 python3 -m twstock export",
-           "   2. 更新程式後請執行一次 python3 -m twstock setup-db\\n", "請補抓：python3 -m twstock history --start {gap_hint} --end",
+           "   2. 更新程式後請執行一次 python3 -m twstock setup-db\\n", "請補抓：先執行 python3 -m twstock history --start {start}，",
            "網站資料請再執行 python3 -m twstock export", "（更早的缺口請用 python3 -m twstock history）", "例如：python3 -m twstock serve --port {args.port + 1}",
            'prog="python3 -m twstock"', "請先執行 <code>python3 -m twstock export</code>")
 README44 = "指令在 Mac 用 `.venv/bin/python`，在 Windows 用 `.venv\\Scripts\\python`；Mac 沒有建立 `.venv` 時用 `python3`（程式印出的提示指令都寫 `python3 -m twstock`）："

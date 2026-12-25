@@ -34,7 +34,7 @@ H = lambda s: hashlib.sha1(s.encode()).hexdigest()[:12]
 WORDS = T61.WORDS | {"保證", "穩賺"}
 NAMES = ("balance_gap", "balance_count", "balance_note", "load_state", "run_fail_lines", "profile_state", "profile_line", "check_report")
 HASH_PY = {"financials_status": "22d11fd5b75f", "balance_gap": "361d4245735f", "fin_done": "00ef1c424bba", "notices_line": "ffc396103073",
-           "problem_lines": "a725adf8f95b", "suggest": "bb71063f9333"}            # 改前原始碼（第 61 輪套用後）
+           "problem_lines": "4fb62f7033a6", "suggest": "bb71063f9333"}            # 改前原始碼（第 61 輪套用後）
 GAP_LINE = '    detail.update({"gap": [str(gap_hint), str(plan["days"][0])]} if gap_hint else {})      # 第 62 輪 F62-3：check 列資料缺口過大\n'
 DOC_LINE = ("    第 62 輪：export_errors = 匯出失敗（abnormal、有新資料、沒有匯出耗時）的完成時間，新到舊；export_ok = 最近一次有匯出耗時的完成時間；"
             "gap_errors = [(完成時間, (缺口起, 補抓迄))]（abnormal 而且 detail 有 gap，新到舊）。\n")
@@ -162,11 +162,11 @@ def check_lines(hea=HEA):
             ({"export_errors": [N(12, 3), N(12, 2, 23, 59)]}, [EX + "12/03 00:00" + NOT_YET]),                   # 邊界
             ({"export_errors": [N(12, 2, 23, 59)], "gap_errors": [(N(12, 2, 23, 59), ("a", "b"))]}, []),
             ({"gap_errors": [(N(12, 3, 22, 28), ("2026-10-05", "2026-11-19")), (N(12, 3, 9), ("2026-09-01", "2026-11-18"))]},
-             [GP + "12/03 09:00、12/03 22:28，缺口從 2026-10-05 起；請補抓：python3 -m twstock history --start 2026-10-05 --end 2026-11-19"]),
+             [GP + "12/03 09:00、12/03 22:28，缺口從 2026-10-05 起；請補抓：先執行 python3 -m twstock history --start 2026-10-05，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start 2026-10-05 --only amount tpex_index sbl qfii dt holdings、python3 -m twstock futures --start 2026-10-05）"]),
             ({"run_errors": [(N(12, 3, 22, 28), {"revenue": "m"})], "ok_at": {"revenue": N(12, 3, 23)}, "export_errors": one,
               "export_ok": N(12, 3, 23), "gap_errors": [(N(12, 3, 22, 28), ("2026-10-05", "2026-11-19"))]},
              ["⚠️  最近收集失敗：月營收，12/03 22:28，訊息：m；之後已成功（12/03 23:00）", EX + "12/03 22:28；之後已成功（12/03 23:00）",
-              GP + "12/03 22:28，缺口從 2026-10-05 起；請補抓：python3 -m twstock history --start 2026-10-05 --end 2026-11-19"]),
+              GP + "12/03 22:28，缺口從 2026-10-05 起；請補抓：先執行 python3 -m twstock history --start 2026-10-05，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start 2026-10-05 --only amount tpex_index sbl qfii dt holdings、python3 -m twstock futures --start 2026-10-05）"]),
             ({"run_errors": [(N(12, 3, 22), {"alerts": "a"})]}, ["⚠️  最近收集失敗：處置／注意股，12/03 22:00，訊息：a；之後還沒有成功紀錄"])]
     for st, want in rows:
         got = f({**S0, **st}, D(12, 3))
@@ -216,10 +216,10 @@ def _gap_world():
 def check_world(cat=CAT):
     bad, pre = [], cat.replace(GAP_LINE, "")
     (rc, out, req, d), (rc0, out0, req0, d0) = (_run(_gap_world(), TM(11, 2, 18), c, days=3) for c in (cat, pre))
-    m = re.search(r"❌ 資料缺口超過 3 個交易日。請補抓：python3 -m twstock history --start (\S+) --end (\S+)\n", out)
-    if not m or d.get("gap") != [m.group(1), m.group(2)] or d["gap"][0] != "2026-10-05" or (rc, out, req) != (rc0, out0, req0) \
+    m = re.search(r"❌ 資料缺口超過 3 個交易日。請補抓：python3 -m twstock collect --catch-up --days 23\n", out)      # 第 183 輪：10/05～11/02 共 18 個交易日，多 5 天
+    if not m or d["gap"][0] != "2026-10-05" or (rc, out, req) != (rc0, out0, req0) \
             or {k: v for k, v in d.items() if k != "gap"} != d0 or rc != 1:
-        bad.append(("缺口", d.get("gap"), m and m.groups()))
+        bad.append(("缺口", d.get("gap"), m and m.group()))
     ws = (t3.World(D(10, 30)), t3.World(D(10, 30)))
     for w in ws:
         w.publish(D(11, 2))

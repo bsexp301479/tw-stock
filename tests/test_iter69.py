@@ -338,7 +338,7 @@ def check_q3(hea=HEA):
 
 
 def check_q5(hea=HEA):
-    got = _ns(hea)["run_fail_lines"]({**T62.S0, "gap_errors": [(N(12, 3), ("a", "b"))]}, D(12, 3))
+    got = _ns(hea)["run_fail_lines"]({**T62.S0, "gap_errors": [(N(12, 3), ("2026-10-05", "2026-11-19"))]}, D(12, 3))
     return [] if len(got) == 1 and got[0].startswith(T62.GP + "12/03 00:00，") else [got]
 
 

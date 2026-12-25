@@ -323,6 +323,40 @@ def run(days=DEFAULT_DAYS, date_=None, no_revenue=False, no_export=False, notify
             pass        # 連線已斷：程序結束時鎖會自動釋放
 
 
+SPEC_KEYS = {s.key for s in health.SPECS}
+AGAIN = "python3 -m twstock collect --catch-up"
+
+
+def last_lines(result, items, days, n, undated, aux, gap, offline, export, data_date) -> list:
+    """
+    第 183 輪 U183-A2（R1089）：收集的最後兩行：這次收到了沒、要不要再跑；網站檔案更新了沒、能不能部署。
+    n = 回溯的交易日數（collect --date 是 0）；undated = 沒有日期的資料失敗幾項；aux = 不算異常的附屬資料失敗；
+    export = done 已匯出、same 沒有新資料、held 先不匯出、off --no-export、failed 失敗。
+    """
+    day = f"{days[-1]:%m/%d} " if days else ""
+    bad, wait = ({(i.key, i.date) for i in items if i.status == s} for s in (health.ABNORMAL, health.PENDING))
+    if bad and any(d != days[-1] for _, d in bad):
+        day = f"近 {n} 個交易日" if n else ""
+    if offline:
+        a = f"❌ 連不上網路，請確認網路後再執行 {AGAIN}"
+    elif len(bad) + undated:
+        a = f"❌ {day}有 {len(bad) + undated} 項沒有收到（見上方 ❌），請稍後再執行 {AGAIN}"
+    elif gap:
+        a = "❌ 近幾天收到了，更早的還有缺口，請執行上方「資料缺口」那一行的指令"
+    elif result == health.ABNORMAL:
+        a = f"✅ {day}收集齊全，但匯出失敗" if export == "failed" else "❌ 有異常，請看上方訊息"
+    elif wait:
+        a = f"⏳ {day}還有 {len(wait)} 項尚未公布，多半晚上 10 點後才齊，請到時再執行 {AGAIN}"
+    else:
+        a = f"✅ {day}收集齊全{f'（近 {n} 個交易日）' if n else ''}"
+    if aux and not offline:
+        a += f"；另有 {len(aux)} 項附屬資料失敗（見上方 ⚠️），下次執行會再試"
+    d = f"{data_date:%m/%d}" if data_date else "最新資料日"
+    more = "" if a.startswith("✅") else "；之後補齊了要再部署一次"
+    return [a, {"done": f"🌐 網站檔案已更新到 {d}，可以部署{more}", "same": "🌐 網站檔案沒有變動", "held": "🌐 網站檔案維持原本的資料（先不匯出，原因見上方）",
+                "off": "🌐 這次沒有匯出，網站檔案沒有變動", "failed": "🌐 匯出沒有完成，先不要部署；排除後請執行 python3 -m twstock export"}[export]]
+
+
 def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> int:
     t0, n0 = now, fetch.request_count()
     calendar_warning = update_calendar(now)
@@ -336,7 +370,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         news = health.news_exists(cur)            # 第 53 輪 F53-3：表不存在時不排重大訊息
         # 中位數需要 20 個交易日
         base = due_days(now, max(days, health.MEDIAN_DAYS), closed)[0]
-        end = date_ or now.date()
+        end = max(date_ or now.date(), now.date())      # 第 183 輪 QA183-1：補舊日期時也要看到最新一天，否則單一市場時會照樣匯出、資料日也會寫成舊日期
         start = min(base, (date_ or base) - timedelta(days=45))
         dt = health.dt_state(cur, start)          # 第 55 輪 F55-2：表不存在時不排當沖重抓
         before = load_snapshot(cur, start, end)
@@ -409,7 +443,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         print(f"  ❌ {k}：{errors[k]}")
     if gap_hint:
         result = health.ABNORMAL
-        print(f"  ❌ 資料缺口超過 {days} 個交易日。請補抓：python3 -m twstock history --start {gap_hint} --end {plan['days'][0]}")
+        print(f"  ❌ 資料缺口超過 {days} 個交易日。{health.gap_fix(gap_hint, now.date())}")
 
     # 先寫紀錄再匯出：這次有新資料時，匯出的「更新於」才是這次的時間；沒有新資料（new_data=0）不會推進
     finished = tw_now()
@@ -466,5 +500,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         if gap_hint:
             problems["gap"] = "資料缺口過大，需要 history 補抓"
         health.notify_once(problems, now.date())
-    print(f"\n{ {'ok': '✅ 全部齊全', 'pending': '⏳ 部分尚未公布，下次排程會再補', 'abnormal': '❌ 有異常，請看上方訊息'}[result] }")
+    aux = [k for k in errors if k not in undated_errors and k not in SPEC_KEYS and not isinstance(k, tuple)]
+    export = "failed" if export_failed else "held" if held else "done" if need_export else "off" if no_export else "same"
+    print("\n" + "\n".join(last_lines(result, items, day_list, len(plan["days"]) if not date_ else 0, len(undated_errors), aux, gap_hint, fetch.offline() and not any(written.values()), export, data_date)))
     return 1 if result == health.ABNORMAL else 0

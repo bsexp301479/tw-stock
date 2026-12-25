@@ -209,6 +209,11 @@ def problem_lines(items, last_run=None) -> list:
     """把異常與尚未公布的項目彙總成一行一項（同資料集同原因合併）；整天所有資料集都缺的日子合併成一行。"""
     whole = all_missing_days(items)
     lines = []
+    # 第 183 輪 U183-A5（R1090）：check 時最新一天整天都是「尚未公布」、那天下午 3 點以後還沒執行過收集 → 一行，不逐項列
+    end = max((i.date for i in items), default=None)
+    if last_run and end and last_run["at"] < datetime.combine(end, COLLECT_FROM) and all(i.status == PENDING for i in items if i.date == end):
+        lines.append(f"⏳ {end} 還沒執行收集（最後一次 {last_run['at']:%m/%d %H:%M}），請執行 python3 -m twstock collect --catch-up")
+        items = [i for i in items if i.status != PENDING]
     if whole:
         why = ""
         if last_run:
@@ -595,6 +600,16 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     return "\n".join(out), (1 if abnormal else 0)
 
 
+def gap_fix(start: date, today: date) -> str:
+    """第 183 輪 U183-A1（R1088）：資料缺口怎麼補。history 不含三大法人金額、台指期、借券、外資持股、當沖、主動 ETF 持股，30 個交易日內用 collect --catch-up --days N 才補得齊。"""
+    n = len(trading_days(start, today))
+    if n <= 30:
+        n = min(n + 5, 30)          # 多 5 天：隔幾天才執行也補得到
+        return f"請補抓：python3 -m twstock collect --catch-up --days {n}"
+    return (f"請補抓：先執行 python3 -m twstock history --start {start}，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export"
+            f"（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start {start} --only amount tpex_index sbl qfii dt holdings、python3 -m twstock futures --start {start}）")
+
+
 def run_fail_lines(state, last_day: date) -> list:
     """第 58 輪 F58-3：last_day 00:00 起 abnormal 收集中失敗的資料集，每個一行（RUN_FAILS 的順序）。"""
     recent = sorted((r for r in state["run_errors"] if r[0] >= datetime.combine(last_day, time(0, 0))), key=lambda r: r[0])
@@ -621,7 +636,7 @@ def run_fail_lines(state, last_day: date) -> list:
     gp = [r for r in state.get("gap_errors") or [] if r[0] >= since][::-1]
     if gp:
         a, b = gp[-1][1]
-        out.append(f"⚠️  最近收集失敗：資料缺口過大，{at([t for t, _ in gp])}，缺口從 {a} 起；請補抓：python3 -m twstock history --start {a} --end {b}")
+        out.append(f"⚠️  最近收集失敗：資料缺口過大，{at([t for t, _ in gp])}，缺口從 {a} 起；{gap_fix(date.fromisoformat(a), last_day)}")
     return out
 
 
@@ -894,7 +909,28 @@ def run_check(n: int, now: datetime) -> int:
         conn.close()
     text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt, tidx=tidx, balance=balance, profile=profile)
     print(text)
+    print("\n".join(site_lines(max({d for d, r in snap["prices.TWSE"].items() if r.n} & {d for d, r in snap["prices.TPEx"].items() if r.n}, default=None), now)))
     return rc
+
+
+def site_lines(db_date, now: datetime, latest=None, folder=None) -> list:
+    """第 183 輪 U183-A6（R1091）：check 最後兩行，只提醒、不影響結果：網站檔案的資料日（比資料庫舊時請匯出）、最後備份（超過 7 天提醒）。只看檔名、時間與大小。"""
+    from .backup import BACKUP_DIR
+    from .config import SITE_DATA_DIR
+    try:
+        L = json.loads(Path(latest or SITE_DATA_DIR / "latest.json").read_text(encoding="utf-8"))
+        a = f"🌐 網站檔案：資料日 {L['date']}（{L['status']['exported_at'][5:16].replace('-', '/').replace('T', ' ')} 匯出）"
+        if db_date and L["date"] < str(db_date):
+            a = f"⚠️  網站檔案停在 {L['date']}，資料庫已到 {db_date}：請執行 python3 -m twstock export"
+    except (OSError, ValueError, KeyError, TypeError):
+        a = "⚠️  還沒有網站檔案，請執行 python3 -m twstock export"
+    f = sorted(p for p in Path(folder or BACKUP_DIR).glob("TwStock_*.bak") if re.match(r"TwStock_\d{8}_", p.name))
+    if not f:
+        return [a, "⚠️  還沒有備份，請執行 python3 -m twstock backup"]
+    t = datetime.strptime(f[-1].name[8:16], "%Y%m%d").date()
+    n = (now.date() - t).days
+    b = f"最後備份：{t:%Y/%m/%d}（{f'{n} 天前' if n > 0 else '今天'}），共 {len(f)} 份、{sum(x.stat().st_size for x in f) / 1e9:.1f} GB"
+    return [a, f"⚠️  {b}；超過 7 天，請執行 python3 -m twstock backup" if n > 7 else f"💾 {b}"]
 
 
 # ─── 匯出 latest.json 的 status ───────────────────────────
