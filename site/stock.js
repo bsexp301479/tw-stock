@@ -682,9 +682,11 @@ function aggregate(data, mode, adj) {
   const gk = d => adj ? uk(d) : 1;
   const sc = (a, i) => a?.[i] == null ? null : Math.round(a[i] * gk(P.d[i]));
   const mgAt = i => ({ mb: sc(G?.mb, i), sb: sc(G?.sb, i), lb: sc(G?.lb, i) });   // 第 11 輪：借券（lb）同樣依官方換算
+  // 第 184 輪 U184-A2（R1095）：成交量、法人張數換算成現在張數的倍數。減資用官方發行股數對出的倍數（data.ck），其他用融資的官方換算（換股後不足 1 張的不再計入融資，減資時會偏小）
+  const CK = data.ck || [], lots = () => [...CK.map(([d, k, g]) => ({ d, k, t: '減', g })), ...(G?.k || []).filter(x => !CK.some(([d]) => d <= x.d && !ev.some(o => o.d > d && o.d <= x.d)))].sort((a, b) => a.d < b.d ? -1 : 1);
   // 第 154 輪 D154-1（R871、R872）：u = 這一天的張數換算成現在的張數要乘的倍數（官方換算 k，和融資、借券同一份）；ub = 這一天起張數單位改變、官方沒有倍數（減資、面額變更、股本變動，ETF 推測的分割）
-  const uk = d => (G?.k || []).reduce((a, x) => x.d > d ? a * x.k : a, 1), noK = d => { const e = evAt[d];
-    return e && '減面調'.includes(e.t) ? !(G?.k || []).some(x => x.d >= d && !ev.some(o => o.d > d && o.d <= x.d)) && EV_LABEL[e.t] : sp[d]; };
+  const uk = d => (G?.k || []).reduce((a, x) => x.d > d ? a * x.k : a, 1), LK = lots(), vk = d => LK.reduce((a, x) => x.d > d ? a * x.k : a, 1), noK = d => { const e = evAt[d];
+    return e && '減面調'.includes(e.t) ? !LK.some(x => x.d >= d && !ev.some(o => o.d > d && o.d <= x.d)) && EV_LABEL[e.t] : sp[d]; };
   const evAt = Object.fromEntries(ev.map(e => [e.d, e])), gx = new Set(data.gx || []),   // 第 15 輪：ETF 推測的價格調整日
     sp = Object.fromEntries(gx.size ? cmpEvents(data).filter(e => gx.has(e.d) && (e.r / e.p < 0.7 || e.r / e.p > 1.4)).map(e => [e.d, e.r < e.p ? '分割' : '合併']) : []);   // 第 145 輪 F145-21：和頁首同一個判斷
   // 無成交的日子（開高低收為 --）以前一個收盤價畫一字線，時間軸保持連續；上市前的空值略過
@@ -694,7 +696,7 @@ function aggregate(data, mode, adj) {
     const has = I?.f[i] != null;                     // ETF 沒有法人資料
     const inst = { f: has ? I.f[i] : null, t: has ? I.t[i] ?? 0 : null, dl: has ? I.dl[i] ?? 0 : null };
     inst.net = has ? I.n?.[i] ?? inst.f + inst.t + inst.dl : null;      // 第 24 輪 F24-8：官方合計；舊 JSON 沒有 n 時三者相加
-    Object.assign(inst, { u: uk(d), ub: noK(d) });
+    Object.assign(inst, { u: vk(d), ub: noK(d) });
     const e = evAt[d] ? [evAt[d]] : [];
     if (P.c[i] != null && P.o[i] != null) {
       const k = af[i], ch = (!data.ev && e.length ? P.ch?.[i] || null : P.ch?.[i]) ?? null;   // 第 156 輪（R903）：ETF 除息日官方記 0 是不比價
@@ -711,7 +713,7 @@ function aggregate(data, mode, adj) {
       rows.push({ d, o: prevC, h: prevC, l: prevC, c: prevC, v: P.v[i] ?? 0, ch: null, pc: null, rel: null, ev: e, ...inst, ...mgAt(i), nt: true });
     }
   });
-  if (mode === '日') return rows;
+  if (mode === '日') { rows.lk = LK; return rows; }
   const out = new Map();
   for (const r of rows) {
     let key = r.d.slice(0, 7) + '-01';
@@ -1096,7 +1098,7 @@ function buildChip(data, E) {
       legs.push(i => { const j = at(F, i); $('#fhCL').innerHTML = `${j !== i ? `<span class="muted">${md0(i, j)}</span>` : ''}<span>外資持股 <b class="num">${F[j] == null ? '--' : fmt(F[j], 2) + '%'}</b></span>`; });
     }
     const dy = d => T[0].slice(0, 4) === T[last].slice(0, 4) ? md(d) : d.replace(/-/g, '/');   // 跨年寫年份
-    $('#cuCT').textContent = `區間累計（張，自 ${dy(T[0])} 起加總${(data.mg?.k || []).filter(x => x.d > T[0]).map(x => `；${dy(x.d)} ${EV_LABEL[x.t]}前的張數已換算成現在的張數`).join('')}${
+    $('#cuCT').textContent = `區間累計（張，自 ${dy(T[0])} 起加總${all.lk.filter(x => x.d > T[0]).map(x => `；${dy(x.d)} ${EV_LABEL[x.t]}前的張數已換算成現在的張數${x.g ? '（倍數為本站推測）' : ''}`).join('')}${
       raw.slice(1).filter(r => r.ub).map(r => `；${dy(r.d)} ${r.ub}前後的股數基準不同，官方沒有換算倍數，這裡直接相加，只能參考`).join('')}）`;   // 第 154 輪 D154-1
     legs.push(i => { $('#cpCL').innerHTML = `${day(i, i)}<span>收 <b>${pfmt(C[i])}</b></span>`; },
       i => { const j = at(V, i);

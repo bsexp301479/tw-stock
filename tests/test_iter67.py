@@ -18,10 +18,10 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
 _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
 OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
-KEEP_V = {"app.css": "8b9e836a", "stock.js": "d41ba25b", "tools.js": "df6dcb3c", "help.js": "3e00d577", "compare.js": "55a7f1c2"}
+KEEP_V = {"app.css": "8b9e836a", "stock.js": "dd1c4cc9", "tools.js": "df6dcb3c", "help.js": "302d58a6", "compare.js": "55a7f1c2"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
-TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔）"
+TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔，官方不含存託憑證）"
 LM_CMT = "  // 第 67 輪 F67-1（F50-1 延伸d）：「停 N」連到選股（今日收在漲停價／跌停價＋只看該市場）；0 檔不連\n"
 LM_DEF = ("  const lmLink = (n, m, v) => n ? `<a href=\"#/rank/screen?lm=${v}&mk=${m === 'TWSE' ? 1 : 2}\" style=\"color:var(--blue)\" "
           f"title=\"{TITLE}\">停 ${{fmt(n)}}</a>` : `停 ${{fmt(n)}}`;\n")
@@ -237,7 +237,7 @@ def test_contrast():
         ("lm 正負反了", check_lm, "app", [("lmLink(o.ul, m, 1)", "lmLink(o.ul, m, -1)")]),
         ("0 檔也連", check_lm, "app", [("n ? `<a href", "n != null ? `<a href")]),
         ("只連數字", check_lm, "app", [("`<a href=\"#/rank", "`停 <a href=\"#/rank"), ("\">停 ${fmt(n)}</a>`", "\">${fmt(n)}</a>`")]),
-        ("title 漏差 1 檔", check_lm, "app", [("，和官方家數偶爾差 1 檔）\">停", "）\">停")]),
+        ("title 漏差 1 檔", check_lm, "app", [("，和官方家數偶爾差 1 檔，官方不含存託憑證）\">停", "）\">停")]),
         ("沒有官方家數也連", check_lm, "app", [("平 <span class=\"flat\">${x.flat}</span> 家", "平 <span class=\"flat\">${x.flat}</span> 家${lmLink(1, m, 1)}")]),
         ("用本站 lm 計數", check_lm, "app", [("lmLink(o.ul, m, 1)", "lmLink(Object.values(L.stocks).filter(s => s.m === m && s.lm === 1).length, m, 1)")]),
         ("ixr.d 不同日仍輸出", check_ixr, "app*", [("X && X.d === App.latest.date ?", "X ?")]),

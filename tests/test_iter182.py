@@ -73,9 +73,9 @@ def test_all():
 def test_contrast():
     if _node("console.log('1')") is None:
         return
-    for name, chk, a, b in (("時間被蓋回", check_re, "  if (at) App.reAt = at;", "  "), ("欄位組沒帶", check_re, "scrollAt, App.watchCols]", "scrollAt]"), ("去年有配股也列", check_low, "!b[2] && !b2[2] && ", ""), ("指數日期不同也寫", check_wix, "x?.date === App.latest.date && ", ""),
+    for name, chk, a, b in (("時間被蓋回", check_re, "  if (at) App.reAt = at;", "  "), ("欄位組沒帶", check_re, "scrollAt, App.watchCols]", "scrollAt]"), ("去年有配股也列", check_low, "flat(b) && flat(b2) && ", ""), ("指數日期不同也寫", check_wix, "x?.date === App.latest.date && ", ""),
                             ("只有已除權息也寫即將", check_nx, "T.length || !W.length ? ''", "T.length ? ''"), ("由舊到新", check_nx, "a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : 0", "a[2] > b[2] ? 1 : a[2] < b[2] ? -1 : 0"),
-                            ("股本變動也列", check_low, "!b2[2] && !(d.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp)", "!b2[2]"), ("前年次數較多也列", check_low, "b[3] >= b2[3] && ", "")):
+                            ("股本變動也列", check_low, "flat(b2) && !cc)", "flat(b2))"), ("前年次數較多也列", check_low, "b[3] >= b2[3] && ", "")):
         assert APP.count(a) == 1, (name, APP.count(a))
         assert not chk(APP.replace(a, b)), name
 

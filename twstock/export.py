@@ -315,10 +315,12 @@ def _tick_round(price: float) -> float:
     return float((p / tick).quantize(Decimal(1), rounding=ROUND_HALF_UP) * tick)
 
 
-def limit_flag(close, change, new=False):
+def limit_flag(close, change, new=False, ex=None):
     """第 50 輪 F50-1（R73）：收盤 = 漲停價 → 1、= 跌停價 → -1；其他、無成交、漲跌為 None、參考價 ≤ 0、
     new（新上市前 5 個交易日，無漲跌幅限制）→ None。參考價 = 收盤 − 漲跌；漲停價 = 參考價 × 1.1 依升降單位捨去、
-    跌停價 = 參考價 × 0.9 依升降單位進位，升降單位依漲跌停價本身所在級距（_TICKS）；用 Decimal 計算。"""
+    跌停價 = 參考價 × 0.9 依升降單位進位，升降單位依漲跌停價本身所在級距（_TICKS）；用 Decimal 計算。
+    第 184 輪 U184-A1（R1094）：ex = 當天有除權息、減資等事件時的 (參考價, 漲停用的參考價)，官方用取整前的參考價算；
+    有現金增資時，漲停價用減除股利參考價（只扣股利）。收盤 − 漲跌只能倒推出取整後的參考價。"""
     if close is None or change is None or new:
         return None
     c = Decimal(str(close))
@@ -326,6 +328,8 @@ def limit_flag(close, change, new=False):
     if ref <= 0:
         return None
     for sign, k, rnd in ((1, Decimal("1.1"), ROUND_FLOOR), (-1, Decimal("0.9"), ROUND_CEILING)):
+        if ex:
+            ref = Decimal(str(ex[sign == 1]))
         x = ref * k
         tick = next(t for limit, t in _TICKS if x < limit)
         if c == (x / tick).quantize(Decimal(1), rounding=rnd) * tick:
@@ -758,13 +762,14 @@ def stock_margin(rows: dict, mdate, d5, conv=()):
 def margin_conv(rows, ev):
     """
     融資融券的官方換算（面額變更、減資等）。rows：{日期: (融資前日, 融資餘額, 限額, 融券前日, 融券餘額, 註記)}（該股全部日期）；
-    ev：_price_events 的事件。股本事件（CAP_TYPES、參考價變動 ≥ 10%）生效後第一個融資融券日 d：
+    ev：_price_events 的事件。股本事件（CAP_TYPES；除權、除權息另要參考價變動 ≥ 10%）生效後第一個融資融券日 d：
     k = d 的融資前日餘額 ÷ 前一個融資融券日的融資餘額（融資為 0 改用融券）；|k − 1| ≥ CONV_MIN 才算換算。
     回傳 [{"d", "k"（4 位）, "t"}]（舊到新）；d 之前的餘額乘上 k 即與 d 之後同一單位。
     """
     ds, out = sorted(rows), []
     for e in ev:
-        if e["t"] not in CAP_TYPES or abs(e["r"] / e["p"] - 1) < 0.1:
+        # 第 184 輪 U184-A3（R1096）：減資、面額變更不看參考價幅度（股價接近 10 元又退還現金時，股數變少但參考價幾乎不動）
+        if e["t"] not in CAP_TYPES or e["t"] in ("權", "權息") and abs(e["r"] / e["p"] - 1) < 0.1:
             continue
         j = next((i for i, d in enumerate(ds) if str(d) >= e["d"]), None)
         if not j:                                   # 找不到，或事件在第一筆融資融券之前
@@ -2713,7 +2718,7 @@ def export_all() -> float:
         FROM price_events e JOIN stocks s ON s.stock_id = e.stock_id
         ORDER BY s.stock_code, e.event_date"""):
         events[code].append({"d": d, "t": t, "p": float(p), "r": float(r), "src": src,
-                             "k": rights_kind(t, float(p), float(r), dr and float(dr)),
+                             "k": rights_kind(t, float(p), float(r), dr and float(dr)), "dr": dr and float(dr),
                              "a": tuple(None if x is None else float(x) for x in amt)})     # 第 24 輪 F24-6：股利金額
     ev_from = min((e["d"] for x in events.values() for e in x), default=latest_date)   # 第 90 輪：歷年表的資料起日（回補起點）
     mdates, mofficial, mstocks, metfs, mper = _load_margin(cur)
@@ -2890,6 +2895,7 @@ def export_all() -> float:
             **({"sbl": sbl} if sbl else {}),                                     # 第 11 輪 B14：該股最新借券日沒有列 → 不輸出
             **({"mt": {"d": str(latest_date), "mc": mc, "to": to}} if mc is not None else {}),   # 第 12 輪 B11
             **({"mg": mg} if mg else {}),
+            **({"ck": ck} if (ck := [[x[0], x[1], x[3]] for x in hold_cut(ev, jumps.get(code, ()), date.min) or () if x[1]]) else {}),   # 第 184 輪 U184-A2（R1095）：減資的股數倍數 [恢復交易日, 倍數, 1 = 推測]，籌碼累計與均量用
             **({"fh": [fhr.get(x) for x in d_]} if (fhr := fh.get(code)) else {}),   # 第 29 輪 F29-4：外資持股比率 %，對齊 prices.d；沒有資料的股票不輸出
             **({"sh": sh_stock[code]} if code in sh_stock else {}),     # 第 43 輪 F43-2：集保股權分散（近 52 週）；沒有資料不輸出
             **({"act": act} if act else {}),
@@ -2969,13 +2975,14 @@ def export_all() -> float:
         # 52 週高低用還原價（B1）
         w52 = [(float(h[i]) * af[i], float(l[i]) * af[i]) for i in range(len(d_))
                if d_[i] >= w52_start and h[i] is not None and l[i] is not None]
+        ex_ref = next(((e["r"], e["dr"] if e.get("k") in ("c", "sc") else e["r"]) for e in events.get(code, []) if len(d_) > 1 and d_[-2] < e["d"] <= latest_date), None)     # 第 184 輪 U184-A1；遇臨時休市時順延到下一個交易日
         snapshot[code] = {
             "n": info["name"], "m": info["market"], "i": info["industry"],
             # 今天無成交時 c 是最後成交日的收盤，nt 記該日期
             "c": _f(c[j]), "ch": None if no_trade else chs[-1], "p": _f(pct),
             **({"nt": str(d_[j])} if no_trade else {}),
             **({"rel": str(rel[-1])} if not no_trade and rel[-1] else {}),
-            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5))) else {}),   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1
+            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5), ex_ref)) else {}),   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1
             "v": round((v[-1] or 0) / 1000), "tv": _f((tv[-1] or 0) / YI),
             "n1": _f(net_value[-1]) if net_value else None,
             "n5": _f(sum(net_value[n5:])), "n20": _f(sum(net_value[n20:])),

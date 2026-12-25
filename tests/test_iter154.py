@@ -167,7 +167,7 @@ def test_contrast():
     L = [("沒接加權", check_wire, A, "  ixDraw();\n", ""), ("櫃買也有鈕", check_wire, A, "full && name === '加權指數'", "full")]
     if NODE:
         L += [("累計沒換算", check_cum, S, "W[i] * r.u)", "W[i])"), ("事件當天也換", check_cum, S, "x.d > d ? a * x.k : a, 1), noK", "x.d >= d ? a * x.k : a, 1), noK"), ("沒倍數沒寫", check_cum, S, "'減面調'.includes(e.t)", "'面'.includes(e.t)"),
-              ("有倍數也寫沒有", check_cum, S, "!(G?.k || []).some(x => x.d >= d", "!(G?.k || []).some(x => x.d > d"), ("區間外也寫", check_cum, S, "(data.mg?.k || []).filter(x => x.d > T[0])", "(data.mg?.k || [])"),
+              ("有倍數也寫沒有", check_cum, S, "!LK.some(x => x.d >= d", "!LK.some(x => x.d > d"), ("區間外也寫", check_cum, S, "all.lk.filter(x => x.d > T[0])", "all.lk"),
               ("每日柱被換", check_cum, S, "bar.setData(W.map(", "bar.setData(V.map("), ("月量沒換", check_cum, S, "g.v = g.v * q + r.v", "g.v += r.v"), ("月法人沒換", check_cum, S, "(g[k] ?? 0) * q", "(g[k] ?? 0)"), ("原始融資被換", check_cum, S, "const gk = d => adj ? uk(d) : 1", "const gk = d => uk(d)"),
               ("第一根寫 0", check_first, S, "if (!i) return [null, null, 1];", "if (!i) return [0, 0, 1];"), ("第一根寫不比價", check_first, S, ": !i && mode !== '日' ?", ": 0 ?"), ("沒寫起日", check_first, S, "raw[0].d0 > T[0]", "0"),
               ("暖身也畫", check_osc, S, "cnt < MACD_MIN || i < MACD_MIN - 1", "cnt < MACD_MIN"), ("35 根不畫", check_osc, S, "cnt < MACD_MIN || i", "cnt <= MACD_MIN || i"), ("算進無成交", check_osc, S, "cnt = NT.lastIndexOf(false) + 1", "cnt = NT.length"),

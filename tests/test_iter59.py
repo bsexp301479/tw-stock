@@ -452,7 +452,7 @@ def test_contrast():
         ("第 1 天改成 listed 當天", check_new, EXP, "return 1 <= len(days) - bisect_left(days, listed) <= 5",
          "return listed in days and 1 <= len(days) - bisect_left(days, listed) <= 5"),
         ("<= 5 改 < 5", check_new, EXP, "bisect_left(days, listed) <= 5", "bisect_left(days, listed) < 5"),
-        ("快照不用新函式", check_snapshot, EXP, "limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5)))",
+        ("快照不用新函式", check_snapshot, EXP, "limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5), ex_ref))",
          "limit_flag(c[-1], chs[-1], d_[0] > db_first and len(d_) <= 5))"),
         ("pv 在 10 元也輸出", check_co, EXP, '"pv": pvt if pvt and pv != 10 else None', '"pv": pvt'),
         ("ps 0 也輸出", check_co, EXP, '"ps": ps if ps and ps > 0 else None', '"ps": ps'),

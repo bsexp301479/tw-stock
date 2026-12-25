@@ -88,7 +88,7 @@ def test_limit_flag():
 
 
 # ─── F50-1a snapshot 接法、匯出訊息（驗收 5）─────────────────────────
-LM_LINE = ('            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5))) else {}),'
+LM_LINE = ('            **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5), ex_ref)) else {}),'
            '   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1\n')
 REL_LINE = '            **({"rel": str(rel[-1])} if not no_trade and rel[-1] else {}),\n'
 LOCKED = {"_tick_round": "fd737ff5b81b", "_changes": "34897f07a8a6", "_side": "f0725ca1cd87"}
@@ -188,10 +188,10 @@ def test_pct():
 HEAD = ("            ${!noTrade && !gxLast && s?.lm ? `<span class=\"small ${s.lm > 0 ? 'up' : 'dn'}\" style=\"white-space:nowrap\" title=\"收盤等於本站依參考價推算的"
         "${s.lm > 0 ? '漲停價' : '跌停價'}\">${s.lm > 0 ? '收在漲停價' : '收在跌停價'}</span>` : ''}")
 COND = ("  { id: 'lm', g: '價量', label: '今日收在{v}', opts: [[1, '漲停價'], [-1, '跌停價']], def: 1, f: (x, v) => x.lm === v, "
-        "title: '收盤等於當天的漲停價或跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制、今日無成交，都不列入' },"
+        "title: '收盤等於當天的漲停價或跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔，官方不含存託憑證）；新上市前 5 個交易日沒有漲跌幅限制、今日無成交，都不列入' },"
         "   // 第 50 輪 F50-1（R73）")
 NOTE = ("    (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，"
-        "和官方家數偶爾差 1 檔）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +")
+        "和官方家數偶爾差 1 檔，官方不含存託憑證）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +")
 DV_LINE = "    (by === 'dv' ? '近期除息 = 近 90 天內除息或除權息，依除息日由近到遠。' + DV_NOTE : '') +"
 
 
@@ -227,7 +227,7 @@ def check_cond(app=APP):
 
 def test_cond_note():
     assert check_cond()
-    assert COND in PM and NOTE in PM
+    assert all(x.replace('，官方不含存託憑證', '') in PM for x in (COND, NOTE))     # 第 184 輪補原因
     assert DV_LINE + "\n" + NOTE + "\n" in APP and APP.count(NOTE) == 1             # :1016 原字不變，下一行新增
     assert "const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
 
@@ -373,7 +373,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=df6dcb3c", "help.js?v=3e00d577"):
+    for s in ("tools.js?v=df6dcb3c", "help.js?v=302d58a6"):
         assert s in HTML, s
     assert "app.js?v=54952a23" not in HTML and "stock.js?v=28633954" not in HTML
     assert HTML.count("https://") == 2

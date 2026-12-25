@@ -50,7 +50,7 @@ def check_data(src=HELP):
             for k, n, d, l in re.findall(r"^\| ([a-z0-9]+) \| (.+?) \| (.+?) \|(.*?)\|$", PM[PM.index("## 二之一"):PM.index("## 二之二")], re.M)}
     G = {g[0]: [x[0] for x in g[2]] for g in H}
     X = {x[0]: x for g in H for x in g[2]}
-    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe", "pm")):
+    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe", "pm", "lm")):
         bad.append("6 列和 57/02-pm.md 二之一不同")
     f, p, d, e = G.get("flow", []), G.get("px", []), G.get("fund", []), G.get("etf", [])
     if not ("grp" in f and f[f.index("grp") + 1:f.index("grp") + 2] == ["sx"] and p[-1:] == ["lm"] and d[-3:] == ["rev", "roe", "mn"]
@@ -136,7 +136,7 @@ def test_page():
 
 
 # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
-OTHER_V = (("app.js", "ab79b033"), ("app.css", "8b9e836a"), ("stock.js", "d41ba25b"), ("tools.js", "df6dcb3c"), ("compare.js", "55a7f1c2"))
+OTHER_V = (("app.js", "a5299403"), ("app.css", "8b9e836a"), ("stock.js", "dd1c4cc9"), ("tools.js", "df6dcb3c"), ("compare.js", "55a7f1c2"))
 KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
 
 
