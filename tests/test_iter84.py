@@ -128,7 +128,7 @@ console.log(JSON.stringify([F(E, '2026-06-11'), F(E, null), F({{ ...E, c: null }
 def check_bubble(app=APP):
     v = [-0.0, -0.04, 0.04, -0.06, 0.06, -3]
     G = [{"name": f"G{i}", "quadrant": "漲潮", "frames": [[9 - i, x, 1, 10]], "codes": [], "net_5d": 1, "streak": 1} for i, x in enumerate(v)]
-    js = T52.AT + T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("pctCell", "groupMeta", "groupRows", "bubbleList")) + \
+    js = T52.AT + T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("pctCell", "groupMeta", "groupRows", "noteHTML", "bubbleList")) + \
         f"\nconst App = {{ group: 'industry', latest: {{ dates: ['2026-11-16'], flow_date: '2026-11-16', stocks: {{}} }} }};\nconsole.log(JSON.stringify(bubbleList({json.dumps(G)})));"
     o = _node(js)
     if o is None:

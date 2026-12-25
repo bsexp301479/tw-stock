@@ -306,7 +306,7 @@ PM_NOTE = "折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢�
 
 
 def _holdings(app, sums):
-    js = (T.HELPERS + "\n" + _grab(app, "sgn") + "\n" + _grab(app, "HOLD_SORT") + "\n" + _grab(app, "renderHoldings") + "\n" +
+    js = (T.HELPERS + "\n" + _grab(app, "sgn") + "\n" + _grab(app, "HOLD_SORT") + "\n" + _grab(app, "noteHTML") + "\n" + _grab(app, "renderHoldings") + "\n" +
           "Array.prototype.at = function (i) { return this[i < 0 ? this.length + i : i]; };\n"
           "const view = { innerHTML: '', addEventListener() {} }, $ = s => s === '#view' ? view : { addEventListener() {} };\n"
           "const document = { title: '' }, location = { replace() {} }, onRowClick = () => {}, localStore = (k, d) => d;\n"
@@ -338,7 +338,7 @@ def check_holdings_page(app=APP):
 
 def test_holdings_page():
     assert check_holdings_page()
-    assert PM_NOTE in PM and "${S.pm == null ? '' : '" + PM_NOTE + "'}</div></section>`;" in APP
+    assert PM_NOTE in PM and "${S.pm == null ? '' : '" + PM_NOTE + "'}`)}</div></section>`;" in APP
     assert ("['每單位淨值', fmt(S.nu, 2) + ' 元', S.pm == null ? '' : `${md(S.d)} 收盤 ${fmt(S.pc, 2)}，${S.pm > 0 ? '溢價' : S.pm < 0 ? '折價' : '折溢價'} "
             "${fmt(Math.abs(S.pm), 2)}%${S.p20 ? '<br>' + pm20(S.p20) : ''}`]") in APP
 

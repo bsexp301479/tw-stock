@@ -430,7 +430,7 @@ def check_cmp(cmp=CMP):
     tip = lambda d: f'<div class="muted small">加權報酬指數（含息）在 {d} 沒有資料，這個區間不畫點線。</div>'
     m = re.search(r"<b>加權指數（不含息）</b></td>(.*?)</tr>", h0)
     plain = lambda h: "含息 <b>" not in h and "<b>加權報酬指數（含息）</b>" not in h and "dotted" not in h
-    return (leg in h0 and m is not None and row.format(m.group(1)) in h0 and h0.index("（--）。</div>" + note) < h0.index('<details class="note">')
+    return (leg in h0 and m is not None and row.format(m.group(1)) in h0 and h0.index("（--）。</div></details></div>" + note) < h0.index("<summary>股票用還原價")
             and s0 == [["--text2", 2, 1], ["--text2", 1, 2], ["--cmp1", 0, 2]] and s1 == [["--text2", 2, 1], ["--cmp1", 0, 2]] and s5 == s1
             and l0[2].endswith(f'加權 <b>+29.00%</b></span><span><i class="cmp-dot" style="{ring}"></i>含息 <b>{ret}%</b></span>')
             and tip("2025-10-30") in h1 and plain(h1) and all(plain(x) for x in l1) and tip("2025-11-28") in h2 and tip("2025-10-30") in h3 and plain(h3)

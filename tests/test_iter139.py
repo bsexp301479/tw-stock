@@ -60,7 +60,7 @@ def check_sql(src=EXP):
 
 
 def check_list(app=APP):
-    js = T28.HELPERS + "\n" + _grab(app, "bubbleList") + """
+    js = T28.HELPERS + "\n" + _grab(app, "noteHTML") + "\n" + _grab(app, "bubbleList") + """
 const App = { group: 'industry', latest: { dates: ['2026-12-23'], stocks: { 2308: { n: '台達電' } } } };
 console.log(JSON.stringify(bubbleList([{ name: '甲', quadrant: '漲潮', frames: [[5, 1, -0.45, 100, 23, 56]], codes: [], big: ['2308', 74] }])));"""
     o = _node(js)

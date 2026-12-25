@@ -81,7 +81,7 @@ const els = {}, $ = s => els[s] || (els[s] = { innerHTML: '', textContent: '', c
   querySelectorAll(q) { const h = els[s].innerHTML; return { length: (h.match(q === 'tr.z' ? /<tr [^>]*class="z"/g : q === 'tbody tr' ? /<tr data-code=/g : /<tr[ >]/g) || []).length }; } });   // 其他選擇器（例如 'tr'）連表頭一起算
 const txt = s => s.replace(/<[^>]+>/g, '');
 """
-FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "showGroup", "gOld", "gzFoot", "bubbleList"]
+FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "showGroup", "gOld", "gzFoot", "noteHTML", "bubbleList"]
 
 
 def _latest():

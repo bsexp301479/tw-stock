@@ -1264,8 +1264,9 @@ function bubbleList(groups) {
   const P = App.blP, V = P && groupPerf(groups), pv = (v, d) => v == null ? '--' : sgn(v, d) + '%', bh = (c, t) => `<th class="sort" data-bk="${c}">${t}${P[0] === c ? (P[1] < 0 ? ' ▼' : ' ▲') : ''}</th>`;
   const L = App.latest, k = L.dates.length - 1, open = App.blOpen;
   const QC = { 漲潮: 'var(--up)', 輪動: 'var(--amber)', 觀望: 'var(--blue)', 退潮: 'var(--dn)' };
+  const blShort = `資料日 ${md(L.dates[k])}。近5日 = 法人累計（億）；日均差 = 近 5 日日均 − 20 日日均，正 = 偏流入。點一列看成分股`;
   const nHit = App.blHit ? groups.filter(g => g.frames[k] && g.quadrant === App.blHit).length : 0;
-  return `${nHit ? `<div class="small bl-hit">已標示「${App.blHit}」${nHit} 個</div>` : ''}${P ? perfNote(L, V.get(groups[0]?.name)?.n) : `<div class="muted small tbl-cap">資料日 ${md(L.dates[k])}。近5日 = 近 5 日法人累計（億）；日均差 = 近 5 日日均 − 20 日日均（億/天），正 = 偏流入；漲跌 = 成分股依市值加權，下面是漲跌家數；成交 = 成交額（億）；名稱下面的「占 N%」= 那一檔占全族群市值，一半以上才寫，「其餘」= 扣掉它以後的漲跌。點一列看成分股</div>`}
+  return `${nHit ? `<div class="small bl-hit">已標示「${App.blHit}」${nHit} 個</div>` : ''}${P ? perfNote(L, V.get(groups[0]?.name)?.n) : `<div class="tbl-cap">${noteHTML(blShort, '日均差 = 近 5 日日均 − 20 日日均（億/天），正 = 偏流入；漲跌 = 成分股依市值加權，下面是漲跌家數；成交 = 成交額（億）；名稱下面的「占 N%」= 那一檔占全族群市值，一半以上才寫，「其餘」= 扣掉它以後的漲跌')}</div>`}
     <div class="tbl-wrap"><table class="tbl bl-tbl"><thead><tr><th>${{ industry: '類股', chain: '產業鏈', concept: '概念股' }[App.group]}</th>${P ? bh('p', '漲跌') + bh('p5', '5日') + bh('p20', '20日') + bh('s', '占比') : '<th>近5日</th><th>日均差</th><th>漲跌</th><th>成交</th>'}</tr></thead><tbody>` +
     groups.filter(g => g.frames[k]).sort((a, b) => P ? P[1] * ((V.get(a.name)[P[0]] ?? P[1] * 1e9) - (V.get(b.name)[P[0]] ?? P[1] * 1e9)) : b.frames[k][0] - a.frames[k][0]).map(g => { const [n5, dv, ch, tv, up, dn] = g.frames[k];
       const x = g.sub && g.name === open ? subOf(g) : g, d1 = Math.abs(dv) < 0.05 ? 0 : dv, v = P && V.get(g.name), pc_ = `<td class="num ${cls(ch)}">${sgn(ch)}%<div class="muted" style="font-size:11px;white-space:normal"><span class="nw">漲${up}</span> <span class="nw">跌${dn}</span></div></td>`;   // 第 84 輪 F82-6：四捨五入後是 0 寫「0.0」、灰色
@@ -2323,6 +2324,8 @@ function etfPerfHTML(list, ix) {
     '</tbody></table></div></div>';
 }
 function renderEtf() {
+  const etfShort = '成交量為張。借券賣出多為造市、套利與避險，不等於看空。' +
+    '配息率用過去的配息，不代表未來；股價下跌時配息率會變高';
   const E = App.latest.etfs;
   if (!E) {
     $('#view').innerHTML = `<div class="empty">尚無 ETF 資料${atHome() ? '：請在收集資料的電腦執行 python3 -m twstock history --start 2025-10-30 --only etf margin' : ''}</div>`;
@@ -2366,7 +2369,7 @@ function renderEtf() {
       `</tbody></table></div></div>
       ${more}
       ${E.sd ? `<div class="muted small" style="margin-top:6px">規模是估計：${md(E.sd)} 集保庫存的單位數 × 當天收盤，不是投信公布的淨資產（標「投信公布」的才是）；代號 K、C 結尾的外幣計價不估計，沒有合併同一檔基金的其他幣別。　${helpA('units')}</div>${hasHn ? `<div class="muted small" style="margin-top:6px">受益人數來自集保結算所，每週公布一次${E.sd4 ? `；4 週增減是 ${md(E.sd)} 和 ${md(E.sd4)} 相比，沒有那一週資料的不寫` : ''}。這是持有的人數，不是金額：人數增加不代表資金流入，也可能是小額持有的人變多。</div>` : ''}` : ''}
-      <div class="muted small" style="margin-top:6px">共 ${list.length} 檔。成交量為張、成交額為億元（不到 0.1 億寫萬）；融資融券為張，增減 = 今日餘額 − 前日餘額，「--」表示不在信用交易清單。借券為借券賣出（張，資料晚上 8 點半以後更新），多為造市、套利與避險，不等於看空。ETF 不計入首頁家數、成交額、類股資金流、排行與股票口徑的融資融券。${ETF_DIV_NOTE}</div></section>`;
+      <div class="muted small note-dup" style="margin-top:6px">共 ${list.length} 檔。${noteHTML(etfShort, `成交量為張、成交額為億元（不到 0.1 億寫萬）；融資融券為張，增減 = 今日餘額 − 前日餘額，「--」表示不在信用交易清單。借券為借券賣出（張，資料晚上 8 點半以後更新），多為造市、套利與避險，不等於看空。ETF 不計入首頁家數、成交額、類股資金流、排行與股票口徑的融資融券。${ETF_DIV_NOTE}`)}</div></section>`;
   if (perf) keyCol({ r20: 2, r60: 3, ry: 4, rw: 5 }[f]);                    // 第 46 輪 F46-3：「表現」只移含息欄；行情的兩行不作用在表現表
   else {
     keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);
@@ -2520,6 +2523,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
         <td class="num">${fmt(r.l)} ${unit(r)}${line(r)}</td><td class="num">${fmt(r.pw, 2)}%</td>${chg(r.d1)}${chg(r.w1, 2).replace('class="', `class="${wc}`)}${chg(r.d5)}${chg(r.d20)}</tr>`;
   const zt = () => `另有 ${nz} 檔權重未滿 0.005%　${App.holdAll ? '收合 ▴' : '展開 ▾'}`;
   const ov = [App.hOv, $('#hOv')].find(o => o?.dataset && (o.dataset.ok === code + S.d || o.dataset.n === code + App.nav));                                                   // 換排序、看完個股返回時，重疊照原本展開的樣子放回
+  const hdShort = '台股為張、海外為股。申購多的日子增持會偏多、贖回多的日子減持會偏多。股票分割、配股造成的數量跳增沒有還原';
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>${esc(H.n)}</h2><span class="muted small">${code}　${H.m === 'TWSE' ? '上市' : '上櫃'}　持股日 ${md(S.d)}${H.delay ? '（跨境，晚一個交易日公布）' : ''}</span>
         <span class="sp"></span><a class="muted small" href="#/stock/${code}">行情 →</a>　<a class="muted small" href="#/etf">← ETF 列表</a></div>
@@ -2543,8 +2547,8 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>${md(prev)} 持有</th><th>權重</th></tr></thead><tbody>` +
         H.out.map(r => `<tr${r.tw ? ` data-code="${esc(r.c)}"` : ''}><td class="nm">${name(r)}</td><td class="num">${fmt(r.l)} ${unit(r)}</td><td class="num">${fmt(r.pw, 2)}%</td></tr>`).join('') +
         '</tbody></table></div>' : ''}
-      <div class="muted small" style="margin-top:6px">資料來源：${esc(H.trust || '統一')}投信每日申購買回清單。台股為張（四捨五入，不到 1 張的變動看不出來）、海外為股；權重為占基金淨資產 %，權重變化為百分點。
-        本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。1 日、5 日、20 日與小圖都數持股日（投信有公布持股清單的日子）；基準日沒有持有以 0 計，中途出清又再持有的看小圖；已出清的只在隔一個持股日列出。小圖由 0 畫起。股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。${S.p20 ? '近 20 日 = 最近 20 個持股日，平均是每天折溢價的簡單平均。' + (H.delay ? '這檔持有海外股票，淨值含比台股晚收盤的價格，折溢價的範圍通常比較大。' : '') : ''}${S.u20 == null ? '' : '單位數 5 日、20 日和持股 5 日、20 日增減用同一個基準日，可以對照：單位數減少時，持股減少有一部分是因應贖回。'}${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}</div></section>`;
+      <div class="muted small note-dup" style="margin-top:6px">資料來源：${esc(H.trust || '統一')}投信每日申購買回清單。${noteHTML(hdShort, `台股為張（四捨五入，不到 1 張的變動看不出來）、海外為股；權重為占基金淨資產 %，權重變化為百分點。
+        本基金為現金申購買回：申購進來的資金由經理人用來增加持股，所以<b>申購多的日子增持會偏多</b>、贖回多的日子減持會偏多。權重變化另含股價漲跌的影響（張數不變、權重也會變）。標「新」= 前一持股日沒有持有。1 日、5 日、20 日與小圖都數持股日（投信有公布持股清單的日子）；基準日沒有持有以 0 計，中途出清又再持有的看小圖；已出清的只在隔一個持股日列出。小圖由 0 畫起。股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。${S.p20 ? '近 20 日 = 最近 20 個持股日，平均是每天折溢價的簡單平均。' + (H.delay ? '這檔持有海外股票，淨值含比台股晚收盤的價格，折溢價的範圍通常比較大。' : '') : ''}${S.u20 == null ? '' : '單位數 5 日、20 日和持股 5 日、20 日增減用同一個基準日，可以對照：單位數減少時，持股減少有一部分是因應贖回。'}${S.pm == null ? '' : '折溢價 = 持股日收盤 ÷ 每單位淨值 − 1，正值為溢價、負值為折價；每單位淨值只有兩位小數，折溢價可能有約 0.1 個百分點的誤差。跨境 ETF 的淨值晚一個交易日公布，比的是同一個持股日的收盤。'}`)}</div></section>`;
   if (ov) $('#hOv').replaceWith(ov);
   $('#holdMore')?.addEventListener('click', e => { App.holdAll = !App.holdAll; e.target.textContent = zt(); e.target.setAttribute('aria-expanded', App.holdAll); $('#view').querySelectorAll('.hold-z').forEach(t => { t.hidden = !App.holdAll; }); });
   onSeg('holdSeg', v => { localStore('holdSort', null, v); renderHoldings(code, hit); });

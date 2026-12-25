@@ -33,7 +33,7 @@ const pick = v => L['#etfKind']({ target: { value: v } }), rows = () => [...view
 
 
 def _etf(body, app=APP):
-    names = ("esc", "fmt", "pfmt", "sgn", "cls", "md", "segHTML", "onSeg", "ETF_SORT", "etfDiv", "EX_TIP", "etfPct", "ETF_DIV_NOTE", "dvmTxt", "dvmSub", "EPF_COLS", "ETF_PF_NOTE", "etfPerfHTML", "ETF_KIND", "ETF_KIND_NOTE", "ETF_N", "renderEtf")
+    names = ("esc", "fmt", "pfmt", "sgn", "cls", "md", "segHTML", "onSeg", "ETF_SORT", "etfDiv", "EX_TIP", "etfPct", "ETF_DIV_NOTE", "dvmTxt", "dvmSub", "EPF_COLS", "ETF_PF_NOTE", "etfPerfHTML", "ETF_KIND", "ETF_KIND_NOTE", "ETF_N", "noteHTML", "renderEtf")
     return _node("const ROWS = " + json.dumps(ROWS, ensure_ascii=False) + ";\n" + "\n".join(_grab(app, n) for n in names) + ETF_JS + "try {" + body + "} catch (e) { out.length = 0; out.push('ERR ' + e.message); } console.log(JSON.stringify(out));")
 
 

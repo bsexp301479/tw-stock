@@ -190,7 +190,7 @@ def test_notes():
     note = _grab(APP, "ETF_DIV_NOTE")
     for s in ("近一年（365 天）每單位配息合計 ÷ 今日收盤", "不代表未來", "股價下跌時配息率會變高", "只看最近一次", "標「中斷」"):
         assert s in note, s
-    assert "股票口徑的融資融券。${ETF_DIV_NOTE}</div></section>`;" in APP
+    assert "股票口徑的融資融券。${ETF_DIV_NOTE}`)}</div></section>`;" in APP
 
 
 # ─── F36-4：K 線與頁頭 ──────────────────────────────────

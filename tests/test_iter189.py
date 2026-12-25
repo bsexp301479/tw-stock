@@ -1,0 +1,37 @@
+"""第 189 輪：四段長說明收進「說明」，防誤讀的句子留在外面、原文保留（R1114）。不連外、不連資料庫。"""
+import re, subprocess, sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
+from test_iter61 import WORDS
+
+APP, CMP = ((ROOT / "site" / f).read_text(encoding="utf-8") for f in ("app.js", "compare.js"))
+
+
+def _old(f):
+    r = subprocess.run(["git", "show", f"fb64e11:site/{f}"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    return r.stdout if r.returncode == 0 else None
+
+
+def test_short():
+    for src, name, must in ((APP, "blShort", ("資料日", "正 = 偏流入", "點一列看成分股")), (APP, "etfShort", ("不等於看空", "不代表未來")),
+                            (APP, "hdShort", ("申購多的日子增持會偏多", "贖回多的日子減持會偏多", "沒有還原")), (CMP, "dvShort", ("和官方殖利率算法不同", "不代表未來", "股價下跌時會變高"))):
+        t = src[src.index(f"  const {name} = "):]
+        t = t[:t.index(";\n")]
+        assert all(w in t for w in must) and src.count(f"noteHTML({name}, ") == 1 and not [w for w in WORDS if w in t.replace("借券賣出", "").replace("不等於看空", "")], name   # 兩個都是原本就有的寫法
+
+
+def test_kept():
+    """原文逐句都還在。"""
+    for src, f, a, b in ((APP, "app.js", "成交量為張、成交額為億元", "${ETF_DIV_NOTE}"), (APP, "app.js", "台股為張（四捨五入", "同一個持股日的收盤。'}"), (CMP, "compare.js", "配息率 = 近一年（365 天）", "時不計算（--）。")):
+        old = _old(f)
+        if old:
+            t = old[old.index(a):]
+            assert t[:t.index(b) + len(b)] in src, a
+
+
+if __name__ == "__main__":
+    for k, f in list(globals().items()):
+        if k.startswith("test_"):
+            f(); print("OK", k)
+    print("全部通過")
