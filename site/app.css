@@ -256,6 +256,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 /* 第 13 輪 F13-1：表格第一欄固定（橫向捲動時名稱不會捲走）；ETF 表在手機把「持股」標籤放到下一行，名稱欄才不會太寬 */
 .tbl th:first-child,.tbl td:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:inset -1px 0 0 var(--border)}
 @media (max-width:520px){.etf-tbl td.nm .pill{display:table;margin:2px 0 0}}
+@media (min-width:1100px){.etf-tbl th,.etf-tbl td{padding-left:6px;padding-right:6px}}
 /* F13-3：說明收合（可見的一行短句＋「說明」展開完整文字） */
 .note summary{list-style:none;cursor:pointer;font-size:12px;color:var(--text2);margin-top:2px}
 .note summary::-webkit-details-marker{display:none}

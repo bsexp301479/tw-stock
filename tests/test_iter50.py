@@ -256,7 +256,7 @@ def check_holding(src=EXP):
 
 
 def _close_expr(src):
-    m = re.search(r"holding_export\(code, hdates, summary, held, tw, \*etf_names\[code\],\s*close=(.+?)\)\)   # 第 50 輪", src)
+    m = re.search(r"holding_export\(code, hdates, summary, held, tw, \*etf_names\[code\],\s*close=(.+?), px=etf_px\.get\(code, \(\)\)\)\)   # 第 50 輪", src)
     assert m
     return m.group(1)
 
@@ -340,7 +340,7 @@ def test_holdings_page():
     assert check_holdings_page()
     assert PM_NOTE in PM and "${S.pm == null ? '' : '" + PM_NOTE + "'}</div></section>`;" in APP
     assert ("['每單位淨值', fmt(S.nu, 2) + ' 元', S.pm == null ? '' : `${md(S.d)} 收盤 ${fmt(S.pc, 2)}，${S.pm > 0 ? '溢價' : S.pm < 0 ? '折價' : '折溢價'} "
-            "${fmt(Math.abs(S.pm), 2)}%`]") in APP
+            "${fmt(Math.abs(S.pm), 2)}%${S.p20 ? '<br>' + pm20(S.p20) : ''}`]") in APP
 
 
 # ─── 用詞、node 14（驗收 20、21）────────────────────────────────
@@ -373,7 +373,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=246ff133", "help.js?v=ecb2dcff"):
+    for s in ("tools.js?v=246ff133", "help.js?v=4083c8e4"):
         assert s in HTML, s
     assert "app.js?v=54952a23" not in HTML and "stock.js?v=28633954" not in HTML
     assert HTML.count("https://") == 2

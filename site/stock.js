@@ -277,6 +277,10 @@ const etfCards = (E, code) => [...E.dvc ? [['近一年配息', E.dvc.toLocaleStr
     ['配息率', E.c > 0 ? fmt(E.dvc / E.c * 100, 2) + '%' : '--', '', E.c > 0 ? '近一年配息 ÷ 今日收盤；股價下跌時會變高' : '今天無成交'],
     ['最近除息', E.dvd ? md(E.dvd) : '--', '', E.dvd ? (E.dvn != null ? E.dvn + ' 天填息' : E.dvx ? '中斷' : '未填息') : '']] : [],
   ['成交額', E.tv == null ? '--' : tvf(E.tv, /[KC]$/.test(code) ? 0 : E.v, 2).replace(/[\d.,]+/, ' $& ').trim(), '', '當日']];
+// 第 155 輪 E154-2（R888～R891）：規模。有持股資料的主動 ETF 用投信公布的淨資產（szd = 持股日），其餘用集保單位數估計；sd = 集保資料日
+const sizeCard = (E, code, sd, big, NV) => E.szd ? ['淨資產', big(E.sz), '', `${md(E.szd)} 投信公布${NV?.u20 == null ? '' : `<br>單位數 20 日 ${sgn(NV.u20)}%`}`]
+  : ['規模（估）', E.sz == null ? '--' : big(E.sz), '', (E.sz != null ? `${md(sd)} 集保單位數 × 收盤，不是投信公布的淨資產${E.su == null ? '' : `<br>單位數 4 週 ${sgn(E.su, 1)}%`}`
+    : /[KC]$/.test(code) ? '外幣計價，不估計' : '等下一次集保資料') + '　' + helpA('units')];
 const cardsHTML = a => a.map(([l, v, c, sub]) => `<div class="card stat"><div class="l">${l}</div><div class="v num ${v === '0億' ? 'flat' : c || ''}" style="font-size:16px">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`).join('');
 // 第 28 輪 D28-01：籌碼分頁的圖表區間（只在這次瀏覽記住，不存 localStorage）；第 29 輪 F29-3：預設改 20 個交易日
 const CHIP_N = [['20', '20 日'], ['60', '60 日'], ['120', '120 日'], ['all', '全部']];
@@ -286,8 +290,8 @@ const CHIP_I = [['f', '外資'], ['t', '投信'], ['dl', '自營'], ['net', '合
 let chipI = 'f';
 
 window.renderStock = async function (code, sub) {
-  const E = !App.latest.stocks[code] && App.latest.etfs?.rows?.[code];   // 第 15 輪 F15-2：ETF 個股頁（頁首用 etfs.rows，資料 data/etfp/）
-  const s = App.latest.stocks[code] || E || undefined;
+  const L = App.latest, s = L.stocks[code] || L.etfs?.rows?.[code] || undefined;
+  const E = !L.stocks[code] && (s || (L.gone?.[code]?.e && L.gone[code]));   // 第 15 輪 F15-2：ETF 個股頁（頁首用 etfs.rows，資料 data/etfp/）；第 155 輪 E154-5：沒有最新行情的 ETF（gone 的 e）也是
   let data;
   try { data = await loadStock(code, E ? 'etfp' : 'stocks'); }
   catch (e) {
@@ -371,6 +375,8 @@ window.renderStock = async function (code, sub) {
   const NV = E && App.latest.holdings?.[code] ? (await getJSON(`data/etfs/${code}.json`).catch(() => null))?.sum : null;
   if (NV?.nu > 0) mtCards.push(['每單位淨值', fmt(NV.nu, 2) + ' 元', '', !NV.d ? '' : NV.pm == null ? md(NV.d) + ' 淨值'
     : `${md(NV.d)} 收盤 ${fmt(NV.pc, 2)}，${NV.pm > 0 ? '溢價' : NV.pm < 0 ? '折價' : '折溢價'} ${fmt(Math.abs(NV.pm), 2)}%`]);
+  if (NV?.p20) mtCards.at(-1)[3] += '<br>' + pm20(NV.p20);           // 第 155 輪 E154-4
+  if (E && L.etfs?.sd && !gone) mtCards.push(sizeCard(E, code, L.etfs.sd, mcTxt, NV));
   // 頁首關鍵數字列：寬螢幕每個分頁都併進頁首卡，切換分頁時頁首不變（手機只在走勢分頁、放 K 線卡下方）
   const kvCards = [
          [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
@@ -390,6 +396,7 @@ window.renderStock = async function (code, sub) {
   const chLeg = (t, id, h) => `<div class="ch-label">${t}<span id="${id}L" style="display:contents"></span></div><div id="${id}" class="chart-box" style="height:${h}px"></div>`;
   const tip = matchMedia('(min-width:721px)').matches ? '' : '<span class="muted small">長按圖看當天數字</span>';   // 第 154 輪 D154-4（R879）
   const GK = data.mg?.k ? '，面額變更、減資前依官方換算' : '';
+  if (data.sh && data.sh.d.length) shMark(data.sh, E ? (App.latest.sp?.[code] || []).slice(1) : []);
   const SH = data.sh && data.sh.d.length ? data.sh : null, shN = SH ? SH.d.length : 0;   // 第 43 輪 F43-3：集保股權分散（每週）
   // 第 55 輪 F55-5：當沖（股票與 ETF 共用；比例不上漲跌色；長條縱軸固定 0～100%）
   const DT = data.dt, dpc = v => v == null ? '--' : fmt(v, 2) + '%', ra = DT?.ra || [];
@@ -464,8 +471,8 @@ window.renderStock = async function (code, sub) {
     ${chipSec('法人買賣超', `${fd}，億，估算（張數 × 收盤）`, inCards, chLeg(E ? '收盤（原始價）' : '收盤（還原）', 'cpC', 64) + `<div class="chip-inv">${segHTML('chipInv', CHIP_I, chipI)}</div>` + chLeg('每日買賣超（張，未還原）', 'ciC', 120) +
       chLeg('<span id="cuCT">區間累計（張）</span>', 'cuC', 72), '<div class="muted small val-note">累計線的高度取決於起算日，看斜率不看高度；最近每天的買賣看上方柱狀圖。</div>' +
       (FH ? chLeg('外資及陸資持股比率（%，以當日發行股數為分母，增資、減資時會跳動）', 'fhC', 90) : ''))}
-    ${SH ? chipSec('股權分散', `資料日 ${md(SH.d[shN - 1])}（每週一次，集保結算所）${SH.x ? `；${md(SH.x)} 官方資料異常，不列入` : ''}`, shCards(SH, E), shN >= 2 ? chLeg('持股比例（%，每週）', 'shC', 110) +
-      chLeg(`${E ? '受益' : '股東'}人數（人，每週）`, 'snC', 90) : `<div class="muted small">自 ${md(SH.d[0])} 起收錄，累積 2 週後顯示走勢。</div>`,
+    ${SH ? chipSec('股權分散', `資料日 ${md(SH.d[shN - 1])}（每週一次，集保結算所）${SH.x ? `；${md(SH.x)} 官方資料異常，不列入` : ''}`, shCards(SH, E), (SH.nt || '') + (shN >= 2 ? chLeg('持股比例（%，每週）', 'shC', 110) +
+      chLeg(`${E ? '受益' : '股東'}人數（人，每週）`, 'snC', 90) : `<div class="muted small">自 ${md(SH.d[0])} 起收錄，累積 2 週後顯示走勢。</div>`),
       `<div class="muted small val-note">${SH_NOTE[E ? 1 : 0]}</div>`) : ''}
     ${chipSec('信用交易', MG ? md(MG.d) : '', mgCards, data.mg ? chLeg(`融資餘額（張${GK}）`, 'cmC', 110) : '')}
     ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`借券賣出餘額（張${GK}）`, 'clC', 110) : '',
@@ -950,11 +957,18 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
 // 第 43 輪 F43-3：集保股權分散 4 張卡（i = 最新一週；1週、4週 = 和日期最接近 1 週、4 週前的那一筆比，差 4 天以上寫 --）
 function shCards(sh, etf) {
   const i = sh.d.length - 1, w = (a, k, nd) => { const j = sh.d.findIndex(d => Math.abs(Date.parse(sh.d[i]) - Date.parse(d) - k * 6048e5) < 3456e5);   // 第 142 輪 F142-1：照日期找 k 週前（差 4 天內），中間缺週不會拿更早的比
-    return j < 0 ? '--' : sgn((Math.round((a[i] - a[j]) * 100) + 0) / 100, nd); };
+    return j < 0 || nd && (sh.q && sh.q[k] || (sh.sp || []).some(d => d > sh.d[j])) ? '--' : sgn((Math.round((a[i] - a[j]) * 100) + 0) / 100, nd); };
   const pp = a => `<span class="nw">1週 ${w(a, 1, 2)}</span>　<span class="nw">4週 ${w(a, 4, 2)}</span>（百分點）`;
   return [['持股超過 400 張', fmt(sh.b[i], 2) + '%', '', pp(sh.b) + '<br>' + fmt(sh.bn[i]) + ' 人'], ['持股超過 1,000 張', fmt(sh.k[i], 2) + '%', '', pp(sh.k)],
     ['50 張以下', fmt(sh.r[i], 2) + '%', '', pp(sh.r)],
     [etf ? '受益人數' : '股東人數', fmt(sh.n[i]) + ' 人', '', `<span class="nw">1週 ${w(sh.n, 1, 0)}</span>　<span class="nw">4週 ${w(sh.n, 4, 0)}</span>（人）<br>未滿 1 張 ${fmt(sh.z[i])} 人`]];
+}
+// 第 155 輪 E154-1（R886、R887）：比例前後不能直接比時的說明（sh.nt；sh.m 是匯出的 50 至 400 張比例，不可覆蓋）。sp = latest.json 的分割、合併（ETF）；股票看匯出的 q（和 1、4 週前比，集保庫存合計差 3% 以上）。人數照常比
+function shMark(sh, sp) {
+  const x = sp.filter(s => s[0] > sh.d[0] && s[0] <= sh.d[sh.d.length - 1]), q = Object.entries(sh.q || {});
+  sh.sp = x.map(s => s[0]);
+  sh.nt = x.length ? `<div class="small">${x.map(s => `${md(s[0])} ${s[1] > 1 ? '分割' : '合併'}`).join('、')}，每人持有的張數跟著變，${x.length > 1 ? '各次' : ''}之前的比例不能直接比；跨過這一天的變化<span class="nw">寫「--」</span>。</div>`
+    : q.length ? `<div class="small">集保庫存合計${q.map(([k, v]) => `比 ${k} 週前${v > 0 ? '增加' : '減少'} ${fmt(Math.abs(v), 1)}%`).join('、')}（例如增資、減資、分割），比例不能直接比，變化<span class="nw">寫「--」</span>。</div>` : '';
 }
 const SH_NOTE = [
   '以集保戶每週最後一個營業日的餘額，依身分歸戶後分級；大戶包含外資、法人、ETF 與公司大股東，融資、借券以專戶計。比例 = 各級股數 ÷ 集保庫存合計，增資、減資、合併時會跳動。官方每週公布一次，本站通常在下週一晚上更新；本站從上線起逐週累積，之前的週無法回補。比例的變化只描述持股結構，不代表之後的走勢。',

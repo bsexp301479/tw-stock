@@ -38,7 +38,7 @@ def _case(n, rows, **k):
 
 def _run(cases, app=APP):
     """cases：[持股檔, 排序, hit, go] → [畫面, 捲動的選擇器, App.holdAll, 換排序後的畫面, 換排序後又捲動的次數, 換網址的紀錄, 讀檔失敗時換網址的紀錄]。"""
-    js = T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("HOLD_SORT", "renderHoldings")) + """
+    js = T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("HOLD_SORT", "pmT", "renderHoldings")) + """
 Array.prototype.at = function (i) { return this[i < 0 ? this.length + i : i]; };
 let sort, seg, scr, H, log, miss; const history = { state: 1, replaceState: (...a) => log.push(a) }; const view = { innerHTML: '', addEventListener() {}, querySelectorAll: () => [] };
 const $ = s => s === '#view' ? view : s === '#holdMore' ? null : { scrollIntoView(o) { scr.push([s, o.block]); } };

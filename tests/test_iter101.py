@@ -27,7 +27,7 @@ _grab, _node, _mut = T56._grab, T56._node, T52._mut
 WORDS = T61.WORDS | T62.WORDS | T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 OLD = {"app.js": "e97724c6", "stock.js": "3887b07a"}
-KEEP = {"app.css": "bf3ad7a7", "tools.js": "246ff133", "help.js": "ecb2dcff", "compare.js": "01827439"}
+KEEP = {"app.css": "ea91f2c8", "tools.js": "246ff133", "help.js": "4083c8e4", "compare.js": "01827439"}
 README_T = "python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）"
 HEAD = "- 第 101 輪自選與 ETF 舊檔："
 
@@ -129,7 +129,8 @@ def check_data(S=ROOT / "site" / "data", exp=ROOT / "twstock" / "export.py"):
     p = S / "latest.json"
     if not p.exists() or not (S / "etfp").exists():
         return True
-    rows = set(json.loads(p.read_text(encoding="utf-8"))["etfs"]["rows"])
+    L = json.loads(p.read_text(encoding="utf-8"))
+    rows = set(L["etfs"]["rows"]) | {c for c, g in L.get("gone", {}).items() if "e" in g}   # 第 155 輪：沒有最新行情的 ETF 也有檔
     files = {f.stem for f in (S / "etfp").glob("*.json")}
     if not rows <= files:
         return False

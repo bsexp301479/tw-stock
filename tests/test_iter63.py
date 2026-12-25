@@ -236,8 +236,8 @@ def test_page():
 def check_files(stk=STK, html=HTML):
     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=273d4185", "app.css?v=bf3ad7a7", "tools.js?v=246ff133",
-                                                                                                         "help.js?v=ecb2dcff", "compare.js?v=01827439"))
+    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=a77789d6", "app.css?v=ea91f2c8", "tools.js?v=246ff133",
+                                                                                                         "help.js?v=4083c8e4", "compare.js?v=01827439"))
 
 
 def _segs(exp=EXP, stk=STK, readme=README, it=ITER, dbl=DBL):

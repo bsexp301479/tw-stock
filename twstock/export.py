@@ -1264,6 +1264,10 @@ def share_export(rows) -> tuple:
     for code, etf, d, *v in rows:
         if d == last and not etf and v[-1] <= 1 and code in out[0]:
             out[0][code]["x"] = str(d)
+    tot = {(r[0], str(r[2])): r[18] for r in rows}
+    for code, x in out[0].items():                              # 第 155 輪 E154-1（R886）
+        if q := share_skip(x, {d: tot[code, d] for d in x["d"]}):
+            x["q"] = q
     return out
 
 
@@ -1345,25 +1349,33 @@ def holding_table(dates, held, tw):
     return rows, out
 
 
-def holding_export(code, dates, summary, held, tw, name, market, close=None):
+def holding_export(code, dates, summary, held, tw, name, market, close=None, px=()):
     """etfs/{代號}.json。金額單位：億元；nu 每單位淨值（元）；sw 股票權重合計（%）；fl 期貨口數。"""
     # 第 50 輪 F50-12：close = 持股日收盤；有值且每單位淨值 > 0 時 sum 加 pc（收盤，元）、pm（折溢價 % = 收盤 ÷ 每單位淨值 − 1，正 = 溢價）
+    # 第 155 輪 E154-3、4：u5、u20 = 單位數和往前第 5、20 個持股日比；px = [(日期, 收盤)] → p20（近 20 日折溢價）
     nav, nu, n, sw, fl, fa = summary[dates[-1]][:6]
     rows, out = holding_table(dates, held, tw)
     f = HOLDINGS[code]
     return {"code": code, "n": name, "m": market, "fund": f.fund, "delay": f.delay, "trust": f.trust, "dates": [str(d) for d in dates],
             "sum": {"d": str(dates[-1]), "nav": _f(float(nav) / YI), "nu": _f(nu), "n": n, "sw": _f(sw),
-                    "fl": fl, "fa": _f(float(fa) / YI), **({"u1": u} if (u := unit_change(summary, dates)) is not None else {}),
+                    "fl": fl, "fa": _f(float(fa) / YI), **{f"u{k}": u for k in (1, 5, 20) if (u := unit_change(summary, dates, k)) is not None},
+                    **({"p20": p} if (p := pm_range(summary, dates, dict(px))) else {}),
                     **({"pc": _f(close), "pm": round((float(close) / float(nu) - 1) * 100, 2)} if close is not None and nu and nu > 0 else {})},
             "rows": rows, "out": out}
 
 
-def unit_change(summary, dates):
-    """P21：單位數 1 日變化（%）= 最新持股日 ÷ 前一持股日 − 1；只有一個持股日、任一天沒有單位數或為 0 → None。"""
-    if len(dates) < 2:
+def unit_change(summary, dates, n=1):
+    """P21：單位數 n 日變化（%）= 最新持股日 ÷ 往前第 n 個持股日 − 1（第 155 輪加 n）；持股日不夠、任一天沒有單位數或為 0 → None。"""
+    if len(dates) <= n:
         return None
-    a, b = (summary[d][6] if d in summary and len(summary[d]) > 6 else None for d in (dates[-1], dates[-2]))
+    a, b = (summary[d][6] if d in summary and len(summary[d]) > 6 else None for d in (dates[-1], dates[-1 - n]))
     return round((a / b - 1) * 100, 2) if a and b else None
+
+
+def pm_range(summary, dates, px, n=20):
+    """第 155 輪 E154-4（R892）：最近 n 個持股日折溢價（%，算法同 pm）的 [平均, 最低, 最高]；沒有收盤或淨值的日子不算，最新一天沒有、或不足 n 天 → None。"""
+    v = [(float(px[d]) / float(summary[d][1]) - 1) * 100 for d in dates if px.get(d) is not None and (summary[d][1] or 0) > 0]
+    return [round(x, 2) for x in (sum(v[-n:]) / n, min(v[-n:]), max(v[-n:]))] if len(v) >= n and px.get(dates[-1]) is not None else None
 
 
 def active_trust(holdings, tw, flow_date):
@@ -2347,6 +2359,28 @@ def share_d4(sh, d0, d1, t0, t1):
     return round(sh["k"][sh["d"].index(d1)] - sh["k"][sh["d"].index(d0)], 2)
 
 
+def share_skip(sh, tot):
+    """第 155 輪 E154-1（R886）：個股 sh 的 q = {"1"|"4": 集保庫存合計和 1、4 週前比的變動 %}，只列差 SH_ADJ 以上的（同 kh4 的規則，網站不列比例的變化）。tot = {週: 集保庫存合計}；週的找法同網站（差 4 天內）。"""
+    d1, out = sh["d"][-1], {}
+    for k in (1, 4):
+        d0 = next((d for d in sh["d"] if abs((date.fromisoformat(d1) - date.fromisoformat(d)).days - 7 * k) < 4), None)
+        if d0 and abs(tot[d1] - tot[d0]) >= SH_ADJ * tot[d0]:
+            out[str(k)] = round((tot[d1] / tot[d0] - 1) * 100, 1)
+    return out
+
+
+def etf_size(code, px, sp, tot, d1, d0):
+    """
+    第 155 輪 E154-2（R888～R890）：latest.json ETF 列的 sz 規模（估，億）= d1 週集保單位數 × 那天（沒有成交用之前最近）的收盤；su = 單位數 4 週變化 %（d0 週起，分割、合併先換算）。
+    外幣計價（代號 K、C 結尾）、沒有那一週的資料、d1 前 7 天內剛分割（集保約晚 2 個交易日，單位數可能還沒換）→ {}。
+    """
+    c, t1, t0 = last_close(px, d1), tot.get((code, str(d1))), tot.get((code, str(d0)))
+    if code[-1] in "KC" or not c or not t1 or any(d1 - timedelta(days=7) < s <= d1 for s, _, _ in sp):
+        return {}
+    n = prod(m for s, m, _ in sp if d0 and str(d0) < str(s) <= str(d1))
+    return {"sz": round(t1 * c / YI, 2), **({"su": round((t1 / (t0 * n) - 1) * 100, 1)} if t0 else {})}
+
+
 def screen_build(rows, head):
     """screen.json：欄式。rows：{代號: {SCREEN_KEYS…}}（依代號排序）；head：d、fd、md、sd（第 11 輪：各市場借券資料日）。rmd = 各營收月份的檔數。"""
     codes = sorted(rows)
@@ -2617,7 +2651,7 @@ def export_all() -> float:
     tw = set(stocks)
     for code, (hdates, summary, held) in holdings.items():
         _write(SITE_DATA_DIR / "etfs" / f"{code}.json", holding_export(code, hdates, summary, held, tw, *etf_names[code],
-                                                                          close=dict(etf_px.get(code, ())).get(hdates[-1])))   # 第 50 輪 F50-12：持股日當天的收盤（沒有 → None，不拿別天補）
+                                                                          close=dict(etf_px.get(code, ())).get(hdates[-1]), px=etf_px.get(code, ())))   # 第 50 輪 F50-12：持股日當天的收盤（沒有 → None，不拿別天補）
     active = stock_active(holdings, tw)
     act_lots = active_trust(holdings, tw, dates[-1])            # B16（第 8 輪 F8-1）
     hl_act = highlight_active(holdings, tw, b_days[-HL_DAYS])   # 第 21 輪 F21-1
@@ -2645,6 +2679,9 @@ def export_all() -> float:
     sh_d = max((x["d"][-1] for x in sh_stock.values() if x["d"]), default=None)
     sh_d4 = sh_d and week4(sh_stock, sh_d)                      # 第 150 輪 C148-4
     sh_tot = {(r[0], str(r[2])): r[18] for r in sh_rows}        # 集保庫存合計
+    she = sorted({str(r[2]) for r in sh_rows if r[1]})          # 第 155 輪 E154-2：ETF 的集保週
+    she_d = she[-1] if she else None
+    she_d4 = she_d and week4({0: {"d": she}}, she_d)
     bs_all = {c: x for c, x in ((c, bs_stock(fin.get(c), (bal or {}).get(c), fin_meta.get(c, (None,))[0])) for c in prices if c in stocks) if x}   # 第 52 輪 F52-4
 
     hsp = {}                                                    # 第 132 輪 F130-4：持股換算提醒（latest.json 的 sp）
@@ -2859,9 +2896,14 @@ def export_all() -> float:
     n_etf = kb_etf = 0
     edv = {}                                                    # 第 36 輪 F36-3：ETF 列表的配息欄
     eix = {}                                                    # 第 46 輪 F46-3：ETF 列表「表現」的加權指數同期 %（各檔相同）
+    e_old = defaultdict(list)                                   # 第 155 輪 E154-5（R893）：最新一天沒有列的 ETF 也寫個檔，名稱與最後成交日放 gone（e = ETF），不進 ETF 列表
+    for code, (name, m) in etf_names.items():
+        if m in (etf_latest or {}) and epx.get(code) and epx[code][-1][0] != etf_latest[m][0]:
+            e_old[m].append((code, name))
+            gone[code] = {"n": name, "e": 1, "d": str(next((r[0] for r in reversed(epx[code]) if r[4] is not None), epx[code][-1][0]))}
     for m, (_, items) in (etf_latest or {}).items():
         ds = esd.get(m, [])
-        for code, name, *_ in items:
+        for code, name, *_ in items + e_old[m]:
             p = SITE_DATA_DIR / "etfp" / f"{code}.json"
             E = etf_export(code, name, m, epx[code], emg.get(code, {}), esb.get(code, {}), mlast.get(m), m5.get(m),
                            ds[-1] if ds else None, ds[-6] if len(ds) >= 6 else None, eev.get(code, ()))
@@ -2877,6 +2919,8 @@ def export_all() -> float:
                 E["sh"] = sh_etf[code]                         # 第 43 輪 F43-2：集保股權分散（放在最後；沒有就不輸出）
             if (epf := etf_perf(epx[code], m, eev.get(code, ()), p_days, idx_close["TWSE"], w52_start)) is not None:
                 E["epf"] = epf                                 # 第 46 輪 F46-1：近期表現（含息；放在最後；沒有就不輸出）
+            if code in gone and E.pop("epf", 1):
+                epf = None                                     # 第 155 輪 E154-5：沒有最新行情，近期表現不輸出（同股票）
             if m in dtm and (edt := dt_stock([r[0] for r in epx[code]], [r[5] for r in epx[code]], dtr.get(code, {}), dtm[m])):
                 E["dt"] = edt                                  # 第 55 輪 F55-4：當沖（分母 etf_daily.volume；放在最後）
                 if edt["r"] is not None:
@@ -2895,6 +2939,10 @@ def export_all() -> float:
                 if k in EPF_KEYS and i is not None:
                     eix.setdefault(k, i)
             n_etf, kb_etf = n_etf + 1, kb_etf + p.stat().st_size / 1024
+            if she_d:                                          # 第 155 輪 E154-2（R891）：有持股資料、持股日不早於集保週的主動 ETF 用投信公布的淨資產（szd = 持股日）
+                hd, hs = holdings[code][:2] if code in holdings else ([None], {})
+                edv[code] = {**({"sz": round(float(hs[hd[-1]][0]) / YI, 2), "szd": str(hd[-1])} if hd[-1] and str(hd[-1]) >= she_d and hs[hd[-1]][0]
+                                else etf_size(code, [(r[0], r[4]) for r in epx[code]], sp, sh_tot, date.fromisoformat(she_d), she_d4)), **edv[code]}
     # 第 101 輪 Q99-1：清掉 etfp/ 不在這次名單的舊檔（只限 ETF 代號檔名；這次一檔都沒寫、或舊檔超過 ETFP_OLD_MAX 檔就不刪）
     etfp_old = sorted(p.stem for p in (SITE_DATA_DIR / "etfp").glob("*.json") if p.stem not in edv and re.fullmatch(r"\d{4,6}[A-Z]?", p.stem))
     if etfp_old and n_etf and len(etfp_old) <= ETFP_OLD_MAX:
@@ -2949,8 +2997,10 @@ def export_all() -> float:
     }
     if latest["etfs"] and eix:
         latest["etfs"]["ix"] = {str(k): eix[k] for k in EPF_KEYS if k in eix}   # 第 46 輪 F46-3：{"20", "60", "y", "w"}
+    if latest["etfs"] and she_d:
+        latest["etfs"]["sd"] = she_d                            # 第 155 輪 E154-2：規模（估）的集保資料日
     if gone:
-        latest["gone"] = gone                                   # 第 99 輪 F82-10：搜尋找得到沒有最新行情、但有個股頁的股票（依代號）
+        latest["gone"] = gone                                   # 第 99 輪 F82-10：搜尋找得到沒有最新行情、但有個股頁的股票；第 155 輪加 ETF（e = 1）
     if nx := nx_latest(nx_stock, nx_etf):
         latest["nx"] = nx                                       # 第 47 輪 F47-1a：自選頁、今日卡的即將除權息（空的時候不輸出）
     # 第 17 輪 F17-2：注意累計預警（推算）；處置中、即將處置不列

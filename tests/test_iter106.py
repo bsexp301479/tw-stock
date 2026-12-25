@@ -33,7 +33,7 @@ H0 = {"n": "主動測試", "m": "TWSE", "delay": 0, "trust": "復華", "dates": 
 
 def _pages(cases, app=APP):
     """每個案例依序畫 [收合的頁, 按一次之後的按鈕文字、aria-expanded、低權重列是否隱藏]。"""
-    js = (T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("HOLD_SORT", "renderHoldings")) + """
+    js = (T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("pmT", "HOLD_SORT", "renderHoldings")) + """
 Array.prototype.at = function (i) { return this[i < 0 ? this.length + i : i]; };
 const hz = [{ hidden: true }, { hidden: true }], view = { innerHTML: '', addEventListener() {}, querySelectorAll: s => s === '.hold-z' ? hz : [] };
 let on, sort; const $ = s => s === '#view' ? view : s === '#holdMore' && view.innerHTML.includes('id="holdMore"') ? { addEventListener(t, f) { on = f; } } : null;

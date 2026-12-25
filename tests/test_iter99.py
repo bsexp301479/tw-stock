@@ -103,9 +103,9 @@ def check_data(L=None, S=ROOT / "site" / "data"):
         return True
     t = p.stat().st_mtime - 3600
     want = sorted(f.stem for f in (S / "stocks").glob("*.json") if f.stem not in L["stocks"] and f.stat().st_mtime >= t)
-    if sorted(L["gone"]) != want or not want:
+    if sorted(c for c, g in L["gone"].items() if "e" not in g) != want or not want:
         return False
-    for code, g in L["gone"].items():
+    for code, g in ((c, g) for c, g in L["gone"].items() if "e" not in g):   # e = ETF（第 155 輪，由 test_iter155 檢查）
         d = json.loads((S / "stocks" / f"{code}.json").read_text(encoding="utf-8"))
         P = d["prices"]
         last = next((P["d"][i] for i in range(len(P["d"]) - 1, -1, -1) if P["c"][i] is not None), P["d"][-1])
