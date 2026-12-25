@@ -25,14 +25,14 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
-HASH = {"SCR_COLS": "9f2eacce82f5", "screenTable": "8d44c360e910", "screenRow": "c387f051d377", "SCREEN_CONDS": "16d36f6702b7",
+HASH = {"SCR_COLS": "58e18ef2412f", "screenTable": "8d44c360e910", "screenRow": "c387f051d377", "SCREEN_CONDS": "16d36f6702b7",
         "renderWatch": "c95dae6fd7a4", "etfWatchTable": "33820723e2b9", "etfWatchPerf": "9d5babaa6000", "holdTable": "6b382ab11db6"}   # 改前
 WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
 OLD_WC = "const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp'] };\n"
 MN = ("  const mn = App.latest?.mn ? `；重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日` : '';"
       "   // 第 64 輪 F64-2\n")
-CAP_F = "營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 目前淨值比在近一年高低之間的位置（0% 最低）"
+CAP_F = "營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 近一年中淨值比小於或等於今天的天數比例（越低越接近一年最低）"
 FUND = f"    : `{CAP_F}；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${{md(S.d)}} 計算`}}${{mn}}</div>` +\n"
 OLD_FUND = f"    : '{CAP_F}'}}</div>` +\n"
 FIN = "${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}"

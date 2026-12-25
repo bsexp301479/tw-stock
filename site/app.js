@@ -1814,6 +1814,8 @@ const spct = v => v == null ? '--' : sgn(v) + '%';
 const int0 = v => v ? fmt(v) : '--';
 // 第 142 輪 F142-3（R723）：近 4 季 EPS 有一季占六成以上（t = 匯出的 top，負的 = 其他三季合計虧損）；個股頁本益比卡與本益比欄共用
 const topTxt = (t, s = '') => !t ? '' : `${Math.floor(Math.abs(t) / 100)}Q${Math.abs(t) % 100} ` + (t < 0 ? '以外三季合計虧損' : `占${s}六成以上`);
+// 第 160 輪 H160-2（R950）：公告期間各股最新月份不同，累計年增、營收新高、連 3 月年增也標出和多數不同的月份（同營收年增欄）
+const revTag = (v, x) => v != null && x.rm && String(x.rm) !== revMonth() ? `<span class="sub2">（${mon(x.rm).replace(' ', '')}）</span>` : '';
 const SCR_COLS = {
   a20: ['20日均額', x => x.a20, v => tvf(v, 1, 2)],
   r5: ['5日報酬', x => x.r5, spct], r20: ['20日報酬', x => x.r20, spct], r60: ['60日報酬', x => x.r60, spct],
@@ -1832,7 +1834,7 @@ const SCR_COLS = {
   sr: ['券資比', x => x.sr, v => v == null ? '--' : fmt(v, 2) + '%'], mu: ['使用率', x => x.mu, v => v == null ? '--' : fmt(v, 2) + '%'],
   ry: ['營收年增', x => x.ry, (v, x) => { const old = x.rm && String(x.rm) !== revMonth(), low = revLow(x);     // 第 14 輪：月份小字與基期低放第二行（欄寬）
     return spct(v) + (old || low ? `<span class="sub2">${old ? `（${mon(x.rm).replace(' ', '')}）` : ''}${low ? `<i class="al al-b" title="去年同月營收 ${fmt(x.rb)} 千元">基期低</i>` : ''}</span>` : ''); }],
-  rc: ['累計年增', x => x.rc, spct], rh: ['營收新高(年)', x => x.rh, int0], r3: ['連3月年增', x => x.r3, v => v === 1 ? '✓' : '--'],
+  rc: ['累計年增', x => x.rc, (v, x) => spct(v) + revTag(v, x)], rh: ['營收新高(年)', x => x.rh, (v, x) => int0(v) + revTag(v, x)], r3: ['連3月年增', x => x.r3, (v, x) => (v === 1 ? '✓' : '--') + revTag(v, x)],
   pe: ['本益比', x => x.pe, (v, x) => fmt(v, 2) + (x.top ? `<span class="sub2">${topTxt(x.top).replace(/ (以外)?/, '$&<br>')}</span>` : ''), 1], dy: ['殖利率', x => x.dy, (v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '') + (x.dy1 != null ? `<span class="sub2" title="近 365 天除息的現金股利合計 ÷ 收盤">近一年 ${fmt(x.dy1, 2)}%</span>` : '')],   // 第 83 輪 F82-2
   pb: ['淨值比', x => x.pb, v => fmt(v, 2), 1],
   pbp: ['淨值比位置', x => x.pbp, v => fmt(v) + '%', 1],
@@ -2514,7 +2516,7 @@ function watchColTable(list, wc, S = App.screen) {
   const mn = App.latest?.mn ? `；重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日` : '';   // 第 64 輪 F64-2
   const y1 = wc === 'fund' && list.some(([c]) => S.rows[c]?.dy1 != null) ? `<div class="muted small tbl-cap">${DY1_NOTE}</div>` : '';   // QA152-1
   return y1 + `<div class="muted small tbl-cap">${wc === 'perf' ? `報酬、乖離為 ${md(S.d)} 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高`
-    : `營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 目前淨值比在近一年高低之間的位置（0% 最低）；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}${mn}</div>` +
+    : `營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 近一年中淨值比小於或等於今天的天數比例（越低越接近一年最低）；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}${mn}</div>` +
     screenTable(list.map(([c, s]) => screenRow(c, s, S)), WATCH_COLS[wc], { rm: true, cap: wc === 'fund' });
 }
 // 第 32 輪 F32-2：分享連結只帶代號；去重、最多 200 個，只加入認得且還不在自選的（接在後面）
