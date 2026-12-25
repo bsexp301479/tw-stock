@@ -1552,8 +1552,12 @@ def price_stats(d_, adj, tv, days, idx):
     for n in (20, 60):
         ir = index_return(idx, days[-1 - n] if len(days) > n else None, days[-1])
         out[f"rs{n}"] = _f(raw[n] - ir) if raw[n] is not None and ir is not None else None
+    ma = []                                              # 第 159 輪 H159-1（R946）：均線和個股頁 K 線同一種算法，兩次成交之間沒有成交的日子用前一個收盤補上
+    for x in adj[:next((len(adj) - i for i, x in enumerate(reversed(adj)) if x is not None), 0)]:
+        if x is not None or ma:
+            ma.append(ma[-1] if x is None else x)
     for n in (20, 60):
-        out[f"b{n}"] = _f((lc / (sum(px[-n:]) / n) - 1) * 100) if len(px) >= n else None
+        out[f"b{n}"] = _f((lc / (sum(ma[-n:]) / n) - 1) * 100) if len(ma) >= n else None
     out["nh"] = next((n for n in NH_DAYS if traded and len(px) > n and px[-1] > max(px[-n - 1:-1])), 0)
     out["nl"] = next((n for n in NH_DAYS if traded and len(px) > n and px[-1] < min(px[-n - 1:-1])), 0)
     return out

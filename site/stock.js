@@ -425,7 +425,9 @@ window.renderStock = async function (code, sub) {
   // E2-4：主動 ETF 持有（統一、群益、復華投信 12 檔；沒有任何一檔持有、也沒有 act 時不顯示）
   const AC = data.active, A = data.act;
   // F8-1（B16）：投信買超中已收的國內主動 ETF 張數；全部 ETF 都出清的股票沒有 active，但仍顯示這一行
-  const actLine = !A ? '' : `<div class="num" style="margin-bottom:4px">${A.d === App.latest.date ? '今日' : md(A.d) + ' '}投信 <span class="${cls(A.t)}">${sgn(A.t, 0)}</span> 張，其中已收主動 ETF <span class="${cls(A.e)}">${sgn(A.e, 0)}</span> 張` +
+  // 第 159 輪 H159-4（R949）：當天配股、減資或面額變更時，ETF 的張數變化不全是買賣，不和投信買賣超相比
+  const actEv = A && (data.ev || []).some(e => e.d === A.d && e.t !== '息' && e.k !== 'c');
+  const actLine = !A ? '' : actEv ? `<div class="muted small" style="margin-bottom:8px">${md(A.d)} 這檔股票有配股、減資或面額變更，主動 ETF 的張數變化不全是買賣，這天不和投信買賣超比較。</div>` : `<div class="num" style="margin-bottom:4px">${A.d === App.latest.date ? '今日' : md(A.d) + ' '}投信 <span class="${cls(A.t)}">${sgn(A.t, 0)}</span> 張，其中已收主動 ETF <span class="${cls(A.e)}">${sgn(A.e, 0)}</span> 張` +
     (A.p != null ? `（${A.p}%）` : !A.t ? '（投信合計為 0）' : (A.t > 0) !== (A.e > 0) ? '（方向與投信合計相反）'
       : `（超過投信合計：其他投信基金為${A.t > 0 ? '賣超' : '買超'}）`) +
     '</div><div class="muted small" style="margin-bottom:8px">只含統一、群益、復華已收的國內主動 ETF（持股日與法人資料日相同）；跨境 ETF 持股日晚一天，不計入。投信合計含所有投信基金與 ETF。</div>';
@@ -436,7 +438,7 @@ window.renderStock = async function (code, sub) {
         <td class="num">${fmt(a.l)}</td><td class="num">${fmt(a.w, 2)}%</td>
         <td class="num ${cls(a.d1)}">${a.d1 == null ? '--' : sgn(a.d1, 0)}</td><td class="num ${cls(a.d5)}">${a.d5 == null ? '--' : sgn(a.d5, 0)}</td>
         <td class="num">${md(a.d)}</td></tr>`).join('') +
-      '</tbody></table></div><div class="muted small note-dup" style="margin-top:6px">' + noteHTML('張數增減包含申購贖回的影響，不一定代表看好', '標「清」= 前一個或往前第 5 個持股日有持有，最新持股日已經沒有。張數增減包含申購贖回的影響：申購多的日子，經理人會用申購資金增持，不一定代表看好（可對照持股頁的「單位數 1 日」）。權重為占該 ETF 淨資產 %，含股價漲跌影響。') + '</div></section>');
+      '</tbody></table></div><div class="muted small note-dup" style="margin-top:6px">' + noteHTML('張數增減包含申購贖回的影響，不一定代表看好', '標「清」= 前一個或往前第 5 個持股日有持有，最新持股日已經沒有。張數增減包含申購贖回的影響：申購多的日子，經理人會用申購資金增持，不一定代表看好（可對照持股頁的「單位數 1 日」）。權重為占該 ETF 淨資產 %，含股價漲跌影響。') + '<div>股票分割、配股會讓張數跳增，這裡沒有還原</div>' + '</div></section>');
 
   const IR = irUp(code);                                      // 第 143 輪 F142-4：近期法說會
   $('#view').innerHTML = `
@@ -1126,17 +1128,20 @@ function renderSignals(rows, mode, gone) {
   const ma5 = calcMA(C, 5), ma20 = calcMA(C, 20), ma60 = calcMA(C, 60);
   const bull = [], bear = [];
   const chk = (ok, yes, no) => (ok ? bull : bear).push(ok ? yes : no);
-  if (ma5[i] != null) chk(c > ma5[i], '收盤 > MA5', '收盤 < MA5');
-  if (ma20[i] != null) chk(c > ma20[i], '收盤 > MA20', '收盤 < MA20');
-  if (ma60[i] != null) chk(c > ma60[i], '收盤 > MA60', '收盤 < MA60');
-  if (ma5[i] != null && ma20[i] != null) chk(ma5[i] > ma20[i], 'MA5 > MA20', 'MA5 < MA20');
+  const flat = [], tie = (a, b, t) => Math.abs(a - b) <= Math.abs(b) * 1e-9 && flat.push(t) > 0;   // 第 159 輪 H159-2（R947）：剛好相等不計入多空（容許浮點誤差）
+  if (ma5[i] != null && !tie(c, ma5[i], '收盤 = MA5')) chk(c > ma5[i], '收盤 > MA5', '收盤 < MA5');
+  if (ma20[i] != null && !tie(c, ma20[i], '收盤 = MA20')) chk(c > ma20[i], '收盤 > MA20', '收盤 < MA20');
+  if (ma60[i] != null && !tie(c, ma60[i], '收盤 = MA60')) chk(c > ma60[i], '收盤 > MA60', '收盤 < MA60');
+  if (ma5[i] != null && ma20[i] != null && !tie(ma5[i], ma20[i], 'MA5 = MA20')) chk(ma5[i] > ma20[i], 'MA5 > MA20', 'MA5 < MA20');
   if (n >= MACD_MIN) {
     const { dif, dea, hist } = calcMACD(C);
     chk(dif[i] > dea[i], 'DIF > DEA', 'DIF < DEA');
     chk(hist[i] > hist[i - 1], macdBar(hist[i - 1], hist[i]), macdBar(hist[i - 1], hist[i]));
   }
-  const total = bull.length + bear.length, lean = bull.length > bear.length ? 'bull' : bull.length < bear.length ? 'bear' : '';
-  const tags = `<div>${bull.map(t => `<span class="tag up">${t}</span>`).join('')}${bear.map(t => `<span class="tag dn">${t}</span>`).join('')}</div>` + oscLine(k, d, rsi, i);
+  const total = bull.length + bear.length + flat.length, lean = bull.length > bear.length ? 'bull' : bull.length < bear.length ? 'bear' : '';
+  const when = gone || n < rows.length ? '' : { '日': '今日', '週': '本週', '月': '本月' }[mode];   // H159-3（R948）：交叉寫實際的那一根；最後一根沒有成交就不寫時間
+  let tags = `<div>${bull.map(t => `<span class="tag up">${t}</span>`).join('')}${bear.map(t => `<span class="tag dn">${t}</span>`).join('')}${flat.map(t => `<span class="tag">${t}</span>`).join('')}</div>` + oscLine(k, d, rsi, i);
+  tags = tags.replace('今日', when);
   const note = (gone ? `${gone} 之後沒有行情，以下是當時的判讀。` : '') + (n < rows.length && n ? `最後一根（${md(rows.at(-1).d)}）無成交，以 ${md(rows[i].d)} 判讀。` : '') +
     '依均線與 MACD 機械判讀（還原價格），僅供參考。KD、RSI 在急漲急跌時會長時間停在高檔或低檔，交叉也會反覆出現，不計入多空。';
   $('#sigBox').innerHTML = total < SIG_MIN

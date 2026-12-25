@@ -2327,7 +2327,7 @@ function activeCard(R) {
   return `<section class="sec"><div class="sec-h"><h2>${actTitle(R)}主動 ETF 一起買了什麼</h2><span class="muted small">${R.etfs.length} 檔合計，持股日 ${md(top)}${old.length ? `（${old.length} 檔 ${[...new Set(old.map(x => md(x.d)))].join('、')}）` : ''}</span>
       <span class="sp"></span><a class="muted small" href="#/etf/active">完整排行 →</a></div>
     <div style="margin:-6px 0 10px">${unitsLine(App.latest)}</div>
-    <div class="grid g2">${tbl('主動 ETF 合計增持', R.buy)}${tbl('主動 ETF 合計減持', R.sell)}</div></section>`;
+    <div class="grid g2">${tbl('主動 ETF 合計增持', R.buy)}${tbl('主動 ETF 合計減持', R.sell)}</div><div class="muted small" style="margin-top:6px">股票分割、配股會讓張數跳增，這裡沒有還原</div></section>`;
 }
 
 function renderActive() {
