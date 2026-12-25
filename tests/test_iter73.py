@@ -25,10 +25,10 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "923c340d", "stock.js": "bb02e223", "tools.js": "a6d46e7b", "compare.js": "8c5bd168", "help.js": "4083c8e4"}
+KEEP_V = {"app.css": "923c340d", "stock.js": "bb02e223", "tools.js": "a6d46e7b", "compare.js": "8c5bd168", "help.js": "3e00d577"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
-WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM, re.M)}
+WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md
 ROW = {k: f"    ['{k}', '{v[1]}', '{v[2]}']," for k, v in WANT.items()}
 SC_OLD = "  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld' };"
 SC_NEW = SC_OLD[:-3] + ", xc: 'cchg', xm: 'mstop' };"
@@ -214,7 +214,7 @@ def test_contrast():
         ("app.js ?v= 沒更新", check_files, "html", [(f"app.js?v={SHA(APP)}", f"app.js?v={OLD_A}")]),
         ("help.js ?v= 沒更新", check_files, "html", [(f"help.js?v={KEEP_V['help.js']}", f"help.js?v={OLD_H}")]),
         *[(f"{n} 被改", check_files, "src", [(n, "\n", "\n\n")]) for n in ("stock.js", "compare.js", "tools.js", "app.css")],
-        ("新詞條有詞表詞", check_words, "hlp", [("可關閉。']", f"可關閉{w0}。']")]),
+        ("新詞條有詞表詞", check_words, "hlp", [("都改看近一年。']", f"都改看近一年{w0}。']")]),
         ("README 測試指令缺", check_docs, "readme", [(README_T + "\n", "")]),
         ("README 說明行位置錯", check_docs, "readme", [(README_R + "\n", ""), ("- 第 72 輪前端小項：", README_R + "\n- 第 72 輪前端小項：")]),
         ("README 第 72 輪行被改", check_docs, "readme", [("- 第 72 輪前端小項：個股", "- 第 72 輪前端小項：各個股")]),

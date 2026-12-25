@@ -498,7 +498,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=a6d46e7b", "help.js?v=4083c8e4"):
+    for s in ("tools.js?v=a6d46e7b", "help.js?v=3e00d577"):
         assert s in HTML, s
     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]
@@ -517,7 +517,7 @@ def test_site_data():
         print("  （尚未用第 51 輪匯出或尚未回補，略過實際資料）")
         return
     x, ix = json.loads(f.read_text(encoding="utf-8")), json.loads((DATA / "ix.json").read_text(encoding="utf-8"))
-    assert list(x) == ["d", "TAIEXR"] and x["d"] == ix["d"] and f.stat().st_size <= 8 * 1024 and L["sx"]["d"] == L["date"] == L["ixr"]["d"]
+    assert list(x) == ["d", "TAIEXR"] and x["d"] == ix["d"] and f.stat().st_size <= 30 * len(x["d"]) and L["sx"]["d"] == L["date"] == L["ixr"]["d"]
     pf = json.loads((DATA / "stocks" / "2330.json").read_text(encoding="utf-8"))["pf"]
     assert [r[:2] for r in L["ixr"]["pf"]] == [r[:2] for r in pf if r[0] != "s"]
     assert L["sx"]["b5"] == pf[0][1] and L["sx"]["b20"] == pf[1][1] and len(L["sx"]["r"]) == 32
