@@ -66,7 +66,8 @@ def test_dv():
     check_dv()
     f = _grab(TOOLS, "tlDvLoad")
     assert "md(from)" not in f and f.count(FROM) == 3 and "v.d > from" in f
-    assert hashlib.sha1(f.replace(FROM, "${md(from)}").encode()).hexdigest()[:12] == "62b7f4ba054e"   # 其他字面與改前相同
+    NEW = "${n ? `算出的參考價與漲跌停不是 ${md(n.d)} 這次的；` : ''}"   # 第 164 輪 QA164-2：帶入上一次股利時多這一句
+    assert f.count(NEW) == 1 and hashlib.sha1(f.replace(FROM, "${md(from)}").replace(NEW, "").encode()).hexdigest()[:12] == "62b7f4ba054e"   # 其他字面與改前相同
 
 
 # ─── F47-10 成分股表（驗收 5～10）─────────────────────────────────

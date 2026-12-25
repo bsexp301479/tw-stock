@@ -113,7 +113,7 @@ def test_limit_same_as_dt():
         r = _ref(h).replace(",", "")
         dt = _run("tlDtOut(%s, null, '2026-11-21')" % json.dumps({"mode": "g", "dir": "b", "k": k, "b": r, "s": "", "n": "1000", "ref": r, "d": "10", "m": "20"}))
         m = re.search(r"漲停 ([\d,.]+)、跌停 ([\d,.]+)（參考價", dt)
-        assert _row(h, "下一交易日漲跌停") == f"漲停 {m.group(1)}、跌停 {m.group(2)}", (p, k)
+        assert _row(h, "除權息當天漲跌停") == f"漲停 {m.group(1)}、跌停 {m.group(2)}", (p, k)
         assert ("國外成分、槓反 ETF" in h) == (k == "e")
 
 
@@ -329,7 +329,7 @@ console.log(JSON.stringify(h.html));"""
         assert o == 'afterend<span class="sp"></span><a class="small dv-go" href="#/tools/dv?c=2330">試算 →</a>', o
 
 
-LOCK = {"tlInfo": "b220d23ffc6d", "tlDtOut": "737222fa493a", "tlCpOut": "c6db343e01c3", "tlPlOut": "33b2e3009b0c", "tlDtForm": "e984af3f3302",
+LOCK = {"tlInfo": "b220d23ffc6d", "tlDtOut": "9f05df8db890", "tlCpOut": "c6db343e01c3", "tlPlOut": "33b2e3009b0c", "tlDtForm": "e984af3f3302",
         "tlCpForm": "a9c93d220e22", "tlPlForm": "bfdf0335b02c", "tlLimit": "8e0b8894bb56", "tlDraw": "c2b758e833d8", "tlTrade": "a1601f39951f", "tlPledge": "08b656bbdbf8"}
 
 

@@ -138,26 +138,26 @@ def _ref(c):
     return out
 
 
-TL = "\n".join(_grab(TOOLS, n) for n in ("TL_RULES", "tlTick", "tlPx", "tlLimit"))
+TL = "\n".join(_grab(TOOLS, n) for n in ("TL_RULES", "tlTick", "tlPx", "tlLimit", "tlNewDay"))
 CASES = {"2330": (2020, "2,220", "1,820"), "1236": (25.85, "28.40", "23.30"), "2881": (122.5, "134.5", "110.5"),
          "950": (950, "1,045", "855"), "9.5": (9.5, "10.45", "8.55"), "99.9": (99.9, "109.5", "90.0"),
          "912": (912, "1,000", "821")}
 
 
-def check_head(stk=STK):
+def check_head(stk=STK, tl=TL):
     line = next(ln for ln in stk.splitlines() if '<div class="s-ohlc small num muted">' in ln)
     tail = line[line.index("張</span>") + len("張</span>"):line.rindex("</div>")]
-    js = T37.HELPERS + "\n" + TL + r"""
+    js = T37.HELPERS + "\n" + tl + r"""
 const run = (o) => { const D = o.D || ['2026-12-15', '2026-12-16'], P = { d: D }, last = D.length - 1, close = o.c || 2020, prev = close * 0.95;
   const data = o.data || { co: { l: '2000-01-01' } }, E = !!o.E, gone = !!o.gone, noTrade = !!o.nt, App = { latest: { nd: 'nd' in o ? o.nd : '2026-12-17' } };
 """ + _inner(stk, "  const nDay = ") + "\n" + _inner(stk, "  const limTxt = ") + "\n  return `" + tail + r"""`; };
 const D5 = ['2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16'];
 const out = { cases: %s.map(c => run({ c })),
-  nx: run({ data: { nx: [{ d: '2026-12-17', t: '權' }] } }), nx2: run({ data: { nx: [{ d: '2026-12-18', t: '息' }] } }),
+  nx: run({ D: D5, data: { nx: [{ d: '2026-12-17', t: '權' }] } }), nx2: run({ D: D5, data: { nx: [{ d: '2026-12-18', t: '息' }] } }),
   d4: run({ D: D5.slice(1), data: { co: { l: '2026-12-11' } } }), d5: run({ D: D5, data: { co: { l: '2026-12-10' } } }),
   d5nx: run({ D: D5, data: { co: { l: '2026-12-10' }, nx: [{ d: '2026-12-17' }] } }), conv: run({ D: D5, data: { co: { l: '2026-12-14' } } }),
   back: run({ D: D5.slice(2), data: { co: { l: '2020-01-01' } } }), sun: run({ D: D5.slice(2), data: { co: { l: '2026-12-13' } } }),
-  old: run({ D: D5.concat(['2026-12-17', '2026-12-18']), data: { co: { l: '2026-12-10' } } }), noco: run({ data: {} }),
+  old: run({ D: D5.concat(['2026-12-17', '2026-12-18']), data: { co: { l: '2026-12-10' } } }), noco: run({ D: D5, data: {} }), noco4: run({ D: D5.slice(1), data: {} }),
   etf: run({ E: 1 }), gone: run({ gone: 1 }), nt: run({ nt: 1 }), nond: run({ nd: undefined }), d4etf: run({ D: D5.slice(1), E: 1, data: { co: { l: '2026-12-11' } } }) };
 console.log(JSON.stringify(out));""" % json.dumps([v[0] for v in CASES.values()])
     o = _node(js)
@@ -173,7 +173,7 @@ console.log(JSON.stringify(out));""" % json.dumps([v[0] for v in CASES.values()]
             and c0.count('<span class="nw">') == 2
             and TAGS(o["nx"]) == "　下一交易日 12/17 除權息，參考價另計" and TAGS(o["nx2"]) == lim("2,220", "1,820")
             and TAGS(o["d4"]) == new(4) and TAGS(o["d5"]) == new(5) + lim("2,220", "1,820") and TAGS(o["d5nx"]) == new(5) + "　下一交易日 12/17 除權息，參考價另計"
-            and TAGS(o["conv"]) == TAGS(o["back"]) == TAGS(o["old"]) == TAGS(o["noco"]) == lim("2,220", "1,820") and TAGS(o["sun"]) == new(3)
+            and TAGS(o["conv"]) == TAGS(o["back"]) == TAGS(o["old"]) == TAGS(o["noco"]) == lim("2,220", "1,820") and TAGS(o["sun"]) == new(3) and TAGS(o["noco4"]) == new(4)
             and o["etf"] == o["gone"] == o["nt"] == o["nond"] == "" and TAGS(o["d4etf"]) == new(4))
 
 
@@ -296,8 +296,8 @@ def test_contrast():
         ("今日無成交也顯示", check_head, (_mut(STK, "gone || noTrade || !ND", "gone || !ND"),)),
         ("不看除權息預告", check_head, (_mut(STK, "data.nx?.[0]?.d === ND ?", "false ?"),)),
         ("參考價用昨收", check_head, (_mut(STK, "tlLimit(Math.round(close * 100))", "tlLimit(Math.round(prev * 100))"),)),
-        ("轉換市場算新上市", check_head, (_mut(STK, "P.d[0] >= data.co.l &&", ""),)),
-        ("恢復交易算新上市", check_head, (_mut(STK, " && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5", ""),)),
+        ("轉換市場算新上市", check_head, (STK, _mut(TL, "D[0] >= l &&", ""))),
+        ("恢復交易算新上市", check_head, (STK, _mut(TL, " && Date.parse(D[0]) - Date.parse(l) < 15 * 864e5", ""))),
         ("小卡照舊寫還原權值", check_cards, (_mut(STK, "'', gone ? '沒有最新行情' : (hlFrom", "'', (hlFrom"),)),
         ("法人5日照舊", check_cards, (_mut(STK, "gone ? '沒有最新行情' : '至 ' + fd", "'至 ' + fd"),)),
         ("河流圖照舊收盤除倍數", check_band, (_mut(STK, "E[E.length - 1] != null ? E[E.length - 1] : close / f[k]", "close / f[k]"),)),

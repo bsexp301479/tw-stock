@@ -173,7 +173,7 @@ def test_cp_pl_texts():
 
 def test_disclaimers_kept():
     """驗收 5：免責、規則出處用語都還在畫面上。"""
-    stock = {"name": "台積電", "prices": {"d": ["2026-11-20"], "c": [2000.0]}, "fund": {"dy": 1.1}}
+    stock = {"name": "台積電", "prices": {"d": ["2026-11-20"], "c": [2000.0]}, "co": {"l": "1994-09-05"}, "fund": {"dy": 1.1}}
     js = """
 const view = { innerHTML: '' }, els = {};
 const $ = s => s === '#view' ? view : (els[s] = els[s] || { innerHTML: '', classList: { add() {} }, addEventListener(t, f) { this[t] = f; } });

@@ -356,7 +356,7 @@ window.renderStock = async function (code, sub) {
   const fd = md(App.latest.flow_date);
   // 第 88 輪 F87-6、F87-7（R437～R440）：新上市（櫃）第幾個交易日 = 日線筆數（第一筆早於上市日、或晚於上市日 15 天以上 → 轉換市場、停止交易後恢復，不算；D623）；
   // 下一交易日漲跌停價 = 今日收盤 ±10% 依升降單位（tools.js tlLimit）
-  const nDay = data.co?.l && P.d[0] >= data.co.l && Date.parse(P.d[0]) - Date.parse(data.co.l) < 15 * 864e5 ? P.d.length : 0, ND = App.latest.nd;
+  const nDay = tlNewDay(P.d, data.co?.l, E), ND = App.latest.nd;
   const limTxt = E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
     : (L => `<span title="參考價 = ${md(P.d[last])} 收盤 ${pfmt(close)}；漲跌停 = 參考價 ±10%，依升降單位取到可成交價"><span class="nw">下一交易日 ${md(ND)} 漲停 <b class="up">${tlPx(L[0])}</b></span>　<span class="nw">跌停 <b class="dn">${tlPx(L[1])}</b></span></span>`)(tlLimit(Math.round(close * 100)));
   if (data.nx) data = { ...data, nx: data.nx.filter(n => n.d >= twParts(App.now()).date) };   // 第 156 輪 F156-3（R906）：過了除權息日（台灣日期）就不寫「即將」；上面的下一交易日照資料日

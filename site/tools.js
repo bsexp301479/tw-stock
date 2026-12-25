@@ -22,6 +22,8 @@ function tlLimit(r, e) {
   const u = Math.floor(r * (100 + TL_RULES.limit) / 100), d = Math.ceil(r * (100 - TL_RULES.limit) / 100), t = tlTick(d, e);
   return [u - u % tlTick(u, e), d % t ? d - d % t + t : d];
 }
+// 第 164 輪 U163-B2（R956、R957）：上市（櫃）第幾個交易日，0 = 不是新上市；個股頁首與交易成本頁共用。D 日線日期、l 上市日、e ETF。沒有上市日的股票，日線不到 5 筆就當作新上市（公司資料比日線晚幾天）
+const tlNewDay = (D, l, e) => (l ? D[0] >= l && Date.parse(D[0]) - Date.parse(l) < 15 * 864e5 : !e && D.length < 5) ? D.length : 0;
 
 // 金額一律用「分」的整數；手續費、證交稅為元（BigInt 避免大金額超過浮點精度）。dz 折扣（千分之，6 折 = 600）
 const tlFee = (a, dz, min) => Math.max(min, Number(BigInt(a) * BigInt(TL_RULES.fee * dz) / 100000000000n));
@@ -128,12 +130,13 @@ function tlDtOut(st, I, today) {
     !dt && n > 0 && n % 1000 && m === TL_RULES.minFee ? '零股多數券商每筆最低 1 元，可在「最低手續費」改' : '',   // 第 38 輪 D72 = A：只提示、不改值
     dt ? '當沖需符合券商資格；處置、全額交割股可能不能當沖。' + (rev ? '先賣後買須當日收盤前買回。' : '') : '']);
   if (msg.length) return tlMsg(msg) + rules;
-  const o = { b, s, n, dz: Math.round(d * 100), min: m, k: st.k, dt, rev, today }, lim = ref > 0 ? tlLimit(ref, e) : null, out = [];
+  const o = { b, s, n, dz: Math.round(d * 100), min: m, k: st.k, dt, rev, today }, rd = I && I.d && I.c != null && ref === tlC(String(I.c)), why = rd && I.why || '', lim = ref > 0 && !why ? tlLimit(ref, e) : null, out = [];   // QA34-03：rd = 帶入的收盤是下一交易日的參考價；第 164 輪 U163-B2（R956）：why = 不能用收盤算的原因，改過參考價就照算
   let rows = '';
   if ((rev ? b : s) > 0) {
     const r = tlTrade(o);
     rows = tlRow('買方金額', tlY(r.ba)) + tlRow('買方手續費', fmt(r.bf)) + tlRow('賣方金額', tlY(r.sa)) + tlRow('賣方手續費', fmt(r.sf)) +
-      tlRow('證交稅', fmt(r.tax)) + tlRow('淨損益', tlS(r.net / 100, r.net % 100 ? 2 : 0) + ' 元', cls(r.net)) + tlRow('報酬率（÷ 買方金額）', tlS(r.net / r.ba * 100, 2) + '%', cls(r.net));
+      tlRow('證交稅', fmt(r.tax)) + (dt ? '' : tlRow('賣方實收', tlY(r.sa - (r.sf + r.tax) * 100) + ' 元')) +   // 第 164 輪 U163-B3（R958）：當沖買賣相抵，不寫
+      tlRow('淨損益', tlS(r.net / 100, r.net % 100 ? 2 : 0) + ' 元', cls(r.net)) + tlRow('報酬率（÷ 買方金額）', tlS(r.net / r.ba * 100, 2) + '%', cls(r.net));
   }
   else if (!dt) { const a = b * n, f = tlFee(a, o.dz, m); rows = tlRow('買方應付', tlY(a + f * 100) + ` 元<br><span class="small">含手續費 ${fmt(f)} 元</span>`); }   // 第 152 輪 A148-2（R848）：還沒填賣價時先寫一共要付多少；當沖買賣相抵，不寫
   const tk = tlTick(p0, e), pn = rev ? '賣價' : '買價';
@@ -146,11 +149,11 @@ function tlDtOut(st, I, today) {
     if (be.p != null && dt && lim && (rev ? be.p < lim[1] : be.p > lim[0])) out.push(`兩平價${rev ? '低於跌停' : '高於漲停'}，當日無法以此價成交`);
   }
   if (lim) {
-    const rd = I && I.d && I.c != null && ref === tlC(String(I.c));   // QA34-03：帶入的收盤是下一交易日的參考價
     out.push(`${rd ? '下一交易日' : ''}漲停 ${tlPx(lim[0], e)}、跌停 ${tlPx(lim[1], e)}（參考價 ${rd ? md(I.d) + ' 收盤 ' : ''}${pfmt(ref / 100)}，±${TL_RULES.limit}%）` + (e ? '；國外成分、槓反 ETF 漲跌幅規定不同' : ''));
     [[b, '買價'], [s, '賣價']].forEach(([p, l]) => { if (p > 0 && (p > lim[0] || p < lim[1])) out.push(`${l}超出漲跌停範圍`); });
   }
-  if (I && I.ex) out.push(`${md(I.ex)} 除權息，參考價另計`);
+  if (why) out.push(why);
+  if (I && I.ex && !why.includes('除權息')) out.push(`${md(I.ex)} 除權息，參考價另計`);
   out.push(`升降單位：${pfmt(p0 / 100)} 元價位每檔 ${pfmt(tk / 100)} 元`);
   return `<table class="tl-kv">${rows}</table>` + tlNote(out) + rules;
 }
@@ -269,7 +272,7 @@ function tlDvOut(st, I) {
   const after = ((n * E11 + sh) * BigInt(r) * U + n * C * E11 + U * 50n * E11) / (U * 100n * E11);   // (股數＋配股) × 參考價＋現金股利，四捨五入到元
   const nhi = cash >= 20000n ? (e ? '最多 ' : '') + fmt(Number(((cash < 10000000n ? cash : 10000000n) * 211n + 5000n) / 10000n)) + (e ? ' 元（2.11%）<br><span class="small">整筆配息都計入時</span>' : ' 元（2.11%）') : '未達 2 萬元，不扣';
   let rows = tlRow('除權息參考價', `<b class="tl-big">${fmt(r / 100, 2)}</b>`) +
-    tlRow('下一交易日漲跌停', `漲停 ${tlPx(lim[0], e)}、跌停 ${tlPx(lim[1], e)}`) +
+    tlRow('除權息當天漲跌停', `漲停 ${tlPx(lim[0], e)}、跌停 ${tlPx(lim[1], e)}`) +
     tlRow('可領現金股利', fmt(Number(cash)) + ' 元');
   if (S) rows += tlRow('配發股數', fmt(Number(w)) + ' 股' + (fr ? `<br><span class="small">另有不足 1 股 ${tlDec(fr, 11)} 股</span>` : '')) + tlRow('除權後股數', fmt(Number(n + w)) + ' 股');
   rows += tlRow('除權息前市值', tlY(Number(n * P)) + ' 元') + tlRow('除權息後市值＋現金股利', fmt(Number(after)) + ' 元') + tlRow('二代健保補充保費', nhi);
@@ -304,7 +307,7 @@ function tlDvLoad(d, e) {
   if (N[0]) { /* 已帶入預告 */ }
   else if (x.k === 'sc') h.push(`最近一次（${md(x.d)}）含現金增資，參考價請看官方公告；現金股利、配股沒有帶入`);
   else if (tw && x.c == null && x.a != null) h.push(`上市官方表只有 ${md(x.d)} 的權值＋息值合計 ${x.a} 元，請依公告填現金股利與配股`);
-  else { o.c = x.c != null ? String(x.c) : '0'; o.s = x.s != null ? String(x.s) : '0'; h.push(`已帶入 ${md(x.d)} 的股利（最近一次），下次請依${e ? '發行人' : '公司'}公告修改`); }
+  else { o.c = x.c != null ? String(x.c) : '0'; o.s = x.s != null ? String(x.s) : '0'; h.push(`已帶入 ${md(x.d)} 的股利（最近一次），${n ? `算出的參考價與漲跌停不是 ${md(n.d)} 這次的；` : ''}下次請依${e ? '發行人' : '公司'}公告修改`); }
   const od = V.filter(v => v.o != null && (v === x || v.d > from)).map(v => `${v.d.replace(/-/g, '/')} 原金額 ${v.o} 元 → ${v.c != null ? v.c : v.a} 元`).join('、');   // 第 130 輪 F130-1（R632）
   if (od) h.push(`${e ? '分割、合併前的配息已換成目前的單位' : '面額變更前的股利已換成目前的每股'}：${od}；持有股數與成本也請填變更後的`);
   if (n && !N[0]) h.push(N[1]);
@@ -386,7 +389,7 @@ function tlAcOut(st, I, today) {
   if (hc) {
     const S = tlSell(cur, B.N, o), U = S.net - B.T;
     out += tlRow('目前價格', pfmt(cur / 100) + (I && I.c != null && cur === tlC(String(I.c)) ? `<br><span class="small">${md(I.d)} 收盤，不是即時價</span>` : '')) +
-      tlRow('出售金額', tlY(Number(S.sa)) + ' 元') + tlRow('出售手續費', fmt(sum(S.f)) + ' 元' + two(S.f)) + tlRow('證交稅', fmt(sum(S.x)) + ' 元' + two(S.x)) +
+      tlRow('出售金額', tlY(Number(S.sa)) + ' 元') + tlRow('出售手續費', fmt(sum(S.f)) + ' 元' + two(S.f)) + tlRow('證交稅', fmt(sum(S.x)) + ' 元' + two(S.x)) + tlRow('賣方實收', tlY(Number(S.net)) + ' 元') +
       tlRow('未實現損益', yen(U), cls(Number(U))) + tlRow('報酬率（÷ 總成本）', tlS(Number(U) / Number(B.T) * 100, 2) + '%', cls(Number(U)));
   }
   return `<table class="tl-kv">${out}</table>` + tlNote(['每筆明細']) + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>筆</th><th>價格</th><th>股數</th><th>手續費</th></tr></thead><tbody>' +
@@ -415,7 +418,10 @@ function tlAcForm(st) {
     (r < 10 ? `<div class="tl-segs" data-g="r"><button class="chip" data-v="${r + 1}">＋ 新增一筆</button></div>` : '') +
     tlIn('d', '手續費折扣（折）', st.d, '不打折 = 10') + tlIn('m', '整股最低手續費（元）', st.m) + tlIn('mo', '零股最低手續費（元）', st.mo) + tlIn('cur', '目前價格（元）', st.cur, '選填');
 }
-const TL_VIEW = { dt: ['交易成本與損益兩平', tlDtForm, tlDtOut], cp: ['複利', tlCpForm, tlCpOut], pl: ['股票質借（單檔擔保品）', tlPlForm, tlPlOut], dv: ['除權息試算', tlDvForm, (st, I, t) => tlSp(I, st.n, st.cost) + tlDvOut(st, I, t)], ac: ['平均成本（多筆合計）', tlAcForm, (st, I, t) => tlSp(I, st.n0, st.p0) + tlAcOut(st, I, t)] };
+// 第 164 輪 U163-B4（R959）：折扣填 1 以下時提醒單位（65 折要填 6.5），不擋、不改值
+const tlLow = st => { const c = Math.round(tlNum(st.d, 2) * 100);
+  return c > 0 && c <= 100 ? `<div class="flow-note">${pfmt(c / 100)} 折 = 手續費原價的 ${pfmt(c / 10)}%${c < 10 ? '' : `。如果是${c === 100 ? '不打折' : ` ${c % 10 ? c : c / 10} 折`}，請填 ${pfmt(c / 10)}`}</div>` : ''; };
+const TL_VIEW = { dt: ['交易成本與損益兩平', tlDtForm, (st, I, t) => tlLow(st) + tlDtOut(st, I, t)], cp: ['複利', tlCpForm, tlCpOut], pl: ['股票質借（單檔擔保品）', tlPlForm, tlPlOut], dv: ['除權息試算', tlDvForm, (st, I, t) => tlSp(I, st.n, st.cost) + tlDvOut(st, I, t)], ac: ['平均成本（多筆合計）', tlAcForm, (st, I, t) => tlSp(I, st.n0, st.p0) + tlLow(st) + tlAcOut(st, I, t)] };
 const TL_FOOT = '試算僅供參考，不代表實際成交、扣款或核貸金額；費率、稅率、折扣與規則以券商與主管機關公告為準。';
 
 // 網址帶代號時讀最新收盤（股票 data/stocks、ETF data/etfp）；不在 latest.json 的代號不發請求
@@ -439,6 +445,10 @@ async function tlLoad(code) {
   if (i < 0) { TL.info = { miss: code }; return clear(); }
   const c = String(P.c[i]), k = holdKind(code, L.stocks[code] || E, !!E), last = P.d[P.d.length - 1];
   TL.info = { code, name: d.name, e: !!E, fx: tlFx(code, E), c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, dyk: d.dyk, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
+  const nw = tlNewDay(P.d, d.co && d.co.l, E);                                         // 第 164 輪 U163-B2（R956）：和個股頁首同樣的條件、同樣的順序
+  TL.info.why = i < P.d.length - 1 ? `${md(last)} 沒有成交，下一交易日的參考價不一定是 ${md(P.d[i])} 收盤，不計算漲跌停`
+    : nw && nw < 5 ? `上市（櫃）第 ${nw} 個交易日，前 5 個交易日沒有漲跌幅限制`
+    : d.nx && d.nx[0].d === L.nd ? `下一交易日 ${md(L.nd)} 除權息，不是以收盤價計算漲跌停；參考價${tlNx(d.nx[0])[0] ? '見「除權息」分頁' : '請看官方公告'}` : '';
   Object.assign(TL.dt, { b: c, s: '', ref: c, k });   // 第 115 輪 F114-3：和持股表同一個判斷
   Object.assign(TL.pl, { p1: c, p2: '' });
   Object.assign(TL.ac, { cur: c, k });   // 第 41 輪：目前價格 = 最新收盤
