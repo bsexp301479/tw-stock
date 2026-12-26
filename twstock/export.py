@@ -68,6 +68,7 @@ CONV_MIN = 0.03                 # 融資融券換算：|k − 1| ≥ 3% 才視�
 SCREEN_KEYS = ("a20", "a5", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "u20", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "top",                                                                                 # 第 142 輪 F142-3：近 4 季 EPS 占六成以上的那一季
+               "nc", "nq", "dyo",                                                                     # 第 196 輪：獲利不是來自本業（近 4 季、最新一季）、股利高於 EPS
                "kh4",                                                                                 # 第 150 輪 C148-4：持股超過 1,000 張比率 4 週增減（百分點）
                "dvs",                                                                                 # 第 92 輪 F92-1：連續有現金股利年數
                "dv5",                                                                                 # 第 140 輪 F139-5：近 5 個年度現金股利 [最少, 最多]
@@ -2119,6 +2120,30 @@ def fin_top(cum: dict):
     return None if t <= 0 or v * 10 < t * FIN_TOP else (y * 100 + q) * (-1 if v > t else 1)
 
 
+def fin_core(cum: dict) -> dict:
+    """第 196 輪 A196-1（R1155）：選股欄的註記，只給一般業。nc 近 4 季（規則同 stock.js y4Src）：1 = 營業利益 ≤ 0 而淨利 > 0、2 = 淨利是營業利益 2 倍以上；nq 最新一季營業虧損而 EPS > 0 → 1。"""
+    if not cum:
+        return {"nc": None, "nq": None}
+    y, q = max(cum)
+    s, e4, y4 = fin_single(cum, y, q), fin_e4(cum, y, q), fin_sum4(cum, y, q)
+    nc = None
+    if y4 and y4[0] > 0 and y4[2] > 0 and (e4 is None or e4 > 0):
+        nc = 1 if y4[1] <= 0 else 2 if y4[2] >= y4[1] * 2 else None
+    return {"nc": nc, "nq": 1 if s[2] is not None and s[4] is not None and s[2] < 0 < s[4] else None}
+
+
+def div_over(dv, ev, fin, latest_date):
+    """第 196 輪 A196-2（R1156）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS → 1（規則同 stock.js dvOver；兩邊由 test_iter196 逐檔比對）。"""
+    near = lambda d: (latest_date - date.fromisoformat(d)).days < 365
+    c = [r for r in dv if near(r["d"]) and r["t"] != "權"]
+    if not c or not fin or fin.get("adj") or any(r.get("c") is None or r.get("o") is not None for r in c) \
+            or any(near(e["d"]) and e["t"] != "息" and e.get("k") != "c" for e in ev):
+        return None
+    y = int(c[-1]["d"][:4]) - 1
+    q = [r[1] for r in fin["q"] if r[0] // 100 == y and r[1] is not None]
+    return 1 if len(q) == 4 and fin.get("e4") is not None and sum(r["c"] for r in c) - max(sum(q), fin["e4"]) >= 0.01 else None
+
+
 def fin_stock(cum: dict, tbl: str, seen):
     """stocks/{代號}.json 的 fin；沒有任何季報 → None。q：近 8 季（有累計值的季別，舊到新）[季別, 單季 EPS, EPS 年增, 毛利率, 營益率, 單季營收, 去年同季單季 EPS]。"""
     if not cum:
@@ -2972,6 +2997,7 @@ def export_all() -> float:
         if code in fin:
             fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), ev)   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值
         top = fin_top(fin.get(code, {})) if not cap and code in fund and fund[code][0] else None     # 第 142 輪 F142-3：寫在本益比旁邊，沒有本益比或剛有股本變動不寫
+        core = fin_core(fin.get(code) if fin_meta.get(code, (None,))[0] == "ci" else None)     # 第 196 輪 A196-1：只有一般業
         ip = ipo_export(info["market"], listed.get(code), d_, c, ch, (nl_all or {}).get(code, {}), [e["d"] for e in events.get(code, [])], latest_date, closed)
         if ip:              # 第 91 輪 F87-7：有 listed 就有 co（profile_export）；只進 stocks/{代號}.json 的 co
             co_all[code]["ip"] = ip
@@ -2998,6 +3024,7 @@ def export_all() -> float:
             "fund": dict(zip(("pe", "pb", "dy"), map(_f, fund[code][:3])), date=str(fund[code][3]))
                     if code in fund else None,
             **({"top": top} if top else {}),                                     # 第 142 輪 F142-3
+            **({"nc": core["nc"]} if core["nc"] else {}),                        # 第 196 輪 A196-1：比較頁的本益比欄用
             **({"capchg": cap} if cap else {}),
             # F9-4：估值一年位置；股本變動（cap）時官方值可能尚未調整，不輸出；只有窗口最後一天有官方值的股票才有
             **({"val": {"d": str(val_date), **stock_val[code]}} if stock_val.get(code) and not cap else {}),
@@ -3139,6 +3166,8 @@ def export_all() -> float:
                         **bs_screen(fin.get(code), (bal or {}).get(code), fin_meta.get(code, (None,))[0]),   # 第 52 輪 F52-4：roe、dr
                         **{k: (sbl or {}).get(k) for k in ("lb", "l1", "l5", "lp")},   # 第 11 輪 B14
                         "top": top, "mc": mc, "to": to,                                   # 第 12 輪 B11
+                        **core,                                                           # 第 196 輪 A196-1
+                        "dyo": div_over(sj["dv"], sj["ev"], sj.get("fin"), latest_date),   # 第 196 輪 A196-2
                         "rb": rev_base(rev_rows), "eb": fin_base(fin.get(code)),         # 第 14 輪 F14-1、F14-2：基期
                         **div_screen(dividends(d_, c, ev, events.get(code, [])), latest_date),   # 第 35 輪 F35-1：股利（同個股 JSON 的 dv）
                         "ld": str(listed[code]) if code in listed else None,                # 第 60 輪 F60-1

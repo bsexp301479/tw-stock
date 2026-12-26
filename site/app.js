@@ -1599,7 +1599,7 @@ function groupCols(codes) {
   if (!S) return `<tbody><tr><td>${S === null ? failHTML(App.screenErr) : '<div class="empty">載入中…</div>'}</td></tr></tbody>`;
   const get = SCR_COLS[k]?.[1] || (x => x[k]);
   const X = codes.map(c => screenRow(c, App.latest.stocks[c], S)).sort((a, b) => { const x = get(a), y = get(b); return !isNum(x) - !isNum(y) || (isNum(x) && isNum(y) ? d * (x - y) : 0) || (b.tv ?? 0) - (a.tv ?? 0); });
-  box.innerHTML = screenTable(X, WATCH_COLS[App.gCols], { sort: k, dir: d, cap: App.gCols === 'fund' }).replace(`<tr data-code="${App.gHit}"`, '$&' + G_HIT);
+  box.innerHTML = screenTable(X, WATCH_COLS[App.gCols], { sort: k, dir: d, cap: App.gCols === 'fund' }).replace(`<tr data-code="${App.gHit}"`, '$&' + G_HIT) + (App.gCols === 'fund' ? markNote(X) : '');
   const t = box.querySelector('table');
   keyCol(t.querySelector(`[data-k="${k}"]`).cellIndex, t);
   return t.innerHTML;
@@ -1769,8 +1769,8 @@ async function renderRank(arg) {
     (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔，官方不含存託憑證）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +
     (by === 'dv' ? '還沒除權息的預告見<a href="#/today/ov" style="color:var(--blue)">今日總覽</a>的「即將除權息」卡（沒有預告時不顯示）。' : '') +   // 第 110 輪 F109-4
     (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
-    (by === 'pe' ? '「占六成以上」「以外三季合計虧損」指近 4 季 EPS（本站季報）。' : '') +   // 第 142 輪 F142-3
-    (by === 'dy' || by === 'pe' ? DY1_NOTE : '') +
+    (by === 'pe' ? '「占六成以上」「以外三季合計虧損」指近 4 季 EPS（本站季報）。' + CORE_NOTE : '') +   // 第 142 輪 F142-3
+    (by === 'dy' ? CORE_NOTE : '') + (by === 'dy' || by === 'pe' ? DY1_NOTE : '') +
     (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +
     (S || !src ? '量比、創新高、相對強勢、營收、估值排行的資料日見「選股」頁；殖利率、本益比排行已排除虧損（官方本益比空白）與 90 天內<a href="#/help/cchg" style="color:var(--blue)">股本變動</a>的股票。週轉率 = 今日成交股數 ÷ 目前發行股數，市值 = 收盤 × 目前發行股數；增資、減資前後可能失真。' : '');
   $('#view').innerHTML = `<section class="sec">
@@ -1946,10 +1946,10 @@ const SCR_COLS = {
   ry: ['營收年增', x => x.ry, (v, x) => { const old = x.rm && String(x.rm) !== revMonth(), low = revLow(x);     // 第 14 輪：月份小字與基期低放第二行（欄寬）
     return spct(v) + (old || low ? `<span class="sub2">${old ? `（${mon(x.rm).replace(' ', '')}）` : ''}${low ? `<i class="al al-b" title="去年同月營收 ${fmt(x.rb)} 千元">基期低</i>` : ''}</span>` : ''); }],
   rc: ['累計年增', x => x.rc, (v, x) => spct(v) + revTag(v, x)], rh: ['營收新高(年)', x => x.rh, (v, x) => int0(v) + revTag(v, x)], r3: ['連3月年增', x => x.r3, (v, x) => (v === 1 ? '✓' : '--') + revTag(v, x)],
-  pe: ['本益比', x => x.pe, (v, x) => fmt(v, 2) + (x.top ? `<span class="sub2">${topTxt(x.top).replace(/ (以外)?/, '$&<br>')}</span>` : ''), 1], dy: ['殖利率', x => x.dy, (v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '') + (x.dy1 != null ? `<span class="sub2" title="近 365 天除息的現金股利合計 ÷ 收盤">近一年 ${fmt(x.dy1, 2)}%</span>` : '')],   // 第 83 輪 F82-2
+  pe: ['本益比', x => x.pe, (v, x) => fmt(v, 2) + (x.top ? `<span class="sub2">${topTxt(x.top).replace(/ (以外)?/, '$&<br>')}</span>` : x.nc ? `<span class="sub2">${x.nc === 1 ? '獲利' : '過半'}來自業外</span>` : ''), 1], dy: ['殖利率', x => x.dy, (v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '') + (x.dy1 != null ? `<span class="sub2" title="近 365 天除息的現金股利合計 ÷ 收盤">近一年 ${fmt(x.dy1, 2)}%</span>` : '') + (x.dyo ? '<span class="sub2">股利高於EPS</span>' : '')],   // 第 83 輪 F82-2
   pb: ['淨值比', x => x.pb, v => fmt(v, 2), 1],
   pbp: ['淨值比位置', x => x.pbp, v => fmt(v) + '%', 1],
-  eq: ['單季EPS', x => x.eq, (v, x) => fmt(v, 2) + finTag(x)], ey: ['EPS年增', x => x.ey, (v, x) => epsLow(v, x.eb) ? `基期低${finTag(x)}<span class="sub2">去年同季 ${fmt(x.eb, 2)} 元</span>` : spct(v) + finTag(x)],
+  eq: ['單季EPS', x => x.eq, (v, x) => fmt(v, 2) + finTag(x) + (x.nq ? '<span class="sub2">營業虧損</span>' : '')], ey: ['EPS年增', x => x.ey, (v, x) => epsLow(v, x.eb) ? `基期低${finTag(x)}<span class="sub2">去年同季 ${fmt(x.eb, 2)} 元</span>` : spct(v) + finTag(x)],
   eb: ['去年同季EPS', x => x.eb, (v, x) => fmt(v, 2) + finTag(x)],   // 第 22 輪 F22-11：「單季 EPS 轉盈」的對照欄（年增無法計算）
   e4: ['近4季EPS', x => x.e4, (v, x) => fmt(v, 2) + finTag(x)], gm: ['毛利率', x => x.gm, (v, x) => fmt(v, 1) + '%' + finTag(x)],
   gmy: ['毛利率年增', x => x.gmy, (v, x) => sgn(v, 1) + '點' + finTag(x)], eh: ['EPS新高(季)', x => x.eh, int0],
@@ -1995,7 +1995,11 @@ const scrGe = k => (x, v) => isNum(x[k]) && x[k] >= v;
 const scrPos = k => x => isNum(x[k]) && x[k] > 0;
 const valGuard = (x, st) => !st.xc || x.cap !== 1;
 // 第 152 輪 B148-4（R853、R854）：殖利率第二行「近一年 X%」（screen.json 的 dy1，差很多才有）；只加註，排序與條件仍用官方值
-const DY1_NOTE = '殖利率下方的「近一年」= 近 365 天除息的現金股利合計 ÷ 收盤，和官方值（用最近一個股利所屬年度）差 0.3 個百分點以上、而且差 15% 以上才寫；近一年有配股、減資等股本變動，或差距可能只是配息次數改變、還沒發完的不寫。';
+// 第 196 輪 A196-1（R1155）：本益比排行與選股說明共用
+const CORE_NOTE = '「獲利來自業外」= 近 4 季營業利益是 0 或負數、淨利是正數；「過半來自業外」= 近 4 季淨利是營業利益的 2 倍以上。只看一般業，已寫「占六成以上」的不重複寫；本站沒有業外細項。';
+const DY1_NOTE = '殖利率下方的「近一年」= 近 365 天除息的現金股利合計 ÷ 收盤，和官方值（用最近一個股利所屬年度）差 0.3 個百分點以上、而且差 15% 以上才寫；近一年有配股、減資等股本變動，或差距可能只是配息次數改變、還沒發完的不寫。「股利高於EPS」= 近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS；一年內有股本變動或季報不齊的不寫。';
+// QA196-1：自選與成分股的「基本面」欄，表中有出現的註記才列定義
+const markNote = X => { const t = (X.some(x => x.dy1 != null || x.dyo) ? DY1_NOTE : '') + (X.some(x => x.nc && !x.top) ? CORE_NOTE : ''); return t ? `<div class="muted small tbl-cap">${t}</div>` : ''; };
 const DV_NOTE = '股利條件只看近 365 天最近一次除息或除權息（純配股不算），季配、半年配只看最近一次：填息 = 除息當天起原始收盤回到除息前收盤，填息天數含除息當天；還沒填息就遇到除權、減資等股本變動，標「中斷」。股價資料起點以前的除息不在範圍內。殖利率是官方值：最近一個股利所屬年度的股利（現金加配股，配股用面額折算）÷ 今天收盤，股價下跌時殖利率會變高。' + DY1_NOTE;
 const DVS_TITLE = '依除權息日歸年，從今年往前數每年都有除息或除權息的年數，今年還沒有就從去年數起；上市除權息那一年（官方表現金和配股拆不開）也算，純配股不算；本站除權息資料自 2021 年起，年數最多數到 2021 年；和個股頁「歷年股利」卡同一算法';
 const DV_TITLE = '填息 = 除息後原始收盤回到除息前收盤；只看近 365 天最近一次，之後遇到除權、減資等股本變動就停止計算';
@@ -2066,7 +2070,7 @@ const SCREEN_CONDS = [
   { id: 'ey', g: '基本面', label: '單季 EPS 年增 ≥ {v}%', opts: [0, 20, 50], def: 20, f: scrGe('ey'), cols: ['eq', 'ey'], title: '最新一季單季 EPS 比去年同季；去年同季虧損或為 0 時不計算' },
   { id: 'gmy', g: '基本面', label: '毛利率年增 ≥ {v} 百分點', opts: [0, 1, 3], def: 0, f: scrGe('gmy'), cols: ['gm', 'gmy'], title: '單季毛利率比去年同季；金融業沒有毛利率，不列入' },
   { id: 'e4', g: '基本面', label: '近 4 季 EPS > 0', sw: true, f: scrPos('e4'), cols: ['e4'] },
-  { id: 'eh', g: '基本面', label: '單季 EPS 創 {v} 季新高', opts: [4, 8], def: 4, f: scrGe('eh'), cols: ['eq', 'eh'], title: '最新一季單季 EPS 高於之前連續 N 季' },
+  { id: 'eh', g: '基本面', label: '單季 EPS 創 {v} 季新高', opts: [4, 8], def: 4, f: scrGe('eh'), cols: ['eq', 'eh'], title: '最新一季單季 EPS 高於之前連續 N 季；包含虧損縮小、EPS 仍是負數的公司' },
   { id: 'ed', g: '基本面', label: '單季 EPS 比去年同季下滑', sw: true, f: x => isNum(x.ey) && x.ey < 0, cols: ['eq', 'ey'] },
   { id: 'et', g: '基本面', label: '單季 EPS 轉盈', sw: true, f: epsTurn, cols: ['eq', 'eb'], title: '最新一季單季 EPS > 0，去年同季 ≤ 0（年增無法計算）' },
   // 第 52 輪 F52-5：資產負債表（最新一季；null = 資料不足、金融等業別的負債比 → 不符合）
@@ -2232,6 +2236,9 @@ async function renderScreen(q) {
     // 第 27 輪 D27-03：條件與排除分開計數；收合時列出已選條件（可按 ✕ 移除）
     const nx = conds.filter(c => c.g === '排除').length, cTxt = (c, s = st) => { const v = s[c.id], o = Array.isArray(c.opts) && c.opts.find(x => Array.isArray(x) && x[0] === v);
       return c.label.replace('{v}', c.id === 'gp' ? grpTxt(v) : o ? o[1] : v.toLocaleString('zh-TW')); };
+    // 第 196 輪 A196-3（R1157）：沒有結果時，實際算拿掉哪一個條件會有幾檔（最多列 3 個）
+    const less = () => { const r = conds.map(c => { const s = { ...st, [c.id]: undefined }; return [cTxt(c), X.filter(x => conds.every(k => k === c || !k.f || k.f(x, st[k.id], s))).length]; }).filter(a => a[1]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      return conds.length < 2 ? '沒有符合這個條件的股票。' : `沒有同時符合所有條件的股票。${r.length ? `拿掉其中一個條件時：${r.map(a => `「${esc(a[0])}」${fmt(a[1])} 檔`).join('、')}。` : '只拿掉一個條件仍然沒有，要拿掉兩個以上。'}`; };
     const tags = conds.filter(c => c.g !== '排除').map(c => `<button class="chip" data-x="${c.id}" aria-label="移除條件">${cTxt(c)} ✕</button>`).join('');
     const rec = scrRecent(key), recTxt = s => SCREEN_CONDS.filter(c => c.id in s && !(c.id in SCREEN_DEFAULT)).map(c => cTxt(c, s)).join('、') + (['xd', 'xn', 'xc'].every(k => k in s) ? '' : '（預設的排除沒有全開）');
     const chip = ([id, name], ref) => `<button class="chip${ref ? ' ref' : ''}${st.ps === id ? ' on' : ''}" data-ps="${id}"${ref ? ' title="風險檢查，不是買賣訊號"' : ''}>${name}</button>`;
@@ -2257,8 +2264,8 @@ async function renderScreen(q) {
       ${was ? `<div class="small" id="scrDiff" style="margin-bottom:8px">和上次 ${md(was[0])} 的名單比：新進 ${fmt(nw.size)} 檔${nw.size ? ` <button class="chip${nOn ? ' on' : ''}" id="scrNew" aria-pressed="${nOn}">只看新進</button>` : ''}
         ${left.length ? `<details style="margin-top:4px"><summary>不在這次名單的 ${fmt(left.length)} 檔</summary>${left.map(c => `<a href="#/stock/${c}" style="color:var(--blue)">${esc((L.stocks[c] || L.gone?.[c])?.n || c)}</a>`).join('、')}<div class="muted">上次 = 這個瀏覽器較早的資料日最後一次用相同條件看到的名單。不在名單可能是數字變了，也可能是停牌、無成交或進入處置。</div></details>` : ''}</div>` : ''}
       <div class="card">${hits.length ? screenTable(list.slice(0, 100), cols, { sort: o, dir, cap: conds.some(c => c.val), nw })
-        : '<div class="empty">沒有同時符合所有條件的股票。參考各條件的「單獨」檔數，放寬最少的那一個。</div>'}</div>
-      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。殖利率另外排除近一年有過的。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20；「站上MA20(日)」從那天算第 1 日；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
+        : `<div class="empty">${less()}</div>`}</div>
+      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。殖利率另外排除近一年有過的。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20；「站上MA20(日)」從那天算第 1 日；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。單季 EPS 創新高包含虧損縮小、EPS 仍是負數的公司。單季 EPS 下的「營業虧損」= 那一季營業利益是負數，獲利來自本業以外。${CORE_NOTE}季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
     const changed = () => { const { id, dataset: { c, v } } = document.activeElement; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
       $(id === 'scrQ' ? '#scrQ' : `#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件
@@ -2666,7 +2673,7 @@ function watchColTable(list, wc, S = App.screen) {
   if (!S) { loadScreen().then(() => location.hash === '#/watch' && renderWatch());   // 第 146 輪 F145-17（R780）：下面先放看不見的同一張表，讀完時後面的卡片不會被推開
     return `<div style="height:0"><div class="empty">載入中…</div></div><div style="visibility:hidden" aria-hidden="true">${watchColTable(list, wc, { d: App.latest.date, rows: {} })}</div>`; }
   const mn = App.latest?.mn ? `；重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日` : '';   // 第 64 輪 F64-2
-  const y1 = wc === 'fund' && list.some(([c]) => S.rows[c]?.dy1 != null) ? `<div class="muted small tbl-cap">${DY1_NOTE}</div>` : '';   // QA152-1
+  const y1 = wc === 'fund' ? markNote(list.map(([c]) => S.rows[c] || {})) : '';   // QA152-1
   return y1 + `<div class="muted small tbl-cap">${wc === 'perf' ? `報酬、乖離為 ${md(S.d)} 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高${App.wIx?.(list) || ''}`
     : wc === 'chip' ? `法人 20 日到 ${S.fd ? md(S.fd) : '--'}（估算金額）；${[['融資', S.md], ['借券', S.sd]].map(([t, x]) => `${t} = 上市 ${x?.TWSE ? md(x.TWSE) : '--'}、上櫃 ${x?.TPEx ? md(x.TPEx) : '--'}`).join('；')}（單位是張）；使用率 = 融資餘額 ÷ 融資限額；融資原本很少的，百分比會很大；借券含避險、套利，不等於看空；千張 = 持股超過 1,000 張的比率，每週一次${S.shd && S.shd4 ? `（${md(S.shd)} 和 ${md(S.shd4)} 比）` : ''}`   // 第 191 輪 A191-1（R1121）
     : `營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 近一年中淨值比小於或等於今天的天數比例（越低越接近一年最低）；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}${wc === 'chip' ? '' : mn}</div>` +

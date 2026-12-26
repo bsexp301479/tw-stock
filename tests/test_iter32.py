@@ -40,7 +40,7 @@ def _node(js):
 NAMES = ["fmt", "pfmt", "sgn", "cls", "pctCell", "yi", "esc", "md", "streakTxt", "holdTag", "alertBadge", "hlTag", "evNew",
          "segHTML", "onSeg", "flowNote", "wCtl", "stockTable", "spanSeg", "onEtfRow", "watchGestures", "renderWatch", "etfWatchTable",
          "isNum", "MARGIN_BASE", "screenRow", "revMonth", "mon", "finQ", "finTag", "REV_BASE", "revLow", "epsLow", "spct", "int0", "SCR_COLS",
-         "CAP_TAG", "screenTable", "WATCH_COLS", "watchColTable", "watchAddList", "watchAddNote"]
+         "CAP_TAG", "markNote", "screenTable", "WATCH_COLS", "watchColTable", "watchAddList", "watchAddNote"]
 ST = {"i": "半導體", "tv": 10.5, "f1": 1, "t1": 0, "d1": 0, "n1": 1, "fs": 1, "ts": 0, "s": 1}
 LATEST = {"date": "2026-11-17", "flow_date": "2026-11-17", "holdings": {},
           "stocks": {"2330": {**ST, "n": "台積電", "c": 1400, "p": -1.0, "h52": 1500, "pe": 25.31, "dy": 1.5, "pb": 7.1},

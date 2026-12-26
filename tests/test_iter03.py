@@ -429,6 +429,9 @@ class World:
                         ("MI_QFIIS", self._qfii), ("insti/qfii", self._qfii), ("TWTB4U", self._dt), ("intraday/stat", self._dt)):
             if key in url:
                 return fn(form)
+        if "announcement/notice" in url and "openapi" in url or "tpex_trading_warning" in url:      # 第 196 輪 B196-1：有行情的日子，兩個市場都有注意股
+            k, c = ("Code", "1101") if "twse" in url else ("SecuritiesCompanyCode", "8099")
+            return Resp([{k: c, "Date": f"{d.year - 1911}{d:%m%d}"} for d in sorted(self.published["MI_INDEX"] | self.published["dailyQuotes"])])
         return Resp([]) if "openapi" in url else Resp({"stat": "沒有資料", "tables": []})
 
     @staticmethod

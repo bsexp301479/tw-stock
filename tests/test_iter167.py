@@ -15,7 +15,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 APP, STK, CMP, HTML, README = (SRC(p) for p in ("site/app.js", "site/stock.js", "site/compare.js", "site/index.html", "README.md"))
 DATA = ROOT / "site" / "data"
 _grab, _node = T56._grab, T56._node
-LIB = "\n".join([_grab(APP, n) for n in ("fmt", "sgn", "cls", "esc", "md", "isNum", "yi", "streakTxt", "revMonth", "mon", "finQ", "finTag", "REV_BASE", "revLow", "epsLow", "spct", "int0", "topTxt", "revTag", "SCR_COLS", "screenRow", "MARGIN_BASE")]
+LIB = "\n".join([_grab(APP, n) for n in ("fmt", "sgn", "cls", "esc", "md", "isNum", "yi", "streakTxt", "revMonth", "mon", "finQ", "finTag", "REV_BASE", "revLow", "epsLow", "spct", "int0", "topTxt", "revTag", "SCR_COLS", "screenRow", "MARGIN_BASE", "CORE_NOTE")]
                 + [_grab(STK, n) for n in ("EV_LABEL", "evName")]) + "\nconst strip = h => h.replace(/<[^>]+>/g, '|').replace(/\\|+/g, '|'), tds = h => h.match(/<td.*?<\\/td>/g);\n"
 ETF_TD = re.search(r"\$\{E\.sd \? `(<td class=\"num\">\$\{r\.sz == null.*?</td>)` : ''\}", APP).group(1)      # ETF 列表的規模格
 
@@ -93,7 +93,7 @@ def test_contrast():
     assert not check_files(readme="") and not check_files(HTML.replace("compare.js?v=", "compare.js?v=0"))
     L = [("只取讀得到的檔", check_page, "${S.map((s, j) => `<tr><td style", "${list.map((s, j) => `<tr><td style"), ("多載 screen.json", check_page, "const BI = X && cmpInfo(S, L);", "await loadScreen(); const BI = X && cmpInfo(S, L);")]
     if _node("console.log(1)") is not None:
-        L += [("少了 EPS 註記", check_mix, "{ top: x.top }", "{}"), ("少了股本變動", check_mix, "cap ? s2(", "0 ? s2("), ("少了配股註記", check_mix, "'') + (x.uw ? s2(", "'') + (0 ? s2("), ("淨值比沒標配股", check_mix, "old + (x.uw ? s2(", "old + (0 ? s2("), ("沒說近 4 季", check_mix, "st.some(s => s.x.top) ?", "0 ?"), ("沒說官方沒有提供", check_mix, "st.some(s => !(s.x.fund || {}).date) ?", "0 ?"), ("少了基期低", check_mix, "rb: r.rb", "rb: null"),
+        L += [("少了 EPS 註記", check_mix, "{ top: x.top, nc: x.nc }", "{}"), ("少了股本變動", check_mix, "cap ? s2(", "0 ? s2("), ("少了配股註記", check_mix, "'') + (x.uw ? s2(", "'') + (0 ? s2("), ("淨值比沒標配股", check_mix, "old + (x.uw ? s2(", "old + (0 ? s2("), ("沒說近 4 季", check_mix, "st.some(s => s.x.top) ?", "0 ?"), ("沒說官方沒有提供", check_mix, "st.some(s => !(s.x.fund || {}).date) ?", "0 ?"), ("少了基期低", check_mix, "rb: r.rb", "rb: null"),
               ("月份不同沒標", check_mix, "M.length > 1 ? s2(", "0 ? s2("), ("月份只看第一檔", check_mix, "M.length === 1 ? s2(", "M.length ? s2("), ("沒寫外幣計價", check_mix, "/[KC]$/.test(c) ?", "0 ?"), ("沒寫投信公布", check_mix, "e.szd ?", "0 ?"),
               ("資料日不同沒標", check_mix, "f.date && f.date !== fd ?", "0 ?"), ("DR 沒註明", check_mix, "x.mt && x.name.endsWith('-DR') ?", "0 ?"), ("ETF 少三格", check_mix, ".repeat(3)", ".repeat(2)"), ("月份沒寫年", check_mix, "ye(k) === ye(L.date) ?", "1 ?")]
         if (DATA / "screen.json").exists():

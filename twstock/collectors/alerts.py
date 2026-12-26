@@ -150,9 +150,12 @@ def write_alerts(rows) -> None:
             conn.close()
 
 
-def collect_alerts() -> int:
-    """5 個來源全部抓完才寫入。"""
+def collect_alerts(day=None) -> int:
+    """5 個來源全部抓完才寫入。day（第 196 輪 B196-1，R1158）：這個交易日應該已有注意股；有市場是 0 筆 → 寫入收到的部分後丟 FetchError，不記成功，下次執行再抓。"""
     rows = fetch_alerts()
     write_alerts(rows)
     print("\n".join(alert_summary(rows, days_label=True)))
+    miss = [n for m, n in (("TWSE", "上市"), ("TPEx", "上櫃")) if day and not any(a["market"] == m and a["alert_type"] == "notice" and str(a["announce_date"]) == str(day) for a in rows)]
+    if miss:
+        raise FetchError(f"{'、'.join(miss)}注意股沒有 {day:%m/%d} 的資料，視為沒收到（收到的部分已寫入），下次執行 collect 會再抓")
     return len(rows)

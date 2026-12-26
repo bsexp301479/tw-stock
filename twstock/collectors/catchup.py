@@ -88,6 +88,8 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     first = datetime.combine(anchor, health.COLLECT_FROM)
     need_after = settled if now.replace(tzinfo=None) >= settled else first
     plan["alerts"] = state["alerts_at"] is None or state["alerts_at"].replace(tzinfo=None) < need_after
+    if plan["alerts"] and need_after == settled:
+        plan["alert_day"] = anchor                  # 第 196 輪 B196-1：19:00 後，這天兩個市場都應該有注意股
     if state["events_to"] is None or state["events_to"] < anchor:
         oldest = plan["by_date"][0][0] if plan["by_date"] else anchor
         since = min(oldest, state["events_to"] or anchor)
@@ -123,6 +125,8 @@ def plan_for_date(d: date, now: datetime, closed_by_calendar: bool, fin_counts=N
     month = revenue_month_for(d)
     if month and not closed_by_calendar:
         plan["revenue"] = [month]
+    if d == now.date() and not closed_by_calendar and now.time() >= health.ALERTS_SETTLED:
+        plan["alert_day"] = d                       # QA196-2：不帶參數的 collect（今天）也檢查；補抓更早的日子不檢查
     fq = fin_quarter_for(d)
     if fq and not closed_by_calendar and fin_counts is not None and not fin_done(fin_counts, *fq, now.date(), closed):
         plan["financials"] = fq                        # 第 10 輪
@@ -169,7 +173,11 @@ def execute_plan(plan: dict, now: datetime, no_revenue=False) -> tuple:
         _guard("futures_oi", errors, collect_futures_institutional, *plan["futures_oi"])
     for y, m in plan["tpex_months"]:
         _guard("index.TPEX", errors, collect_tpex_index, y, m)
-    if plan["alerts"] and _guard("alerts", errors, collect_alerts):
+    day = plan.get("alert_day")                     # 第 196 輪 B196-1（R1158）：這次要抓當天行情卻沒有任何一列（可能是臨時休市）時不檢查
+    if day and any(d == day and any(k.startswith("prices.") for k in keys) for d, keys in plan["by_date"]) \
+            and not any(v.get(str(day)) for k, v in written.items() if k.startswith("prices.")):
+        day = None
+    if plan["alerts"] and _guard("alerts", errors, collect_alerts, *([day] if day else [])):
         undated["alerts"] = now.isoformat(timespec="seconds")
     got = {}
     if plan["events"] and _guard("events", errors, lambda: got.update(collect_events(*plan["events"]))):
