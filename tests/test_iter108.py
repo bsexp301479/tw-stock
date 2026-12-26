@@ -116,7 +116,7 @@ def check_wire(app=APP):
         '<div class="muted small" id="scrNo" role="status"></div>', "${SCREEN_GROUPS.map(",
         "    filt();\n    $('#scrQ').addEventListener('input', e => { fq = e.target.value; filt(); });\n    $('#scrOn').addEventListener('click', () => { fOn = !fOn; filt(); });")]
     return (i[0] > -1 and i == sorted(i) and -1 not in i
-            and "fq" not in _grab(app, "scrQuery") and "JSON.stringify(st))" in r and r.count("fq") == 8 and r.count("fOn") == 9)
+            and "fq" not in _grab(app, "scrQuery") and "JSON.stringify(st))" in r and r.count("fq") == 10 and r.count("fOn") == 11)
 
 
 def test_filter():

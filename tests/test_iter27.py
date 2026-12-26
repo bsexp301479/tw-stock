@@ -106,8 +106,8 @@ def test_bubble_wording():
 def test_default_tab_and_url():
     assert "const t0 = TODAY_TABS.some(x => x[0] === t) ? t : App.todayTab || 'ov';" in APP
     assert "if (t !== t0) history.replaceState(null, '', '#/today/' + t0);" in APP
-    assert "localStore('rank2', null, App.rank2 = RANKS.some(r => r[0] === arg) ? arg : App.rank2 || 'n+');" in APP
-    assert "if (arg !== by) history.replaceState(null, '', '#/rank/' + by);" in APP
+    assert "localStore('rank2', null, App.rank2 = RANKS.some(r => r[0] === id) ? id : App.rank2 || 'n+');" in APP
+    assert "if (location.hash !== url) history.replaceState(null, '', url);" in APP
     assert "disposeFuturesChart(); renderToday();" in APP
 
 

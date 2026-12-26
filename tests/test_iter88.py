@@ -192,7 +192,7 @@ def test_head():
 # ─── 停止買賣小卡、河流圖句子（F87-9）─────────────────────────────────────
 def check_cards(stk=STK):
     js = T37.HELPERS + r"""
-const run = (gone, E) => { const hlFrom = '', hlSub = '', eHL = [], spSub = '', hiD = '10/06，', loD = '', s = undefined, fund = {}, fundSub = () => '', subs = () => '', peTop = '', uw = '', yi = v => v == null ? '--' : String(v), cls = () => '', fd = '12/16', mtCards = [];
+const run = (gone, E) => { const hlFrom = '', hlSub = '', eHL = [], spSub = '', hiD = '10/06，', loD = '', s = undefined, fund = {}, peNo = '', dyMk = '', fundSub = () => '', subs = () => '', peTop = '', uw = '', yi = v => v == null ? '--' : String(v), cls = () => '', fd = '12/16', mtCards = [];
 """ + _inner(stk, "  const kvCards = [") + r"""
   return kvCards.map(x => x[3]); };
 console.log(JSON.stringify([run(true, false), run(false, false), run(true, { c: 1 })]));"""

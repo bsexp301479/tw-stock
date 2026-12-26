@@ -168,7 +168,7 @@ function dvyHTML(Y, etf) {
   for (let y = Y.y[0][0]; y <= Math.max(ly, Y.y.at(-1)[0]); y++) rows.push(m.get(y) || [y, 0, 0, 0]);   // D648：事件日晚於資料日的年份也列出
   let i = rows.length - (rows.at(-1)[3] ? 1 : 2), n = 0;
   for (; i >= 0 && rows[i][3]; i--) n++;
-  const run = n <= 1 ? '' : i < 0 && rows[0][0] === fy ? `${fy} 起每年都有${k}（${n} 年）` : `連續 ${n} 年有${k}（${rows[i + 1][0]} 起）`;   // 用 <= 1：test_iter63 的反證改檔案中第一個「n 小於 2」字面
+  const run = n <= 1 ? '' : i < 0 && rows[0][0] === fy ? `${fy}${rows.at(-1)[3] ? ' 起' : `～${ly - 1} `}每年都有${k}（${n} 年）` : `連續 ${n} 年有${k}（${rows[i + 1][0]} 起）`, gap = run && !rows.at(-1)[3] ? `，${ly} 年到 ${md(App.latest.date)} 還沒有` : '';   // 用 <= 1：test_iter63 的反證改檔案中第一個「n 小於 2」字面
   const u = etf ? '單位' : '股', org = y => (Y.o || []).filter(o => !y || +o[0].slice(0, 4) === y).map(o => `${o[0].replaceAll('-', '/')} ${o[1] == null ? '權值＋息值 ' : ''}${dfmt(o[1] ?? o[2], 6)} 元`).join('、');
   const tip = r => org(r[0]) ? ` title="換算前的原金額：${org(r[0])}"` : '', card = etf ? '配息與填息' : '股利與填息';
   const us = Y.o && Y.k.map(([d, m, g]) => `${d.replaceAll('-', '/')} ${g ? '推測' : ''}${etf ? (m < 1 ? '合併' : '分割') : '面額變更'}，${m < 1 ? dfmt(1 / m) : 1} ${u}變 ${m < 1 ? 1 : dfmt(m)} ${u}`).join('；') + `；之前的金額已換成目前的${etf ? '單位' : '每股'}`;
@@ -183,7 +183,7 @@ function dvyHTML(Y, etf) {
     `今年只算到資料日。本站除權息資料自 ${Y.f} 起，已下市或改代號的不收錄。`;
   const tr = rows.slice().reverse().map((r, j) => `<tr class="dvy-r"${j >= 5 ? ' style="display:none"' : ''}><td>${r[0]}${r[0] === ly ? `<span>至 ${md(App.latest.date)}</span>` : ''}</td>` +
     `<td class="num"${tip(r)}>${cash(r)}</td>${etf ? '' : `<td class="num">${stk(r)}</td>`}<td class="num">${r[3]}</td></tr>`).join('');
-  return `<section class="sec card"><div class="sec-h"><h2>${etf ? '歷年配息' : '歷年股利'}</h2></div>${run ? `<div class="small val-note">${run}</div>` : ''}${Y.o ? `<div class="muted small val-note">${noteHTML(us, uf)}</div>` : ''}` +
+  return `<section class="sec card"><div class="sec-h"><h2>${etf ? '歷年配息' : '歷年股利'}</h2></div>${run ? `<div class="small val-note">${run}${gap}</div>` : ''}${Y.o ? `<div class="muted small val-note">${noteHTML(us, uf)}</div>` : ''}` +
     `<div class="tbl-wrap"><table class="tbl dv-tbl"><thead><tr><th>${etf ? '除息年度' : '除權息年度'}</th><th>${etf ? '配息' : '現金股利'}<br>（元）</th>${etf ? '' : '<th>配股<br>每千股</th>'}<th>次數</th></tr></thead><tbody>${tr}</tbody></table></div>` +
     `${rows.length > 5 ? `<button class="chip" id="dvyMore" style="margin-top:8px">顯示全部 ${rows.length} 年</button>` : ''}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
 }
@@ -363,7 +363,7 @@ window.renderStock = async function (code, sub) {
   const cap = data.capchg, capSub = cap ? `${md(cap.d)} ${evName((data.ev || []).find(e => e.d === cap.d) || cap)}，官方值可能尚未調整` : '';
   // P9：本益比、殖利率卡的資料日（與 P16 註記並列）；值為空時說明是官方未提供
   // 第 10 輪 P24：淨值比卡也標資料日（cap = false：股本變動註記照舊只在本益比、殖利率卡）
-  const fundSub = (v, cap = true) => [v == null && fund.date ? '官方未提供' : '', fund.date ? '資料 ' + md(fund.date) : '', cap ? capSub : ''].filter(Boolean).join('；');
+  const fundSub = (v, cap = true, no) => [v == null && fund.date ? no || '官方未提供' : '', fund.date ? '資料 ' + md(fund.date) : '', cap ? capSub : ''].filter(Boolean).join('；');
   // 第 9 輪 F9-4（B7）：估值一年位置；股本變動、虧損、無股利、新上市時匯出沒有該欄
   const uw = data.uw ? `官方本益比、淨值比還沒反映 ${md(data.uw)} 的配股` : '';   // 第 145 輪 F145-22：只加說明，不改數字
   const VAL = data.val;
@@ -374,6 +374,9 @@ window.renderStock = async function (code, sub) {
   // 第 10 輪 B5：季報（沒有任何季報的股票沒有 fin）；近 4 季 EPS 明顯高於一年前（一年前 ≤ 0 且現在 > 0，或 ≥ 1.5 倍）時加獲利說明一行
   const F = data.fin;
   const peTop = topTxt(data.top, '近 4 季 EPS ');   // 第 142 輪 F142-3
+  const peNo = F && F.e4 != null && F.e4 <= 0 ? '近 4 季 EPS ≤ 0，官方不計算' : '';   // 第 192 輪 A192-2（R1127）
+  // 第 192 輪 A192-3（R1127）：近 365 天沒有除權息、官方仍有殖利率 → 說明用的是更早的股利
+  const dyMk = data.dyk || (!E && fund.dy > 0 && !dvYear(data.dv).y.length ? `${data.co?.l && Date.parse(App.latest.date) - Date.parse(data.co.l) < 365 * 864e5 ? '掛牌後' : '近一年'}沒有除權息；官方用更早的股利` : '');
   const finUp = F && isNum(F.e4) && isNum(F.e4p) && F.e4 > 0 && (F.e4p <= 0 || F.e4 >= F.e4p * 1.5);
   const watching = App.watch.has(code);
   // 第 22 輪 F22-12：這檔的近期新訊號（文字共用 app.js 的 hlTag；舊 app.js 沒有 hlTag 或不認得的種類不列；ETF 沒有 hl）
@@ -432,7 +435,7 @@ window.renderStock = async function (code, sub) {
   const kvCards = [
          [hlFrom ? '區間高' : '52週高', pfmt(E ? eHL[0] : s?.h52), '', gone ? '沒有最新行情' : hiD + (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],   // 第 88 輪 F87-9
          [hlFrom ? '區間低' : '52週低', pfmt(E ? eHL[1] : s?.l52), '', gone ? '沒有最新行情' : loD + (hlFrom ? hlSub + '，還原' : '還原權值') + spSub],
-         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, uw)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
+         ...E ? [] : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe, true, peNo), peTop, uw)], ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', fundSub(fund.dy) + (fund.dy > 0 && dyMk ? '<br>' + dyMk : '')], ['法人5日', yi(s?.n5), cls(s?.n5), gone ? '沒有最新行情' : '至 ' + fd]], ...mtCards];
   const slCards = !SL ? [] : [['借券賣出餘額', fmt(SL.lb) + ' 張', '', subs(`1日 ${sgn(SL.l1, 0)}　5日 ${SL.l5 == null ? '--' : sgn(SL.l5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'lb', SL.d), '增', '減'))],
     ...E ? [] : [['借券占股本', SL.lp == null ? '--' : fmt(SL.lp, 2) + '%', '', SL.lx == null ? '' : `融券的 ${fmt(SL.lx, 1)} 倍`]]];
   // 第 28 輪 D28-01：籌碼分頁分三組，日期寫在組標題一次；每組下方是同主題的時間序列圖（張），區間共用
@@ -522,8 +525,8 @@ window.renderStock = async function (code, sub) {
     ${pageTabsHTML('stockTabSeg', E ? ETF_TABS : STOCK_TABS, tab)}
     ${tab === 'chip' ? '' : `<section class="sec metrics${tab === 'k' ? ' kv' : ' m3'}">
       ${cardsHTML(tab === 'k' ? kvCards
-        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
-         ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy))]])}
+        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe, true, peNo), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
+         ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), fund.dy > 0 && dyMk ? dyMk : valSub('dy', fund.dy))]])}
     </section>`}
     ${tab === 'chip' ? `<div class="sec chip-rng" style="flex-wrap:wrap"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}${tip}</div>
     ${chipSec('法人買賣超', `${fd}，億，估算（張數 × 收盤）`, inCards, chLeg(E ? '收盤（原始價）' : '收盤（還原）', 'cpC', 64) + `<div class="chip-inv">${segHTML('chipInv', CHIP_I, chipI)}</div>` + chLeg('每日買賣超（張，未還原）', 'ciC', 120) +
@@ -537,7 +540,7 @@ window.renderStock = async function (code, sub) {
       `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : drT('占股本以目前發行股數計算。')}</div>`)}
     ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
     ${acHTML}` : tab === 'fund' ? `${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}${data.vu ? unitHTML(data.vu) : ''}
-    ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）；請看下方季報卡的單季 EPS 是否已經轉弱。</div>` : ''}
+    ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）；${F.q.at(-1)[1] != null && F.q.at(-1)[1] <= 0 ? `但最新一季（${qName(F.q.at(-1)[0])}）EPS ${fmt(F.q.at(-1)[1], 2)} 元，近 4 季的獲利來自之前幾季。` : '請看下方季報卡的單季 EPS 是否已經轉弱。'}</div>` : ''}
     ${data.co ? coHTML(data.co, data.market) : ''}
     ${bandHTML(data, capSub)}
     <section class="sec grid ${F ? 'g2' : 'g-one'}">

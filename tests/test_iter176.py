@@ -74,7 +74,7 @@ def check_wire(app=APP):
               + "\nconst a = [failHTML({ stale: 1, net: true }), failHTML({ stale: 2, net: true })]; home = false; App.typed = true; a.push(failHTML({ stale: 1 }), failHTML({ stale: 2 })); console.log(JSON.stringify(a));")
     return ("    const d = JSON.parse(s);\n    await checkNew(url, d, r.headers, nav);" in rd and app.count("await fetch(") == 1 and "if (newKey(fresh) !== App.key) App.newDate" in chk
             and ini.index("reloadBack();") < ini.index("App.latest = await getJSON") and "closest('[data-reload]')) reloadKeep();" in ini and "closest('#tlForm button')) App.typed = true;" in ini
-            and "if (e.target.closest('#view') && e.target.id !== 'cmpQ') App.typed = true;" in ini and "App.redraw = App.nav + 1;" in _grab(app, "redrawKeepScroll") and "location.reload());" not in app
+            and "if (e.target.closest('#view') && e.target.id !== 'cmpQ' && !e.target.matches('select, .scr-c input')) App.typed = true;" in ini and "App.redraw = App.nav + 1;" in _grab(app, "redrawKeepScroll") and "location.reload());" not in app
             and (o is None or o != "ERR" and "正在更新" in o[0] and "twstock export" in o[0] and "data-retry" in o[0] and "資料日 12/28" in o[1] and "data-reload" in o[1] and "輸入" not in o[1]
                  and "twstock" not in o[2] and "還沒存的輸入會清掉" in o[3]))
 

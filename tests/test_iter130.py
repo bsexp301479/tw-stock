@@ -110,7 +110,7 @@ def check_real(**src):
 
 def check_wire(**src):
     s = {**SRC, **src}
-    return (s["stock"].count("fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')], ['法人5日'") == 1 and s["stock"].count("subs(fundSub(fund.dy), fund.dy > 0 && data.dyk ? data.dyk : valSub('dy', fund.dy))") == 1
+    return (s["stock"].count("fundSub(fund.dy) + (fund.dy > 0 && dyMk ? '<br>' + dyMk : '')], ['法人5日'") == 1 and s["stock"].count("subs(fundSub(fund.dy), fund.dy > 0 && dyMk ? dyMk : valSub('dy', fund.dy))") == 1
             and "dyk: d.dyk, ex" in s["tools"] and "${I.dy > 0 && I.dyk ? `（${I.dyk}）` : ''}</div>" in s["tools"])
 
 
@@ -136,7 +136,7 @@ def test_contrast():
             ("比較頁仍不計算", check_pages, "compare", " && !e.sp", ""), ("股利卡仍不計算", check_pages, "stock", " && !e.sp", ""), ("配股也計算", check_pages, "stock", "const chg = (ev", "const chg = false && (ev"), ("合計沒寫已換算", check_pages, "stock", "'，已換成目前的每股'", "''"),
             ("前收沒註明", check_pages, "stock", "'<span>變更前</span>'", "''"), ("看不到原金額", check_pages, "stock", "${r.o != null ? ` title=\"換算前的原金額 ${dfmt(r.o, 6)} 元\"` : ''}", ""), ("說明沒接上", check_pages, "stock", "const full = unit + (", "const full = ("),
             ("試算仍寫可對照", check_pages, "tools", "x.o != null ? '這是變更前", "false ? '這是變更前"), ("試算沒有原金額", check_pages, "tools", "  if (od) h.push(", "  if (false) h.push("), ("真資料的註記不同", check_real, "app", ">= 0.1 * e.p", ">= 0.2 * e.p"),
-            ("頁首沒有註記", check_wire, "stock", "fundSub(fund.dy) + (fund.dy > 0 && data.dyk ? '<br>' + data.dyk : '')", "fundSub(fund.dy)"), ("複利沒有註記", check_wire, "tools", "dyk: d.dyk, ex", "ex")]
+            ("頁首沒有註記", check_wire, "stock", "fundSub(fund.dy) + (fund.dy > 0 && dyMk ? '<br>' + dyMk : '')", "fundSub(fund.dy)"), ("複利沒有註記", check_wire, "tools", "dyk: d.dyk, ex", "ex")]
     for name, f, k, a, b in rows:
         assert SRC[k].count(a) == 1, (name, SRC[k].count(a))
         assert _node("console.log(1)") is None or not f(**{k: SRC[k].replace(a, b)}), name

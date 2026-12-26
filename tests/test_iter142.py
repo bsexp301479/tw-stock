@@ -93,7 +93,7 @@ def check_text(app=APP, stk=STK):
     o = _node("const fmt = (v, n) => v == null ? '--' : v.toFixed(n);\n" + re.search(r"^const topTxt = .*?;$", app, re.M).group(0) + "\nconst c = [" + re.search(r"^  pe: (\[.*?, 1\]),   ?dy|^  pe: (\[.*?, 1\]), dy:", app, re.M).group(2) + "][0];\n"
               "console.log(JSON.stringify([topTxt(202603, '近 4 季 EPS '), topTxt(-202504, '近 4 季 EPS '), topTxt(undefined), topTxt(null), c[2](7.5, { top: 202603 }), c[2](1.01, { top: -202504 }), c[2](21.02, { top: null })]));")
     return ((o is None or o == ["2026Q3 占近 4 季 EPS 六成以上", "2025Q4 以外三季合計虧損", "", "", '7.50<span class="sub2">2026Q3 <br>占六成以上</span>', '1.01<span class="sub2">2025Q4 以外<br>三季合計虧損</span>', "21.02"])
-            and "const peTop = topTxt(data.top, '近 4 季 EPS ');" in stk and stk.count("subs(fundSub(fund.pe), peTop") == 2 and app.count("(by === 'pe' ? '「占六成以上」") == 1)
+            and "const peTop = topTxt(data.top, '近 4 季 EPS ');" in stk and stk.count("subs(fundSub(fund.pe, true, peNo), peTop") == 2 and app.count("(by === 'pe' ? '「占六成以上」") == 1)
 
 
 def check_wire(src=EXP, stk=STK):
@@ -152,7 +152,7 @@ def test_contrast():
          ("面額變更也等", check_shares, EXP, 'any(e["t"] in ("權", "權息") and', "any("), ("從不改用", check_swap, EXP, "return n if wait else x[-1][1]", "return n"),
          ("門檻用大於", check_top, EXP, "v * 10 < t * FIN_TOP", "v * 10 <= t * FIN_TOP"), ("虧損也寫", check_top, EXP, "None if t <= 0 or", "None if"), ("不分虧損", check_top, EXP, "(-1 if v > t else 1)", "1"),
          ("只看三季", check_top, EXP, "range(4 if k else 0)", "range(3 if k else 0)"),
-         ("沒有季別", check_text, APP, "}Q${Math.abs(t) % 100} `", "}`"), ("卡片沒接上", check_text, STK, "subs(fundSub(fund.pe), peTop, uw, valSub", "subs(fundSub(fund.pe), uw, valSub"),
+         ("沒有季別", check_text, APP, "}Q${Math.abs(t) % 100} `", "}`"), ("卡片沒接上", check_text, STK, "subs(fundSub(fund.pe, true, peNo), peTop, uw, valSub", "subs(fundSub(fund.pe), uw, valSub"),
          ("股本變動也寫", check_wire, EXP, "if not cap and code in fund", "if code in fund"), ("加權本益比沒用到", check_wire, EXP, "    shares = {c: unit_shares(", "    shares2 = {c: unit_shares("), ("沒有傳日線", check_wire, EXP, "unit_shares(n, prices.get(c, ())", "unit_shares(n, ()"), ("DR 沒寫", check_wire, STK, "endsWith('-DR')", "endsWith('-XX')")]
     n = 0
     for name, f, src, a, b in R:
