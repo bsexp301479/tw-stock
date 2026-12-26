@@ -155,7 +155,7 @@ def test_real():
         print("  （資料日沒有除權息或還沒重新匯出，略過）")
     for c, x in xs.items():
         d = json.loads((DATA / ("stocks" if c in L["stocks"] else "etfp") / f"{c}.json").read_text(encoding="utf-8"))
-        assert x[0] in ("息", "權", "權息") and any(e["d"] == L["date"] for e in d.get("ev", d.get("dv"))), c
+        assert x[0] in ("息", "權", "權息", "增") and any(e["d"] == L["date"] for e in d.get("ev", d.get("dv"))), c
 
 
 def test_files_words():

@@ -156,7 +156,7 @@ def test_contrast():
         ("試著開啟回來", check_search, APP, "不在清單內</div>` : '')", "不在清單內，<a href=\"#/stock/${t}\">試著開啟 ${t} 的個股頁</a></div>` : '')"),
         ("gone 組內代號倒序", check_search, APP, "pick(Object.entries(App.latest.gone || {}))", "pick(Object.entries(App.latest.gone || {}).reverse())"),
         ("自選的 gone 列加星號", check_search, APP, "最後成交 ${s.d}</span></a>", "最後成交 ${s.d}</span>${App.watch.has(c) ? '★' : ''}</a>"),   # 第 100 輪 D784
-        ("名稱不跳脫", check_search, APP, '<span class="qn">${esc(s.n)}</span>', '<span class="qn">${s.n}</span>'),
+        ("名稱不跳脫", check_search, APP, "''}>${esc(s.n)}</span><span class=\"muted small ind\"", "''}>${s.n}</span><span class=\"muted small ind\""),
         ("app.js 版號沒更新", check_files, HTML, SHA(APP), OLD_V), ("README 少測試行", check_files, README, README_T, ""),
         ("README 少一段", check_files, README, "- 第 99 輪搜尋與月營收：", "- 第 99 輪："), ("輪次紀錄少一行", lambda s: check_files(it=s), ITER, "- 第 99 輪（", "- 第 99 輪 "),
     ]

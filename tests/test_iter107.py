@@ -170,7 +170,7 @@ def test_contrast():
         ("最近除息取最舊", check_div, CMP, "l = y[y.length - 1]", "l = y[0]"),
         ("指數列少兩格", check_page, CMP, "${td(X.ix)}${no2}", "${td(X.ix)}"), ("含息指數列少兩格", check_page, CMP, "${td(XR)}${no2}", "${td(XR)}"), ("各檔配息同一檔", check_page, CMP, "tdv(S[j].dv,", "tdv(S[0].dv,"),
         ("輸入沒統一", check_page, CMP, "'input', () => { const q = App.norm(input.value);", "'input', () => { const q = input.value.trim().toLowerCase();"), ("名稱沒統一", check_page, CMP, "n: App.norm(s.n)", "n: s.n"),
-        ("Enter 沒統一", check_page, CMP, "const q = App.norm(input.value), h", "const q = input.value.trim().toLowerCase(), h"), ("清單顯示統一後的名稱", check_page, CMP, "esc(nm(c))}</span><span class=\"muted small\">${esc(s.i", "esc(s.n)}</span><span class=\"muted small\">${esc(s.i"),
+        ("Enter 沒統一", check_page, CMP, "const q = App.norm(input.value), h", "const q = input.value.trim().toLowerCase(), h"), ("清單顯示統一後的名稱", check_page, CMP, "esc(nm(c) + ", "esc(s.n + "),
         ("自選帶超過 4 檔", check_watch, APP, "l.slice(0, 4).map(x => x[0])", "l.map(x => x[0])"), ("沒寫前 4 檔", check_watch, APP, "l.length > 4 ? '前 4 檔'", "false ? '前 4 檔'"), ("只有一種也寫種類", check_watch, APP, "list.length && etfs.length ? t", "true ? t"),
         ("清單空也有入口", check_watch, APP, "cmpGo = (id, l, t) => l.length ?", "cmpGo = (id, l, t) => true ?"), ("拖曳後連結沒更新", check_watch, APP, "?.setAttribute('href', '#/compare/'", "?.getAttribute?.('href', '#/compare/'"),
         ("ETF 前 4 檔沒空格", check_watch, APP, ".replace('F前', 'F 前')", ""), ("入口文字沒置中", lambda s: check_links(css=s), CSS, 'a.chip[href^="#/compare"]{display:inline-flex;', 'a.chip[href^="#/compare"]{'),

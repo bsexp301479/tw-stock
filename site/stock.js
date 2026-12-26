@@ -196,7 +196,7 @@ function nxText(n, etf) {
 }
 // 第 47 輪 F47-1b：頁頭「即將除息 12/03」標籤（nx 第一筆，連到除權息試算、只帶代號）；沒有 nx 輸出空字串
 // 第 152 輪 A148-4（R849）：有公布現金的加「・每股 24.5 元」（ETF 每單位；同時配股、現增的寫「現金每股」），最多 4 位小數，同股利表
-const nxTag = (nx, code, etf) => nx && nx.length ? `<a class="pill pill-nx" href="#/tools/dv?c=${code}" title="${esc(nxText(nx[0], etf))}">即將${nxKind(nx[0].t)} ${md(nx[0].d)}${nx[0].c > 0 ? `・${nx[0].t === '息' ? '' : '現金'}每${etf ? '單位' : '股'} ${dfmt(nx[0].c)} 元` : ''}</a>` : '';
+const nxTag = (nx, code, etf) => nx && nx.length ? `<a class="pill pill-nx" href="#/tools/dv?c=${code}" title="${esc(nxText(nx[0], etf))}">即將${nxKind(nx[0].t === '權' && nx[0].sr && !nx[0].s ? '增' : nx[0].t)} ${md(nx[0].d)}${nx[0].c > 0 ? `・${nx[0].t === '息' ? '' : '現金'}每${etf ? '單位' : '股'} ${dfmt(nx[0].c)} 元` : ''}</a>` : '';
 const ETF_DIV_FULL = '填息日 = 除息日起（含當天）第一個收盤大於或等於除息前收盤的交易日，用原始價、不設期限；第 N 個交易日從除息日當天算第 1 天，無成交日也算。' +
   '除息日、配息與除息前收盤來自證交所、櫃買中心的除息表。上市 ETF 還沒填息就遇到推測的其他價格調整（多為分割）時，寫「不再比較」；上櫃 ETF 無法辨識分割，照常比較。' +
   '還差 = 除息前收盤 − 最新收盤，% 以最新收盤計算。ETF 的配息來源可能含收益平準金、資本利得，不等於獲利。';
@@ -514,6 +514,7 @@ window.renderStock = async function (code, sub) {
             ${exTxt}
           </div>
           ${(data.alerts || []).map(a => `<div class="small al-txt"><div>${esc(a.t === 'disposal' ? `處置 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）：${a.m || '--'}。原因：${a.r || '--'}` : `注意（${md(a.a)} 公布）：${a.r || '--'}`)}</div><button class="pill more" type="button" aria-expanded="false" hidden>展開</button></div>`).join('')}
+          ${data.alerts?.length ? '<a class="muted small" href="#/help/alert">處置、注意是什麼？</a>' : ''}
           ${HL.length ? `<div class="s-hl"><a class="muted small" href="#/rank/hl">近期新訊號 →</a>${HL.map(e => hlTag(e, s)).join('')}<span class="muted small">只描述發生了什麼，不代表之後的走勢</span>${HL.length > 1 ? `<button class="pill more hl-more" id="hlMore">+${HL.length - 1}</button>` : ''}</div>` : ''}
           <div class="s-ohlc small num muted"><span class="nw">開 <b>${pfmt(P.o[last])}</b></span>　<span class="nw">高 <b class="up">${pfmt(P.h[last])}</b></span>　<span class="nw">低 <b class="dn">${pfmt(P.l[last])}</b></span>　<span class="nw">昨收 <b>${pfmt(prev)}</b></span>　<span class="nw">量 <b>${fmt(P.v[last])}</b> 張</span>${nDay && nDay <= 5 ? `　<span class="nw">上市（櫃）第 ${nDay} 個交易日</span>　<span class="nw">前 5 個交易日沒有漲跌幅限制</span>` : ''}${limTxt ? '　' + limTxt : ''}</div>
           <div class="small num" id="sHold" style="width:0;min-width:100%"></div>

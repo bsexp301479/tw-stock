@@ -120,6 +120,10 @@ def check_data():
     for c, E in L["cr"].items():
         ev = {e["d"]: e for e in json.loads((ROOT / f"site/data/stocks/{c}.json").read_text(encoding="utf-8"))["ev"]}
         for d, k, m, g in E:
+            if g in (2, 3):                                                           # 第 198 輪 A198-1：配股除權
+                if d not in ev or "s" not in ev[d].get("k", "") or not (k == 0 or 1.03 <= k < 2) or m:
+                    return False
+                continue
             if d not in ev or ev[d]["t"] != ("調" if g else "減") or not 0 <= k <= 0.97 or m and not k:
                 return False
     print(f"  核對 {len(L['cr'])} 檔")
@@ -152,8 +156,8 @@ def test_contrast():
     if shutil.which("node"):
         for name, k, a, b in [("退還現金也寫換算後的成本", "say", "cash = s.some(x => x[2])", "cash = false"), ("多次減資只算最後一次", "say", "s.reduce((a, x) => a * x[1], 1), cash", "s[s.length - 1][1], cash"), ("和面額變更混在一起換算", "both", "const k = L.sp?.[c] ? 0 :", "const k ="),
                               ("沒有倍數也當成改好", "zero", "&& k && (Math.abs(", "&& (!k || Math.abs("), ("打錯股數也算改好", "step", "Math.abs(h[0] - b[0] * k) <= Math.max(1, b[0] * k * 0.01)", "h[0] < b[0]"), ("重新整理就忘記", "step", "was?.includes('q') ? 0 : h[0]", "h[0]"), ("改過成本又再換算", "step", "was?.includes('p') ? 0 : h[1]", "h[1]"),
-                              ("已確認仍提醒", "done", "  if (was === '') return '';\n", ""), ("新的減資也不提醒", "done", "w?.startsWith(d) ? w.slice(10) : null", "w ? w.slice(10) : null"), ("移除還記得", "done", "  if (!o || !h || w && !w.endsWith('p') && h[0] !== o[0])", "  if (h && h[0] !== o[0])"),
-                              ("匯入減資前的不提醒", "imp", "  if (!o || !h || w && !w.endsWith('p') && h[0] !== o[0])", "  if (!o || !h)"), ("沒有核對按鈕", "place", "r.sp.includes('減資') ? ` <button", "0 ? ` <button"), ("頁首沒有", "place", "holdSp(L, c, h, e) + holdCut(L, c, h);", "holdSp(L, c, h, e);")]:
+                              ("已確認仍提醒", "done", "  if (was === '') return '';\n", ""), ("新的減資也不提醒", "done", "w?.startsWith(d) ? w.slice(10, 11) : null", "w ? w.slice(10, 11) : null"), ("移除還記得", "done", "  if (!o || !h || w && w[10] !== 'p' && h[0] !== o[0])", "  if (h && h[0] !== o[0])"),
+                              ("匯入減資前的不提醒", "imp", "  if (!o || !h || w && w[10] !== 'p' && h[0] !== o[0])", "  if (!o || !h)"), ("沒有核對按鈕", "place", "/減資|除權/.test(r.sp) ? ` <button", "0 ? ` <button"), ("頁首沒有", "place", "holdSp(L, c, h, e) + holdCut(L, c, h);", "holdSp(L, c, h, e);")]:
             assert APP.count(a) == 1, (name, APP.count(a))
             assert run(APP.replace(a, b), only=[k]).get(k) != WANT[k], name
             n += 1

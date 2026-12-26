@@ -209,14 +209,15 @@ window.renderCompare = async (arg, sub) => {
   let hits = [], on = -1;
   const cand = M => Object.entries(M).map(([c, s]) => [c, { ...s, n: App.norm(s.n) }]);   // 第 107 輪（R514）：寫法統一同頂端搜尋；清單仍顯示官方名稱
   const draw = () => { const q = input.value.trim();
-    box.innerHTML = hits.map(([c, s], i) => `<a href="#" data-add="${c}"${i === on ? ' class="on"' : ''}><span class="code">${c}</span><span class="qn">${esc(nm(c))}</span><span class="muted small">${esc(s.i ?? 'ETF')}</span></a>`).join('') ||
+    box.innerHTML = hits.map(([c, s], i) => `<a href="#" data-add="${c}"${i === on ? ' class="on"' : ''}><span class="code">${c}</span><span class="qn"${s.fw ? ' style="white-space:normal"' : ''}>${esc(nm(c) + (s.fw ? `（${App.latest.fn[c]}）` : ''))}</span><span class="muted small">${esc(s.i ?? 'ETF')}</span></a>`).join('') ||
       (q ? `<div class="qnone">找不到「${esc(q)}」，可輸入代號或名稱的一部分</div>` : '');
     box.hidden = !box.innerHTML; };
   input.addEventListener('input', () => { const q = App.norm(input.value);
     hits = q ? cmpPick(cand(L.stocks), q, list).concat(cmpPick(cand(R), q, list)).slice(0, 8) : [];
     // 第 193 輪 A193-4（R1136）：找不到時分詞再找；「高股息」的兩種寫法一起找（同頂端搜尋、ETF 列表）
     const ws = input.value.trim().split(/\s+/).map(App.norm), hi = s => s.replace(/高股(?=息)/g, '高');
-    if (ws[1] && !hits.length || /高股?息/.test(q)) hits = cand({ ...L.stocks, ...R }).filter(([c, s]) => !list.includes(c) && ws.every(w => hi(s.n).includes(hi(w)))).sort((a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0)).slice(0, 8);
+    if (ws[1] && !hits.length || /高股?息/.test(q)) hits = cand({ ...L.stocks, ...R }).filter(([c, s]) => !list.includes(c) && ws.every(w => c.toLowerCase() === w || hi(s.n).includes(hi(w)))).sort((a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0)).slice(0, 8);
+    if (!hits.length && L.fn) hits = App.fnPick(q).filter(([c]) => !list.includes(c)).slice(0, 8).map(([c, s]) => [c, { ...s, fw: 1 }]);   // 第 198 輪 B198-1：公司全名，同頂端搜尋
     on = -1; draw(); });
   input.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;                     // 注音、倉頡選字中的 Enter 不送出

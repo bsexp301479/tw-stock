@@ -92,7 +92,7 @@ def test_real():
         f = ROOT / "site/data" / ("stocks" if c in L["stocks"] else "etfp") / f"{c}.json"
         if f.exists():
             x = json.loads(f.read_text(encoding="utf-8"))["nx"][0]
-            assert [x["d"], x["t"], x["c"]] == v and v[0] > L["date"], c
+            assert [x["d"], "增" if x["t"] == "權" and x.get("sr") and not x.get("s") else x["t"], x["c"]] == v and v[0] > L["date"], c
 
 
 def test_files():

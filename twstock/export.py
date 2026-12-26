@@ -447,7 +447,7 @@ def ex_today(ev, dv, today):
     """第 156 輪 F156-2（R904）：資料日當天除權息 → [類型, 每股現金]，不是 → None。現金同近一年股利卡取到小數 4 位；只有除權是 0，官方表沒有拆開現金是 None。減資、面額變更不算。"""
     e = next((e for e in ev if e["d"] == str(today) and e["t"] in ("息", "權", "權息")), None)
     c = next((r.get("c") for r in dv if r["d"] == str(today)), None)
-    return e and [e["t"], 0 if e["t"] == "權" else c if c is None else round(c + 1e-9, 4)]
+    return e and ["增" if e["t"] == "權" and e.get("k") == "c" else e["t"], 0 if e["t"] == "權" else c if c is None else round(c + 1e-9, 4)]
 
 
 def div_screen(dv, today):
@@ -1189,6 +1189,23 @@ def hold_cut(ev, jumps, w0):
     return out or None
 
 
+def hold_bonus(d_, official, sp, w0):
+    """
+    第 198 輪 A198-1（R1162）：近一年的配股除權，和減資放在同一個 cr：[[除權日, 倍數（0 = 不能確定）, 0, 2], …]，由舊到新；沒有則 []。
+    官方每千股配股是 0 的（現金股利加現金增資）不列；同時有現金增資、又沒有官方配股數的，第 4 格是 3（可能含配股，QA198-1）。
+    倍數 = 1 + 官方每千股配股 ÷ 1,000；上市沒有每千股配股，只有除權（沒有現金股利、沒有現金增資）時用前收 ÷ 參考價；其餘寫 0，只提醒日期。
+    3%（CUT_MIN）以下不列；不能確定的用前收 ÷ 參考價（含現金股利，只會偏大）判斷。sp（hold_split）已列的大比例配股不重複。只有現金增資的不列。
+    除權日休市時用之後第一個交易日，和個股頁相同；最後一個交易日之後的不列。
+    """
+    seen, out = {x[0] for x in (sp or [])[1:]}, []
+    for e in official:
+        s, r = e["a"][2], e["p"] / e["r"]
+        k = 1 + s / 1000 if s else r if e["t"] == "權" and e["k"] == "s" else 0
+        if "s" in (e["k"] or "") and s != 0 and w0 < e["d"] <= d_[-1] and str(e["d"]) not in seen and (k or r) >= 1 + CUT_MIN:
+            out.append([str(d_[bisect_left(d_, e["d"])]), round(k, 6), 0, 2 if s or e["k"] == "s" else 3])
+    return sorted(out)
+
+
 def etf_splits(code, P, gx, ex):
     """第 125 輪 F124-2（R606）：同 stock_splits。P = 個檔的 prices、gx = etf_gaps、ex = 官方除息日；日線起點之前的用 ETF_SPLITS，起點之後的只看推測，不會算兩次。"""
     out = [s for s in ETF_SPLITS.get(code, ()) if str(s[0]) < P["d"][0]]
@@ -1389,7 +1406,7 @@ def notice_export(rows, on, today) -> tuple:
 def nx_latest(*parts) -> dict:
     """第 47 輪 F47-1a：latest.json 頂層 nx = {代號: [除權息日, 類型, 每股現金（None = 待公告）]}，依代號排序；
     parts = notice_export 的 ({股票: nx}, {ETF: nx})，nx 已依除權息日舊到新、只有資料日之後，每檔只取第一筆（下一次）。"""
-    return {c: [v[0]["d"], v[0]["t"], v[0]["c"]] for c, v in sorted(x for p in parts for x in p.items()) if v}
+    return {c: [v[0]["d"], "增" if v[0]["t"] == "權" and v[0].get("sr") and not v[0].get("s") else v[0]["t"], v[0]["c"]] for c, v in sorted(x for p in parts for x in p.items()) if v}
 
 
 def share_pct(x: int, t: int):
@@ -2515,6 +2532,12 @@ def _load_profile(cur):
         FROM company_profile""").fetchall()
 
 
+def full_names(co, snap) -> dict:
+    """第 198 輪 B198-1（R1164）：{代號: 公司全名}，去掉「股份有限公司」「(股)公司」，控股用簡寫；簡稱已經包含的不輸出。"""
+    f = {c: re.sub(r"(股份)?有限公司|\(股\)公司", "", co[c]["n"]).replace("金融控股", "金控").replace("投資控股", "投控").strip() for c in snap if (co.get(c) or {}).get("n")}
+    return {c: x for c, x in f.items() if x and x not in snap[c]["n"]}
+
+
 def profile_export(rows):
     """
     第 59 輪 F59-3：company_profile 列 → ({代號: co}, {代號: listed}, {市場: 最新出表日})。co 的值為 NULL 的鍵不輸出；
@@ -3153,8 +3176,8 @@ def export_all() -> float:
         }
         if x := hold_split(d_, h, l, stock_splits(ev, events.get(code, [])), events.get(code, []), w52_start):
             hsp[code] = x
-        if x := hold_cut(ev, jumps.get(code, ()), w52_start):
-            hcr[code] = x
+        if x := sorted((hold_cut(ev, jumps.get(code, ()), w52_start) or []) + hold_bonus(d_, events.get(code, []), hsp.get(code), w52_start)):
+            hcr[code] = x                                      # 第 198 輪：減資與配股
         mkt = info["market"]
         screen[code] = {**price_stats(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))],
                                       tv, b_days, idx_close[mkt]),
@@ -3339,6 +3362,8 @@ def export_all() -> float:
         _write(SITE_DATA_DIR / "sx.json", sx_hist(p_days, sxp, idx_close["TWSE"], sx))   # 第 80 輪 F80-1：類股指數歷史（今日頁點類股才載入）
     if latest_date in ixr_close:
         latest["ixr"] = {"d": str(latest_date), "pf": ixr_perf(p_days, ixr_close, w52_start)}   # 第 51 輪 F51-5：近期表現的加權報酬指數同期
+    if fn := full_names(co_all, snapshot):
+        latest["fn"] = fn                                       # 第 198 輪 B198-1（R1164）：搜尋用的公司全名
     latest["xr"] = xr                                           # 第 182 輪 B6
     latest["pfm"] = pf_medians(pf_all)                          # 第 181 輪 U181-3：近期表現的同類股中位數
     if mn_latest:

@@ -53,7 +53,7 @@ def test_zero_color():
 
 # ─── D30-02：搜尋清單 ─────────────────────────────────────
 def test_search_list():
-    assert '<span class="code">${c}</span><span class="qn">${esc(s.n)}</span>' in APP
+    assert '''<span class="code">${c}</span><span class="qn"${s.fw ? ' style="white-space:normal"' : ''}>${esc(s.n)}</span>''' in APP
     assert ".qn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" in CSS
     assert "@media (max-width:720px){.search{position:static}.qlist{left:8px;right:8px;top:calc(100% + 4px)}}" in CSS
 
