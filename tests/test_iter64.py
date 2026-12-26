@@ -26,7 +26,7 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
 HASH = {"SCR_COLS": "c3f3ba92a72a", "screenTable": "46d1021d6c85", "screenRow": "c387f051d377", "SCREEN_CONDS": "459bbe0ad602",
-        "renderWatch": "7bc67e6a02ce", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "543253584962", "holdTable": "6b382ab11db6"}   # 改前
+        "renderWatch": "e318d2d7ef9e", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "543253584962", "holdTable": "6b382ab11db6"}   # 改前
 WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], chip: ['n20', 'm5p', 'mu', 'l5', 'lp', 'kh4', 'fh'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
 OLD_WC = "const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp'] };\n"
@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=8216cc49", "stock.js?v=8531ff0b", "tools.js?v=436c7cea", "help.js?v=64d66fcc", "compare.js?v=fac0295e")))
+            and all(s in html for s in ("app.css?v=8216cc49", "stock.js?v=8531ff0b", "tools.js?v=432f8ea2", "help.js?v=64d66fcc", "compare.js?v=fac0295e")))
 
 
 def check_words(app=APP, readme=README, it=ITER):

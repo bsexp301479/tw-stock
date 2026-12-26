@@ -205,7 +205,7 @@ function tlPlOut(st, I) {
   if (!(days >= 1 && days <= TL_RULES.pl.max)) msg.push(`借款天數請輸入 1～${TL_RULES.pl.max} 的整數`);
   if (!(fee >= 0)) msg.push('手續費請輸入 0 以上的整數');
   if (!(call >= 100 && call <= 999)) msg.push('追繳門檻請輸入 100～999 的整數');
-  const D = TL_RULES.pl, note = tlNote([I && I.al && I.al.some(a => a.t === 'disposal') ? '<b class="tl-warn">處置股可能不適用為擔保品，請洽券商</b>' : '',
+  const D = TL_RULES.pl, note = tlNote([I && I.al && I.al.some(a => a.t === 'disposal' && !App.dspOver?.(a.e)) ? '<b class="tl-warn">處置股可能不適用為擔保品，請洽券商</b>' : '',
     `證券商不限用途借貸：維持率低於 ${D.call}% 須於 2 個營業日內補繳至 ${D.back}%；未補繳且仍低於 ${D.call}%，自第 3 營業日起處分擔保品（俗稱斷頭）。銀行、證券金融公司依各自契約。`,
     `借滿 60% 時追繳價約為現價 −22%，借 40% 時約 −48%。`,
     '維持率 = 擔保品市值 ÷ 借款本金（不含利息），實際每日以收盤價整戶計算；本頁只算單檔，可把試算價格改低看變化；除權息後維持率也會下降。',

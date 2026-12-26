@@ -82,8 +82,9 @@ async function checkNew(url, d, h, nav) {
   if (!App.key) return;
   const own = url.startsWith('data/etfs/'), day = own ? d.sum?.d : typeof d.d === 'string' ? d.d : (d.prices?.d || d.d)?.at(-1);
   const late = day > (own ? L.holdings?.[d.code]?.d : L.date);
-  if (!late && (lm ? lm <= App.lm : Date.now() - App.readAt < 60000)) return;
+  if (!late && (lm ? lm <= App.lm : !App.newDate && Date.now() - App.readAt < 60000)) return;   // QB216-1：已經知道有新資料就不略過
   const f = await getJSON('data/latest.json', true).catch(() => null);
+  if (!f && App.newDate) throw Object.assign(new Error('stale'), { stale: 2 });   // QB217-2
   if (f && newKey(f) !== App.key) {
     App.newDate = f.date;
     renderStatus();
@@ -720,7 +721,7 @@ const alertBadge = s =>
   (s.ntc ? '<i class="al al-n" title="注意股（當日公布注意交易資訊）">注</i>' : '') +
   (s.xd ? `<i class="al al-r" title="${md(App.latest.date)} ${nxKind(s.xd[0])}，漲跌是和參考價比">${s.xd[0] === '增' ? '權' : s.xd[0]}</i>` : ''),   // 第 156 輪 F156-2：資料日當天除權息
   // 第 150 輪 C148-6（R826、R827）：s、e = 這一段的起訖；end = 這檔所有處置的最晚迄日（沒有最新行情時沒有）。下一交易日（nd，休市表）已超過迄日就是最後一天；後面還有一段就不寫
-  dspTxt = (s, e, end) => s > App.latest.date ? `即將處置（${md(s)} 起）` : `處置中（至 ${md(e)}${e === end && e < App.latest.nd ? '，最後一天' : ''}）`;
+  dspTxt = (s, e, end) => s > App.latest.date ? `即將處置（${md(s)} 起）` : e === end && App.dspOver?.(e) ? `處置已結束（至 ${md(e)}）` : `處置中（至 ${md(e)}${e === end && e < App.latest.nd ? '，最後一天' : ''}）`;
 
 // ─── 加權／櫃買指數卡（首頁） ───────────────────────────
 function spark(vals) {
@@ -2694,7 +2695,7 @@ function renderWatch() {
   const evRow = ([c, s]) => {
     const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
     const M = App.latest.mn, m = s.mnr ? (M?.r || []).filter(x => x[0] === c) : [];   // 第 156 輪 F156-5：最新一個發言日的主旨
-    return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${evH[c] ? '<i class="pill" style="font-style:normal;margin-left:4px">有持股</i>' : ''}${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
+    return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${evH[c] ? '<i class="pill" style="font-style:normal;margin-left:4px">有持股</i>' : ''}${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${App.dspOver?.(d[1]) ? '（已結束）' : d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
       `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(e => hlTag(e, s)).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>` +
       m.slice(0, 3).map((x, i) => `<div class="muted small al-why" style="padding-bottom:5px"><a href="#/stock/${c}/mn"${i < 2 ? ` title="${esc(x[3])}">${md(M.d)}　${esc(x[3])}` : `>${md(M.d)}　另有 ${m.length - 2} 則`}</a></div>`).join('');
   };
@@ -3355,6 +3356,7 @@ function watchToday(L, rows) {
 const atHome = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const FRESH_HOUR = 18;              // 交易日 18:00 後才要求有當天資料
 App.safe = () => { const v = parseFloat(getComputedStyle($('.top')).paddingRight); return v > 16 ? v : 8; };   // 左右至少留多少：瀏海的安全區，沒有就 8
+App.dspOver = e => twParts(App.now()).date > e;                          // 第 217 輪 R1239：過了處置迄日（台灣日期）
 App.now = () => new Date();         // 測試可替換：App.now = () => new Date('2026-11-02T18:30:00+08:00')
 App.checkedAt = 0;
 App.newDate = null;

@@ -104,7 +104,7 @@ def check_draw(app=APP):
 # ─── C148-6 ────────────────────────────────────────────────
 def check_last(app=APP, stk=STK, tls=TLS):
     """R826、R827：下一交易日已超過最晚迄日才寫；假日、跨年照 nd；還有下一段、沒有最新行情、即將處置都不寫。"""
-    ok = "dspTxt(a.s, a.e, s?.dsp?.[1])" in stk and "dspTxt(a.s, a.e, App.latest.stocks[I.code]?.dsp?.[1])" in tls and "處置中（" not in stk + tls and "${d[1] < App.latest.nd ? '（最後一天）' : ''}" in app
+    ok = "dspTxt(a.s, a.e, s?.dsp?.[1])" in stk and "dspTxt(a.s, a.e, App.latest.stocks[I.code]?.dsp?.[1])" in tls and "處置中（" not in stk + tls and ": d[1] < App.latest.nd ? '（最後一天）' : ''}" in app
     js = "\n".join(_grab(app, n) for n in ("esc", "md", "alertBadge", "watchGrp", "alertBoard")) + """
 const App = { latest: { date: '2026-12-24', nd: '2026-12-28' } }, T = (...a) => dspTxt(...a);
 const o = [T('2026-12-18', '2026-12-24', '2026-12-24'), T('2026-12-18', '2026-12-25', '2026-12-25'), T('2026-12-18', '2026-12-28', '2026-12-28'), T('2026-12-18', '2026-12-24', '2026-12-30'), T('2026-12-18', '2026-12-24', undefined), T('2026-12-28', '2027-01-04', '2027-01-04'),
