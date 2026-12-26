@@ -107,7 +107,7 @@ def check_day(app=APP):
 def check_scr(app=APP):
     a, lag = app.index("    ...lag.flatMap("), line(app, "  const lag = [['借券'")
     seg = app[a:app.index(".join('');", a)]
-    o = _node("const md = d => d.slice(5).replace('-', '/'), f = S => {\n" + lag + "\n return [\n" + seg + ".map(x => x.replace(/<[^>]+>/g, '')); };\nconsole.log(JSON.stringify([f({ d: '2026-12-24', sd: { TWSE: '2026-12-23', TPEx: '2026-12-23' }, dtd: { TWSE: ['2026-12-24', 1], TPEx: ['2026-12-23', 1] } }), f({ d: '2026-12-24' })]));")
+    o = _node("const L = {}, md = d => d.slice(5).replace('-', '/'), f = S => {\n" + lag + "\n return [\n" + seg + ".map(x => x.replace(/<[^>]+>/g, '')); };\nconsole.log(JSON.stringify([f({ d: '2026-12-24', sd: { TWSE: '2026-12-23', TPEx: '2026-12-23' }, dtd: { TWSE: ['2026-12-24', 1], TPEx: ['2026-12-23', 1] } }), f({ d: '2026-12-24' })]));")
     return o is None or o == [["借券尚未更新：借券條件與欄位為 12/23 的資料", "上櫃當沖尚未更新：上櫃當沖條件與欄位為 12/23 的資料"], []]
 
 

@@ -2797,6 +2797,8 @@ def export_all() -> float:
         ORDER BY d.trade_date DESC""").fetchall()][::-1]
     if not dates:
         raise SystemExit("❌ 資料庫沒有同時具備成交與法人資料的交易日，請先執行 collect / history")
+    if len(dates) < 20:     # 第 212 輪 B212-1（R1227）：20 日合計與泡泡圖至少要 20 天，新安裝只收 10 天時會不夠
+        raise SystemExit(f"只有 {len(dates)} 個交易日的行情與法人資料，至少要 20 個才能產生網站。請先執行 history 往前補（README「沒有備份時補歷史」）")
     latest_date = max(r[0] for r in cur.execute("SELECT MAX(trade_date) FROM daily_prices").fetchall())
 
     stocks = {r[0]: {"name": r[1], "market": r[2], "industry": r[3] or "其他"}

@@ -426,7 +426,7 @@ MUTANTS = [
     ("今日卡只算前 5 檔", "app", "const X = W.flatMap(c =>", "const X = W.slice(0, 5).flatMap(c =>"),
     ("表現仍用行情表", "app", "ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)", "etfWatchTable(etfs)"),
     ("舊資料也有表現", "app", "r.rw != null), ep = pf && wc === 'perf';", "r.rw != null) || true, ep = pf && wc === 'perf';"),
-    ("表現仍寫當日行情", "app", "(HV || ep ? '' : '<span class=\"muted small\">當日行情", "(HV ? '' : '<span class=\"muted small\">當日行情"),
+    ("表現仍寫當日行情", "app", "(HV || ep ? '' : `<span class=\"muted small\">${eD}", "(HV ? '' : `<span class=\"muted small\">${eD}"),
     ("表現缺值顯示 0", "app", "${r[k] == null ? '--' : sgn(r[k]) + '%'}", "${sgn(r[k] == null ? 0 : r[k]) + '%'}"),
     ("指數卡改回近 60 個交易日", "app", "自 ${md(x.from)} 起 ${sgn(", "${x.s.length >= 60 ? '近 60 個交易日' : `自 ${md(x.from)} 起`} ${sgn("),
     ("夜盤結束日用歸屬日", "app", "${md(to)} 05:00）", "${md(N.date)} 05:00）"),

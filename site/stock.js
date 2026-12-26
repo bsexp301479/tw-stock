@@ -313,6 +313,7 @@ const tagFold = t => t.slice(0, 2).join('') + (t.length > 2 ? `<span class="tag-
 // 第 141 輪 F139-7（R713～R715）：頁首股價下面一行「今天」的大盤與同類股（上市、ETF 用加權指數，上櫃用櫃買指數；類股同泡泡圖清單）。只列數字，不寫原因
 function dayHTML(mkt, ind, etf) {
   const L = App.latest, tw = etf || mkt === 'TWSE', X = L.index?.[tw ? 'TAIEX' : 'TPEX'], v = p => `<b class="${cls(p)}">${sgn(p)}%</b>`;
+  if (etf && L.etfs?.dates?.[mkt] < L.date) return '';   // 第 212 輪 R1228：ETF 行情較舊時不和當天的大盤並排
   const g = !etf && (L.groups?.industry || []).find(g => g.name === ind), f = g && g.frames.at(-1);
   return `<div class="small num" id="sDay">${dayOf(L.date)}　<span class="nw">${tw ? '加權指數' : '櫃買指數'} ${X?.date === L.date ? v(X.p) : '尚未更新'}</span>` + (!f ? '' :
     `　<span class="nw"><a href="#/bubble" data-gk="industry" data-gn="${esc(ind)}" style="color:var(--blue)" title="本站類股（含上櫃），成分股依市值加權；點了看成分股">${esc(ind)}</a> ${v(g.chg_1d)}${L.flow_date < L.date ? `（${md(L.flow_date)}）` : ''}</span> ` +
