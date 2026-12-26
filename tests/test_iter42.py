@@ -429,7 +429,7 @@ console.log(JSON.stringify({ t, r1, s1, s2: store, fold: tagFold(t) }));"""
 def test_group_tags():
     check_tags()
     assert "${E ? '<span class=\"pill\">ETF</span>' : grpTag('industry', data.industry, esc(data.industry))}" in STK
-    assert "...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}" in STK and "data-group" not in T32._grab(STK, "grpTag")
+    assert "...(data.concepts || []).slice(1).map(c => grpTag('concept', c, esc(c)))])}" in STK and "data-group" not in T32._grab(STK, "grpTag")
     assert STK.count("$('#view .s-head').addEventListener('click'") == 1 and "onRowClick" not in TAG_ON.group(0)
     assert "a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color:var(--blue);outline:none}" in CSS
 

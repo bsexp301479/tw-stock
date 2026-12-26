@@ -353,6 +353,10 @@ function setupSearch() {
   // 第 152 輪 A148-6（R850）：一般說法 → 站內已有的內容；都接在最後，原有結果不變。第 6 項 = 族群的分組，只比對說法的開頭（打「衛星」「科技」時族群本來就會列）
   SYN.push(['mdd', '風險'], ['margin', '放空、做空'], ['eps', '財報、季報'], ['#/tools/cp', '定期定額', '複利']);
   PAGES.push(['#/etf', '槓桿／反向 ETF', '槓桿、反向', 'lr'], ['#/bubble', '太空衛星科技', '低軌衛星', , , 'chain']);
+  // 第 204 輪 B204-1（R1187）：第 8 項 = 產業鏈的區段；這一批要打完整個說法才列，打到一半時原有結果不變
+  [['營建、建商', '建材營造', 'industry'], ['新藥', '製藥', 'chain'], ['水冷', '散熱', 'concept'], ['壽險', '金融保險', 'industry'], ['網通', '通信網路', 'industry'], ['電線電纜', '電器電纜', 'industry'], ['自行車', '運動休閒', 'industry'],
+    ['航空', '交通運輸及航運', 'chain', '海陸空大眾運輸'], ['半導體設備', '半導體', 'chain', '生產製程及檢測設備'], ['abf、abf載板', '印刷電路板', 'chain', '硬板、軟板、IC載板製造'], ['光學鏡頭', '電腦週邊', 'chain', '光學鏡片、鏡頭']]
+    .forEach(([k, n, gk, seg]) => PAGES.push(['#/bubble', n, k, , , gk, , seg ?? '']));
   // 第 155 輪 E154-6（R896、R897）：第 7 項 = ETF 列表的篩選字
   SYN.push(['units', '規模']);
   PAGES.push(['#/etf', '主動式 ETF', '主動式', 'act'], ['#/etf', '高股息 ETF', '高息etf', 'all', , , '高股息'], ['#/etf', 'ETF 配息次數排行', '每月配息、每季配息、月配息、季配息', 'all', 'dvk']);   // 第 193 輪 A193-5（R1137）
@@ -399,10 +403,12 @@ function setupSearch() {
     if (!hits.length && ws[1]) hits = [App.latest.stocks, App.latest.etfs?.rows || {}].flatMap(o => Object.entries(o).filter(([c, s]) => ws.every(w => c.toLowerCase() === w || nm(s).includes(w))).sort(byTv)).slice(0, 12);
     // 第 104 輪 F104-3：後面接族群、名詞各最多 3 筆（只比對名稱；符合的位置越前、名稱越短越先）
     const like = all => all.filter(([, s]) => nm(s).includes(q)).sort(([, a], [, b]) => nm(a).indexOf(q) - nm(b).indexOf(q) || a.n.length - b.n.length), near = all => like(all).slice(0, 3);
+    const GN = { industry: '類股', chain: '產業鏈', concept: '概念股' }, find = (gk, n) => App.latest.groups?.[gk]?.find(g => g.name === n);
+    const tag = (gk, g) => GN[gk] + (g?.codes ? ` ${g.codes.filter(c => App.latest.stocks[c]).length} 檔` : '');   // 第 204 輪 B204-4（R1190）：同名的族群看得出差別
     const T = (typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]));
-    hits = hits.concat(near([['industry', '類股'], ['chain', '產業鏈'], ['concept', '概念股']].flatMap(([gk, t]) => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t }]))),
+    hits = hits.concat(near(Object.keys(GN).flatMap(gk => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t: tag(gk, g) }]))),
       [...new Set([...near(T), ...SYN.filter(r => r[1].includes(q)).map(([u, , n]) => n ? [u, { n, t: '工具' }] : T.find(x => x[0] === '#/help/' + u)).filter(Boolean)])].slice(0, 3));
-    hits = hits.concat(PAGES.filter(p => !p[5] || p[2].startsWith(q)).filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek, so, gk, eq]) => [u, { n, ek, so, eq, t: '功能', ...gk && { gk, t: '產業鏈' } }]));
+    hits = hits.concat(PAGES.filter(p => !p[5] || (p[7] == null ? p[2].startsWith(q) : p[2].split('、').includes(q) && find(p[5], p[1]))).filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek, so, gk, eq, seg]) => [u, { n, ek, so, eq, t: '功能', ...gk && { gk, t: tag(gk, find(gk, n)) }, ...seg && { gn: n, f: subKey(n, seg), n: subPath(subKey(n, seg)), t: '子類別' }, ...seg != null && { al: 1 } }]));
     // 第 153 輪 A148-5（R867、R868）：產業鏈的區段與子類別，打兩個字以上才找，接在最後，最多 6 筆（同名最多 6 個）；只比對自己的名稱，列出時寫完整路徑
     if (q[1]) hits = hits.concat(like((App.latest.groups?.chain || []).flatMap(g => Object.entries(g.sub || {}).flatMap(([seg, m]) => [...new Set(['', ...Object.keys(m)])].map(b => ['#/bubble', { n: b || seg, gk: 'chain', gn: g.name, f: subKey(g.name, seg, b), t: '子類別' }])))).slice(0, 6).map(([u, s]) => [u, { ...s, n: subPath(s.f) }]));
     // 第 155 輪 E154-5、E154-6（R893、R896）：名稱寫另一種說法的 ETF、已經沒有行情的 ETF 接在最後，代號合計最多 12 檔；原有結果與順序不變
@@ -410,8 +416,9 @@ function setupSearch() {
     const old = Object.entries(App.latest.gone ?? {}).filter(h => h[1].e);
     const hy = /高股?息/.test(q) ? Object.entries(App.latest.etfs?.rows || {}).filter(([c, s]) => !has.has(c) && ws.every(w => hi(nm(s)).includes(hi(w)))).sort(byTv) : [];
     hits = hits.concat(hy.concat(pick(old)).slice(0, 12 - hits.filter(h => h[0][0] !== '#').length));
-    { const F = App.fnPick(q), one = F.filter(([c]) => norm(App.latest.fn[c]) === q && !hits.some(h => h[0] === c));
-      hits = hits.concat((hits.length ? one : F.slice(0, 12)).map(([c, s]) => [c, { ...s, n: `${s.n}（${App.latest.fn[c]}）`, fw: 1 }])); }   // 第 198 輪 B198-1（R1164）：都找不到才比對公司全名；和全名完全相同的，已有其他結果時接在後面（QA198-2）
+    { const F = App.fnPick(q), R = hits.filter(h => !h[1].al), one = F.filter(([c]) => norm(App.latest.fn[c]) === q && !hits.some(h => h[0] === c));
+      hits = R.concat((R.length ? one : F.slice(0, 12)).map(([c, s]) => [c, { ...s, n: `${s.n}（${App.latest.fn[c]}）`, fw: 1 }]), hits.filter(h => h[1].al)); }   // QA204-1：第 204 輪的說法不影響全名比對，排在公司後面
+      // 第 198 輪 B198-1（R1164）：都找不到才比對公司全名；和全名完全相同的，已有其他結果時接在後面（QA198-2）
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
     draw();
   });
@@ -1331,7 +1338,7 @@ function renderBubble() {
   $('#view').innerHTML = `${L.flow_date < L.date ? `<div class="flow-note">法人資料尚未更新：族群的資金、漲跌、成交額都是 ${md(L.flow_date)}，成分股的收盤、漲跌是 ${md(L.date)}</div>` : ''}
     <section class="sec">
       <div class="sec-h"><h2>板塊資金${list ? '' : '泡泡圖'}</h2><span class="muted small">${list ? App.blP ? '點欄名換排序' : '近 5 日法人淨流入由大到小' : 'X：近 5 日法人淨流入　Y：近 5 日日均比 20 日日均偏流入或偏流出　大小：成交額　顏色：漲跌幅（成分股依市值加權）'}</span>
-        <span class="sp"></span>${segHTML('bvSeg', [['chart', '圖'], ['list', '清單']], list ? 'list' : 'chart')}${groupSeg()}</div>
+        <span class="sp"></span>${segHTML('bvSeg', [['chart', '圖'], ['list', '清單']], list ? 'list' : 'chart')}${groupSeg()}</div>${App.group === 'concept' ? '<div class="muted small" style="margin:0 0 8px">概念股是本站挑選的幾檔，不是完整名單；檔數、資金與漲跌只算這幾檔</div>' : ''}
       ${list ? `<div style="margin-bottom:8px">${segHTML('blSeg', [['flow', '法人資金'], ['perf', '漲跌、成交占比']], App.blP ? 'perf' : 'flow')}</div><div class="card" id="blBox">${bubbleList(groups)}</div>` : `<div class="card" style="padding:6px">${bubbleLegend()}<div id="bubble"></div><div class="muted small" id="bNote"></div>${ftNote(L, groups)}</div>`}
     </section>
     <section class="sec grid g2">

@@ -182,7 +182,7 @@ def test_contrast():
          ("可領單位錯", check_nx, TOOLS, "cash = n * C / (U * 100n)", "cash = n * C / 1000000n"), ("9 位也帶入", check_nx, TOOLS, "tlBig(String(n.c), 8) === null", "tlBig(String(n.c), 9) === null"),
          ("當沖也寫應付", check_pay, TOOLS, "  else if (!dt) { const a", "  else { const a"), ("應付沒加手續費", check_pay, TOOLS, "tlY(a + f * 100)", "tlY(a)"), ("待公告也寫金額", check_tag, STK, "${nx[0].c > 0 ? `・", "${nx[0].t ? `・"),
          ("ETF 寫每股", check_tag, STK, "每${etf ? '單位' : '股'} ${dfmt(nx[0].c)}", "每股 ${dfmt(nx[0].c)}"), ("配息同時配股沒註明", check_tag, STK, "nx[0].t === '息' ? '' : '現金'", "''"),
-         ("別名連錯", check_syn, APP, "['mdd', '風險']", "['kd', '風險']"), ("族群重複", check_syn, APP, "!p[5] || p[2].startsWith(q)", "1"), ("沒有切到產業鏈", check_syn, APP, "...gk && { gk, t", "...gk && { t"),
+         ("別名連錯", check_syn, APP, "['mdd', '風險']", "['kd', '風險']"), ("族群重複", check_syn, APP, "!p[5] || (p[7] == null ? p[2].startsWith(q)", "!p[5] || (p[7] == null ? 1"), ("沒有切到產業鏈", check_syn, APP, "...gk && { gk, t", "...gk && { t"),
          ("不滿 52 週也寫", check_risk, STK, "!X.late.length && ", ""), ("天數太少也寫", check_risk, STK, " && r.vol != null", ""), ("沒有還原", check_risk, STK, "adj: cmpAdj(data)", "adj: data.prices.c"), ("換成今年以來", check_risk, STK, "}], 'w')", "}], 'y')"),
          ("門檻沒有 0.3", check_dy1, EXP, "max(0.3, 0.15 * dy)", "0.15 * dy"), ("門檻沒有 15%", check_dy1, EXP, "max(0.3, 0.15 * dy)", "0.3"), ("次數不看", check_dy1, EXP, " and more * (r - dy) <= 0", ""), ("股本變動也算", check_dy1, EXP, ' or any(e["t"] != "息" and n(e["d"]) <= 365 for e in ev)', ""),
          ("未滿一年也算", check_dy1, EXP, " or n(listed) < 365", ""), ("沒寫近一年", check_cell, APP, "x.dy1 != null ? `", "0 ? `")]

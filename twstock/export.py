@@ -850,8 +850,11 @@ def unit_shares(n, rows, ev, held=None):
     大比例配股除權後、新股上市前，發行股數還是舊的（6669），照舊用 n；沒有發行股數 → n。
     第 145 輪 F145-7（R756、R757）：集保庫存合計 held 和 n 相差 10% 以內 → n 是對的（大量私募、現金增資，官方每日股數還沒更新），不換；
     最後一天沒有發行股數、而且之後股價已經差到 SHARE_GAP 倍（換發當天剛好缺）→ n，不拿前一天的舊股數乘新股價。
+    第 204 輪 A204-1（R1186）：最近一天有的發行股數比 n 多 5% 以上、又和集保庫存相差 0.5% 以內 → 用發行股數：剛掛牌的公司，承銷新股還沒計入公司資料（8058）。
     """
     x = [(str(r[0]), r[-1]) for r in rows if r[-1]]
+    if x and held and 1.05 < x[-1][1] / n < SHARE_GAP and abs(x[-1][1] / held - 1) <= 0.005:
+        return x[-1][1]
     if not x or 1 / SHARE_GAP < n / x[-1][1] < SHARE_GAP or held and abs(held / n - 1) <= 0.1:
         return n
     if not rows[-1][-1]:
