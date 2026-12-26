@@ -2225,6 +2225,15 @@ def fin_ni4(cum: dict, y: int, q: int):
     return None if None in xs else xs[0] + xs[1] - xs[2]
 
 
+def fin_sum4(cum: dict, y: int, q: int):
+    """第 195 輪 A195-1（R1147）：近 4 季 [營收, 營業利益, 淨利]（千元）= 本季累計 + 去年全年 − 去年同季累計；任何一項缺 → None。"""
+    ks = [(y, 4)] if q == 4 else [(y, q), (y - 1, 4), (y - 1, q)]
+    rows = [cum.get(k) for k in ks]
+    if None in rows or any(r[i] is None for r in rows for i in (0, 2, 3)):
+        return None
+    return [r[0] if q == 4 else r[0] + r[1] - r[2] for r in ([x[i] for x in rows] for i in (0, 2, 3))]
+
+
 def bs_equity(row):
     """權益：歸屬母公司業主權益；官方「--」（個體報表公司）→ 權益總計。row = (資產, 負債, 母公司權益, 權益總計, 每股淨值) 或 None。"""
     return None if row is None else row[2] if row[2] is not None else row[3]
@@ -2980,7 +2989,9 @@ def export_all() -> float:
                       "n": [round(x / 1000) if x is not None else None for x in total]},     # 第 24 輪 F24-8：官方合計
             "revenue": rev_rows[-REVENUE_MONTHS:],
             # 第 10 輪 B5；第 15 輪 F15-1：c 加 eb（去年同期累計 EPS）
-            **({"fin": {**fb, "c": {**fb["c"], "eb": fin_cum_base(fin[code])}, **({"adj": eadj} if eadj else {})}}
+            **({"fin": {**fb, "c": {**fb["c"], "eb": fin_cum_base(fin[code])},
+                         **({"y4": [y4, fin_sum4(fin[code], fb["q"][-1][0] // 100 - 1, fb["q"][-1][0] % 100)]}     # 第 195 輪：近 4 季、前 4 季，只有一般業
+                            if fb["t"] == "ci" and (y4 := fin_sum4(fin[code], *divmod(fb["q"][-1][0], 100))) else {}), **({"adj": eadj} if eadj else {})}}
                if (fb := fin_stock(fin.get(code), *fin_meta.get(code, (None, None)))) else {}),
             **({"bs": bs_all[code]} if code in bs_all else {}),             # 第 52 輪 F52-4：資產負債表（和 fin 同一季）
             **({"bt": bt_stock(fin[code], bal[code], fb["t"])} if code in bs_all else {}),   # 第 63 輪 F63-2；第 75 輪 F75-2 改近 12 季、自帶季別 q

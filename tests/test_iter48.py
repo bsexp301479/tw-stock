@@ -254,7 +254,7 @@ def check_dom(cmp=CMP):
     return (all(s in h1 for s in PM_TXT) and f"<div>{NOTE_PM}</div>" in h1 and "<summary>股票用還原價（含股息）、ETF 含配息；加權指數不含股息<i>說明</i>" in h1
             and [r[1] for r in rows] == ["0050", "2454", "2330"] and h1.index('cmp-ix"></i><b>加權指數') > h1.index("2330</span>") and chip in h1
             and "差距" not in h1 and "名次" not in h1 and r1 == [] and '<input id="cmpQ" type="search" placeholder="加入代號或名稱" autocomplete="off">' in h1
-            and '<div class="cmp-w small"><span class="muted">自選：</span><a href="#" class="chip" data-add="0056">0056 元大高股息</a><a href="#" class="chip" data-add="00878">0878 國泰永續高股息</a></div>'.replace(">0878", ">00878") in h1
+            and '<div class="cmp-w small"><span class="muted">自選：</span><div class="cmp-r"><a href="#" class="chip" data-add="0056">0056 元大高股息</a><a href="#" class="chip" data-add="00878">0878 國泰永續高股息</a></div></div>'.replace(">0878", ">00878") in h1
             and "<span><b>2025/11/28</b></span>" in l1 and '<i class="cmp-dot" style="background:var(--cmp1)"></i>0050 <b>' in l1 and "加權 <b>+29.00%</b>" in l1
             and '<button data-v="w" class="on">52 週</button>' in h1 and "自 2025-10-30 收盤起算，至 2025-11-28 收盤" in h1
             and r2 == ["#/compare/2330/w"] and r3 == ["#/compare/2330/w"] and '<div class="muted small cmp-msg">本站無法確認 00981A 的價格調整，暫不比較</div>' in h3

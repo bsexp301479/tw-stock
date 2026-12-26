@@ -179,9 +179,9 @@ window.renderCompare = async (arg, sub) => {
     <div class="muted small">把最多 4 檔股票或 ETF 放在同一段期間比較，起點都是 0%。</div>
     <div class="cmp-pick">${list.map(c => `<span class="chip cmp-c">${bad[c] ? '' : `<i class="cmp-dot" style="background:${col(S.findIndex(s => s.c === c))}"></i>`}${c} ${esc(nm(c))}<button type="button" class="cmp-x" data-x="${c}" aria-label="移除 ${c}">×</button></span>`).join('')}
       <div class="cmp-q">${full ? '<input id="cmpQ" type="search" placeholder="已滿 4 檔" autocomplete="off" disabled>' : '<input id="cmpQ" type="search" placeholder="加入代號或名稱" autocomplete="off">'}<div id="cmpList" class="qlist" hidden></div></div></div>
-    ${W.length && !full ? `<div class="cmp-w small"><span class="muted">自選：</span>${W.map(c => `<a href="#" class="chip" data-add="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
-    ${PE.length ? `<div class="cmp-w small"><span class="muted">${esc(nm(p1))}的同類股（${esc(PI)}，依 ${md(L.date)} 成交額排列）：</span>${PE.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
-    ${SN.length ? `<div class="cmp-w small" id="cmpSeen"><span class="muted">最近看過：</span>${SN.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div>` : ''}
+    ${W.length && !full ? `<div class="cmp-w small"><span class="muted">自選：</span><div class="cmp-r">${W.map(c => `<a href="#" class="chip" data-add="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div></div>` : ''}
+    ${PE.length ? `<div class="cmp-w small"><span class="muted">${esc(nm(p1))}的同類股（${esc(PI)}，依 ${md(L.date)} 成交額排列）：</span><div class="cmp-r">${PE.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div></div>` : ''}
+    ${SN.length ? `<div class="cmp-w small" id="cmpSeen"><span class="muted">最近看過：</span><div class="cmp-r">${SN.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div></div>` : ''}
     ${msg.map(t => `<div class="muted small cmp-msg">${esc(t)}</div>`).join('')}
     ${lost.length ? `<div class="small cmp-msg" role="alert">暫時讀不到 ${lost.map(c => c + ' ' + esc(nm(c))).join('、')} 的資料，先比較其他檔　<button type="button" class="chip" data-retry>重新載入</button></div>` : ''}
     ${!ix ? failHTML({ miss: true }) : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `

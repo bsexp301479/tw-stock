@@ -418,4 +418,10 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 @media (max-width:720px){.act-l{line-height:28px}.act-l a{padding:6px 0}}
 @media (max-width:720px){td.act-l{min-width:19em!important}}   /* QA166-1：一行放得下兩檔 ETF，列不會變高 */
 ::placeholder{color:var(--text2);opacity:1}
+/* 第 195 輪 B195-1（R1150）、B195-2（R1151）、B195-4（R1153）、A195-3 */
+@media (max-width:380px){#blBox{padding-left:8px;padding-right:8px}}
+@media (max-width:345px){.margin{padding-left:10px;padding-right:10px}.margin .mx th,.margin .mx td{padding-left:2px;padding-right:2px}.margin .mx tbody th .s2{min-width:0;max-width:4.5em}table.y4 td,table.y4 th{padding-left:3px;padding-right:3px}#blBox{padding-left:6px;padding-right:6px}table.bl-tbl{font-size:12px}table.bl-tbl>*>tr>*{padding-left:2px;padding-right:2px}table.bl-tbl>tbody>tr>td.nm{min-width:78px}.bl-tbl td.num .sub2{font-size:10px}}
+.cmp-r{display:contents}
+@media (max-width:720px){.cmp-r{display:flex;gap:6px;flex:1 1 200px;min-width:0;overflow-x:auto;padding-bottom:2px}.cmp-r .chip{flex:none;white-space:nowrap}a.chip{display:inline-flex;align-items:center}}
+.y4{margin-top:8px}.y4 td,.y4 th{white-space:nowrap}
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */

@@ -108,7 +108,7 @@ console.log(JSON.stringify([actEtfs(r), actRows([r], true), actRows([r]), actDat
     if o is None:
         return True
     return (o != "ERR" and TXT(o[0]) == "增 2 檔、減 1 檔：A1 復華&lt;全球&gt;50 +1,200新、A2 群益主動測試 -3清、A3 +1" and o[0].count('<span style="white-space:nowrap"><a href="#/etf/A') == 3
-            and 'white-space:normal">' + o[0] in o[1] and "復華" not in o[2] and o[3] == "12/22：A2；12/21：A1、A3；未更新：A4（停在 12/01）")
+            and 'white-space:normal">' + o[0] in o[1] and "復華" not in o[2] and TXT(o[3]) == "12/22 A2；12/21 A1、A3；未更新：A4（停在 12/01）" and o[3].count('<a href="#/etf/A') == 4)
 
 
 def check_files(html=HTML, readme=README):

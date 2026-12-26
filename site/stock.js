@@ -378,6 +378,8 @@ window.renderStock = async function (code, sub) {
   // 第 192 輪 A192-3（R1127）：近 365 天沒有除權息、官方仍有殖利率 → 說明用的是更早的股利
   const dyMk = data.dyk || (!E && fund.dy > 0 && !dvYear(data.dv).y.length ? `${data.co?.l && Date.parse(App.latest.date) - Date.parse(data.co.l) < 365 * 864e5 ? '掛牌後' : '近一年'}沒有除權息；官方用更早的股利` : '');
   const finUp = F && isNum(F.e4) && isNum(F.e4p) && F.e4 > 0 && (F.e4p <= 0 || F.e4 >= F.e4p * 1.5);
+  // 第 195 輪 A195-2（R1148）：近 4 季 EPS 減到一年前的三分之二以下（和增加 1.5 倍對稱）
+  const finDn = F && isNum(F.e4) && isNum(F.e4p) && F.e4 > 0 && F.e4 * 1.5 <= F.e4p;
   const watching = App.watch.has(code);
   // 第 22 輪 F22-12：這檔的近期新訊號（文字共用 app.js 的 hlTag；舊 app.js 沒有 hlTag 或不認得的種類不列；ETF 沒有 hl）
   const HL = typeof hlTag === 'function' ? (s?.hl || []).filter(e => HL_KINDS[e[0]]) : [];
@@ -506,7 +508,7 @@ window.renderStock = async function (code, sub) {
             ${tagFold([...(data.chains || []).map(([chain, seg, subs]) => grpTag('chain', chain, `${esc(chain)} › ${esc(subs.length ? subs.slice(0, 2).join('、') + (subs.length > 2 ? '…' : '') : seg)}`,
               `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`, seg, subs.length === 1 ? subs[0] : '')),
             ...(data.concepts || []).map(c => grpTag('concept', c, esc(c)))])}
-            <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，${GM?.[3] || E ? GONE_OLD : goneWhy(P.d[lt])}，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : `${P.d[last]} 收盤`}</span>
+            <span class="muted small">${gone ? `最後成交 ${P.d[lt]}；${md(App.latest.date)} 的行情清單沒有這檔，${GM?.[3] || E ? GONE_OLD : goneWhy(P.d[lt])}，以下是本站留存的資料` : noTrade ? `${P.d[last]} 無成交，顯示 ${P.d[lt]} 收盤` : P.d[last] === App.latest.date ? '' : `${P.d[last]} 收盤`}</span>
             ${GM ? `<span class="small">本站收錄的重大訊息 ${GM[0].replaceAll('-', '/')}：「${esc(GM[2])}」<span class="muted">（官方主旨原文${GM[3] ? '' : '，不代表恢復交易的日期'}）</span></span>` : ''}
             ${E && App.latest.holdings && !App.latest.holdings[code] ? `<a class="muted small" href="#/etf/active">本站沒有這檔的持股資料，只收錄 ${Object.keys(App.latest.holdings).length} 檔主動 ETF →</a>` : ''}
             ${exTxt}
@@ -541,6 +543,8 @@ window.renderStock = async function (code, sub) {
     ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
     ${acHTML}` : tab === 'fund' ? `${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}${data.vu ? unitHTML(data.vu) : ''}
     ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）；${F.q.at(-1)[1] != null && F.q.at(-1)[1] <= 0 ? `但最新一季（${qName(F.q.at(-1)[0])}）EPS ${fmt(F.q.at(-1)[1], 2)} 元，近 4 季的獲利來自之前幾季。` : '請看下方季報卡的單季 EPS 是否已經轉弱。'}</div>` : ''}
+    ${finDn ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（減少 ${fmt((1 - F.e4 / F.e4p) * 100, 0)}%）${VAL?.pe?.[0] >= 50 ? '；EPS 減少時本益比會升高，位置高不代表股價漲' : ''}</div>` : ''}
+    ${F?.y4 && y4Src(F.y4[0], F.e4) ? `<div class="small val-note">${y4Src(F.y4[0], F.e4)}</div>` : ''}
     ${data.co ? coHTML(data.co, data.market) : ''}
     ${bandHTML(data, capSub)}
     <section class="sec grid ${F ? 'g2' : 'g-one'}">
@@ -627,6 +631,7 @@ window.renderStock = async function (code, sub) {
   if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
+  if (tab === 'fund' && F?.y4) renderY4(F.y4);                                        // 第 195 輪 A195-3
   if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1
   if (tab === 'fund' && F) renderCut(F, data.bs, data.bt, data.ev);                   // 第 158 輪 H158-2
   if (tab === 'fund' && F) renderGap(F, data.revenue);                                // 第 145 輪 F145-26
@@ -1275,6 +1280,23 @@ function renderBs(B, F) {
     '資產、負債、權益是季底的時點數字，不是累計。金融、保險等業別的負債以存款、保單準備為主，不計算負債比；ROE 的算法各業別相同，但資本結構不同，金融、保險等業別和一般業並列時要留意。保險業 2026 年起改用 IFRS 17 編製，保險公司與含保險子公司的公司，2026 年各季 ROE 的一年前同季權益是改用前申報的數字。';
   $('#finBox > .metrics').insertAdjacentHTML('afterend', `<div class="metrics bs" style="margin-top:8px">${cells.map(([l, x, sub, t]) => `<div class="card stat" title="${t}"><div class="l">${l}</div><div class="v num " style="font-size:16px">${x}</div><div class="s">${sub}</div></div>`).join('')}</div>`);
   $('#finBox').insertAdjacentHTML('beforeend', `<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div>`);
+}
+
+// ─── 第 195 輪：近 4 季與前 4 季合計（F.y4 = [[營收, 營業利益, 淨利], 前 4 季同樣三個或 null]，千元；只有一般業）───
+const y4Yi = v => Math.abs(v) < 1e4 ? `${fmt(v / 10, 0)} 萬` : `${fmt(v / 1e5, Math.abs(v) < 1e8 ? 1 : 0)} 億`;
+// A195-1（R1147）：淨利主要不是來自本業，或本業有賺、整體虧損 → 一句話；其他情形空字串
+// QA195-1、2：營收合計 ≤ 0（年報重編，前後口徑不同）不寫；近 4 季 EPS ≤ 0 時不寫獲利來自哪裡
+function y4Src([rev, op, ni], e4) {
+  if (rev <= 0 || ni > 0 && isNum(e4) && e4 <= 0) return '';
+  const eg = '（例如轉投資、處分資產、匯兌；本站沒有細項）', t = `近 4 季營業利益 ${y4Yi(op)}、淨利 ${y4Yi(ni)}：`;
+  return op <= 0 && ni > 0 ? `${t}獲利來自本業以外${eg}，不一定每年都有` : op > 0 && ni >= op * 2 ? `${t}一半以上來自本業以外${eg}，不一定每年都有` : op > 0 && ni < 0 ? `${t}本業有獲利，虧損來自本業以外（例如轉投資、匯兌、所得稅、少數股權；本站沒有細項）` : '';
+}
+// A195-3（R1149）：營收、營業利益、淨利三列對照，放在季報卡的格子下面；用總金額，減資、配股不影響
+function renderY4([a, b]) {
+  if (a[0] <= 0) return;
+  const g = (v, p) => p > 0 ? v < 0 ? '轉虧' : v >= p * 10 ? `${fmt(v / p, 0)} 倍` : sgn((v / p - 1) * 100, 1) + '%' : v > 0 ? '轉盈' : '--';
+  ($('#finBox > .bs') || $('#finBox > .metrics')).insertAdjacentHTML('afterend', `<div class="tbl-wrap"><table class="tbl y4"><thead><tr><th>4 季合計</th><th>近 4 季</th>${b ? '<th>前 4 季</th><th>增減</th>' : ''}</tr></thead><tbody>${['營收', '營業利益', '淨利'].map((n, i) =>
+    `<tr><td>${n}</td><td class="num">${y4Yi(a[i])}</td>${b ? `<td class="num">${y4Yi(b[i])}</td><td class="num ${cls(a[i] - b[i])}">${!i && b[0] <= 0 ? '--' : g(a[i], b[i])}</td>` : ''}</tr>`).join('')}</tbody></table></div>`);
 }
 
 // ─── 第 83 輪 F82-1：季報卡 EPS 柱圖下加一行（F.adj = [[季別, 股數倍數；null = 無法確認], ...]，只寫圖上有的季別；renderFin 不改）───

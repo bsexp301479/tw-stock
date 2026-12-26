@@ -2449,8 +2449,8 @@ function renderEtf(arg) {
 
 // ─── F7-2：主動 ETF 彙總排行 ─────────────────────────────
 const ACT_NOTE = '估算金額 = 各 ETF 張數增減 × 該 ETF 持股日收盤，不是實際成交金額；只含台股。各 ETF 用自己的最新持股日（跨境 ETF 晚一個交易日）。5 日只算有 6 個以上持股日的 ETF。股票分割、配股會讓張數跳增，這裡沒有還原。';
-const actDates = R => [...new Set(R.etfs.map(x => x.d))].sort().reverse().map(d => `${md(d)}：${R.etfs.filter(x => x.d === d).map(x => x.c).join('、')}`).join('；') +   // 第 106 輪 F104-12：依日期歸組
-  (R.stale.length ? `；未更新：${R.stale.map(x => `${x.c}（停在 ${md(x.d)}）`).join('、')}` : '');
+const actDates = (R, a = x => `<a href="#/etf/${x.c}" style="color:var(--blue)">${x.c}</a>`) => [...new Set(R.etfs.map(x => x.d))].sort().reverse().map(d => `${md(d)}　${R.etfs.filter(x => x.d === d).map(a).join('、')}`).join('；') +   // 第 106 輪 F104-12：依日期歸組；第 195 輪 B195-3（R1152）：代號就是連結，不另外列一次
+  (R.stale.length ? `；未更新：${R.stale.map(x => `${a(x)}（停在 ${md(x.d)}）`).join('、')}` : '');
 const actCnt = r => { const u = r.e.filter(x => (x.d1 ?? x.d5) > 0).length, d = r.e.length - u; return r.e.length < 2 ? '' : `<b class="nw">${[u && `增 ${u} 檔`, d && `減 ${d} 檔`].filter(Boolean).join('、')}</b>：`; };   // 第 149 輪 F148-3（R807）
 const actEtfs = r => actCnt(r) + r.e.map(x => `<span style="white-space:nowrap"><a href="#/etf/${x.e}">${x.e} ${esc((App.latest.holdings?.[x.e]?.n || '').replace(/^主動/, ''))}</a> ${sgn(x.d1 ?? x.d5, 0)}${x.new ? '<i class="al al-new">新</i>' : x.out ? '<i class="al">清</i>' : ''}</span>`).join('、');   // 第 106 輪 F104-12：短名
 const actRows = (list, full) => list.map(r => `<tr data-code="${r.c}"><td class="nm"><b>${esc(r.n)}</b><span>${r.c}</span></td>
@@ -2492,8 +2492,7 @@ function renderActive() {
   const head = `<thead><tr><th>股票</th><th>${n} 日估算金額（億）</th><th>1 日張數</th><th>5 日張數</th><th>參與 ETF（${n} 日張數增減）</th></tr></thead>`;
   $('#view').innerHTML = `<section class="sec card">
       <div class="sec-h"><h2>主動 ETF 彙總（${actTitle(R)}）</h2><span class="muted small">${R.etfs.length} 檔</span><span class="sp"></span><a class="muted small" href="#/etf">← ETF 列表</a></div>
-      <div class="muted small">持股日：${actDates(R)}</div>
-      <div class="small act-l">看各檔持股，以及和其他主動 ETF 的重疊：${Object.keys(App.latest.holdings || {}).sort().map(c => `<a href="#/etf/${c}" style="color:var(--blue)">${c}</a>`).join('、')}</div>${unitsLine(App.latest)}${R.buy5 ? `
+      <div class="small act-l">看各檔持股，以及和其他主動 ETF 的重疊（日期是持股日）：${actDates(R)}</div>${unitsLine(App.latest)}${R.buy5 ? `
       <div class="sec-h" style="margin:10px 0 0">${segHTML('actSeg', [['1', '1 日'], ['5', '5 日']], String(n))}<span class="muted small">增持、減持${five ? '和往前第 5 個' : '和前一個'}持股日比</span></div>` : ''}</section>
     ${[['合計增持', R.buy], ['合計減持', R.sell]].map(([t, list]) => `<section class="sec card"><div class="sec-h"><h2>${t}</h2>${list.length >= 20 ? '<span class="muted small">依金額列前 20 檔</span>' : ''}</div>
       <div class="tbl-wrap"><table class="tbl">${head}<tbody>${actRows(list, true) || '<tr><td colspan="5" class="muted">無</td></tr>'}</tbody></table></div></section>`).join('')}
