@@ -259,8 +259,11 @@ def one_sided(after: dict, latest_price, errors: dict, now: datetime):
     不擋：兩個市場都沒有（休市）、指定的日期不是資料庫最新一天（補較早的日子）、網站已經是這一天（手動 export 過），
     以及隔天 15:00 以後而且這次查詢沒有失敗（官方確實沒有那個市場的行情）。history 不匯出、export 指令不經過這裡。
     """
-    n = {mk: {d for d, r in after[f"prices.{mk}"].items() if r.n} for mk in ("TWSE", "TPEx")}
-    d = max(n["TWSE"] | n["TPEx"], default=None)
+    # 第 209 輪 A209-4（R1212）：只收到一部分（低於近期中位數的門檻）也算沒有，否則沒收到的股票一樣會消失
+    P = {mk: after[f"prices.{mk}"] for mk in ("TWSE", "TPEx")}
+    med = medians(P)
+    n = {mk: {d for d, r in rows.items() if r.n and r.n >= med[mk] * health.COUNT_RATIO} for mk, rows in P.items()}
+    d = max((d for rows in P.values() for d, r in rows.items() if r.n), default=None)
     if d is None or (latest_price and d < latest_price) or d in n["TWSE"] & n["TPEx"]:
         return None
     has, no = ("TWSE", "TPEx") if d in n["TWSE"] else ("TPEx", "TWSE")
@@ -480,7 +483,9 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
                                                                                health.site_closed(closed, data_date))))
     if held:
         d, has, no = f"{held[0]:%m/%d}", *({"TWSE": "上市", "TPEx": "上櫃"}[mk] for mk in held[1:])
-        print(f"⏸️  {d} 只有{has}行情，還沒有{no}行情：先不匯出，網站維持原本的資料（現在匯出，{no}股票會整批從網站消失）\n"
+        part = after[f"prices.{held[2]}"].get(held[0])
+        lack = f"{no}行情只收到 {part.n:,} 檔" if part and part.n else f"只有{has}行情，還沒有{no}行情"      # 第 209 輪 A209-4
+        print(f"⏸️  {d} {lack}：先不匯出，網站維持原本的資料（現在匯出，{no}股票會整批從網站消失）\n"
               f"   下一步：晚一點再執行 python3 -m twstock collect --catch-up，收到{no}行情後會自動匯出\n"
               f"   如果 {d} {no}確定沒有交易，或要先看目前的資料，請執行 python3 -m twstock export")
     elif need_export:

@@ -61,13 +61,13 @@ def test_col():
 def check_more(app=APP):
     o = _node(_grab(app, "moreRight") + """
 const W = [[633, 309, 0], [633, 309, 324], [633, 309, 323.5], [633, 309, 100], [309, 309, 0]].map(([scrollWidth, clientWidth, scrollLeft]) => ({ scrollWidth, clientWidth, scrollLeft, classList: { toggle(c, v) { this.r = [c, v]; } } }));
-const document = { querySelectorAll: s => s === '.watch .tbl-wrap' ? W : [] }; moreRight(); console.log(JSON.stringify(W.map(w => w.classList.r)));""")
+const document = { querySelectorAll: s => s === '#view .tbl-wrap:not(.panel-list)' ? W : [] }; moreRight(); console.log(JSON.stringify(W.map(w => w.classList.r)));""")
     return o is None or o == [["more", x] for x in (True, False, False, True, False)]
 
 
 def check_css(css=CSS, app=APP):
     m = re.search(r"^\.w-m\{display:none\}@media \(max-width:720px\)\{(.*)\}$", css, re.M)      # 桌機：.w-m 不顯示、不淡出
-    return (bool(m) and m[1].startswith(".w-m{display:table-cell}.w-c{display:none}.watch .tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:")
+    return (bool(m) and m[1].startswith(".w-m{display:table-cell}.w-c{display:none}.tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:")
             and css.count("w-m{") == 2 and css.count(".tbl-wrap.more") == 1 and ".scr-c[hidden],.scr-grp[hidden]{display:none}@media (max-width:720px){.scr-f input{font-size:16px}}" in css
             and "new MutationObserver(moreRight).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class'] }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });" in app)
 
@@ -136,7 +136,7 @@ def test_contrast():
     rows = [
         ("法人欄沒有漲跌色", check_col, APP, "amt(s['n' + k], ' w-m')", "amt(s['n' + k], ' w-m').replace(' up', '')"), ("手機沒有法人欄", check_col, APP, "${rm ? amt(s['n' + k], ' w-m') : ''}", ""), ("放錯數字", check_col, APP, "amt(s['n' + k], ' w-m')", "amt(s['f' + k], ' w-m')"), ("固定用 1 日", check_col, APP, "amt(s['n' + k], ' w-m')", "amt(s.n1, ' w-m')"),
         ("原位置沒有標記", check_col, APP, "rm ? ' w-c' : ''", "''"), ("排行頁也多一欄", check_col, APP, "${rm ? `<th class=\"w-m\">法人${lbl}</th>` : ''}", "<th class=\"w-m\">法人${lbl}</th>"), ("表頭沒有標記", check_col, APP, "<th${rm ? ' class=\"w-c\"' : ''}>法人", "<th>法人"),
-        ("捲到底仍淡出", check_more, APP, " - w.scrollLeft > 1", " > 1"), ("沒有小數容差", check_more, APP, "w.scrollLeft > 1", "w.scrollLeft > 0"), ("套到全部表格", check_more, APP, "'.watch .tbl-wrap'", "'.tbl-wrap'"),
+        ("捲到底仍淡出", check_more, APP, " - w.scrollLeft > 1", " > 1"), ("沒有小數容差", check_more, APP, "w.scrollLeft > 1", "w.scrollLeft > 0"), ("只套自選頁", check_more, APP, "#view .tbl-wrap:not(.panel-list)').forEach(w => w.classList", ".watch .tbl-wrap').forEach(w => w.classList"),
         ("桌機也顯示", check_css, CSS, ".w-m{display:none}@media", ".w-m{display:table-cell}@media"), ("手機有兩個法人欄", check_css, CSS, ".w-c{display:none}", ""), ("藏不掉條件", check_css, CSS, ".scr-c[hidden],", ""),
         ("只比對名稱", check_filter, APP, "[c.g, c.kw || '', c.label", "[c.label"), ("沒比對選項", check_filter, APP, "c.opts.map(o => o[1] || '')", "[]"), ("輸入沒統一寫法", check_filter, APP, "s.includes(App.norm(w))", "s.includes(w)"), ("不拆開多個詞", check_filter, APP, "q.trim().split(/\\s+/)", "[q]"), ("沒勾選的說明不對", check_filter, APP, "fOn && !fq.trim() ?", "false ?"), ("{v} 也比對到", check_filter, APP, "c.label.replace('{v}', '')", "c.label"),
         ("只看已勾選無效", check_filter, APP, "(fOn && !el.checked) || ", ""), ("空的分組還在", check_filter, APP, "g.hidden = !g.querySelector('.scr-c:not([hidden])');", ""), ("沒有找不到的說明", check_filter, APP, ": '沒有符合篩選的條件' : ''", ": '' : ''"), ("按鈕狀態不對", check_filter, APP, "setAttribute('aria-pressed', fOn)", "setAttribute('aria-pressed', !fOn)"),

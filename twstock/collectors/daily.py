@@ -7,6 +7,8 @@
 import json
 from datetime import date
 
+import pyodbc
+
 from .. import db
 from ..fetch import FetchError, SchemaError, clean_number, is_etf_code, is_valid_stock_code, request
 from ..config import tw_now
@@ -36,7 +38,7 @@ DAY_KEYS = ("prices.TWSE", "prices.TPEx", "index.TAIEX", "etf.TWSE", "etf.TPEx",
             "insti.TWSE", "insti.TPEx", "amount", "amount.TPEx", "margin.TWSE", "margin.TPEx", "sbl.TWSE", "sbl.TPEx", "qfii.TWSE", "qfii.TPEx",
             "dt.TWSE", "dt.TPEx",                                   # 第 55 輪 F55-1
             "breadth.TWSE", "breadth.TPEx") + HOLDINGS_KEYS
-PARSE_ERRORS = (SchemaError, KeyError, IndexError, TypeError, ValueError, AttributeError)
+PARSE_ERRORS = (SchemaError, KeyError, IndexError, TypeError, ValueError, AttributeError, pyodbc.DataError)   # DataError（第 209 輪 A209-1）：官方的值放不進欄位，只影響那個資料集；斷線是 OperationalError，不在這裡
 
 
 # ─── 上市 ─────────────────────────────────────────────────
@@ -160,6 +162,19 @@ def fetch_twse_pe(d: date) -> dict:
     }
 
 
+def _check_insti(rows: dict, name: str) -> dict:
+    """第 209 輪 A209-3（R1211）：外資 + 投信 + 自營商要等於三大法人合計，整個市場也不會全是 0；不符 = 官方欄位改過，當作沒收到。
+    QA209-2：不符的在一成以內只提醒、照存（官方合計可能不含外資自營商，個別股票有這種買賣時會不等）。"""
+    bad = [c for c, r in rows.items() if r["foreign_net"] + r["trust_net"] + r["dealer_net"] != r["total_net"]]
+    if bad and len(bad) * 10 <= len(rows):
+        print(f"  ⚠️ {name}法人買賣超 {len(bad)} 檔的外資、投信、自營商相加不等於合計（例如 {bad[0]}），照官方數字寫入")
+    elif bad:
+        raise SchemaError(f"{name}法人買賣超 {len(bad)} 檔的外資、投信、自營商相加不等於合計（例如 {bad[0]}），欄位可能改過")
+    if rows and not any(r["total_net"] or r["foreign_net"] or r["trust_net"] for r in rows.values()):
+        raise SchemaError(f"{name}法人買賣超 {len(rows)} 檔全部是 0，欄位可能改過")
+    return rows
+
+
 def fetch_twse_insti(d: date) -> dict:
     """上市三大法人買賣超（股）。外資 = 外陸資（不含外資自營商）+ 外資自營商。"""
     data = request("GET", f"{TWSE}/fund/T86",
@@ -178,7 +193,7 @@ def fetch_twse_insti(d: date) -> dict:
                 "dealer_net":  num(row, "自營商買賣超股數"),
                 "total_net":   num(row, "三大法人買賣超股數"),
             }
-    return result
+    return _check_insti(result, "上市")
 
 
 def _count(text) -> tuple:
@@ -325,13 +340,13 @@ def fetch_tpex_insti(d: date) -> dict:
                    params={"type": "Daily", "sect": "EW", "date": f"{d:%Y/%m/%d}", "response": "json"})
     tables = data.get("tables") or [{}]
     num = lambda row, i: clean_number(row[i], int) or 0
-    return {
+    return _check_insti({
         row[0].strip(): {
             "foreign_net": num(row, 10), "trust_net": num(row, 13),
             "dealer_net": num(row, 22), "total_net": num(row, 23),
         }
         for row in tables[0].get("data", []) if is_valid_stock_code(row[0])
-    }
+    }, "上櫃")
 
 
 # ─── 融資融券（上市 MI_MARGN、上櫃 margin/balance；張；股票、ETF、其他證券同一個回應）──

@@ -611,7 +611,7 @@ class World:
     def _tpex_insti(self, form):
         if self._no("dailyTrade", form):
             return self._empty_tables(["代號"])
-        return Resp({"stat": "ok", "tables": [{"fields": ["代號"], "data": [[c] + ["1"] * 23 for c in TPEX_CODES]}]})
+        return Resp({"stat": "ok", "tables": [{"fields": ["代號"], "data": [[c] + ["1"] * 22 + ["3"] for c in TPEX_CODES]}]})
 
     def _inx(self, form):
         y, m = self._date(form).year, self._date(form).month

@@ -133,7 +133,7 @@ def cmd_revenue(args):
 def cmd_events(args):
     from .collectors.events import collect_events
     from .db import acquire_lock, release_lock
-    from .fetch import FetchError
+    from .fetch import FetchError, SchemaError
     lock = acquire_lock()           # 第 24 輪 F24-7f：和每晚收集、history 用同一把鎖
     if lock is None:
         print("⏭️  另一個收集程序正在執行，請稍後再跑（同時跑會超過網站節流）")
@@ -142,6 +142,9 @@ def cmd_events(args):
         collect_events(args.start, args.end or date.today())
     except FetchError as e:
         print(f"\n❌ {e}\n   稍後用同樣的指令重跑即可（MERGE 覆寫，不會重複）")
+        return 1
+    except SchemaError as e:         # QA209-1：重跑不會好，不寫「重跑即可」
+        print(f"\n❌ {e}")
         return 1
     finally:
         release_lock(lock)
@@ -300,6 +303,9 @@ def main(argv=None):
     hint = EXPORT_HINT if args.cmd in ("collect", "export") else ""
     try:
         return args.fn(args) or 0
+    except pyodbc.DataError as e:    # QA209-3：官方的值放不進欄位，不是連不上資料庫
+        print(f"\n❌ 收到的資料放不進資料庫欄位（官方的值可能異常，這一批沒有寫入）：{str(e).splitlines()[0][:200]}")
+        return 1
     except pyodbc.Error as e:        # QA-05：history、export 等連不上資料庫時不印 Traceback（collect、check、backup 各自已處理）
         from .db import why
         print(f"❌ 連不上資料庫或資料表不存在（{why(e) or '請確認 Docker 與容器已啟動，並執行過 setup-db'}）：{str(e).splitlines()[0][:200]}")

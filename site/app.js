@@ -322,9 +322,9 @@ function stickHeads() {
   p?.style.setProperty('--th-x', Math.max(0, Math.min(top - pr.top, pr.height - 2 * ph)) + 'px');
 }
 
-// 第 108 輪 F104-9（R516）：自選頁的表格右邊還有欄位時加 .more（手機把右緣淡出）；捲到底就拿掉
+// 第 108 輪 F104-9（R516）、第 209 輪 B209-2（R1214，全站）：表格右邊還有欄位時加 .more（手機把右緣淡出）；捲到底就拿掉
 function moreRight() {
-  document.querySelectorAll('.watch .tbl-wrap').forEach(w => w.classList.toggle('more', w.scrollWidth - w.clientWidth - w.scrollLeft > 1));
+  document.querySelectorAll('#view .tbl-wrap:not(.panel-list)').forEach(w => w.classList.toggle('more', w.scrollWidth - w.clientWidth - w.scrollLeft > 1));
 }
 
 // ─── 搜尋 ───────────────────────────────────────────────
@@ -2313,6 +2313,9 @@ async function renderScreen(q) {
         : `<div class="empty">${less()}</div>`}</div>
       <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內因除權、減資等使參考價變動 10% 以上的，官方值可能尚未調整，預設排除。殖利率改看近一年。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20；「站上MA20(日)」從那天算第 1 日；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。單季 EPS 創新高包含虧損縮小、EPS 仍是負數的公司。單季 EPS 下的「營業虧損」= 那一季營業利益是負數，獲利來自本業以外。${CORE_NOTE}季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
+    if (cols.length && window.matchMedia?.('(max-width:720px)').matches) {   // 第 209 輪 B209-1（R1213）：手機先看條件欄，收盤、漲跌移到最後（依漲跌排序時漲跌留在名稱旁）
+      const rows = [...($('#view th.sort')?.closest?.('table')?.rows || [])], mv = [...(rows[0]?.cells || [])].flatMap((c, j) => c.textContent === '收盤' || c.textContent === '漲跌' && o !== 'p' ? [j] : []);
+      rows.forEach(r => r.append(...mv.map(j => r.cells[j]))); }
     const changed = () => { const { id, dataset: { c, v } } = document.activeElement; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
       $(id === 'scrQ' ? '#scrQ' : `#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件
     onModeSeg();

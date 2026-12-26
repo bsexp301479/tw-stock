@@ -20,7 +20,7 @@ _MOPSOV_MARKET = {"TWSE": "sii", "TPEx": "otc"}
 
 def _pct(val):
     v = clean_number(val)
-    return round(v, 2) if v is not None else None
+    return round(v, 2) if v is not None and -99999999.99 <= v <= 99999999.99 else None      # 第 209 輪 A209-1（R1209）：超過 DECIMAL(10,2) 存 NULL，不讓一家公司停掉整次收集
 
 
 def _record(r: dict) -> dict:

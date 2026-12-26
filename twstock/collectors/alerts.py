@@ -99,12 +99,17 @@ def fetch_alerts() -> list:
     except FetchError as e:
         print(f"  ⚠️ 上市注意股抓取失敗，本次略過（其他來源照常寫入；下次收集會補最近 {NOTICE_DAYS} 天）：{e}")
         rows = []
+    fetch_alerts.bad = []      # 第 209 輪 A209-2（R1210）：有資料、但欄名或日期寫法改了而讀不出來的處置股來源
     for url, kind, *fields in _SOURCES:
         data = request("GET", url)
         if not isinstance(data, list):
             raise FetchError(f"處置／注意股回應格式不符：{url}")
         market = "TWSE" if "twse" in url else "TPEx"
-        rows += [dict(a, market=market) for a in (parse_alert(r, kind, *fields) for r in data) if a]
+        got = [a for a in (parse_alert(r, kind, *fields) for r in data) if a]
+        if kind == "disposal" and data and (any(f not in data[0] for f in fields[:3]) or
+                                            not got and any(is_valid_stock_code(str(r.get(fields[0]) or "").strip()) for r in data)):
+            fetch_alerts.bad.append("上市" if market == "TWSE" else "上櫃")
+        rows += [dict(a, market=market) for a in got]
     # 同一檔同一天同類型只留一筆，避免 MERGE 同一列被更新兩次
     return list({(a["stock_code"], a["alert_type"], a["announce_date"]): a for a in rows}.values())
 
@@ -156,6 +161,8 @@ def collect_alerts(day=None) -> int:
     write_alerts(rows)
     print("\n".join(alert_summary(rows, days_label=True)))
     miss = [n for m, n in (("TWSE", "上市"), ("TPEx", "上櫃")) if day and not any(a["market"] == m and a["alert_type"] == "notice" and str(a["announce_date"]) == str(day) for a in rows)]
+    if bad := getattr(fetch_alerts, "bad", None):
+        raise FetchError(f"{'、'.join(bad)}處置股有資料但讀不出來，官方欄位可能改過（其他部分已寫入），需要修改程式")
     if miss:
         raise FetchError(f"{'、'.join(miss)}注意股沒有 {day:%m/%d} 的資料，視為沒收到（收到的部分已寫入），下次執行 collect 會再抓")
     return len(rows)

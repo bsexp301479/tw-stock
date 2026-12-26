@@ -5,7 +5,7 @@
 from datetime import timedelta
 
 from .. import db
-from ..fetch import FetchError, clean_number, is_etf_code, is_valid_stock_code, request
+from ..fetch import FetchError, SchemaError, clean_number, is_etf_code, is_valid_stock_code, request
 from .alerts import roc_date
 
 EVENT_TYPES = ("息", "權", "權息", "減", "面")
@@ -29,6 +29,9 @@ _SOURCES = {
 _AMOUNTS = {"TWT49U": ("權值+息值", None, None), "TPEX_EX": ("權值+息值", "息值", "每仟股無償配股")}
 
 
+_BAD = set()      # 第 209 輪 A209-2（R1210）：這次有資料但欄位對不上的來源；collect_events 寫入其他來源後丟 SchemaError，不記成功
+
+
 def parse_events(source: str, fields, rows) -> list:
     """官方事件表 → 寫入用 dict；非一般股票、日期或價格無法解析、類型不明的列略過；必要欄位缺漏回傳 []（減除股利參考價缺漏只存 None）。
     第 24 輪：回傳不變（不含股利金額、ETF）；收集用 parse_events_all。"""
@@ -47,6 +50,7 @@ def parse_events_all(source: str, fields, rows) -> tuple:
     if missing:
         if rows:      # 第 96 輪 Q90-1：有資料列卻缺必要欄才提示（整段沒有事件不印）；回傳值不變
             print(f"  ⚠️ {source} 欄名不符，缺少：{'、'.join(missing)}（本段事件略過）")
+            _BAD.add(source)
         return [], []
     out, etfs = [], []
     for row in rows or []:
@@ -67,6 +71,10 @@ def parse_events_all(source: str, fields, rows) -> tuple:
                         **{k: v for k, v in (("div_total", total), ("div_cash", cash), ("stock_div", stock)) if v is not None}})
         elif is_etf_code(code) and source in _AMOUNTS and kind == "息":
             etfs.append({"etf_code": code, **base, **({"div_cash": cash} if cash is not None else {})})
+    codes = [r for r in rows or [] if len(r) > max(idx[n] for n in need) and is_valid_stock_code(str(r[idx[names[1]]]).strip())]
+    if codes and all(roc_date(r[idx[names[0]]]) is None for r in codes):
+        print(f"  ⚠️ {source} 的日期讀不出來，官方寫法可能改過（本段事件略過）")
+        _BAD.add(source)
     return out, etfs
 
 
@@ -81,12 +89,14 @@ def fetch_events(source: str, start, end) -> list:
         data = next((t for t in tables if "代號" in (t.get("fields") or [])), {})
         if not data and any(t.get("data") for t in tables):     # 第 96 輪 Q90-1
             print("  ⚠️ TPEX_EX 找不到含「代號」的表（本段事件略過）")
+            _BAD.add(source)
     return parse_events_all(source, data.get("fields"), data.get("data"))
 
 
 def collect_events(start, end) -> dict:
     """[start, end] 依 CHUNK_DAYS 切段，四個端點全部抓完才寫入；只寫入 stocks、etfs 表已有的代號。回傳 {"stocks": 筆數, "etfs": 筆數}。"""
     rows, etfs, s = [], [], start
+    _BAD.clear()
     while s <= end:
         e = min(end, s + timedelta(days=CHUNK_DAYS - 1))
         for source in _SOURCES:
@@ -145,4 +155,6 @@ def collect_events(start, end) -> dict:
         finally:
             conn.close()
     print(f"  📌 除權息／減資／面額變更事件：股票 {len(rows)} 筆、ETF {len(etfs)} 筆（{start} ～ {end}）")
+    if _BAD:
+        raise SchemaError(f"除權息／減資事件的官方欄位可能改過：{'、'.join(sorted(_BAD))}（其他來源已寫入），需要修改程式")
     return {"stocks": len(rows), "etfs": len(etfs)}
