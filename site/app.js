@@ -12,6 +12,7 @@ const App = {
 // ─── 小工具 ─────────────────────────────────────────────
 function localStore(key, fallback, value) {
   // 私密視窗或封鎖網站資料時 localStorage 會丟錯，失敗就當作沒有存
+  if (key === 'focus') { if (value !== undefined) localStore.f = value; else if (localStore.f) return localStore.f; }   // QA207-1：看的族群在記憶體也留一份，存不進去時泡泡圖的連結仍打得開
   try {
     if (value === undefined) return localStorage.getItem('tw.' + key) ?? fallback;
     localStorage.setItem('tw.' + key, value);
@@ -122,7 +123,7 @@ function libWait(id, sel, draw) {
     const x = document.createElement('script'); x.id = id; x.dataset.src = s.getAttribute('src');
     x.onload = () => { x.dataset.ran = 1; }; x.onerror = () => { x.dataset.bad = 1; }; s.replaceWith(x); s = x;
   }
-  const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路' + (App.typed ? '；重新整理會清掉還沒存的輸入' : '') + '　<button type="button" class="chip" data-reload>重新整理</button></div>'; };
+  const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路' + (sel === '#bubble' ? '；也可以按上面的「清單」看數字' : '') + (App.typed ? '；重新整理會清掉還沒存的輸入' : '') + '　<button type="button" class="chip" data-reload>重新整理</button></div>'; };
   if (s.dataset.bad || s.dataset.ran) return bad();                      // QA109-1：載完了卻沒有這個程式庫（內容不完整，或被換成網頁）也算失敗
   if (s.dataset.src) { s.dataset.nav = App.nav; s.src = s.dataset.src; delete s.dataset.src; }    // 第 158 輪 H158-4（R940）：第一次要畫圖時才下載（第 180 輪起線圖程式庫也是）
   const t = setTimeout(() => { box.innerHTML = '<div class="empty">圖表載入中…</div>'; }, 200);
@@ -273,6 +274,7 @@ async function route() {
   App.nav++;                                                            // F109-1
   for (const c in App.latest?.nx) if (App.latest.nx[c][0] < twParts(App.now()).date) delete App.latest.nx[c];   // 第 156 輪 F156-3（R906）：過了除權息日（台灣日期）的預告，各頁都不再寫「即將」
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
+  if (page === 'bubble' && arg && App.bubFrom?.(!k)) { /* 第 207 輪 B207-1：網址帶分組與族群 */ } else
   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
   App.watchLate = false;
   if (page !== 'watch') App.dr = App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
@@ -1101,7 +1103,7 @@ function futuresHTML(F) {
         <span class="muted small">${F.d[k]}</span>
       </div>
       <div class="fut-sub muted small">${old ? night : ''}<span>成交量 <b class="num">${fmt(F.v[k])}</b> 口</span>
-        <span>未平倉 <b class="num">${fmt(F.oi[k])}</b> 口</span>${old ? '' : night}</div>
+        <span>近月未平倉 <b class="num">${fmt(F.oi[k])}</b> 口</span>${old ? '' : night}</div>
       ${spreadHTML(F, k, roll)}
       <div class="kleg" id="fLegend"></div>
       <div id="fC" class="chart-box" style="height:300px"></div>
@@ -1121,7 +1123,7 @@ function spreadHTML(F, k, roll) {
   const n = Math.min(60, F.d.length), s60 = (F.sp || []).slice(-n), short = '期貨 13:45、加權指數 13:30 收盤，時間不同；結算日是本站推算，以期交所公告為準';
   return `<div class="fut-sp small"><div>${v}　${st}</div>
       ${spreadSpark(s60, F.m.slice(-n))}${s60.filter(x => x != null).length > 1 ? `<div class="muted">價差近 ${n} 個交易日（${md(F.d.at(-n))}～${md(F.d[k])}），虛線 = 換月</div>` : ''}
-      ${noteHTML(short, '價差 = 台指期近月日盤收盤 − 同一天加權指數收盤（夜盤不比），正值為正價差、負值為逆價差，百分比 = 價差 ÷ 加權指數。台指期的漲跌是期交所公布的數字，日盤和前一天的結算價比，不是前一天收盤，所以和圖上兩天收盤相減會差一些。期貨日盤 13:45 收盤、加權指數 13:30 收盤，尾盤變化大時價差會失真。近月 = 當天有成交的最近到期月份：結算日當天仍是到期月份，下一個交易日換到下個月份，換月當天的價差跳動來自契約不同，不是行情。結算日依「每月第三個週三，遇休市順延到下一個交易日」推算，臨時休市或期交所另行公告時以官方為準。')}</div>`;
+      ${noteHTML(short, '價差 = 台指期近月日盤收盤 − 同一天加權指數收盤（夜盤不比），正值為正價差、負值為逆價差，百分比 = 價差 ÷ 加權指數。台指期的漲跌是期交所公布的數字，日盤和前一天的結算價比，不是前一天收盤，所以和圖上兩天收盤相減會差一些。期貨日盤 13:45 收盤、加權指數 13:30 收盤，尾盤變化大時價差會失真。近月未平倉只算這一個到期月份，下面的法人未平倉是各到期月份合計，兩者不能直接相比（結算日前後近月會特別少）。近月 = 當天有成交的最近到期月份：結算日當天仍是到期月份，下一個交易日換到下個月份，換月當天的價差跳動來自契約不同，不是行情。結算日依「每月第三個週三，遇休市順延到下一個交易日」推算，臨時休市或期交所另行公告時以官方為準。')}</div>`;
 }
 // 價差迷你圖：含 0 軸；換月的日子畫虛線；沒有價差的日子不畫點
 function spreadSpark(v, m) {
@@ -1333,6 +1335,25 @@ function bubbleLegend() {
     <span class="muted">位置看法人買賣超，顏色看股價；漲跌幅的數字在「清單」</span></div>`;
 }
 
+// 第 207 輪 B207-1（R1202）：泡泡圖頁的網址帶現在看的分組與族群，#/bubble/分組/族群/區段/子類別，分享、加書籤打開是同一個。
+// bubFrom 由 route 呼叫：有這個分組（與族群）才採用；jump = 從連結進來（不是返回），捲到那個族群。圖／清單、排序、欄位、回放日期不帶
+App.bubFrom = (jump, h = location.hash) => {
+  let a; try { a = h.split('/').slice(2).map(decodeURIComponent); } catch (e) { return false; }
+  const [gk, n, seg, b] = a, G = Object.hasOwn(App.latest?.groups || {}, gk) && App.latest.groups[gk], g = G && G.find(g => g.name === n);
+  if (!G || n && !g) { const x = h.split('?')[0].replace(/%25/g, '%'); return x !== h && App.bubFrom(jump, x); }   // QA207-2：轉貼時多了 ?參數，或整段再編碼一次
+  setGroup(gk);
+  if (!g) { App.blOpen = null; return true; }
+  const m = seg && g.sub && Object.hasOwn(g.sub, seg) ? g.sub[seg] : null;
+  localStore('focus', null, m ? subKey(n, seg, b && Object.hasOwn(m, b) ? b : '') : n);
+  if (jump || App.blOpen !== n) App.blAll = false;
+  App.blOpen = n; if (jump) App.blJump = 1;
+  return true;
+};
+App.bubUrl = () => {
+  const f = localStore('focus', '').split('\t'), G = App.latest.groups[App.group], list = $('#blBox'), n = list ? App.blOpen : f[0];
+  const p = G.some(g => g.name === n) ? [App.group, ...(f[0] === n ? f : [n])] : [App.group];
+  history.replaceState(history.state, '', ['#/bubble', ...p.map(encodeURIComponent)].join('/'));
+};
 function renderBubble() {
   const L = App.latest, groups = L.groups[App.group];
   const focus = localStore('focus', '');
@@ -1356,6 +1377,7 @@ function renderBubble() {
           ${list ? '' : `<div class="muted" style="margin-top:6px">按圖下方 ▶ 可回放近 ${L.dates.length} 個交易日的變化；軸為對稱對數刻度。</div>`}
         </div></div>
     </section>`;
+  App.bubUrl?.();
   onSeg('grpSeg', v => { setGroup(v); renderBubble(); });
   $('#view').addEventListener('click', onRowClick);
   ['#blBox', '#gMeta', '#gTable'].forEach(s => $(s)?.addEventListener('click', gClick));   // 第 121 輪
@@ -1373,7 +1395,7 @@ function renderBubble() {
       const name = tr.dataset.bl, y0 = tr.getBoundingClientRect().top, foc = tr === document.activeElement;
       App.blOpen = App.blOpen === name ? null : name; App.blAll = false;
       if (App.blOpen) localStore('focus', null, name);
-      $('#blBox').innerHTML = bubbleList(groups);
+      $('#blBox').innerHTML = bubbleList(groups); App.bubUrl?.();
       window.scrollBy(0, $(`#blBox tr[data-bl="${CSS.escape(name)}"]`).getBoundingClientRect().top - y0);   // 點的那一列留在原位（上方收合時不跳走）
       if (foc) { const r = $(`#blBox tr[data-bl="${CSS.escape(name)}"]`); r.tabIndex = 0; r.focus({ preventScroll: true }); }   // 第 113 輪 D923：重畫後焦點留在這一列
     });
@@ -1580,7 +1602,7 @@ function drawBubble(groups, dates) {
       const name = ev.points[0]?.customdata?.[0];
       const g = groups.find(x => x.name === name);
       if (gd.bPan) return Plotly.Fx.unhover(gd);                          // QA135-2：捲動頁面不留說明框
-      if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); if (narrow) setTimeout(() => $('#gTitle')?.closest('.card').scrollIntoView(), 120); }   // D27-04：手機點了捲到明細；等瀏覽器補送的 click 過了才捲，不然會點到捲上來的個股列
+      if (g) { localStore('focus', null, name); App.blOpen = name; App.blAll = false; showGroup(g); App.bubUrl?.(); if (narrow) setTimeout(() => $('#gTitle')?.closest('.card').scrollIntoView(), 120); }   // D27-04：手機點了捲到明細；等瀏覽器補送的 click 過了才捲，不然會點到捲上來的個股列
     });
   });
 }
@@ -1602,7 +1624,7 @@ function subSel(g) {
 function subPick(e) {
   if (e.target.id !== 'gSub') return;
   localStore('focus', null, e.target.value); App.blAll = false;
-  gDraw(); $('#gSub')?.focus({ preventScroll: true });
+  gDraw(); App.bubUrl?.(); $('#gSub')?.focus({ preventScroll: true });
 }
 function groupRows(g) {   // D28-04：泡泡明細卡與手機清單展開共用
   const S = App.latest.stocks;

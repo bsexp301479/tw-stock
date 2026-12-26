@@ -54,7 +54,8 @@ KEEP_R = {"- 第 57 輪名詞說明補齊：": "e0de9595", "- 第 68 輪前端�
 def _want():
     """02-pm.md 二之一 A 的 5 列 → {代號: [代號, 名詞, 定義(, 連結文字, 網址)]}"""
     sec = PM[PM.index("## 二之一"):PM.index("### B.")].replace("金額（億元），", "金額（億元，不到 0.1 億寫萬），")
-    sec = re.sub(r"\| mc \|.*", re.search(r"^(\| mc \|.*)$", (ROOT / "docs/iterations/204/02-pm.md").read_text(encoding="utf-8"), re.M).group(1), sec)
+    for k, i in (("mc", 204), ("oi", 207)):
+        sec = re.sub(rf"\| {k} \|.*", re.search(rf"^(\| {k} \|.*)$", (ROOT / f"docs/iterations/{i}/02-pm.md").read_text(encoding="utf-8"), re.M).group(1), sec)
     return {k: [k, n, d] + ([m.group(1), m.group(2)] if (m := re.fullmatch(r"(.+?) → `(#/[^`]+)`", l.strip())) else [])
             for k, n, d, l in re.findall(r"^\| (tv|mc|ld|oi|ixr) \| (.+?) \| (.+?) \|(.*?)\|$", sec, re.M)}
 
