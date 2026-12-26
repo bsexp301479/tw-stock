@@ -1131,7 +1131,7 @@ function drawFutures(F) {
   const intFmt = { type: 'custom', minMove: 1, formatter: v => fmt(v) };
 
   futChart = LC.createChart($('#fC'), {
-    autoSize: true,
+    autoSize: true, handleScroll: { vertTouchDrag: false },   // 第 201 輪 A201-1（R1176）：手指上下滑時捲動頁面，左右滑照舊平移
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 10 },
     grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     crosshair: { mode: LC.CrosshairMode.Normal },

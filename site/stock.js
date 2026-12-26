@@ -538,8 +538,8 @@ window.renderStock = async function (code, sub) {
     ${SH ? chipSec('股權分散', `資料日 ${md(SH.d[shN - 1])}（每週一次，集保結算所）${SH.x ? `；${md(SH.x)} 官方資料異常，不列入` : ''}`, shCards(SH, E), (SH.nt || '') + (shN >= 2 ? chLeg('持股比例（%，每週）', 'shC', 110) +
       chLeg(`${E ? '受益' : '股東'}人數（人，每週）`, 'snC', 90) : `<div class="muted small">自 ${md(SH.d[0])} 起收錄，累積 2 週後顯示走勢。</div>`),
       `<div class="muted small val-note">${SH_NOTE[E ? 1 : 0]}</div>`) : ''}
-    ${chipSec('信用交易', MG ? md(MG.d) : '', mgCards, data.mg ? chLeg(`融資餘額（張${GK}）`, 'cmC', 110) : '')}
-    ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`借券賣出餘額（張${GK}）`, 'clC', 110) : '',
+    ${chipSec('信用交易', MG ? md(MG.d) : '', mgCards, data.mg ? chLeg(`<span>融資餘額（張${GK}<span id="cmG"></span>）</span>`, 'cmC', 110) : '')}
+    ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`<span>借券賣出餘額（張${GK}<span id="clG"></span>）</span>`, 'clC', 110) : '',
       `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : drT('占股本以目前發行股數計算。')}</div>`)}
     ${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}
     ${acHTML}` : tab === 'fund' ? `${VAL ? `<div class="muted small val-note">${noteHTML('獲利大增時本益比會落到一年低點，位置低不代表股價便宜', `一年位置 = 近 ${App.latest.valuation?.TWSE?.days ?? 242} 個交易日中，官方值小於或等於今天的天數比例（資料 ${md(VAL.d)}）。本益比 = 股價 ÷ 近 4 季 EPS，位置也反映獲利變化：獲利下降時本益比會升高；獲利大增時本益比（淨值比也可能）會落到一年低點，例如景氣循環股在獲利高峰，不代表股價便宜。${F ? '請對照下方季報卡的近 4 季 EPS 與一年前比較。' : ''}`)}</div>` : ''}${data.vu ? unitHTML(data.vu) : ''}
@@ -844,7 +844,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   };
   const priceFmt = { type: 'custom', minMove: 0.01, formatter: pfmt };
   const mk = (id, timeVisible, logo = false) => LC.createChart($('#' + id), {
-    autoSize: true,
+    autoSize: true, handleScroll: { vertTouchDrag: false },   // 第 201 輪 A201-1（R1176）：手指上下滑時捲動頁面，左右滑照舊平移
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: text2, fontSize: 11, attributionLogo: logo },
     grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     crosshair: { mode: LC.CrosshairMode.Normal },
@@ -1129,6 +1129,9 @@ function buildChip(data, E) {
         $('#ciCL').innerHTML = `${lag}<span>${name} <b class="num ${cls(W[j])}">${W[j] == null ? '--' : sgn(W[j], 0)}</b></span>`;
         $('#cuCL').innerHTML = `${lag}<span>累計 <b class="num ${cls(cum[j])}">${cum[j] == null ? '--' : sgn(cum[j], 0)}</b></span>`; });
   }
+  // 第 201 輪 B201-1（R1178）：ETF 的張數是官方原始（R596），區間內有分割、合併時寫明；股票有官方換算，不寫
+  const gn = E ? raw.slice(1).filter(r => r.gn).map(r => `；${md0(last, raw.indexOf(r))} 推測${r.gn}，之前的張數沒有換算，前後不能直接比`).join('') : '';
+  ['#cmG', '#clG'].forEach(k => { const el = $(k); if (el) el.textContent = gn; });
   if ($('#cmC')) {
     const MB = raw.map(r => r.mb), SB = raw.map(r => r.sb), cm = mk('cmC', true);
     anchors.push([cm, line(cm, MB, '#1C7ED6'), MB]);

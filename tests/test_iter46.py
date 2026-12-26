@@ -109,7 +109,7 @@ def check_wiring(src=SRC):
 
 def test_wiring():
     assert check_wiring()
-    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "3926fa8357ae"          # etf_export 一字不改
+    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "6f8ab22bd57b"          # etf_export 一字不改
     assert "epf" not in export.SCREEN_KEYS and "epf" not in inspect.getsource(export.screen_build)
 
 

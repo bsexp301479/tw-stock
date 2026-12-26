@@ -361,7 +361,7 @@ def test_export_wiring():
     i = src.index('"dv": dividends(d_, c, ev, events.get(code, [])),      # 第 24 輪 F24-6')
     assert src.index('**({"nx": nx_stock[code]} if code in nx_stock else {}),') > i                                # 沒有 nx 不輸出鍵，舊檔不變
     assert "            _write(p, E)" in src and src.index('                E["nx"] = nx_etf[code]') < src.index("            _write(p, E)")
-    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "3926fa8357ae"          # etf_export 一字不改
+    assert hashlib.sha1(inspect.getsource(export.etf_export).encode()).hexdigest()[:12] == "6f8ab22bd57b"          # etf_export 一字不改
     status = health.build_status.__code__.co_varnames[:4]
     assert status == ("cur", "data_date", "now", "state")
     assert "dividend_notices" not in (ROOT / "twstock" / "collectors" / "catchup.py").read_text(encoding="utf-8")

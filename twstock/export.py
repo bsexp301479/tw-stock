@@ -1460,14 +1460,16 @@ def etf_export(code, name, market, rows, mrows, srows, mdate, md5, sdate, sd5, e
     """
     d_, o, h, l, c, v, ch = zip(*rows)
     gx = etf_gaps(d_, c, ch, market)
-    sbl = stock_sbl(srows, sdate, sd5, None, (mrows.get(sdate) or (None,) * 5)[4])
+    P = {"d": [str(x) for x in d_], "o": [_f(x) for x in o], "h": [_f(x) for x in h], "l": [_f(x) for x in l], "c": [_f(x) for x in c],
+         "v": [round(x / 1000) if x else 0 for x in v], "ch": etf_changes(d_, c, ch, market, events, gx)[0]}
+    # 第 201 輪 B201-1（R1177）：分割、合併後的「5 日」增減用官方換算倍數；圖照舊是官方原始（R596），所以不放進 mg.k
+    conv = margin_conv(mrows, [{"t": "調", "d": str(x[0])} for x in etf_splits(code, P, gx, ())])
+    sbl = stock_sbl(srows, sdate, sd5, None, (mrows.get(sdate) or (None,) * 5)[4], conv)
     mg = margin_series(d_, mrows, (), srows)
     return {"code": code, "name": name, "market": market,
-            "prices": {"d": [str(x) for x in d_], "o": [_f(x) for x in o], "h": [_f(x) for x in h],
-                       "l": [_f(x) for x in l], "c": [_f(x) for x in c],
-                       "v": [round(x / 1000) if x else 0 for x in v], "ch": etf_changes(d_, c, ch, market, events, gx)[0]},
+            "prices": P,
             **({"gx": gx} if gx else {}),
-            **({"margin": stock_margin(mrows, mdate, md5)} if mdate else {}),     # null = 不在信用交易清單
+            **({"margin": stock_margin(mrows, mdate, md5, conv)} if mdate else {}),     # null = 不在信用交易清單
             **({"sbl": sbl} if sbl else {}),
             **({"mg": mg} if mg else {}),
             **({"dv": dv} if (dv := etf_dividends(d_, c, events, gx)) else {})}

@@ -324,7 +324,7 @@ def test_wiring():
     assert check_wiring()
     h = lambda f: hashlib.sha1(inspect.getsource(getattr(export, f)).encode()).hexdigest()[:12]
     assert [h(f) for f in ("stock_perf", "period_return", "index_return", "ix_export", "etf_export", "etf_perf")] == \
-        ["013dc5a6b765", "6898133f9289", "7de5578d4299", "26f1b6051ca4", "3926fa8357ae", "721a99f63edb"]
+        ["013dc5a6b765", "6898133f9289", "7de5578d4299", "26f1b6051ca4", "6f8ab22bd57b", "721a99f63edb"]
 
 
 class Cur:
