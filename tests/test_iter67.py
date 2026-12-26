@@ -18,7 +18,7 @@ SRC = lambda p: (ROOT / p).read_text(encoding="utf-8")
 APP, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/index.html", "README.md", "docs/iterations/README.md"))
 _grab, _node, _mut, SHA, WORDS, NODE14 = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS, T65.T61.NODE14
 OLD, NEW = "acde7843", "b36a4124"                              # 改前、本輪套用後的 app.js sha1 前 8 碼
-KEEP_V = {"app.css": "8b9e836a", "stock.js": "63baf3bc", "tools.js": "df6dcb3c", "help.js": "39dda87b", "compare.js": "d8b06b75"}
+KEEP_V = {"app.css": "8b9e836a", "stock.js": "bad5a51e", "tools.js": "df6dcb3c", "help.js": "39dda87b", "compare.js": "d8b06b75"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 TITLE = "在選股看這些股票（本站依參考價推算，和官方家數偶爾差 1 檔，官方不含存託憑證）"

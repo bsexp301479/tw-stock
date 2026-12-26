@@ -469,9 +469,9 @@ function renderToday(t) {
   // 第 190 輪 B190-1（R1115）：可只看外資或投信（兩者常常相反，合計看不出來）；預設合計，只記在這次瀏覽
   const who = App.flowWho || 'n', whoN = { n: '三大法人合計', f: '外資', t: '投信' }[who];
   const sorted = groups.map(g => ({ name: g.name, v: who === 'n' ? g[key] : g.codes.reduce((t, c) => t + (L.stocks[c]?.[who + span] ?? 0), 0) })).sort((a, b) => b.v - a.v);
-  const inflow = sorted.filter(g => g.v > 0).slice(0, 8);
-  const outflow = sorted.filter(g => g.v < 0).reverse().slice(0, 8);
-  const nFlow = App.flowAll ? 8 : 5, flowMore = inflow.length > 5 || outflow.length > 5;   // 第 13 輪 F13-5：預設各 5 個
+  const inflow = sorted.filter(g => g.v > 0);
+  const outflow = sorted.filter(g => g.v < 0).reverse();
+  const nFlow = App.flowAll ? sorted.length : 5, flowMore = inflow.length > 5 || outflow.length > 5;   // 第 13 輪 F13-5：預設各 5 個；第 194 輪 A194-5（R1144）：「顯示全部」真的列出全部
   const maxAbs = Math.max(1, ...sorted.map(g => Math.abs(g.v)));
   const stocks = Object.entries(L.stocks).filter(([, s]) => s.n1 != null);
   const topBuy = [...stocks].sort((a, b) => b[1].n1 - a[1].n1).slice(0, 10);
@@ -770,8 +770,10 @@ function marginCard(L) {
   const lots = n => `<span class="${cls(n)}">${sgn(n, 0)}</span>`;
   const c = f => [T, O].map(x => !x ? '--' : f(x));
   const col = (x, name) => name + (x && x.d < d ? `<span class="muted">（${md(x.d)}）</span>` : '');
-  const mr = x => x.mr == null ? '資料不足' : `<b>${fmt(x.mr, 1)}%</b>${s2(`前日 ${x.mr0 == null ? '--' : fmt(x.mr0, 1) + '%'}`)}`;
-  const amt = x => `${fmt(x.amt, 1)} 億${s2(`<span class="${cls(x.amt1)}">${x.amt1 > 0 ? '▲' : x.amt1 < 0 ? '▼' : ''}${fmt(Math.abs(x.amt1), 1)} 億</span>`)}`;
+  // 第 194 輪 A194-3（R1142）：近一年位置，寫法同估值卡
+  const yr = y => !y ? '' : s2(y.p >= 100 ? '一年最高' : `一年位置 ${fmt(y.p, 1)}%`) + s2(`${fmt(y.lo, y.hi < 1000 ? 1 : 0)}～${fmt(y.hi, y.hi < 1000 ? 1 : 0)}`);
+  const mr = x => x.mr == null ? '資料不足' : `<b>${fmt(x.mr, 1)}%</b>${s2(`前日 ${x.mr0 == null ? '--' : fmt(x.mr0, 1) + '%'}`)}${yr(x.yr?.mr)}`;
+  const amt = x => `${fmt(x.amt, 1)} 億${s2(`<span class="${cls(x.amt1)}">${x.amt1 > 0 ? '▲' : x.amt1 < 0 ? '▼' : ''}${fmt(Math.abs(x.amt1), 1)} 億</span>`)}${yr(x.yr?.amt)}`;
   const E = T?.etf;
   // P22：依上市股票口徑 1 日變動較大的一邊，連到融資融券排行
   const X = T || O, rk = !X ? '' : Math.abs(X.sp ?? 0) >= Math.abs(X.mp ?? 0) ? (X.sp < 0 ? 's-' : 's+') : (X.mp < 0 ? 'm-' : 'm+');
@@ -779,7 +781,7 @@ function marginCard(L) {
       <div class="l">信用交易 ${md(d)}（股票，不含 ETF）${d < L.date ? '<span class="muted">（尚未更新）</span>' : ''}${rk ? `　<a class="muted small" href="#/rank/${rk}">看排行 →</a>` : ''}</div>
       ${mxTbl([col(T, '上市'), col(O, '上櫃')], [
         ['融資', ...c(x => `${wan(x.mb)}${s2(`${lots(x.m1)}（${sgn(x.mp)}%）`)}`)],
-        ['融券', ...c(x => `${wan(x.sb)}${s2(lots(x.s1))}`)],
+        ['融券', ...c(x => `${wan(x.sb)}${s2(lots(x.s1) + (x.sp == null ? '' : `（${sgn(x.sp)}%）`))}`)],
         ['券資比', ...c(x => `${fmt(x.sr, 2)}%`)],
         ['融資維持率' + s2('自算'), ...c(mr)],
         ['融資金額' + s2('官方，含 ETF'), ...c(amt)],
@@ -788,7 +790,8 @@ function marginCard(L) {
       ${E ? `<div class="s num">ETF 另計（不計入上方）：上市 ETF 融資 ${wan(E.mb)} ${lots(E.m1)}、融券 ${wan(E.sb)} ${lots(E.s1)}</div>` : ''}
       ${etfSblLine(L.sbl_etf)}
       ${T ? `${minibars(T.m20)}<div class="s">上市股票融資增減（張），近 ${T.m20.length} 日（${md(T.d20[0])}～${md(T.d20.at(-1))}）</div>` : ''}
-      ${noteHTML('維持率為本站自算、非官方；140% 是經驗值，不是官方門檻', `<div>維持率 = Σ(融資張數 × 1,000 × 收盤) ÷ 官方融資金額，股票＋ETF，自算、非官方；涵蓋率不足 99% 時顯示「資料不足」</div>
+      ${noteHTML('維持率為本站自算、非官方；140% 是經驗值，不是官方門檻', `<div>維持率 = Σ(融資張數 × 1,000 × 收盤) ÷ 官方融資金額，股票＋ETF，自算、非官方；涵蓋率不足 99% 時顯示「資料不足」</div>${X?.yr ? `
+      <div>一年位置 = 近 ${X.yr.n} 個交易日（${X.yr.f.replaceAll('-', '/')} 起）中，小於或等於今天的天數比例；下面是這段期間的最低～最高。只是位置，不是買賣訊號。</div>` : ''}
       <div>參考（經驗值，非官方門檻）：大盤融資維持率跌到 140% 左右時，常伴隨融資斷頭賣壓。投資人整戶擔保維持率低於 130% 會被追繳，這是官方規定。</div>`)}
     </div>`;
 }
@@ -807,7 +810,7 @@ function sblLine(L) {   // 第 30 輪 D30-03：回傳信用交易小表的一列
 function etfSblLine(B) {
   if (!B) return '';
   const wan = n => `<b title="${fmt(n)} 張">${fmt(n / 1e4, n >= 1e6 ? 0 : 1)}</b> 萬張`;
-  const one = (x, name) => !x ? '' : `${name} ${wan(x.lb)} <span class="${cls(x.l1)}">${sgn(x.l1, 0)}</span>`;
+  const one = (x, name) => !x ? '' : `${name} ${wan(x.lb)} <span class="${cls(x.l1)}">${sgn(x.l1, 0)}</span>${x.d < App.latest?.date ? `<span class="muted">（${md(x.d)}）</span>` : ''}`;
   return `<div class="s num">ETF 借券賣出　${[one(B.TWSE, '上市'), one(B.TPEx, '上櫃')].filter(Boolean).join('　')}　<a class="muted small" href="#/etf">ETF 頁 →</a></div>
       <div class="note-dup">${noteHTML('ETF 借券賣出多為造市、套利與避險，不等於看空', 'ETF 借券賣出多為造市、套利與避險（例如價格高於淨值時借券賣出，申購後還券），不等於看空')}</div>`;
 }
@@ -851,15 +854,15 @@ const irGap = L => L.irx?.length ? `${L.irx.map(md).join('、')} 的公告沒有
 function irBoard(L) {
   const R = irRows(L, Object.keys(L.ir || {})), D = Object.keys(L.ir || {}).flatMap(c => irUp(c).map(x => x[0])).sort();
   return !R.length ? '' : `<section class="sec card"><details class="al-box ir-box"${App.irOpen ? ' open' : ''}>
-      <summary class="sec-h"><h2>近期法說會</h2><span class="muted small">${md(D[0])} ${D.lastIndexOf(D[0]) + 1} 場　已知 ${R.length} 場（到 ${md(L.mn.d)} 的公告）</span><span class="sp"></span><i></i></summary>
+      <summary class="sec-h"><h2>近期法說會</h2><span class="muted small">${md(D[0])} 已知 ${D.lastIndexOf(D[0]) + 1} 場　共 ${R.length} 場（到 ${md(L.mn.d)} 的公告）</span><span class="sp"></span><i></i></summary>
       ${R.join('')}
-      <div class="muted small">重大訊息中的法人說明會、投資論壇、業績發表會等。日期照公司公告，跨多日的只列第一天；${md(L.mn.d)} 之後才取消或改期的還看不出來，以原始公告為準。${irGap(L)}點股票看公告主旨。</div>
+      <div class="muted small">重大訊息中的法人說明會、投資論壇、業績發表會等。日期照公司公告，跨多日的只列第一天。很多公司前一天才公告，下一交易日的場次通常還會增加不少；${md(L.mn.d)} 之後才新增、取消或改期的還看不出來，以原始公告為準。${irGap(L)}點股票看公告主旨。</div>
     </details></section>`;
 }
 // 自選頁的卡：放在「即將除權息」下面
 function watchIr() {
   const L = App.latest, R = irRows(L, [...App.watch].filter(c => L.stocks[c]));
-  return !R.length ? '' : `<div class="card w-ir" style="margin-top:12px"><div class="sec-h"><h2>近期法說會</h2><span class="muted small">到 ${md(L.mn.d)} 的公告，之後可能取消或改期</span></div>${R.join('')}<div class="muted small">${irGap(L)}</div></div>`;
+  return !R.length ? '' : `<div class="card w-ir" style="margin-top:12px"><div class="sec-h"><h2>近期法說會</h2><span class="muted small">到 ${md(L.mn.d)} 的公告，之後可能新增、取消或改期</span></div>${R.join('')}<div class="muted small">${irGap(L)}</div></div>`;
 }
 
 // 第 16 輪 F16-3：處置／注意清單（即將處置、處置中、今日注意）；注意預設 10 檔
@@ -874,11 +877,14 @@ function alertBoard(L) {
   const dsp = x => row(x[0], `${md(x[1])}～${md(x[2])}`, [end(x) && '最後一天', x[3], x[4]].filter(Boolean).join('｜'));
   const up = A.d.filter(x => x[1] > L.date), on = A.d.filter(x => x[1] <= L.date), nEnd = on.filter(end).length;
   const nShow = App.alertAll ? A.n.length : 10;
+  // 第 194 輪 B194-1（R1141）：傍晚收集時注意股還沒公告，不寫成 0 檔；A194-1（R1143）：上市的處置公告隔天才收得到，指到「已達條件」
+  const lt = A.late, lm = !lt ? '' : lt.m.length > 1 ? '尚未收到' : `${lt.m[0] === 'TWSE' ? '上市' : '上櫃'}尚未收到`, sm = t => `<div class="muted small">${t}</div>`;
+  const hitT = !lt?.m.includes('TWSE') && (A.w || []).some(x => x[1] && S[x[0]]?.m === 'TWSE');
   const grp = (t, list, n = list.length) => `<div class="al-grp"><h3>${t}　<span class="muted small">${n} 檔</span></h3>${list.join('') || '<div class="muted small">無</div>'}</div>`;
   return `<section class="sec card"><details class="al-box"${App.alOpen ? ' open' : ''}>
-      <summary class="sec-h"><h2>處置／注意股</h2><span class="muted small">${md(L.date)}　即將處置 ${up.length}　處置中 ${on.length}${nEnd ? `（${nEnd} 檔最後一天）` : ''}　接近處置（推算）${(A.w || []).length}　今日注意 ${A.n.length}</span><span class="sp"></span><i></i></summary>
+      <summary class="sec-h"><h2>處置／注意股</h2><span class="muted small">${md(L.date)}　即將處置 ${up.length}（上市隔天才收到）　處置中 ${on.length}${nEnd ? `（${nEnd} 檔最後一天）` : ''}　接近處置（推算）${(A.w || []).length}　今日注意 ${lt?.m.length > 1 ? lm : A.n.length + (lt ? `（${lm}）` : '')}</span><span class="sp"></span><i></i></summary>
       ${A.n.length > 10 ? `<button class="chip" id="alMore">${App.alertAll ? '注意只顯示 10 檔' : '注意顯示全部'}</button>` : ''}
-      ${grp('即將處置', up.map(dsp))}${grp('處置中', on.map(dsp))}${watchGrp(A.w, S)}${grp('今日注意', A.n.slice(0, nShow).map(x => row(x[0], '', x[1])), A.n.length)}
+      ${grp('即將處置', up.map(dsp))}${sm('上市的處置公告隔天才收得到，這裡通常只有上櫃；上市請看下面「接近處置」的已達條件')}${grp('處置中', on.map(dsp))}${watchGrp(A.w, S)}${hitT ? sm('上市已達條件的，近期多半下一個交易日就開始處置') : ''}${lt ? sm(`今日注意${lm}（通常晚上才公告），接近處置${lt.m.length > 1 ? '' : `的${lm.slice(0, 2)}部分`}先算到 ${md(lt.d)}`) : ''}${lt?.m.length > 1 ? `<div class="al-grp"><h3>今日注意　<span class="muted small">${lm}</span></h3></div>` : grp('今日注意' + (lt ? `（${lm}）` : ''), A.n.slice(0, nShow).map(x => row(x[0], '', x[1])), A.n.length)}
       <div class="muted small">依證交所、櫃買中心公告；處置期間撮合間隔較長，買賣可能需預收款券。點股票看完整原因</div>
     </details></section>`;
 }
@@ -1065,7 +1071,7 @@ function futuresHTML(F) {
   }
   const roll = k > 0 && F.m[k] !== F.m[k - 1];                 // 第 14 輪 F14-3：近月和前一個交易日不同 = 今天換月
   return `<section class="sec card">
-      <div class="sec-h"><h2>${esc(F.name)}</h2><span class="muted small">日盤・契約 ${F.m[k]}${roll ? '<i class="al al-r">今天換月</i>' : ''}</span>
+      <div class="sec-h"><h2>${esc(F.name)}</h2><span class="muted small">日盤・契約 ${F.m[k]}${roll ? `<i class="al al-r">${dayOf(F.d[k]) === '今天' ? '今天換月' : md(F.d[k]) + ' 換月'}</i>` : ''}</span>
         <span class="sp"></span><span class="muted small hint">拖曳平移、滾輪縮放</span></div>
       <div class="fut-head">
         <span class="s-price num ${cls(ch)}" style="font-size:26px">${fmt(c)}</span>
@@ -1088,7 +1094,7 @@ function spreadHTML(F, k, roll) {
   const v = sp == null ? '<span class="nw">價差 --（加權指數沒有同一天的收盤）</span>'
     : `<span class="nw">價差 <b class="num ${cls(sp)}">${sgn(sp)}</b> 點</span><span class="nw">（${sp > 0 ? '正價差' : sp < 0 ? '逆價差' : '平價'}，${fmt(Math.abs(sp / (F.c[k] - sp) * 100), 2)}%${tag ? '，' + tag : ''}）</span>`;
   const wd = S ? '日一二三四五六'[new Date(S.d + 'T00:00:00').getDay()] : '';
-  const st = !S ? '' : S.n === 0 ? `<span class="nw">今天結算（${md(S.d)}，週${wd}）</span>`
+  const st = !S ? '' : S.n === 0 ? `<span class="nw">${dayOf(S.d) === '今天' ? `今天結算（${md(S.d)}，週${wd}）` : `${md(S.d)}（週${wd}）結算`}</span>`
     : `<span class="nw">${md(S.d)}（週${wd}）結算</span><span class="nw">，還有 ${S.n} 個交易日${wd !== '三' ? '（遇休市順延）' : ''}</span>`;
   const n = Math.min(60, F.d.length), s60 = (F.sp || []).slice(-n), short = '期貨 13:45、加權指數 13:30 收盤，時間不同；結算日是本站推算，以期交所公告為準';
   return `<div class="fut-sp small"><div>${v}　${st}</div>
@@ -1191,7 +1197,7 @@ function oiHTML(O, FC) {
         `<span class="fc-dot ${(p >= 0.5) === !!y ? 'hit' : 'miss'}" title="${d} 預測上漲 ${pctTxt(p)}，實際${y ? '漲' : '跌'}">${(p >= 0.5) === !!y ? '✓' : '✗'}</span>`).join('')}</div>
       <div class="muted small">羅吉斯迴歸，特徵為約當大台淨未平倉水位與增減（相對近 60 日標準化），每 20 天以過去資料重新訓練。僅供研究，非投資建議。</div>`;
     fc = beat ? head + factors + bt
-      : `<div class="muted small" style="margin-bottom:8px">依 ${md(FC.date)} 收盤後期貨法人未平倉，各因子相對近 60 日的方向與強弱</div>
+      : `<div class="muted small" style="margin-bottom:8px">依 ${md(FC.date)} 收盤後期貨法人未平倉（約當大台 = 大台 + 小台 ÷ 4 + 微台 ÷ 20），各因子相對近 60 日的方向與強弱</div>
          ${factors}
          <details class="fc-more"><summary>模型回測（實驗性，未勝過基準）</summary>${head}${bt}</details>`;
   }
@@ -2176,10 +2182,13 @@ async function renderScreen(q) {
   let [fq, fOn] = App.scrF?.[2] === k0 ? App.scrF : ['', false];                             // 第 108 輪 F104-10：條件篩選字、只看已勾選（只影響顯示，不改條件）；第 165 輪 A163-2（R961）：這次瀏覽記住，理由同 App.scrOpen
   const X = screenRows(), M = revMonth();
   const mdx = d => d ? md(d) : '--';
+  const lag = [['借券', Object.entries(S.sd || {})], ['當沖', Object.entries(S.dtd || {}).map(([m, x]) => [m, x[0]])]];   // [項目, [[市場, 資料日]]]
   const notes = [S.d !== L.date || S.fd !== L.flow_date
     ? `<div class="flow-note">選股資料（行情 ${md(S.d)}）與網站資料（${md(L.date)}）不同步${atHome() ? '，請在收集資料的電腦執行 python3 -m twstock export' : ''}</div>` : '',
     flowNote(),
-    ...[...new Set(Object.values(S.md).filter(d => d < S.d))].map(d => `<div class="flow-note">融資融券尚未更新：信用條件與欄位為 ${md(d)} 的資料</div>`)].join('');
+    ...[...new Set(Object.values(S.md).filter(d => d < S.d))].map(d => `<div class="flow-note">融資融券尚未更新：信用條件與欄位為 ${md(d)} 的資料</div>`),
+    // 第 194 輪 B194-2（R1145）：借券晚上 8 點半後才更新，當沖也可能晚一天
+    ...lag.flatMap(([t, x]) => [...new Set(x.map(([, d]) => d).filter(d => d < S.d))].map(d => { const m = x.filter(y => y[1] === d), n = (m.length < x.length ? (m[0][0] === 'TWSE' ? '上市' : '上櫃') : '') + t; return `<div class="flow-note">${n}尚未更新：${n}條件與欄位為 ${md(d)} 的資料</div>`; }))].join('');
   const save = () => localStore('screen', null, JSON.stringify(st));
   const pass = (c, x) => !c.f || c.f(x, st[c.id], st);
 
@@ -2228,7 +2237,7 @@ async function renderScreen(q) {
     const chip = ([id, name], ref) => `<button class="chip${ref ? ' ref' : ''}${st.ps === id ? ' on' : ''}" data-ps="${id}"${ref ? ' title="風險檢查，不是買賣訊號"' : ''}>${name}</button>`;
     $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('screen')}</div>
-      <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}${S.fhd ? `｜外資持股 ${[...new Set(Object.values(S.fhd))].map(md).join('、')}` : ''}${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}</div>
+      <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}${lag.map(([t, x]) => !x.length ? '' : `｜${t} ${x.every(y => y[1] === x[0][1]) ? md(x[0][1]) : x.map(([m, d]) => `${m === 'TWSE' ? '上市' : '上櫃'} ${md(d)}`).join('、')}`).join('')}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}${S.fhd ? `｜外資持股 ${[...new Set(Object.values(S.fhd))].map(md).join('、')}` : ''}${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}</div>
       <div style="margin-top:8px">${lost && !('gp' in st) ? '<div class="flow-note">找不到指定的族群，這次沒有用族群篩選</div>' : ''}${notes}</div>
       <div class="sec-h" style="margin:8px 0 0;gap:6px"><span class="muted small">預設：</span>${SCREEN_PRESETS.filter(p => p[0][0] !== 'r').map(p => chip(p)).join('')}
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
@@ -2382,7 +2391,8 @@ function renderEtf(arg) {
     at = location.hash; };
   url();
   const lots = v => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v, 0)}</td>`;
-  const dates = Object.entries(E.dates).map(([m, d]) => `${m === 'TWSE' ? '上市' : '上櫃'} ${md(d)}`).join('　');
+  const dates = Object.entries(E.dates).map(([m, d]) => `${m === 'TWSE' ? '上市' : '上櫃'} ${md(d)}`).join('　') +
+    [['融資融券', App.latest.margin], ['借券', App.latest.sbl_etf]].flatMap(([t, x]) => Object.entries(E.dates).filter(([m, d]) => x?.[m]?.d < d).map(([m]) => `　${m === 'TWSE' ? '上市' : '上櫃'}${t} ${md(x[m].d)}`)).join('');   // 第 194 輪 B194-2：比行情早才寫
   // 第 46 輪 F46-3：欄組只記在這次瀏覽（App.etfCols），「行情」輸出不變
   const head = `<div class="sec-h"><h2>ETF</h2><span class="muted small">${dates}</span>${App.latest.active_rank ? '<a class="pill hold" href="#/etf/active">主動 ETF 彙總</a>' : ''}<span class="sp"></span><a class="chip" href="#/compare">比較 →</a>
         ${segHTML('etfMktSeg', [['all', '全部'], ['TWSE', '上市'], ['TPEx', '上櫃']], mkt)}
@@ -2411,7 +2421,7 @@ function renderEtf(arg) {
       `</tbody></table></div></div>
       ${more}
       ${E.sd ? `<div class="muted small" style="margin-top:6px">規模是估計：${md(E.sd)} 集保庫存的單位數 × 當天收盤，不是投信公布的淨資產（標「投信公布」的才是）；代號 K、C 結尾的外幣計價不估計，沒有合併同一檔基金的其他幣別。　${helpA('units')}</div>${hasHn ? `<div class="muted small" style="margin-top:6px">受益人數來自集保結算所，每週公布一次${E.sd4 ? `；4 週增減是 ${md(E.sd)} 和 ${md(E.sd4)} 相比，沒有那一週資料的不寫` : ''}。這是持有的人數，不是金額：人數增加不代表資金流入，也可能是小額持有的人變多。</div>` : ''}` : ''}
-      <div class="muted small note-dup" style="margin-top:6px">共 ${list.length} 檔。${noteHTML(etfShort, `成交量為張、成交額為億元（不到 0.1 億寫萬）；融資融券為張，增減 = 今日餘額 − 前日餘額，「--」表示不在信用交易清單。借券為借券賣出（張，資料晚上 8 點半以後更新），多為造市、套利與避險，不等於看空。ETF 不計入首頁家數、成交額、類股資金流、排行與股票口徑的融資融券。${ETF_DIV_NOTE}`)}</div></section>`;
+      <div class="muted small note-dup" style="margin-top:6px">共 ${list.length} 檔。${noteHTML(etfShort, `成交量為張、成交額為億元（不到 0.1 億寫萬）；融資融券為張，增減 = 最新一天餘額 − 前一日餘額，「--」表示不在信用交易清單。借券為借券賣出（張，資料晚上 8 點半以後更新），多為造市、套利與避險，不等於看空。ETF 不計入首頁家數、成交額、類股資金流、排行與股票口徑的融資融券。${ETF_DIV_NOTE}`)}</div></section>`;
   if (perf) keyCol({ r20: 2, r60: 3, ry: 4, rw: 5 }[f]);                    // 第 46 輪 F46-3：「表現」只移含息欄；行情的兩行不作用在表現表
   else {
     keyCol({ tv: 4, p: 2, m1: 6, s1: 8, l1: 10, lb: 9 }[f]);
@@ -2630,7 +2640,7 @@ function renderWatch() {
       ${etfs.length ? `${stk ? '<div class="sec-h" style="margin-top:12px"><h2>ETF</h2>' + (HV || ep ? '' : '<span class="muted small">當日行情；成交量為張</span>') + '</div>' : ''}
       <div class="card">${HV ? (list.length ? '' : holdCap(HV, App.latest)) + holdTable(HV.e, true, HV) : ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)}</div>` : ''}${HV ? '<div class="card w-dv" hidden></div>' : ''}${gone.length ? watchGone(gone) : ''}${App.latest.nx ? watchNx() : ''}${App.latest.ir ? watchIr() : ''}
       ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>
-      <div class="al-grp"><h3>${D} 新出現　<span class="muted small">${evN.length} 檔</span></h3>${evN.map(evRow).join('') || `<div class="muted small">${D} 沒有新出現的</div>`}</div>
+      <div class="al-grp"><h3>${D} 新出現　<span class="muted small">${evN.length} 檔${(z => !z ? '' : `（${z.m.length > 1 ? '' : z.m[0] === 'TWSE' ? '上市' : '上櫃'}注意股尚未收到）`)(App.latest.alerts?.late)}</span></h3>${evN.map(evRow).join('') || `<div class="muted small">${D} 沒有新出現的</div>`}</div>
       ${evO.length ? `<details class="al-box al-grp ev-box"${App.evOpen ?? !(evN.length && window.matchMedia?.('(max-width:720px)').matches) ? ' open' : ''}><summary class="sec-h"><h3>前幾天　<span class="muted small">${evO.length} 檔</span></h3><span class="sp"></span><i></i></summary>${evO.map(evRow).join('')}</details>` : ''}<div class="muted small" style="margin-top:6px">新出現 = ${D} 才有的新訊號、當天列為注意股、當天或下一交易日開始處置${ev.some(([, s]) => s.mnr) ? `。重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨只列 ${md(App.latest.mn.d)} 的，每檔最多 2 則，其他請點股票看。官方當天的公告隔天才收到，所以不算新出現；本站沒收到的日子不會算入` : ''}</div></div>` : ''}
       ${list.length || etfs.length ? '<div class="muted small w-tip">按「✕」從自選移除；按住「≡」上下拖曳調整順序（也可按上下鍵）。完成後按「完成」</div>' : ''}</section>`;
   if ($('#rspanSeg')) onSeg('rspanSeg', v => { localStore('rspan', null, v); renderWatch(); });

@@ -96,7 +96,7 @@ def test_f13_4_index_cards():
 
 
 def test_f13_5_small_fixes():
-    assert "const nFlow = App.flowAll ? 8 : 5" in APP and "$('#flowMore')?.addEventListener('click', () => { App.flowAll = !App.flowAll; renderToday(); });" in APP
+    assert "const nFlow = App.flowAll ? sorted.length : 5" in APP and "$('#flowMore')?.addEventListener('click', () => { App.flowAll = !App.flowAll; renderToday(); });" in APP
     assert ".oi-tbl th:nth-child(n+6),.oi-tbl td:nth-child(n+6){display:none}" in CSS
     assert "按名稱旁的「☆ 加入自選」" in APP and "右上角" not in APP
     assert "$('#dateBar').innerHTML = `<span class=\"nw\">資料日 ${esc(L.date)}</span>" in APP and "（依資料寫入時間）" in APP

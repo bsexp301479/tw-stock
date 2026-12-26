@@ -26,7 +26,7 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
 HASH = {"SCR_COLS": "3b6b96cec075", "screenTable": "46d1021d6c85", "screenRow": "c387f051d377", "SCREEN_CONDS": "4b07a1079afb",
-        "renderWatch": "7eaf2cc8758a", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "9d5babaa6000", "holdTable": "6b382ab11db6"}   # 改前
+        "renderWatch": "ff798255a174", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "9d5babaa6000", "holdTable": "6b382ab11db6"}   # 改前
 WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], chip: ['n20', 'm5p', 'mu', 'l5', 'lp', 'kh4', 'fh'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
 OLD_WC = "const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp'] };\n"
@@ -119,7 +119,7 @@ def _dataline(app, mn=True):
     pre, line = _line(app)
     L = {"date": "2026-12-04", **({"mn": {"d": "2026-12-03"}} if mn else {})}
     js = "\n".join(_grab(app, n) for n in ("isNum", "fmt", "md", "revMixed", "finMixed")) + f"""
-const S = {json.dumps(S)}, L = {json.dumps(L)}, App = {{ screen: S }};
+const S = {json.dumps(S)}, L = {json.dumps(L)}, App = {{ screen: S }}, lag = [];
 {pre}
 console.log(JSON.stringify(`{line}`));"""
     return _node(js)
@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=8b9e836a", "stock.js?v=63baf3bc", "tools.js?v=df6dcb3c", "help.js?v=39dda87b", "compare.js?v=d8b06b75")))
+            and all(s in html for s in ("app.css?v=8b9e836a", "stock.js?v=bad5a51e", "tools.js?v=df6dcb3c", "help.js?v=39dda87b", "compare.js?v=d8b06b75")))
 
 
 def check_words(app=APP, readme=README, it=ITER):

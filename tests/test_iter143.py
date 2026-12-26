@@ -67,7 +67,7 @@ def site(body, app=APP, now="2026-12-23T22:00:00+08:00", lat=LAT):
 
 def check_list(app=APP):
     a = site("[ls(irBoard(L)), ls(watchIr()), irBoard(L).split('</summary>')[0].replace(/<[^>]+>/g, '').trim(), irBoard(L).includes('乙&lt;'), (irBoard(L).match(/aria-label=\"自選\"/g) || []).length, irBoard(L).includes('ir-box\" open') || irBoard(L).includes(' open>'), watchIr().includes('到 12/22 的公告'), irBoard(L).includes('以原始公告為準')]", app)
-    return a is None or a == [["12/24 2330", "12/24 1101", "12/28 2356", "02/22 2330"], ["12/24 2330", "02/22 2330"], "近期法說會12/24 2 場　已知 4 場（到 12/22 的公告）", True, 2, False, True, True]
+    return a is None or a == [["12/24 2330", "12/24 1101", "12/28 2356", "02/22 2330"], ["12/24 2330", "02/22 2330"], "近期法說會12/24 已知 2 場　共 4 場（到 12/22 的公告）", True, 2, False, True, True]
 
 
 def check_gap(app=APP):
@@ -93,7 +93,7 @@ def check_wire(app=APP, stk=STK):
     return ("    ${nxBoard(L)}\n    ${irBoard(L)}\n    ${alertBoard(L)}" in t and "$('#view details.ir-box')?.addEventListener('toggle', e => { App.irOpen = e.target.open; });" in t and "details.al-box:not(.nx-box):not(.ir-box)')" in t
             and "${App.latest.ir ? watchIr() : ''}" in _grab(app, "renderWatch") and stk.count("const IR = irUp(code);") == 1
             and "${IR.length ? `<a class=\"pill-nx pill\" href=\"#/stock/${code}/mn\">法說會 ${md(IR[0][0])}</a>` : ''}${data.mn && s?.mnr" in stk
-            and stk.index("mnCard(data.mn, code)") < stk.index("  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', ") and "（${md(x[1])} 公告）" in stk and "本站的公告收到 ${md(App.latest.mn.d)} 為止，之後取消或改期請看原始公告" in stk
+            and stk.index("mnCard(data.mn, code)") < stk.index("  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', ") and "（${md(x[1])} 公告）" in stk and "本站的公告收到 ${md(App.latest.mn.d)} 為止，之後新增、取消或改期請看原始公告" in stk
             and '<div class="s-head">\n        <div style="flex:1 1 0;min-width:0">' in stk)   # QA143-3、QA143-4
 
 

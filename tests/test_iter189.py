@@ -26,7 +26,7 @@ def test_kept():
     for src, f, a, b in ((APP, "app.js", "成交量為張、成交額為億元", "${ETF_DIV_NOTE}"), (APP, "app.js", "台股為張（四捨五入", "同一個持股日的收盤。'}"), (CMP, "compare.js", "配息率 = 近一年（365 天）", "時不計算（--）。")):
         old = _old(f)
         if old:
-            t = old[old.index(a):]
+            t = old[old.index(a):].replace('增減 = 今日餘額 − 前日餘額', '增減 = 最新一天餘額 − 前一日餘額')   # 第 194 輪 B194-2
             assert t[:t.index(b) + len(b)] in src, a
 
 

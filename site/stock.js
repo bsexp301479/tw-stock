@@ -640,7 +640,7 @@ window.renderStock = async function (code, sub) {
   if (tab !== 'k') return;
   if (!E && data.mn) { $('#view').insertAdjacentHTML('beforeend', mnCard(data.mn, code)); $('#mnMore')?.addEventListener('click', mnShowAll); }   // 第 53 輪 F53-5：走勢分頁最下方
   if (mnGo) requestAnimationFrame(() => $('#view .card.mn')?.scrollIntoView());   // 第 79 輪 F79-3：route() 捲到頂端之後
-  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', `<div class="small" style="margin-bottom:6px">法說會、業績說明會：${IR.map(x => `<b>${md(x[0])}</b>（${md(x[1])} 公告）`).join('、')}<div class="muted">日期照公司公告，跨多日的只列第一天；本站的公告收到 ${md(App.latest.mn.d)} 為止，之後取消或改期請看原始公告</div></div>`);   // 第 143 輪 F142-4
+  if (IR.length) $('#view .card.mn .sec-h')?.insertAdjacentHTML('afterend', `<div class="small" style="margin-bottom:6px">法說會、業績說明會：${IR.map(x => `<b>${md(x[0])}</b>（${md(x[1])} 公告）`).join('、')}<div class="muted">日期照公司公告，跨多日的只列第一天；本站的公告收到 ${md(App.latest.mn.d)} 為止，之後新增、取消或改期請看原始公告</div></div>`);   // 第 143 輪 F142-4
   // 第 25 輪 D25-05：關鍵數字列在寬螢幕併進頁首卡、手機放到 K 線卡下方，主圖進第一屏
   if (matchMedia('(min-width:721px)').matches) $('#view .s-head').after($('#view .metrics.kv')); else $('#vC').after($('#view .metrics.kv'));   // 第 27 輪 D27-06：手機放在主圖下方；第 28 輪 D28-05：改到成交量之後，K 線和成交量相鄰、十字線不斷開
   $('#adjSeg').title = E ? '還原：依官方除息與推測的分割、合併調整歷史價格，最新收盤不變。頁首 52 週高低一律用還原價' : '還原：依除權息、減資、面額變更調整歷史價格（現金增資除權也依官方參考價調整），最新收盤不變。均線訊號與 52 週高低一律以還原價格計算';

@@ -19,7 +19,7 @@ import time
 import unicodedata
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from math import log, prod                          # 第 125 輪 F124-2：多次分割的倍數累乘；第 131 輪 log
 from decimal import ROUND_CEILING, ROUND_FLOOR   # 第 50 輪 F50-1：漲停價捨去、跌停價進位
@@ -28,7 +28,7 @@ from . import db
 from .analysis.flow import LONG, group_flows, load_concepts, streak
 from .analysis.forecast import build_forecast, load_oi
 from .config import SITE_DATA_DIR, tw_now
-from .health import FIN_DUE, HOLDINGS, build_status, fin_quarter_for, load_state, prev_quarter, share_exists
+from .health import ALERTS_SETTLED, FIN_DUE, HOLDINGS, build_status, fin_quarter_for, load_state, prev_quarter, share_exists
 from .tradingcal import is_trading_day, load_closed, trading_days
 from .health import news_gaps, news_state         # 第 53 輪 F53-4
 from .health import newlisting_rows               # 第 91 輪 F87-7
@@ -244,6 +244,19 @@ def alert_watch(notes, days, skip):
         if hit or near:
             out.append([code, 1 if hit else 0, "、".join(hit or near)])
     return sorted(out, key=lambda x: (-x[1], x[0]))
+
+
+def alert_late(boards, markets, at, days):
+    """
+    第 194 輪 B194-1（R1141）：資料日沒有任何注意股、而且最後一次收集處置／注意股早於當天 19:00 的市場 = 還沒公告（傍晚收集時），不是 0 檔。
+    boards = {市場: 資料日的注意股檔數}；at = load_state 的 alerts_at；days = 交易日（舊到新，最後一天 = 資料日）。
+    回傳 {"m": [市場], "d": 前一個交易日}（接近處置改算到這天）；都公告了 → None。
+    """
+    settled = datetime.combine(days[-1], ALERTS_SETTLED)
+    if len(days) < 2 or at and at.replace(tzinfo=None) >= settled:
+        return None
+    late = [m for m in markets if not boards.get(m)]
+    return {"m": late, "d": str(days[-2])} if late else None
 
 
 def rights_kind(t, p, r, dr):
@@ -955,6 +968,29 @@ def market_margin(dates, official, stocks, etfs, close):
             "mr": mr, "mr0": ratio(dates[-2])[0] if len(dates) > 1 else None, "cov": cov,
             "etf": {"mb": total(E, 2), "m1": total(E, 2) - total(E, 1), "sb": total(E, 4), "s1": total(E, 4) - total(E, 3)},
             "d20": [str(x) for x in recent], "m20": [total(stocks.get(x, []), 2) - total(stocks.get(x, []), 1) for x in recent]}
+
+
+def margin_year(official, lots, px):
+    """
+    第 194 輪 A194-3（R1142）：一個市場的融資維持率、融資金額近一年位置（寫法同估值的一年位置）。
+    official：{日期: (官方融資張數, 官方融資金額仟元)}（近 VAL_DAYS 天）；lots：{(是否ETF, 代號): {日期: 融資張數}}；px：{(是否ETF, 代號): [(日期, 收盤)]}（舊到新）。
+    維持率的算法同 maint_ratio（當天沒有收盤用之前最後一次；涵蓋率不足的日子不算），改成逐檔往前補，一次算完全部日期。
+    """
+    days, items = sorted(official), defaultdict(list)
+    for key, held in lots.items():
+        ser, i, last = px.get(key, ()), 0, None
+        for d in days:
+            while i < len(ser) and ser[i][0] <= d:
+                last, i = ser[i][1] if ser[i][1] is not None else last, i + 1
+            if n := held.get(d):
+                items[d].append((n, last and float(last)))
+    mr = [v for d in days if (v := maint_ratio(items[d], *official[d])[0]) is not None]
+    amt = [round(official[d][1] / 1e5, 1) for d in days]
+    pos = lambda s: {"p": round(position(s, s[-1]), 1), "lo": min(s), "hi": max(s)}
+    out = {"n": len(days), "f": str(days[0]), "amt": pos(amt)}
+    if maint_ratio(items[days[-1]], *official[days[-1]])[0] is not None:
+        out["mr"] = pos(mr)
+    return out
 
 
 def _load_margin(cur):
@@ -2761,7 +2797,7 @@ def export_all() -> float:
             alerts[code].append({"t": kind, "a": str(ann), "s": start and str(start), "e": end and str(end),
                                  "r": reason, "m": measure})
     watch_days = [r[0] for r in cur.execute(
-        "SELECT DISTINCT TOP 30 trade_date FROM daily_prices WHERE trade_date <= ? ORDER BY trade_date DESC", latest_date)][::-1]
+        "SELECT DISTINCT TOP 31 trade_date FROM daily_prices WHERE trade_date <= ? ORDER BY trade_date DESC", latest_date)][::-1]
     watch_notes, disposed = defaultdict(dict), {}
     for code, kind, ann, reason in cur.execute("""
         SELECT s.stock_code, a.alert_type, a.announce_date, a.reason FROM stock_alerts a JOIN stocks s ON s.stock_id = a.stock_id
@@ -2783,6 +2819,10 @@ def export_all() -> float:
                              "a": tuple(None if x is None else float(x) for x in amt)})     # 第 24 輪 F24-6：股利金額
     ev_from = min((e["d"] for x in events.values() for e in x), default=latest_date)   # 第 90 輪：歷年表的資料起日（回補起點）
     mdates, mofficial, mstocks, metfs, mper = _load_margin(cur)
+    m_year = defaultdict(dict)                                  # 第 194 輪 A194-3（R1142）：近一年的官方融資張數、金額
+    for d, m, n, a in cur.execute("SELECT trade_date, market, margin_balance, amount_balance FROM margin_market WHERE trade_date IN "
+                                  f"(SELECT DISTINCT TOP {VAL_DAYS} trade_date FROM margin_market ORDER BY trade_date DESC)"):
+        m_year[m][d] = (n, a)
     first_m = min((ds[0] for ds in mdates.values()), default=latest_date)
     etf_px, etf_latest = _load_etfs(cur, first_m - timedelta(days=60))
     holdings = _load_holdings(cur)
@@ -3108,6 +3148,14 @@ def export_all() -> float:
     close = lambda code, day, is_etf: last_close((etf_px if is_etf else stock_px).get(code, []), day)
     margin = {m: market_margin(mdates[m], mofficial[m], mstocks[m], metfs[m], close) for m in ("TWSE", "TPEx")
               if mdates.get(m)} or None
+    m_lots = defaultdict(dict)                                  # 第 194 輪 A194-3：近一年位置
+    for src, etf in ((mper, False), (emg, True)):
+        for code, x in src.items():
+            mk = etf_names[code][1] if etf else stocks[code]["market"]
+            m_lots[mk][etf, code] = {d: v[1] for d, v in x.items()}
+    m_px = {**{(False, c): s for c, s in stock_px.items()}, **{(True, c): [(r[0], r[4]) for r in rows] for c, rows in epx.items()}}
+    for m, x in (margin or {}).items():
+        x["yr"] = margin_year(m_year[m], m_lots[m], m_px)
     etf_margin_rows = {code: (mp, mb, sp, sb) for m, d in mlast.items() for code, mp, mb, sp, sb in metfs[m].get(d, [])}
     # 第 15 輪 F15-2：ETF 個股檔 = latest.json etfs.rows 的 ETF（已下市、最新一天沒有列的不匯出）
     n_etf = kb_etf = 0
@@ -3240,6 +3288,11 @@ def export_all() -> float:
     # 第 17 輪 F17-2：注意累計預警（推算）；處置中、即將處置不列
     latest["alerts"]["w"] = alert_watch(watch_notes, watch_days,
                                         {c for c, v in alerts.items() if any(a["t"] == "disposal" for a in v)})
+    if late := alert_late(Counter(stocks[x[0]]["market"] for x in latest["alerts"]["n"]), ("TWSE", "TPEx"), state["alerts_at"], watch_days):
+        latest["alerts"]["late"] = late                         # 第 194 輪 B194-1：這些市場的接近處置改算到前一個交易日
+        old = alert_watch(watch_notes, watch_days[:-1], {c for c, v in alerts.items() if any(a["t"] == "disposal" for a in v)})
+        latest["alerts"]["w"] = sorted([x for x in latest["alerts"]["w"] if stocks[x[0]]["market"] not in late["m"]] +
+                                       [x for x in old if stocks[x[0]]["market"] in late["m"]], key=lambda x: (-x[1], x[0]))
     sx, sx_off, sx_site = sx_export(sxp, p_days, latest_date, {v["industry"] for v in stocks.values() if v["market"] == "TWSE"})
     if sx:
         latest["sx"] = sx                                       # 第 51 輪 F51-3：證交所上市類股指數（沒有資料不輸出）
