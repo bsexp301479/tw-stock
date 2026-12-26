@@ -158,7 +158,13 @@ function undoWatch() {
   const c = App.holdUndo[0], U = [...App.watch];
   U.splice(App.watchUndo.indexOf(c), 0, c);
   App.watchUndo = App.watch.has(c) ? null : U;
+  if (!App.watchUndo) App.undoPrev?.();
 }
+// 第 210 輪 A210-2（R1216）：連續按「✕」時，前面幾檔依序留在 App.undoMore（[holdUndo, watchUndo]）；復原一檔後換成前一檔
+App.undoPrev = () => {
+  const p = App.undoMore?.pop();
+  if (p) { [App.holdUndo, App.watchUndo] = p; undoWatch(); }
+};
 function saveWatch() { syncWatch(); undoWatch(); const v = JSON.stringify([...App.watch]); localStore('watch', null, v); watchRaw = localStore('watch', watchRaw); App.noStore = watchRaw !== v; const e = globalThis.document?.getElementById?.('wSave'); if (e) e.textContent = e.textContent.replace(/^.*?(不會同步|會消失)/, App.saveTxt()); }
 App.saveTxt = () => App.noStore ? '這個瀏覽器無法儲存（可能是私密視窗或封鎖網站資料），重新整理後會消失' : '存在這個瀏覽器裡，換裝置不會同步';   // 第 205 輪 B205-2（R1195）；排序不重畫這一頁，存檔時直接更新（QA205-1）
 // R544：其他分頁改了自選或持股。編輯、輸入中不重畫，只更新沒動過的持股輸入框；按「完成」或之後點一下再重畫
@@ -1264,12 +1270,13 @@ function drawOI(O) {
 function onRowClick(e) {
   const u = e.target.closest('[data-unwatch]'), r = e.target.closest('#watchUndo');   // 第 25 輪 D25-09：自選頁移除、復原
   if (u || r) { e.stopImmediatePropagation();   // QA25-01：#view 上累積的其他點擊監聽不再重複執行
-    if (u) { const c = u.dataset.unwatch; if (App.watch.has(c)) { App.holdUndo = [c, holdLoad()[c]]; App.watchUndo = [...App.watch]; App.watch.delete(c); } }
+    if (u) { const c = u.dataset.unwatch; if (App.watch.has(c)) { App.undoMore = App.watchUndo ? [...App.undoMore || [], [App.holdUndo, App.watchUndo]].filter(p => p[0][0] !== c) : []; App.holdUndo = [c, holdLoad()[c]]; App.watchUndo = [...App.watch]; App.watch.delete(c); } }
     else if (App.watchUndo) { App.watch = new Set([...App.watchUndo, ...App.watch]); App.watchUndo = null; }
     saveWatch();
     const [c, h] = App.holdUndo || [], H = holdLoad();                   // 第 114 輪（R545）：移除時持股一起刪，復原時一起放回；要在存好自選之後，不然又會被清掉
     if (h && !App.watch.has(c)) { App.holdUndo[3] = holdOk()[cutKey(c)]; App.holdUndo[2] = holdOk()[c]; holdSwap(c); }   // 第 146 輪 F145-4（R776）
     if (h && !App.watch.has(c)) { delete H[c]; holdSave(H); } else if (h && r && !H[c]) { H[c] = h; holdMark(cutKey(c), App.holdUndo[3]); holdSave(H); holdMark(c, App.holdUndo[2]); }
+    if (r) App.undoPrev?.();
     return renderWatch(); }
   const m = e.target.closest('.w-ev .nw');
   if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡
@@ -2673,11 +2680,12 @@ function renderWatch() {
   const stk = list.length || !etfs.length && !gone.length;                         // 只有 ETF 時不顯示股票表與 1 日／5 日
   const ev = list.filter(([, s]) => s.hl || s.dsp || s.ntc || s.mnr);               // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意；第 56 輪 F56-2：近 7 天重大訊息
   const wc = App.screen === null && list.length ? 'flow' : App.watchCols || 'flow';   // 第 32 輪 F32-1：欄位組只記在這次瀏覽；screen.json 不存在時只有資金（只有 ETF 時照樣可選持股）
-  const D = md(App.latest.date), evN = ev.filter(x => evNew(x[1])), evO = ev.filter(x => !evNew(x[1]));   // 第 156 輪 F156-4
+  const D = md(App.latest.date), evH = ev.length ? holdLoad() : {}, evS = a => [...a.filter(x => evH[x[0]]), ...a.filter(x => !evH[x[0]])],   // 第 210 輪 A210-4（R1218）：有持股的排前面
+    evN = evS(ev.filter(x => evNew(x[1]))), evO = evS(ev.filter(x => !evNew(x[1])));   // 第 156 輪 F156-4
   const evRow = ([c, s]) => {
     const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
     const M = App.latest.mn, m = s.mnr ? (M?.r || []).filter(x => x[0] === c) : [];   // 第 156 輪 F156-5：最新一個發言日的主旨
-    return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
+    return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${evH[c] ? '<i class="pill" style="font-style:normal;margin-left:4px">有持股</i>' : ''}${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
       `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(e => hlTag(e, s)).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>` +
       m.slice(0, 3).map((x, i) => `<div class="muted small al-why" style="padding-bottom:5px"><a href="#/stock/${c}/mn"${i < 2 ? ` title="${esc(x[3])}">${md(M.d)}　${esc(x[3])}` : `>${md(M.d)}　另有 ${m.length - 2} 則`}</a></div>`).join('');
   };
@@ -2687,7 +2695,7 @@ function renderWatch() {
   const cmpGo = (id, l, t) => l.length ? `<a class="chip" id="${id}" href="#/compare/${l.slice(0, 4).map(x => x[0]).join(',')}">比較${((list.length && etfs.length ? t : '') + (l.length > 4 ? '前 4 檔' : '')).replace('F前', 'F 前')} →</a>` : '';
   $('#view').innerHTML = `<section class="sec watch${App.watchEdit ? ' editing' : ''}">
       ${App.watchAdd ? watchAddNote(S, R) : ''}${App.watchShare ? `<div class="flow-note">${App.watchShare.ok ? '已複製分享連結。' : '請複製這個連結，'}在另一台裝置開啟，確認後會加入那裡的自選。<input class="w-url" readonly value="${esc(App.watchShare.url)}"></div>` : ''}
-      ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}　<button class="chip" id="watchUndo">復原</button></div>` : ''}
+      ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}${App.holdUndo?.[1] ? '（持股一起刪除）' : ''}　<button class="chip" id="watchUndo">復原</button>${(n => n ? `<span class="muted small">　之前還有 ${n} 檔，可接著復原</span>` : '')((App.undoMore || []).filter(p => !App.watch.has(p[0][0])).length)}</div>` : ''}
       <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span id="wSave" class="muted small">${App.saveTxt?.() ?? '存在這個瀏覽器裡，換裝置不會同步'}${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張'}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}<button class="chip" id="wBak" aria-expanded="${App.bak != null}">備份／匯入</button></div>
       ${App.bak != null ? BAK_HTML : ''}
       ${stk ? `<div class="card">${list.length ? HV ? holdCap(HV, App.latest) + holdTable(HV.s, false, HV) : wc === 'flow' ? stockTable(list, span, true) : watchColTable(list, wc)
@@ -3043,7 +3051,7 @@ function holdCalc(L, codes, H, fee, today) {
 }
 // 合計只算有持股且有收盤的列；今日損益是無成交、除息、-- 的列不加，k = 這些列的檔數；fx = 不併入合計的外幣檔數
 const holdSum = a => a.filter(x => x.v != null && !x.fx).reduce((S, x) => ({ n: S.n + 1, v: S.v + x.v, u: S.u + x.u, t: S.t + x.T,
-  fx: S.fx, q: S.q + (x.sp ? 1 : 0), k: S.k + (x.d == null ? 1 : 0), d: S.d + (x.d == null ? 0n : x.d) }), { n: 0, k: 0, q: 0, v: 0n, d: 0n, u: 0n, t: 0n, fx: a.filter(x => x.fx).length });
+  fx: S.fx, no: S.no, q: S.q + (x.sp ? 1 : 0), k: S.k + (x.d == null ? 1 : 0), d: S.d + (x.d == null ? 0n : x.d) }), { n: 0, k: 0, q: 0, v: 0n, d: 0n, u: 0n, t: 0n, fx: a.filter(x => x.fx).length, no: a.filter(x => x.h && x.v == null && !x.fx).length });   // no（第 210 輪 A210-1，R1215）：ETF 當天無成交、沒有收盤價的檔數
 const holdView = () => holdCalc(App.latest, [...App.watch], holdLoad(), localStore('fee', null), tlToday());
 const holdY = X => { const n = Number(X); return tlS(n / 100, n % 100 ? 2 : 0); };   // 分 → 帶正負號的元，有角分時 2 位小數
 const holdP = (U, T) => tlS(Number(U) / Number(T) * 100, 2) + '%';
@@ -3062,7 +3070,8 @@ const holdFoot = S => !S.n ? S.fx ? `<tr><td class="nm"><b>合計</b><span class
 const holdAll = V => (!V.all.n ? '' : `${V.s.sum.n && V.e.sum.n ? '全部持股（股票＋ETF）' : '全部持股'}　市值 ${tlY(Number(V.all.v))} 元　今日損益 <span class="${cls(Number(V.all.d))}">${holdY(V.all.d)}</span> 元　` +
   `未實現損益 <span class="${cls(Number(V.all.u))}">${holdY(V.all.u)}</span> 元（<span class="${cls(Number(V.all.u))}">${holdP(V.all.u, V.all.t)}</span>）${V.all.k ? `（今日損益不含無成交、除息 ${V.all.k} 檔）` : ''}`) +
   (V.x ? `${V.all.n ? '<br>' : ''}另有 ${V.x} 檔持股沒有最新行情，不在合計內（見下方「沒有最新行情」）` : '') +
-  (V.all.fx ? `${V.all.n || V.x ? '<br>' : ''}另有外幣 ETF ${V.all.fx} 檔，不在合計內` : '');   // 第 85 輪 F82-7：移到表格上方，只有一種也顯示
+  (V.all.fx ? `${V.all.n || V.x ? '<br>' : ''}另有外幣 ETF ${V.all.fx} 檔，不在合計內` : '') +
+  (V.all.no ? `${V.all.n || V.x || V.all.fx ? '<br>' : ''}另有 ${V.all.no} 檔 ETF 當天無成交、沒有收盤價，不在合計內` : '');   // 第 85 輪 F82-7：移到表格上方，只有一種也顯示
 function holdCap(V, L) {
   const x = V.s.rows.concat(V.e.rows).filter(r => r.h), b = tlTax('b', false, V.today);
   const ha = holdAll(V), s0 = `以 ${md(L.date)} 收盤全部出售試算，已扣出售手續費與證交稅；金額單位：元`;   // 第 85 輪 F82-7：合計在最上面，說明只露第一句
@@ -3259,13 +3268,13 @@ function holdDyHTML(V) {
   const o = holdDy(V), S = o.S, T = App.cmpIx?.TAIEX.slice(-21), y = v => `<b class="num ${cls(Math.round(v))}">${tlS(Math.round(v), 0)}</b>`, li = (a, t) => a.length ? `<div>${t}：${a.join('、')}</div>` : '';
   const re = '<button type="button" class="chip" data-retry>重新載入</button>';
   if (!o.n) return o.bad.length ? `<div class="muted">近 20 日增減：${o.bad.length} 檔暫時讀不到資料　${re}</div>` : '';
-  const ex = o.nw.length + V.all.fx, W = App.wkCut?.(o.D[20]), R = (k, t = `近 ${k} 日`) => { const i = 20 - k, p = (S[20] / S[i] - 1) * 100, x = T[20] && T[i] ? (T[20] / T[i] - 1) * 100 : null;
+  const ex = o.nw.length + V.all.fx + (V.all.no || 0), W = App.wkCut?.(o.D[20]), R = (k, t = `近 ${k} 日`) => { const i = 20 - k, p = (S[20] / S[i] - 1) * 100, x = T[20] && T[i] ? (T[20] / T[i] - 1) * 100 : null;
     return `<span class="nw">${t} ${y(S[20] - S[i])} 元</span><span class="nw">（${sgn(cmpR(p))}%${x == null ? '' : `，加權指數 ${sgn(cmpR(x))}%`}）</span>`; };
   const d = S.slice(1).map((v, i) => [o.D[i + 1], v - S[i]]), max = Math.max(1, ...d.map(r => Math.abs(r[1]))), top = [1, -1].map(k => o.C.filter(r => k * Math.round(r[1]) > 0).sort((a, b) => k * (b[1] - a[1]))[0]).filter(Boolean);
   return `<details class="note"><summary>以現在的股數回看：${o.wait.length ? `讀取中，還有 ${o.wait.length} 檔　` : ''}${o.bad.length ? `<b>${o.bad.length} 檔讀不到、沒有計入</b>　` : ''}${ex ? `不含 ${ex} 檔　` : ''}${R(5)}、${W ? R(...W) + '、' : ''}${R(20)}<i>每天</i></summary><div>` +
     `<div class="dv-m">${d.reverse().map(([t, v]) => `<div><span>${md(t)}</span> ${y(v)}<i style="width:${Math.abs(v) / max * 100}%;background:var(--${Math.round(v) > 0 ? 'up' : Math.round(v) < 0 ? 'dn' : 'flat'})"></i></div>`).join('')}</div>` +
     (o.n > 1 && top.length ? `<div>近 20 日影響最大：${top.map(r => `<span class="nw">${r[0]} ${y(r[1])}</span>`).join('、')}（元）</div>` : '') +
-    li(o.nw, '沒有計入（20 個交易日前還沒有成交）') + (V.all.fx ? '<div>沒有計入外幣 ETF</div>' : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割、配股或減資換算，見上方提醒</div>' : '') +
+    li(o.nw, '沒有計入（20 個交易日前還沒有成交）') + (V.all.fx ? '<div>沒有計入外幣 ETF</div>' : '') + (V.all.no ? `<div>沒有計入當天無成交的 ETF ${V.all.no} 檔</div>` : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割、配股或減資換算，見上方提醒</div>' : '') +
     (o.bad.length ? `<div>沒有計入（暫時讀不到資料）：${o.bad.join('、')}　${re}</div>` : '') +
     `<div class="muted">不是實際賺賠：每天都用現在的股數計算，這段期間有買賣、或還沒買的日子也照算。用還原收盤，除息、除權不算虧損；金額四捨五入到元，未扣手續費與稅。最後一天可能和上方的今日損益不同：除息當天的 ETF 這裡會計入；前一天沒有成交的上櫃股票，這裡和上次成交的收盤比，今日損益用官方漲跌；現金增資除權的參考價有進位差。</div></div></details>`;
 }
@@ -3297,8 +3306,8 @@ function holdTop(H) {
   const A = [...H.s.rows, ...H.e.rows].filter(r => r.v != null && !r.fx && r.d), t = [1, -1].map(k => A.reduce((m, r) => k * Number(r.d) > (m ? k * Number(m.d) : 0) ? r : m, null)).filter(Boolean);
   return t.length ? `（影響最大：${t.map(r => `<span class="nw">${esc(r.x.n)} <b class="${cls(Number(r.d))}">${holdY(r.d)}</b></span>`).join('、')}）` : '';
 }
-const holdLine = (V, L, top = '') => !V.n ? V.fx ? `<a class="w-hold" href="#/watch">外幣 ETF 持股 ${V.fx} 檔，不列合計</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元${top}　` +
-  `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準</b>` : ''}</a>` +
+const holdLine = (V, L, top = '') => !V.n ? V.fx || V.no ? `<a class="w-hold" href="#/watch">${[V.fx && `外幣 ETF 持股 ${V.fx} 檔，不列合計`, V.no && `ETF 持股 ${V.no} 檔當天無成交、沒有收盤價，不列合計`].filter(Boolean).join('；')}</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元${top}　` +
+  `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? `（今日損益不含無成交、除息 ${V.k} 檔）` : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.no ? `　另有 ${V.no} 檔 ETF 當天無成交，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準</b>` : ''}</a>` +
   `<div class="muted small">以 ${md(L.date)} 收盤全部出售試算，已扣出售手續費與證交稅</div>`;
 // 第 42 輪 F42-2：今日頁總覽「我的自選」小卡（只用 latest.json；股票列沿用 renderToday 的 rows；持股數字和自選頁同一個 holdCalc）
 function watchToday(L, rows) {
@@ -3591,7 +3600,7 @@ async function init(again) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
   window.addEventListener('hashchange', () => { if (Date.now() - (App.checkedAt || App.readAt) > 18e5) recheckLatest(); });   // 第 205 輪 B205-1（R1194）：分頁一直在前景時，換頁也會檢查，30 分鐘最多一次
   window.addEventListener('hashchange', route);
-  addEventListener('storage', e => { if (!e.key || e.key === 'tw.watch' || e.key === 'tw.hold') watchChanged(); });   // 第 114 輪 F114-1
+  addEventListener('storage', e => { if (!e.key || ['tw.watch', 'tw.hold', 'tw.fee'].includes(e.key)) watchChanged(); });   // 第 114 輪 F114-1；tw.holdOk 不可加：畫持股時會寫它，兩個分頁會互相觸發、停不下來（QA210-1）
   addEventListener('pageshow', e => { if (e.persisted) watchChanged(); });   // 從瀏覽器的返回快取回來：離開期間收不到通知
   document.addEventListener('click', watchDraw);
   route();

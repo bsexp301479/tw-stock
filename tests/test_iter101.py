@@ -27,7 +27,7 @@ _grab, _node, _mut = T56._grab, T56._node, T52._mut
 WORDS = T61.WORDS | T62.WORDS | T75.WORDS
 SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 OLD = {"app.js": "e97724c6", "stock.js": "3887b07a"}
-KEEP = {"app.css": "094527c9", "tools.js": "436c7cea", "help.js": "db1dc2b9", "compare.js": "3c793be4"}
+KEEP = {"app.css": "094527c9", "tools.js": "436c7cea", "help.js": "db1dc2b9", "compare.js": "fac0295e"}
 README_T = "python3 tests/test_iter101.py                    # 第 101 輪測試（自選頁沒有最新行情卡的名稱、個股頁自選按鈕、匯出清掉 etfp/ 舊檔）"
 HEAD = "- 第 101 輪自選與 ETF 舊檔："
 
@@ -84,7 +84,7 @@ ROW = '<div class="al-row"><a href="#/stock/{0}"><b>{0}</b>{1}</a>{2}　<button 
 
 
 def check_watch(app=APP):
-    m = re.search(r"已從自選移除 \$\{esc\((App\.watchUndo\..*?)\)\}　<button", app)
+    m = re.search(r"已從自選移除 \$\{esc\((App\.watchUndo\..*?)\)\}\$\{App\.holdUndo", app)
     if not m:
         return False
     js = "\n".join(_grab(app, n) for n in ("esc", "fmt", "md", "GONE_OLD", "watchGone")) + """

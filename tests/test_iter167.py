@@ -30,7 +30,7 @@ S.rows = {{}}; S.codes.forEach((c, i) => {{ const r = S.rows[c] = {{}}; for (con
 const add = k => {{ n[k] = (n[k] || 0) + 1; }}, X = {{}}, own = ['股本變動', '未反映配股', '台灣掛牌股數'];
 for (const c of Object.keys(L.stocks)) {{ const x = X[c] = rd('stocks/' + c), q = screenRow(c, L.stocks[c], S), b = cmpInfo([{{ c, x }}], L), t = tds(b.rows[0]), f = x.fund || {{}};
   ['pe', 'pb', 'ry', 'mc'].forEach((k, i) => {{ const v = SCR_COLS[k][1](q), want = `<td class="num ${{k === 'ry' ? cls(v) : ''}}">${{v == null ? '--' : SCR_COLS[k][2](v, {{ ...q, rm: null }})}}</td>`;
-    const got = t[i].replace(/<span class="sub2"[^>]*>([^<]*)<\\/span>/g, (m, s) => own.includes(s) ? (add(s), '') : m); if (got !== want) bad.push([c, k, t[i], want]); if (v == null) add(k + ' --'); }});
+    const got = t[i].replace(/<span class="sub2"[^>]*>([^<]*)<\\/span>/g, (m, s) => own.includes(s) ? (add(s), '') : i < 2 && /^(位置 \\d+%|一年最低|一年最高)$/.test(s) ? '' : m); if (got !== want) bad.push([c, k, t[i], want]); if (v == null) add(k + ' --'); }});
   if (t[0].includes('股本變動') !== (q.cap === 1) || t[0].includes('未反映配股') !== !!x.uw || q.ry != null && strip(b.head) !== `|本益比|淨值比|營收年增|（${{mon(q.rm)}}）|市值|`) bad.push([c, '註記', t[0], b.head]);
   if (strip(t[0]).split('|')[1] !== fmt(f.pe, 2) || strip(t[1]).split('|')[1] !== fmt(f.pb, 2) || !b.note.includes(f.date ? '是 ' + md(f.date) + ' 官方值' : '是官方值')) bad.push([c, '個股頁', t]); }}
 for (const [c, r] of Object.entries(L.etfs.rows)) {{ const g = cmpInfo([{{ c, x: {{}} }}], L), h = `{ETF_TD}`, w = strip(h).split('|'), t = strip(g.rows[0]).split('|');

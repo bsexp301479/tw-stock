@@ -26,7 +26,7 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
 HASH = {"SCR_COLS": "40c3af9bbc32", "screenTable": "46d1021d6c85", "screenRow": "c387f051d377", "SCREEN_CONDS": "459bbe0ad602",
-        "renderWatch": "7ba2bd5beead", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "9d5babaa6000", "holdTable": "6b382ab11db6"}   # 改前
+        "renderWatch": "9c45edf18d97", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "9d5babaa6000", "holdTable": "6b382ab11db6"}   # 改前
 WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], chip: ['n20', 'm5p', 'mu', 'l5', 'lp', 'kh4', 'fh'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
 OLD_WC = "const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp'] };\n"
@@ -66,7 +66,7 @@ W = ["2889", "2330", "7889", "6994", "9999"]
 
 
 def _js(app, body):
-    return "\n".join(_grab(app, n) for n in T32.NAMES) + T32.HARNESS + body
+    return "\n".join(_grab(app, n) for n in T32.NAMES) + T32.HARNESS + 'const holdLoad = () => ({});' + body
 
 
 def _tables(app, mn=True, stocks=STOCKS):
@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=094527c9", "stock.js?v=bde06dfd", "tools.js?v=436c7cea", "help.js?v=db1dc2b9", "compare.js?v=3c793be4")))
+            and all(s in html for s in ("app.css?v=094527c9", "stock.js?v=6c39064a", "tools.js?v=436c7cea", "help.js?v=db1dc2b9", "compare.js?v=fac0295e")))
 
 
 def check_words(app=APP, readme=README, it=ITER):

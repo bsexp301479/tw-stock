@@ -169,7 +169,7 @@ const HL_KINDS = {{}};
 const App = {{ latest: {json.dumps(latest, ensure_ascii=False)}, watch: new Set(['2360', '3008', '1709', '0050']) }};
 const window = {{}}, view = {{ innerHTML: '', addEventListener() {{}} }};
 const $ = s => s === '#view' ? view : view.innerHTML.includes(`id="${{s.slice(1)}}"`) ? {{ addEventListener() {{}} }} : null;
-const localStore = (k, f) => f, onRowClick = () => {{}};
+const localStore = (k, f) => f, onRowClick = () => {{}}, holdLoad = () => ({{}});
 renderWatch(); const a = view.innerHTML;
 App.watch = new Set(); view.innerHTML = ''; renderWatch();
 console.log(JSON.stringify({{ a, empty: view.innerHTML }}));"""

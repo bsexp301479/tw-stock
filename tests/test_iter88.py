@@ -301,7 +301,7 @@ def test_contrast():
         ("小卡照舊寫還原權值", check_cards, (_mut(STK, "'', gone ? '沒有最新行情' : hiD + (hlFrom", "'', hiD + (hlFrom"),)),
         ("法人5日照舊", check_cards, (_mut(STK, "gone ? '沒有最新行情' : '至 ' + fd", "'至 ' + fd"),)),
         ("河流圖照舊收盤除倍數", check_band, (_mut(STK, "E[E.length - 1] != null ? E[E.length - 1] : close / f[k]", "close / f[k]"),)),
-        ("河流圖用等號", check_band, (_mut(STK, "元 ≈ ${base}", "元 = ${base}"),)),
+        ("河流圖用等號", check_band, (_mut(STK, " ≈ ${base}", " = ${base}"),)),
         ("版號", check_files, (HTML.replace("stock.js?v=", "stock.js?v=0", 1),)),
         ("沒寫 README", check_docs, (README.replace(README_T, ""),)),
         ("用詞", check_text, (_new_lines() + ["收盤" + sorted(WORDS)[0]],)),
