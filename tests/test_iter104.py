@@ -157,7 +157,7 @@ def test_contrast():
         ("不切分組", check_groups, "setGroup(s.gk); ", ""), ("不捲到該列", check_groups, ", blJump: 1 }); }\n    if (c[0]", " }); }\n    if (c[0]"), ("同一頁不重畫", check_groups, "location.hash === c) route();", "location.hash === c) ;"),
         ("選到的列不捲動", check_groups, "list.querySelector?.('a.on')?.scrollIntoView({ block: 'nearest' });", ""), ("點擊不看第幾列", check_groups, "hits[a.dataset?.x] || ", ""),
         ("沒有 groups 會出錯", check_order, "App.latest.groups?.[gk] || []", "App.latest.groups[gk]"), ("沒有 HELP 會出錯", check_order, "typeof HELP === 'undefined' ? [] : HELP", "HELP"), ("說明文字沒改", check_order, "代號、名稱、族群或名詞的一部分", "代號或名稱的一部分"),
-        ("ETF 篩選沒套用", check_filters, "App.norm(tr.dataset.etf + tr.cells[0].textContent)", "(tr.dataset.etf + tr.cells[0].textContent)"), ("ETF 輸入沒套用", check_filters, "App.norm(App.etfQ = $('#etfQ').value.trim())", "(App.etfQ = $('#etfQ').value.trim())"),
+        ("ETF 篩選沒套用", check_filters, "App.norm(tr.dataset.etf + tr.cells[0].textContent)", "(tr.dataset.etf + tr.cells[0].textContent)"), ("ETF 輸入沒套用", check_filters, "App.etfQ.split(/\\s+/).map(App.norm)", "App.etfQ.split(/\\s+/)"),
         ("訊息篩選沒套用", check_filters, "App.norm(r.textContent)", "r.textContent"), ("訊息輸入沒套用", check_filters, "App.norm(App.mnQ || '')", "(App.mnQ || '')"),
     ]
     assert not check_files(HTML.replace("app.js?v=", "app.js?v=0")) and not check_files(readme="")

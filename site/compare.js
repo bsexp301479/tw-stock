@@ -213,7 +213,11 @@ window.renderCompare = async (arg, sub) => {
       (q ? `<div class="qnone">找不到「${esc(q)}」，可輸入代號或名稱的一部分</div>` : '');
     box.hidden = !box.innerHTML; };
   input.addEventListener('input', () => { const q = App.norm(input.value);
-    hits = q ? cmpPick(cand(L.stocks), q, list).concat(cmpPick(cand(R), q, list)).slice(0, 8) : []; on = -1; draw(); });
+    hits = q ? cmpPick(cand(L.stocks), q, list).concat(cmpPick(cand(R), q, list)).slice(0, 8) : [];
+    // 第 193 輪 A193-4（R1136）：找不到時分詞再找；「高股息」的兩種寫法一起找（同頂端搜尋、ETF 列表）
+    const ws = input.value.trim().split(/\s+/).map(App.norm), hi = s => s.replace(/高股(?=息)/g, '高');
+    if (ws[1] && !hits.length || /高股?息/.test(q)) hits = cand({ ...L.stocks, ...R }).filter(([c, s]) => !list.includes(c) && ws.every(w => hi(s.n).includes(hi(w)))).sort((a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0)).slice(0, 8);
+    on = -1; draw(); });
   input.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;                     // 注音、倉頡選字中的 Enter 不送出
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const n = hits.length;

@@ -24,7 +24,7 @@ APP, STK, HLP, HTML, README, ITER, EXP, FC, PM = (SRC(p) for p in (
 _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
 WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
 OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
-KEEP_V = {"app.css": "8b9e836a", "stock.js": "fad3b4f7", "tools.js": "df6dcb3c", "compare.js": "5dd6d7a9"}
+KEEP_V = {"app.css": "8b9e836a", "stock.js": "63baf3bc", "tools.js": "df6dcb3c", "compare.js": "d8b06b75"}
 
 # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
 B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const

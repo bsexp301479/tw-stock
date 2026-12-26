@@ -92,13 +92,13 @@ def test_etf_div_row():
     assert export.etf_div_row([], T) == {}
     assert export.etf_div_row([{"d": "2025-11-20", "t": "息", "c": 1.0, "p": 20.0}], T) == {}                      # 第 365 天（去年同一天）：不算
     one = [{"d": "2025-11-21", "t": "息", "c": 1.0, "p": 20.0, "f": "2025-11-25", "n": 4}]
-    assert export.etf_div_row(one, T) == {"dvd": "2025-11-21", "dvn": 4, "dvx": None, "dvc": 1.0}                  # 第 364 天：算
+    assert export.etf_div_row(one, T) == {"dvd": "2025-11-21", "dvn": 4, "dvx": None, "dvk": 1, "dvc": 1.0}                  # 第 364 天：算
     dv = [{"d": "2025-10-20", "t": "息", "c": 9.0, "p": 20.0},
           {"d": "2026-01-20", "t": "息", "c": 0.1, "p": 20.0, "f": "2026-01-21", "n": 2},
           {"d": "2026-04-20", "t": "息", "c": 0.2, "p": 20.0},
           {"d": "2026-10-20", "t": "息", "c": 0.3, "p": 20.0, "x": ["2026-10-30", "價格調整"]}]
-    assert export.etf_div_row(dv, T) == {"dvd": "2026-10-20", "dvn": None, "dvx": "價格調整", "dvc": 0.6}           # 合計去浮點誤差
-    assert export.etf_div_row(dv[:3], T) == {"dvd": "2026-04-20", "dvn": None, "dvx": None, "dvc": 0.3}
+    assert export.etf_div_row(dv, T) == {"dvd": "2026-10-20", "dvn": None, "dvx": "價格調整", "dvk": 3, "dvc": 0.6}           # 合計去浮點誤差
+    assert export.etf_div_row(dv[:3], T) == {"dvd": "2026-04-20", "dvn": None, "dvx": None, "dvk": 2, "dvc": 0.3}
 
 
 def _rows():
@@ -166,9 +166,9 @@ console.log(JSON.stringify([divHTML([], 'TPEx', P, true), divHTML(dv, 'TPEx', P,
 
 # ─── F36-3：ETF 列表 ────────────────────────────────────
 def test_js_etf_list():
-    assert "['dvr', '配息率', -1], ['dva', '最近除息', 1], ['dvq', '最近配息減少', 1]];" in APP
+    assert "['dvr', '配息率', -1], ['dvk', '配息次數', -1], ['dva', '最近除息', 1], ['dvq', '最近配息減少', 1]];" in APP
     assert "<th>借券增減</th><th>近一年配息</th><th>配息率</th><th>最近除息</th>${E.sd ? '<th>規模（億）</th>' : ''}${hasHn ? '<th>受益人數</th>' : ''}</tr></thead><tbody>" in APP
-    assert "keyCol({ dvr: 12, dva: 13, dvq: 13 }[f]);" in APP
+    assert "keyCol({ dvk: 11, dvr: 12, dva: 13, dvq: 13 }[f]);" in APP
     assert ".map(([c, r]) => [c, etfDiv(r, App.latest.date)]).filter(([, r]) => mkt === 'all' || r.m === mkt)" in APP
     assert "${r.dvn != null ? r.dvn + ' 天填息' : r.dvx ? '中斷' : '未填息'}" in APP
     js = "\n".join(_grab(APP, n) for n in ("ETF_SORT", "etfDiv")) + """
@@ -262,7 +262,7 @@ def test_real_data():
         E = json.loads(p.read_text(encoding="utf-8"))
         assert E.get("dv", 0) != [], code                                             # 沒有就不輸出鍵
         dv = E.get("dv", [])
-        assert {k: r[k] for k in ("dvd", "dvn", "dvx", "dvc") if k in r} == export.etf_div_row(dv, today), code
+        assert {k: r[k] for k in ("dvd", "dvn", "dvx", "dvk", "dvc") if k in r} == export.etf_div_row(dv, today), code
         ds = E["prices"]["d"]
         for x in dv:
             if "f" in x:

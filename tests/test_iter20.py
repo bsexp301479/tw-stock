@@ -32,7 +32,7 @@ def test_watch_source():
 
 
 def test_texts():
-    note = APP[APP.index("function renderEtf()"):APP.index("function renderWatch()")]
+    note = APP[APP.index("function renderEtf(arg)"):APP.index("function renderWatch()")]
     assert "自選" not in note.split("<div class=\"muted small\" style=\"margin-top:6px\">共 ")[1].split("</div>")[0]
     etf = next(l for l in README.splitlines() if l.startswith("- ETF：代號"))
     assert "排行、自選" not in etf and "自選鈕" not in etf and "第 20 輪起可加入自選" in etf

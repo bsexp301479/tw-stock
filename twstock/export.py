@@ -1195,12 +1195,12 @@ def div_run(dvy, ly):
 
 
 def etf_div_row(dv, today):
-    """第 36 輪 F36-3：ETF 列表的配息欄。最近一次同 div_screen；dvc = 近 365 天每單位配息合計（m = 之後分割的倍數，第 125 輪）。近 365 天沒有配息 → {}。"""
+    """第 36 輪 F36-3：ETF 列表的配息欄。最近一次同 div_screen；dvc = 近 365 天每單位配息合計（m = 之後分割的倍數，第 125 輪）、dvk = 次數（第 193 輪）。近 365 天沒有配息 → {}。"""
     y = [r["c"] / r.get("m", 1) for r in dv if (today - date.fromisoformat(r["d"])).days < 365]
     if not y:
         return {}
     s = div_screen(dv, today)
-    return {"dvd": s["dvd"], "dvn": s["dvn"], "dvx": s["dvx"], "dvc": round(sum(y), 6)}
+    return {"dvd": s["dvd"], "dvn": s["dvn"], "dvx": s["dvx"], "dvk": len(y), "dvc": round(sum(y), 6)}
 
 
 def div_five(y, ly):

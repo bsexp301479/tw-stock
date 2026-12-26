@@ -140,7 +140,7 @@ console.log(JSON.stringify({{ h1, h2 }}));"""
 # ─── D30-04、11：ETF、排行 ────────────────────────────────
 def test_etf_and_rank_source():
     assert "const ETF_N = 50;" in APP
-    assert "tr.hidden = q ? !App.norm(tr.dataset.etf + tr.cells[0].textContent).includes(q) : !App.etfAll && i >= ETF_N;" in APP
+    assert "tr.hidden = q ? !ws.every(w => App.norm(tr.dataset.etf + tr.cells[0].textContent).includes(w)) : !App.etfAll && i >= ETF_N;" in APP
     assert "`顯示全部 ${list.length} 檔`" in APP and "`只顯示前 ${ETF_N} 檔`" in APP and "$('#etfMore').hidden = !!q;" in APP
     assert ".etf-tbl td.nm b{display:-webkit-box;-webkit-line-clamp:2;" in CSS
     assert '<div class="rk-q"><select id="rankSel" class="sel">' in APP and APP.count('id="rankSel"') == 1

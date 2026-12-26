@@ -22,7 +22,7 @@ const { src, groups, dates, W, H, at, only } = JSON.parse(require('fs').readFile
 const cw = s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 1 : .72), 0), out = {}, shown = [], App = {}, ls = [];
 const gd = { clientWidth: W, clientHeight: H, h: {}, on(t, f) { this.h[t] = f; }, emit(t, e) { this.h[t](e); }, getBoundingClientRect: () => ({ left: 100, top: 50 }), addEventListener(t, f) { (this.L ??= new Set()).add(f); }, removeEventListener(t, f) { this.L?.delete(f); } };
 if (at != null) gd._fullLayout = { sliders: [{ active: at }] };
-const bNote = {}, $ = s => s === '#bubble' ? gd : s === '#bNote' ? bNote : { closest: () => ({ scrollIntoView() { scrolls++; } }) }, css = v => v, isDark = () => false, esc = s => s, sgn = v => String(v), fmt = v => String(v);
+const bNote = {}, $ = s => s === '#bubble' ? gd : s === '#bNote' ? bNote : { closest: () => ({ scrollIntoView() { scrolls++; } }) }, css = v => v, isDark = () => false, esc = s => s, sgn = v => String(v), yi = v => (v > 0 ? '+' : '') + Math.round(v * 1e4) + '萬', fmt = v => String(v);
 const localStore = (k, d, v) => ls.push(v), showGroup = g => shown.push(g.name), gOld = () => {}, document = { createElement: () => ({ getContext: () => ({ measureText: s => ({ width: cw(s) * 100 }) }) }) };
 let plots = 0, first, anim = [], scrolls = 0, tips = [];
 const Plotly = { newPlot(id, d, L) { plots++; gd.frames = []; gd.layout = L; gd._fullLayout = { _size: { l: 56, t: 12, w: W - 68, h: H - 143 }, sliders: [{ active: L.sliders[0].active }] }; return Promise.resolve(gd); },

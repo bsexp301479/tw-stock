@@ -25,9 +25,10 @@ ROWS = {"0050": E("元大台灣50", 9), "00625K": E("富邦上証+R", 0.0), "009
         "00687C": E("國泰20年美債+櫃U", 0.0, m="TPEx", v=25), "00982D": E("主動富邦動態入息", 0.05, dvc=2), "00631L": E("元大台灣50正2", 3), "00632R": E("元大台灣50反1", 0.0, v=4), "00635U": E("期元大S&P黃金", 0.0, v=0)}
 ETF_JS = """
 const store = {}, out = [], App = { norm: s => s, latest: { date: '2026-12-23', etfs: { rows: ROWS, dates: {} } } }, L = {}, keyCol = () => {}, holdTag = () => '', onEtfRow = 0;
+const location = { hash: '#/etf' }, history = { state: null, replaceState: (a, b, u) => { location.hash = u; } };
 const localStore = (k, d, v) => { if (v !== undefined) store[k] = v; return store[k] ?? d; };
 const trs = {}, none = () => el['#etfNone'].innerHTML.replace(/<.*?>/g, '');
-const view = { innerHTML: '', addEventListener() {}, querySelectorAll: () => { trs.a = rows().map(c => ({ dataset: { etf: c }, cells: [{ textContent: ROWS[c].n + c }] })); return trs.a; }, querySelector: () => trs.a.find(t => !t.hidden) }, el = {}, $ = s => s === '#view' ? view : view.innerHTML.includes(`id="${s.slice(1)}"`) || s.endsWith('Seg') ? el[s] ??= { value: '', addEventListener(t, f) { L[s] = f; } } : null;
+const view = { innerHTML: '', addEventListener() {}, querySelectorAll: () => { trs.a = rows().map(c => ({ dataset: { etf: c }, cells: [{ textContent: ROWS[c].n + c }] })); return trs.a; }, querySelector: () => trs.a.find(t => !t.hidden) }, el = {}, $ = s => s === '#view' ? view : view.innerHTML.includes(`id="${s.slice(1)}"`) || s.endsWith('Seg') ? el[s] ??= { value: '', addEventListener(t, f) { L[s === '#etfQ' && t === 'change' ? 'chg' : s] = f; } } : null;
 const pick = v => L['#etfKind']({ target: { value: v } }), rows = () => [...view.innerHTML.matchAll(/<tr data-etf="(\\w+)"/g)].map(m => m[1]), amt = () => Object.fromEntries([...view.innerHTML.matchAll(/<tr data-etf="(\\w+)"[^]*?<td class="num">[\\d,]+<\\/td><td class="num">([^<]*)</g)].map(m => [m[1], m[2]]));
 """
 
@@ -159,7 +160,7 @@ def test_contrast():
         ("不認得的類型出錯", check_mix, "=== localStore('etfKind', 'all')) || ETF_KIND[0]", "=== localStore('etfKind', 'all'))"), ("空的沒說明", check_mix, "$('#etfNone').innerHTML = ", "$('#etfNone').x = "), ("沒寫目前的篩選", check_mix, "`（目前只看${only}）`", "''"), ("換回有結果還寫", check_mix, "$('#view').querySelector('tr[data-etf]:not([hidden])') ? '' : ", ""),
         ("功能頁沒接上", check_pages, "hits = hits.concat(PAGES", "hits.concat(PAGES"), ("排到最前面", check_pages, "hits = hits.concat(PAGES", "hits = [].concat.call([], PAGES"), ("一個字也找", check_pages, "q[1] && (norm(p[1])", "(norm(p[1])"), ("不限 3 筆", check_pages, "p[2].includes(q))).slice(0, 3)", "p[2].includes(q)))"),
         ("沒標功能", check_pages, "t: '功能'", "t: '工具'"), ("名稱沒統一寫法", check_pages, "(norm(p[1]).includes(q)", "(p[1].includes(q)"), ("工具沒加零股", check_pages, "證交稅、零股、升降單位'", "證交稅'"), ("沒設類型", check_bond, "localStore('etfKind', null, s.ek); ", ""), ("沒清市場", check_bond, "localStore('etfMkt', null, 'all'); App", "App"),
-        ("沒清文字", check_bond, "App.etfQ = ''; }", "}"), ("代號對錯排行", check_ids, "['#/rank/f+', '外資買超排行'", "['#/rank/f-', '外資買超排行'"),
+        ("沒清文字", check_bond, "App.etfQ = ''; if (", "if ("), ("代號對錯排行", check_ids, "['#/rank/f+', '外資買超排行'", "['#/rank/f-', '外資買超排行'"),
         ("0.1 億也寫萬", check_amt, "tv > 0 && tv < 0.1", "tv > 0 && tv <= 0.1"), ("無成交也寫不到", check_amt, "tv === 0 && v > 0", "tv === 0"), ("差 10 倍", check_amt, "fmt(tv * 1e4) + '萬'", "fmt(tv * 1e3) + '萬'"), ("沒有資料變 0", check_amt, "tv === 0 && v > 0", "!tv && v > 0"),
         ("外幣也改寫", check_cells, "/[KC]$/.test(c) ? 0 : r.v", "r.v"), ("自選漏改", check_cells, "${tvf(s.tv, s.v, 1)}", "${fmt(s.tv, 1)}億"), ("均額漏改", check_cells, "v => tvf(v, 1, 2)", "v => fmt(v, 2) + '億'"),
         ("殖利率又帶正號", check_dy, "(v, x) => fmt(v, 2) + '%' + (x.dyk", "(v, x) => spct(v) + (x.dyk"), ("殖利率又上色", check_dy, "${k === 'dy' || ", "${"),
