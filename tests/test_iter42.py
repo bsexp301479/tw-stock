@@ -325,7 +325,7 @@ out.loads = loads; out.store = Object.keys(STORE);
 console.log(JSON.stringify(out));""" % (DATE, json.dumps(H)))
     if o is None:
         return
-    seg4 = '<div class="seg" id="wcolSeg"><button data-v="flow" class="on">資金</button><button data-v="perf" class="">表現</button><button data-v="fund" class="">基本面</button><button data-v="hold" class="">持股</button></div>'
+    seg4 = '<div class="seg" id="wcolSeg"><button data-v="flow" class="on">資金</button><button data-v="perf" class="">表現</button><button data-v="chip" class="">籌碼</button><button data-v="fund" class="">基本面</button><button data-v="hold" class="">持股</button></div>'
     assert seg4 in o["flow"] and "rspanSeg" in o["flow"] and "h-tbl" not in o["flow"]
     assert "wcolSeg" not in o["none"] and "h-tbl" not in o["none"]                                     # screen.json 不存在：照舊只有資金
     h, h2 = o["hold"], o["hold2"]

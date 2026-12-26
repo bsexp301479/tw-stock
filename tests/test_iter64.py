@@ -25,15 +25,15 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
-HASH = {"SCR_COLS": "2de48da2e46d", "screenTable": "46d1021d6c85", "screenRow": "c387f051d377", "SCREEN_CONDS": "6635f0ef037f",
-        "renderWatch": "c95dae6fd7a4", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "9d5babaa6000", "holdTable": "6b382ab11db6"}   # 改前
-WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
+HASH = {"SCR_COLS": "3b6b96cec075", "screenTable": "46d1021d6c85", "screenRow": "c387f051d377", "SCREEN_CONDS": "4b07a1079afb",
+        "renderWatch": "7eaf2cc8758a", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "9d5babaa6000", "holdTable": "6b382ab11db6"}   # 改前
+WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], chip: ['n20', 'm5p', 'mu', 'l5', 'lp', 'kh4', 'fh'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
 OLD_WC = "const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp'] };\n"
 MN = ("  const mn = App.latest?.mn ? `；重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日` : '';"
       "   // 第 64 輪 F64-2\n")
 CAP_F = "營收、EPS 為各股最新一期，和欄名的月份、季別不同時另外標示；淨值比位置 = 近一年中淨值比小於或等於今天的天數比例（越低越接近一年最低）"
-FUND = f"    : `{CAP_F}；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${{md(S.d)}} 計算`}}${{mn}}</div>` +\n"
+FUND = f"    : `{CAP_F}；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${{md(S.d)}} 計算`}}${{wc === 'chip' ? '' : mn}}</div>` +\n"
 OLD_FUND = f"    : '{CAP_F}'}}</div>` +\n"
 FIN = "${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}"
 INS = "${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}"
@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=8b9e836a", "stock.js?v=21ccdcf2", "tools.js?v=df6dcb3c", "help.js?v=ff3c4259", "compare.js?v=5dd6d7a9")))
+            and all(s in html for s in ("app.css?v=8b9e836a", "stock.js?v=21ccdcf2", "tools.js?v=df6dcb3c", "help.js?v=39dda87b", "compare.js?v=5dd6d7a9")))
 
 
 def check_words(app=APP, readme=README, it=ITER):
@@ -219,7 +219,7 @@ console.log(JSON.stringify(watchColTable({json.dumps(cs)}.map(c => [c, App.lates
 
 # ─── 反證：原始碼改壞，對應的檢查要失敗 ─────────────────────────────────
 def test_contrast():
-    wc = "perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn']"
+    wc = "perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], chip: ['n20', 'm5p', 'mu', 'l5', 'lp', 'kh4', 'fh'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn']"
     rows = [
         ("表現拿掉 mn", check_cols, APP, wc, wc.replace("'b20', 'mn'", "'b20'")),
         ("基本面拿掉 mn", check_cols, APP, wc, wc.replace("'ld', 'mn'", "'ld'")),
@@ -229,7 +229,7 @@ def test_contrast():
         ("說明不判斷 latest.mn", check_cols, APP, "const mn = App.latest?.mn ?", "const mn = true ?"),
         ("說明日期用 S.d", check_cols, APP, "（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，日期", "（到 ${md(S.d)} 發言日為止）公開資訊觀測站的公告則數，日期"),
         ("基本面沒有上市櫃日期句", check_cols, APP, "；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`}", "`}"),
-        ("表現也有上市櫃日期句", check_cols, APP, "÷ 52 週高${App.wIx?.(list) || ''}`\n    : `營收", "÷ 52 週高；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`\n    : `營收"),
+        ("表現也有上市櫃日期句", check_cols, APP, "÷ 52 週高${App.wIx?.(list) || ''}`\n    : wc === 'chip'", "÷ 52 週高；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${md(S.d)} 計算`\n    : wc === 'chip'"),
         ("watchColTable 傳 sort", check_cols, APP, "{ rm: true, cap: wc === 'fund' }", "{ rm: true, cap: wc === 'fund', sort: 'mn' }"),
         ("列序不照自選", check_cols, APP, "screenTable(list.map(([c, s])", "screenTable(list.slice().reverse().map(([c, s])"),
         ("SCR_COLS.mn 改字", check_cols, APP, "mn: ['重大訊息', x => x.mna", "mn: ['重大訊息（7 天）', x => x.mna"),

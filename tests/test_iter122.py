@@ -153,7 +153,7 @@ def check_private(app=APP, others=None):
 BIND = [("hl", "最近 5 個交易日（營收、EPS 為最近 20 個交易日）", EXP, "HL_DAYS, HL_REV_DAYS = 5, 20 "), ("hl", "價量、法人、基本面（營收、EPS）、主動 ETF 四個面向", APP, "ae: ['主動ETF', '主動 ETF 新增']"),
         ("hl", "同一面向有多個事件只算 1 個面向", APP, "new Set(x.hl.map(e => HL_KINDS[e[0]]?.[0]).filter(Boolean)).size"), ("hl", "當天符合、前一個交易日不符合", EXP, "if v and not prev.get(k, True)"),
         ("hl", "連續幾個交易日買超，達 3 日的那天", EXP, "streak(net[:i + 1][-30:]) >= 3"), ("hl", "20 日均成交額 0.5 億以上的股票，不含處置股與今日無成交", APP, "x.hl && !x.dsp && !x.nt && isNum(x.a20) && x.a20 >= 0.5"),
-        ("hl", "面向 3 個以上（可改成 2 個以上）", APP, "[['3', '面向 ≥ 3'], ['2', '面向 ≥ 2']]"),
+        ("hl", "面向 3 個以上（可改成 2 個以上，或只看資料日當天新出現的）", APP, "[['3', '面向 ≥ 3'], ['2', '面向 ≥ 2'], "),
         ("brd", "收盤高於 MA20 的檔數 ÷ 當天有收盤、且已有 20 個以上收盤的檔數；MA60 同理", EXP, '((20, "a20", "n20"), (60, "a60", "n60"))'), ("brd", "高於、低於前 20 個收盤", EXP, "window = px[j - 20:j]"),
         ("brd", "÷ 前 20 個交易日平均", EXP, "prior = tv[-21:-1]"), ("brd", "用還原價自算，只含股票、不含 ETF", EXP, "b_series[info[\"market\"]].append({d_[i]: float(c[i]) * af[i]"), ("brd", "不含 ETF", APP, "（自算，股票，不含 ETF）</div>"),
         ("mdd", "少於 20 天時不計算", CMP, "vol: n < 20 ? null"), ("mdd", "標準差 × √250", CMP, "/ (n - 1)) * Math.sqrt(250) * 100"), ("mdd", "之前的最高點往下", CMP, "if (x > v[hi]) hi = i;"), ("mdd", "（含起點）", CMP, "let hi = 0, dd = [0, null, null];")]

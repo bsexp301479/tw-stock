@@ -69,7 +69,7 @@ WANT = {
     "hit": [f"B{_H}", f"B{_H}", True, False],
     "mark": ["2330", "2330", None, None, "1"],
     "load": ["載入中…", "draw", "", "連線失敗，請檢查網路　重新載入", "營收、EPS 為各股最", "報酬、乖離為 12/22", ""],
-    "draw": ['data-v="flow" class="on",data-v="perf" class="",data-v="fund" class=""', "focustrue", "1/-1", True, "", "L2"],
+    "draw": ['data-v="flow" class="on",data-v="perf" class="",data-v="chip" class="",data-v="fund" class=""', "focustrue", "1/-1", True, "", "L2"],
     "aria": [".seg button, [data-rk], [data-ps], #starBtn", "aria-pressedtrue", "aria-pressedfalse"],
 }
 

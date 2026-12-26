@@ -65,7 +65,7 @@ EPS_ADJ_MIN, EPS_EV_DAYS, EPS_SIGN_TOL = 0.03, 100, Decimal("0.02")   # 第 83 �
 PF_DAYS = (5, 20, 60, 120)       # 第 23 輪 F23-1：個股頁近期表現的 N 日區間（另有今年以來 y、52 週 w、上市以來 s）
 EPF_KEYS = {20: "r20", 60: "r60", "y": "ry", "w": "rw"}   # 第 46 輪 F46-3：ETF 列表的含息報酬欄（epf 的區間 → latest.json ETF 列的鍵）
 CONV_MIN = 0.03                 # 融資融券換算：|k − 1| ≥ 3% 才視為官方已換算（第 185 輪 U185-2：原本 10%，漏掉 3591、4207；3% 用全部歷史事件驗過沒有誤判）
-SCREEN_KEYS = ("a20", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "u20", "nh", "nl",
+SCREEN_KEYS = ("a20", "a5", "vr", "r5", "r20", "r60", "rs20", "rs60", "b20", "b60", "u20", "nh", "nl",
                "rm", "ry", "rc", "rh", "r3", "cap", "dyk", "mb", "m1", "m5", "sb", "s1", "s5", "sr", "mu", "mnt", "pbp",
                "top",                                                                                 # 第 142 輪 F142-3：近 4 季 EPS 占六成以上的那一季
                "kh4",                                                                                 # 第 150 輪 C148-4：持股超過 1,000 張比率 4 週增減（百分點）
@@ -1891,7 +1891,7 @@ def highlights(d_, adj, tv, pct, net, trust, days, flow_days, idx):
     近 HL_DAYS 個交易日「新出現」的價量、法人事件 [[種類, 日期], ...]（舊到新）。
     逐日用 price_stats、streak 重算，和選股的 nh、vr、a20、s、ts、t5r 同一套口徑；新出現 = 當天符合、該股前一個資料列不符合。
       nh 創 60 日以上新高且量比 ≥ 1.5；vu 量比 ≥ 2 且漲幅 ≥ 3%；
-      s3 法人連買達 3 日；t3 投信連買達 3 日；t5 投信 5 日買超 ≥ 5 日成交額（20 日均額 × 5）的 5%。
+      s3 法人連買達 3 日；t3 投信連買達 3 日；t5 投信 5 日買超 ≥ 同 5 日成交額的 5%（第 191 輪：原本用 20 日均額 × 5 估計）。
     價量看行情日 days 的最後 HL_DAYS 天；法人看法人資料日 flow_days 的最後 HL_DAYS 天（法人比行情晚公布）。
     pct：官方漲跌幅（%）；net、trust：法人、投信買賣超（億，無資料 0）。
     """
@@ -1903,13 +1903,13 @@ def highlights(d_, adj, tv, pct, net, trust, days, flow_days, idx):
         if i + 1 < len(d_) and d_[i + 1] < min(p_from, f_from):
             continue                                   # 只從窗口前一個資料列開始算
         st = price_stats(d_[:i + 1], adj[:i + 1], tv[:i + 1], days[:bisect_right(days, d_[i])], idx)
-        vr, a20, fl = st["vr"] or 0, st["a20"], d_[i] <= f_to
-        t5 = _f(sum(trust[bisect_left(d_, flow_days[max(0, bisect_right(flow_days, d_[i]) - 5)]):i + 1]))     # 第 145 輪 F145-9：最近 5 個交易日，停牌的日子不往前補
+        vr, fl, i5 = st["vr"] or 0, d_[i] <= f_to, bisect_left(d_, flow_days[max(0, bisect_right(flow_days, d_[i]) - 5)])
+        t5, a5 = _f(sum(trust[i5:i + 1])), _f(sum(float(x or 0) for x in tv[i5:i + 1]) / YI)     # 第 145 輪 F145-9：最近 5 個交易日，停牌的日子不往前補
         now = {"nh": st["nh"] >= 60 and vr >= 1.5,
                "vu": vr >= 2 and pct[i] is not None and pct[i] >= 3,
                "s3": fl and streak(net[:i + 1][-30:]) >= 3,
                "t3": fl and streak(trust[:i + 1][-30:]) >= 3,
-               "t5": fl and a20 is not None and a20 > 0 and t5 >= a20 * 5 * 5 / 100}
+               "t5": fl and a5 > 0 and t5 >= a5 * 5 / 100}
         for k, v in now.items():
             if v and not prev.get(k, True) and d_[i] >= (p_from if k in ("nh", "vu") else f_from):
                 out.append([k, str(d_[i])])
@@ -3080,6 +3080,7 @@ def export_all() -> float:
         mkt = info["market"]
         screen[code] = {**price_stats(d_, [float(c[i]) * af[i] if c[i] is not None else None for i in range(len(d_))],
                                       tv, b_days, idx_close[mkt]),
+                        "a5": _f(sum(float(x or 0) for x in tv[n5:n]) / YI) if n else None,     # 第 191 輪 B191-3（R1125）：和 t5、n5 同一段期間的成交額
                         **revenue_stats(rev_rows), "cap": int(cap is not None), "dyk": dy_mark(ev, latest_date),   # 第 83 輪 F82-2
                         **screen_margin(mrows, mlast.get(mkt), m5.get(mkt), conv, mkt),
                         "pbp": (stock_val.get(code) or {}).get("pb", [None])[0],     # F9-4：淨值比一年位置（cap 由前端估值規則排除）
