@@ -242,7 +242,7 @@ def test_contrast():
         ("第二行 >= 1 改 > 1", lambda a: check_col(a, text=False), APP, "(x.ly >= 1 ? '滿 '", "(x.ly > 1 ? '滿 '"),
         ("排序方向改 -1", lambda a: check_col(a, text=False), APP, "'未滿 1 年') + '</span>', 1],", "'未滿 1 年') + '</span>', -1],"),
         ("欄名改字", lambda a: check_col(a, text=False), APP, "ld: ['上市櫃日期'", "ld: ['上市日期'"),
-        ("ld 欄放到 mc 之後", check_col, APP, JS_COL + "  mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'],", "  mc: ['市值', x => x.mc, v => fmt(v, 0) + '億'],\n" + JS_COL.rstrip("\n")),
+        ("ld 欄放到 mc 之後", check_col, APP, JS_COL + "  mc: ['市值', x => x.mc, v => fmt(v, v >= 100 ? 0 : 1) + '億'],", "  mc: ['市值', x => x.mc, v => fmt(v, v >= 100 ? 0 : 1) + '億'],\n" + JS_COL.rstrip("\n")),
         ("'ld' 不在不上色清單", check_color, APP, "'sr', 'mu', 'ld', 'pe',", "'sr', 'mu', 'pe',"),
         ("lyr 的 title 改字（逐字）", check_cond_text, APP, "算法同個股頁公司資料卡' },", "' },"),
         ("f 的 < 改 <=", lambda a: check_cond(a, text=False), APP, "isNum(x.ly) && x.ly < v", "isNum(x.ly) && x.ly <= v"),

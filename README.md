@@ -28,12 +28,13 @@
 
 需要 Python 3.10 以上、Docker、Microsoft ODBC Driver 18 for SQL Server。
 
-1. 複製 `.env.example` 為 `.env`，填入 `DB_PASSWORD`（至少 8 碼，含大小寫英文、數字、符號）。
+1. 複製 `.env.example` 為 `.env`，填入 `DB_PASSWORD`（至少 8 碼，含大小寫英文、數字、符號）。符號請用 `!`、`@`、`%`、`-`、`_`，不要用 `$`、`;`、`#`、`{`、`}`、引號與空白，否則資料庫會連不上。資料庫第一次啟動後才改 `.env` 的密碼，不會換掉資料庫裡的密碼。
 2. 啟動資料庫（已有自建的 SQL Server 容器就略過）：
    ```bash
    docker compose up -d
    ```
    Windows 或 Intel Mac 請先在 `.env` 加上 `MSSQL_IMAGE=mcr.microsoft.com/mssql/server:2022-latest`。
+   第一次啟動要等約 1 分鐘。下一步若寫連不上資料庫，等一下再執行一次。
 3. 執行安裝腳本，建立 `.venv`、安裝套件並建立資料表：
    - Mac：`bash scripts/mac/setup.sh`
    - Windows：雙擊 `scripts\windows\setup.bat`
@@ -57,7 +58,28 @@
 
 **有問題時**執行 `python3 -m twstock check`：列出缺什麼與下一步的指令，最後兩行是網站檔案的資料日與最後備份。
 
-**換電腦時**：安裝後先照「備份與還原」還原最近的備份，再執行收集；沒有備份時，更早的資料要用下面的 `history` 逐項補抓。
+**換電腦時**：安裝後先照「備份與還原」還原最近的備份，再執行收集；沒有備份時，照「沒有備份時補歷史」依序補抓。
+
+### 沒有備份時補歷史
+
+新安裝或沒有備份時，依序執行（以補一年為例，`2026-01-02` 換成要補的第一天；都可以中斷後重跑，只補缺的）：
+
+| 順序 | 指令（前面都是 `python3 -m twstock`） | 約需 |
+|---|---|---|
+| 1 | `collect --catch-up`（先建立股票與 ETF 清單，並收最近 10 個交易日） | 20 分鐘 |
+| 2 | `history --start 2026-01-02 --no-revenue` | 2 小時 |
+| 3 | `events --start 2026-01-02`（**不可略過**，日期要和上一步相同，否則價格不會還原、報酬會算錯，也不會有提示） | 1 分鐘 |
+| 4 | `history --start 2026-01-02 --only index tpex_index amount` | 45 分鐘 |
+| 5 | `history --start 2026-01-02 --only sbl qfii dt` | 1.5 小時 |
+| 6 | `futures --start 2026-01-02` | 2 分鐘 |
+| 7 | `history --start 2026-01-02 --only holdings` | 1～2 小時 |
+| 8 | `export` | 1 分鐘 |
+
+- 時間是用程式裡每項的秒數估算的，沒有在全新的資料庫實際跑過。
+- 過去的季報、資產負債表與月營收，本站只有從公開資訊觀測站的舊網站 `mopsov` 補抓的做法，而它的 `robots.txt` 不允許程式存取，所以沒有列在上面；不補時由每晚的收集逐期累積（每晚的月營收在開放資料缺公司或月份不同時，仍會用到 `mopsov`）。
+- 重大訊息要補時用 `history --only news`，依日期查公開資訊觀測站。
+- 個股頁的歷年股利從 2021 年起；要更早的年度時，用 `events` 分段往前補。
+- 補不回來的：30 個交易日以前的官方漲跌家數、處置／注意股的舊紀錄、過去各週的集保股權分散、已過期的除權息預告。
 
 以下是全部指令。貼到終端機時，行尾 `#` 後面的說明不要一起貼（Mac 的終端機會把它當成參數）。
 
@@ -260,13 +282,14 @@ python3 tests/test_iter207.py                    # 第 207 輪測試（泡泡圖
 python3 tests/test_iter208.py                    # 第 208 輪測試（季報比較基礎不同的提醒、單季 EPS 下滑條件、質借成數、複利的 ETF 配息率）
 python3 tests/test_iter209.py                    # 第 209 輪測試（官方異常回應的四種情況、手機選股欄位順序、表格右緣淡出）
 python3 tests/test_iter210.py                    # 第 210 輪測試（ETF 無成交的合計說明、逐檔復原、事件卡順序、河流圖日期、比較頁一年位置）
+python3 tests/test_iter211.py                    # 第 211 輪測試（市值小數位、補歷史步驟、密碼符號說明）
 python3 tests/test_iter156.py                    # 第 156 輪測試（除權息當天的漲跌與昨收、自選的除權息標記、過期預告、事件卡分新出現與前幾天、重大訊息主旨、淨值比位置）
 python3 tests/test_iter150.py                    # 第 150 輪測試（選股千張比率 4 週增加、和上次的名單比新進、處置最後一天）
 python3 tests/test_iter148.py                    # 第 148 輪測試（每晚收集的季報、資產負債表改用 OpenAPI）
 python3 tests/test_iter139.py                    # 第 139 輪測試（族群漲跌幅改用市值加權、漲跌家數、象限說明）
 ```
 
-執行全部測試（Mac，要幾分鐘；沒有印出 FAIL 就是全部通過）：
+執行全部測試（Mac，要幾分鐘；沒有印出 FAIL 就是全部通過）。要先執行過 `export` 產生 `site/data`，新電腦還沒有資料時約有 20 支會失敗；也要安裝 Node.js：
 
 ```bash
 for f in tests/test_iter*.py; do python3 "$f" >/dev/null 2>&1 || echo "FAIL $f"; done
@@ -320,8 +343,10 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 **還原（沒有提供指令，請手動執行；會覆蓋現有資料，請先停用排程並確認備份檔正確）**：
 
 1. 在專案資料夾執行 `docker cp ../_backups/TwStock_….bak MySqlServer:/var/opt/mssql/data/restore.bak`（備份在專案的上一層；容器名稱不同時請換掉 `MySqlServer`）
-2. 用能連 SQL Server 的工具（例如 Azure Data Studio、VS Code 的 SQL Server 擴充功能）連到 `master`，執行 `RESTORE DATABASE [TwStock] FROM DISK = N'/var/opt/mssql/data/restore.bak' WITH REPLACE`。若出現無法開啟備份檔（Access is denied），先執行 `docker exec -u 0 MySqlServer chown mssql /var/opt/mssql/data/restore.bak`
+2. 用能連 SQL Server 的工具（例如 VS Code 的 SQL Server 擴充功能）連到 `master`，執行 `RESTORE DATABASE [TwStock] FROM DISK = N'/var/opt/mssql/data/restore.bak' WITH REPLACE`。若出現無法開啟備份檔（Access is denied），先執行 `docker exec -u 0 MySqlServer chown mssql /var/opt/mssql/data/restore.bak`
 3. 執行 `python -m twstock check` 確認資料
+
+備份只能還原到相同或較新版本的資料庫：Mac 預設的 Azure SQL Edge 可以搬到 SQL Server 2022，反過來不行。
 
 以上步驟還沒有實際演練過。想先練習又不碰現有資料，可以把第 2 步改成還原到另一個名稱：
 
@@ -503,6 +528,7 @@ WITH MOVE 'TwStock' TO '/var/opt/mssql/data/TwStock_test.mdf', MOVE 'TwStock_log
 - 第 208 輪 選股「單季 EPS 比去年同季下滑」包含虧損擴大的公司；保險、金控去年數字重編過的，季報卡提醒 EPS 年增只能參考；近 4 季營收和月營收方向相反時提醒；股票質借帶入不在信用交易清單的股票時成數先填 40%，外幣 ETF 註明不能當擔保品；複利帶入 ETF 時寫近一年配息率
 - 第 209 輪 官方回應異常時不寫錯資料、也不誤報齊全：營收年增過大、處置股與除權息欄位改名、法人欄位錯位、行情只收到一部分；手機選股先顯示條件欄，表格右緣還有欄位時淡出
 - 第 210 輪 持股裡當天無成交的 ETF 寫出不在合計內；連續移除自選可逐檔復原（含持股）；事件卡先列有持股的；河流圖那句的日期與收盤同一天；比較頁加本益比、淨值比的一年位置
+- 第 211 輪 排行、選股、比較頁的市值不到 100 億時寫 1 位小數，和個股頁相同；README 補「沒有備份時補歷史」、密碼符號、還原版本與測試前提
 - 第 157 輪族群到個股：泡泡圖回放到過去日期時，成分股卡最上面寫圖上那一天的族群數字，並寫明下面是最新資料。法人資料日比行情早時，總覽類股漲跌、錢流、個股頁的類股漲跌都寫出日期。一檔占族群市值一半以上時，`latest.json` 的族群多 `rest` = 扣掉那一檔後的市值加權漲跌 %（算法同 `chg_1d`），清單寫「其餘」。清單可切「漲跌、成交占比」：5 日、20 日 = `frames` 的每日漲跌連乘（起點同類股指數的 5 日、20 日；除權息用參考價，不算下跌；停牌當天算 0%）；占比 = 族群成交額 ÷ 34 個類股成交額合計（每檔股票只屬於一個類股，不含 ETF），第二行是前 19 日平均。選股加「族群」條件（網址 `gp=分組:名稱`，分組是 `industry`、`chain`、`concept`；不含子類別；找不到的族群不套用並寫出來），成分股卡可直接帶到選股。總覽 20 日新高、新低家數連到選股，條件是收盤高於（低於）前 20 個收盤，家數相同。
 - 第 156 輪除權息當天與自選事件：股票除權息當天，個股頁首照寫漲跌（和參考價比，同自選、排行、K 線圖例），「昨收」寫真正的前一日收盤，另外寫明參考價與每股現金股利；ETF 除息日維持不比價。資料日當天除權息的股票與 ETF 在 `latest.json` 多 `xd`（`[類型, 每股現金]`，只有除權是 0、沒有拆開現金是 null），自選名稱旁標「息／權／權息」，除權息卡列出估計可領金額；今日損益不加股利。過了除權息日（台灣日期）的預告不再寫「即將」。自選事件卡分「資料日新出現」與「前幾天」，並列最新一個發言日的重大訊息主旨（每檔最多 2 則）。90 天內有股本變動的股票，自選與選股不列淨值比位置，同個股頁。
 - 第 155 輪 ETF：個股頁與 ETF 列表加規模（估）＝ 每週集保庫存單位數 × 當天收盤（`latest.json` 的 `etfs.rows` 的 `sz` 億元、`su` 單位數 4 週變化 %，已換算分割；`etfs.sd` 集保資料日），外幣計價、剛上市、集保週前 7 天內剛分割的不估計；有持股資料的主動 ETF 改用投信公布的淨資產（`szd` 持股日）。主動 ETF 持股頁加單位數 5 日、20 日（`sum.u5`、`u20`）與近 20 日折溢價平均、最低、最高（`sum.p20`）。股權分散：兩週中間有分割、合併的 ETF，和集保庫存合計差 3% 以上的股票（個股 `sh.q`，規則同選股的持股超過 1,000 張比率變化），比例的變化寫「--」並說明原因。沒有最新行情的 ETF 也留 `etfp/` 檔並列進 `gone`（`e` = 1），搜尋得到、個股頁打得開，不列入 ETF 列表。ETF 篩選與搜尋把「高股息」「高息」當作同一種說法，搜尋可直接開「高股息 ETF」「主動式 ETF」，原有結果的順序不變。
