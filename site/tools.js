@@ -239,7 +239,7 @@ function tlCpForm(st, I) {
   const dv = st.dv !== '0';
   return `<div class="tl-segs">${tlSeg('at', [['end', '期末投入'], ['begin', '期初投入']], st.at)}${tlSeg('dv', [['0', '不計股利'], ['re', '股利再投入'], ['out', '股利領出']], st.dv)}</div>` +
     tlIn('P', '初始金額（元）', st.P) + tlIn('M', '每月投入（元）', st.M) + tlIn('r', dv ? '價格年變動率（%）' : '年報酬率（%）', st.r, '自行假設，必填') + tlIn('n', '年數（1～50）', st.n) +
-    (dv ? tlIn('y', '殖利率（%）', st.y, '必填') + (I && I.dy != null ? `<div class="muted small tl-f">本站最新殖利率 ${fmt(I.dy, 2)}%${I.dy > 0 && I.dyk ? `（${I.dyk}）` : ''}</div>` : '') : '');
+    (dv ? tlIn('y', '殖利率（%）', st.y, '必填') + (I && I.cy ? `<div class="muted small tl-f">${I.cy}</div>` : I && I.dy != null ? `<div class="muted small tl-f">本站最新殖利率 ${fmt(I.dy, 2)}%${I.dy > 0 && I.dyk ? `（${I.dyk}）` : ''}</div>` : '') : '');
 }
 function tlPlForm(st) {
   return `<div class="tl-segs">${tlSeg('u', [['lot', '張'], ['sh', '股']], st.u)}${tlSeg('base', [['365', '計息 ÷365'], ['360', '計息 ÷360']], st.base)}</div>` +
@@ -422,13 +422,13 @@ function tlAcForm(st) {
 // 第 164 輪 U163-B4（R959）：折扣填 1 以下時提醒單位（65 折要填 6.5），不擋、不改值。第 178 輪 QA164-3（R1063）：at = 自選頁與個股頁首，寫明到哪裡改
 const tlLow = (st, at) => { const c = Math.round(tlNum(st.d, 2) * 100);
   return c > 0 && c <= 100 ? `<div class="flow-note">${pfmt(c / 100)} 折 = 手續費原價的 ${pfmt(c / 10)}%${c < 10 ? '' : `。如果是${c === 100 ? '不打折' : ` ${c % 10 ? c : c / 10} 折`}，請${at ? '到<a href="#/tools/dt" style="color:var(--blue)">工具 › 交易成本</a>改' : ''}填 ${pfmt(c / 10)}`}</div>` : ''; };
-const TL_VIEW = { dt: ['交易成本與損益兩平', tlDtForm, (st, I, t) => tlLow(st) + tlDtOut(st, I, t)], cp: ['複利', tlCpForm, tlCpOut], pl: ['股票質借（單檔擔保品）', tlPlForm, tlPlOut], dv: ['除權息試算', tlDvForm, (st, I, t) => tlSp(I, st.n, st.cost) + tlDvOut(st, I, t)], ac: ['平均成本（多筆合計）', tlAcForm, (st, I, t) => tlSp(I, st.n0, st.p0) + tlLow(st) + tlAcOut(st, I, t)] };
+const TL_VIEW = { dt: ['交易成本與損益兩平', tlDtForm, (st, I, t) => tlLow(st) + tlDtOut(st, I, t)], cp: ['複利', tlCpForm, tlCpOut], pl: ['股票質借（單檔擔保品）', tlPlForm, (st, I) => (I && I.cap ? `<div class="small val-note" style="margin-bottom:8px">${I.cap}</div>` : '') + tlPlOut(st, I)], dv: ['除權息試算', tlDvForm, (st, I, t) => tlSp(I, st.n, st.cost) + tlDvOut(st, I, t)], ac: ['平均成本（多筆合計）', tlAcForm, (st, I, t) => tlSp(I, st.n0, st.p0) + tlLow(st) + tlAcOut(st, I, t)] };
 const TL_FOOT = '試算僅供參考，不代表實際成交、扣款或核貸金額；費率、稅率、折扣與規則以券商與主管機關公告為準。';
 
 // 網址帶代號時讀最新收盤（股票 data/stocks、ETF data/etfp）；不在 latest.json 的代號不發請求
 async function tlLoad(code) {
   const fx = TL.keep, clear = () => {                                                  // 第 127 輪 QA115-3（R618）：不留上一檔的價格、種類與股利
-    Object.assign(TL.dt, { b: '', s: '', ref: '', k: 's' }); Object.assign(TL.pl, { p1: '', p2: '' }); TL.ac.k = 's'; TL.cp.y = '';
+    Object.assign(TL.dt, { b: '', s: '', ref: '', k: 's' }); Object.assign(TL.pl, { p1: '', p2: '', cap: '60' }); TL.ac.k = 's'; TL.cp.y = '';
     Object.assign(TL.dv, { mk: 'l', k: 's', p: '', c: '', s: '0', cost: '', y1: '' });
   };
   if (fx) { TL.dt.m = fx[0]; Object.assign(TL.ac, { m: fx[1] == null ? fx[0] : fx[1], mo: fx[2] }); TL.keep = null; }   // 第 127 輪（R617）：離開外幣 ETF，最低手續費換回原本的（QA127-1：平均成本頁自己改的也是）
@@ -452,10 +452,14 @@ async function tlLoad(code) {
     : nw && nw < 5 ? `上市（櫃）第 ${nw} 個交易日，前 5 個交易日沒有漲跌幅限制`
     : d.nx && d.nx[0].d === L.nd ? `下一交易日 ${md(L.nd)} 除權息，不是以收盤價計算漲跌停；參考價${tlNx(d.nx[0])[0] ? '見「除權息」分頁' : '請看官方公告'}` : '';
   Object.assign(TL.dt, { b: c, s: '', ref: c, k });   // 第 115 輪 F114-3：和持股表同一個判斷
-  Object.assign(TL.pl, { p1: c, p2: '' });
+  // 第 208 輪 A208-1（R1207）：不在信用交易清單（個股檔沒有 margin）先填 40%；外幣 ETF 不能當擔保品
+  Object.assign(TL.pl, { p1: c, p2: '', cap: d.margin ? '60' : '40' });
+  TL.info.cap = TL.info.fx ? '證券商不限用途借貸的擔保品不含外幣買賣的 ETF，以下只是計算，請以券商為準' : d.margin ? '' : '這檔不在信用交易清單，可借成數先填 40%，請以券商為準';
   Object.assign(TL.ac, { cur: c, k });   // 第 41 輪：目前價格 = 最新收盤
   if (TL.info.fx) { TL.keep = [TL.dt.m, TL.ac.m, TL.ac.mo]; TL.dt.m = '0'; Object.assign(TL.ac, { m: '0', mo: '0' }); }        // 第 127 輪：外幣 ETF 不套新台幣的最低手續費（不存進設定）
   TL.cp.y = TL.info.dy != null ? String(TL.info.dy) : '';
+  // 第 208 輪 A208-2（R1208）：ETF 沒有官方殖利率，只寫近一年配息率、不預填（有些 ETF 近一年的配息是前三年平均的好幾倍）
+  TL.info.cy = E && E.dvc > 0 ? !(E.c > 0) ? '最新一天沒有成交，沒有配息率，請自行填入' : `近一年配息率 ${fmt(E.dvc / E.c * 100, 2)}%（過去的配息，不代表未來${E.y1 ? '；掛牌未滿一年' : dvmTxt(E) && '；' + dvmTxt(E)}），請自行填入` : '';
   const [o, h] = tlDvLoad(d, !!E);                                                     // 第 39 輪 F39-2；第 40 輪傳 ETF 旗標
   TL.info.dvh = h;
   // 第 197 輪：槓桿、反向、期貨 ETF（代號 L、R、U 結尾）的漲跌幅不是 ±10%；近一年配息和平常差很多時，成本殖利率下面加一行（y1 = 帶入值，改過就不寫）

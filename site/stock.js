@@ -646,6 +646,7 @@ window.renderStock = async function (code, sub) {
   if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1
   if (tab === 'fund' && F) renderCut(F, data.bs, data.bt, data.ev);                   // 第 158 輪 H158-2
   if (tab === 'fund' && F) renderGap(F, data.revenue);                                // 第 145 輪 F145-26
+  if (tab === 'fund' && F) renderBase(F, data.revenue);                               // 第 208 輪
   if (tab === 'fund' && F) renderMargin(F);                                           // 第 112 輪 F109-6：EPS 柱圖可切換毛利率、營益率、稅後淨利率
   if (tab === 'fund' && data.band) { renderBand(data, bandView(data));                // 第 37 輪 F37-3：本益比／淨值比切換
     onSeg('bandSeg', v => { localStore('bandV', null, v); document.querySelectorAll('#bandSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); renderBand(data, v); }); }
@@ -1349,6 +1350,19 @@ function renderGap(F, rows) {
   const L = F.q.at(-1), y = Math.floor(L[0] / 100), m0 = L[0] % 100 * 3, M = rows.filter(r => r[0] === y && r[1] > m0 - 3 && r[1] <= m0 && r[2] != null), s = M.reduce((a, r) => a + r[2], 0), g = Math.abs(s - L[5]);
   if (L[5] == null || M.length < 3 || g < 1e5 || g < Math.abs(L[5]) / 2) return;
   [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${qName(L[0])} 季報營收 ${fmt(L[5] / 1e5, 2)} 億，和三個月的月營收合計 ${fmt(s / 1e5, 2)} 億差很多；${L[0] % 100 === 1 ? '兩個都是官方值' : '單季是本季累計減上一季累計' + (L[5] < 0 ? '，累計比上一季少時會是負數' : '')}</div>`);
+}
+
+// ─── 第 208 輪：季報的比較基礎不同時的提醒，只寫數字，不寫原因（沒有查證）───
+// B208-1（R1204）：金融、保險等業別，官方公布的去年累計營收和本站收錄的去年各月原始合計差 1% 以上 → 去年的數字重編過，本站的去年 EPS 是當時申報的
+// B208-3（R1206）：近 4 季營收和同一段 12 個月的月營收，增減方向相反、相差 5 個百分點以上（季報前後計算範圍不同，累計相減會混在一起）
+function renderBase(F, rows) {
+  const k = F.q.at(-1)[0], Y = Math.floor(k / 100), put = (el, t) => el.insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`), sum = R => R.reduce((a, r) => a + r[2], 0);
+  const R = rows.filter(r => r[0] === Y).at(-1), P = R ? rows.filter(r => r[0] === Y - 1 && r[1] <= R[1] && r[2] != null) : [], s = sum(P);
+  if (F.t !== 'ci' && R?.[8] > 0 && s > 0 && P.length === R[1] && Math.abs(R[8] / s - 1) >= .01) put([...document.querySelectorAll('#finBox .fin-bars')].pop(),
+    `去年的數字可能重編過：去年 1～${R[1]} 月累計營收，官方現在公布 ${fmt(R[8] / 1e5, 1)} 億，當時各月合計 ${fmt(s / 1e5, 1)} 億。本站的去年 EPS 是當時申報的，年增和「一年前」只能參考`);
+  const T = $('#finBox .y4')?.closest('.tbl-wrap'), [a, b] = F.y4 || [], n = Y * 12 + k % 100 * 3, M = i => rows.filter(r => { const m = r[0] * 12 + r[1]; return r[2] != null && m > n - 12 * (i + 1) && m <= n - 12 * i; }), A = M(0), B = M(1), x = sum(A), y = sum(B);
+  if (T && b && b[0] > 0 && y > 0 && A.length === 12 && B.length === 12 && (a[0] - b[0]) * (x - y) < 0 && Math.abs(a[0] / b[0] - x / y) >= .05)
+    put(T, `近 4 季營收比前 4 季 ${sgn((a[0] / b[0] - 1) * 100, 1)}%，同一段時間的月營收合計卻是 ${sgn((x / y - 1) * 100, 1)}%：季報前後的計算範圍可能不同，這張表的增減只能參考`);
 }
 
 // ─── 第 63 輪 F63-3：第 52 輪 3 格之下加近 8 季走勢柱（T = 匯出的 bt，和 fin.q 逐季對齊；renderFin、renderBs 不改）───
