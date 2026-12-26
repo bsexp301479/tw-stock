@@ -153,7 +153,7 @@ def test_contrast():
         ("返回快取沒更新", "draw", "if (e.persisted) ", "if (0) "), ("復原少了持股", "undo", "else if (h && r && !H[c]) {", "else if (0) {"),
         ("先放持股才存自選", "undo", "    saveWatch();\n    const [c, h] = App.holdUndo || [], H = holdLoad();", "    const [c, h] = App.holdUndo || [], H = holdLoad(); setTimeout(saveWatch);"),
         ("復原帶回別人移除的", "undo2", "syncWatch(); undoWatch(); App.starShow()", "syncWatch(); App.starShow()"), ("別處加回還顯示復原", "undo2", "App.watch.has(c) ? null : U", "U"),
-        ("復原帶回自己移除的", "undo3", "syncWatch(); undoWatch(); localStore", "syncWatch(); localStore"), ("✕ 沒有刪持股", "undo3", "{ delete H[c]; holdSave(H); }", "{}"),
+        ("復原帶回自己移除的", "undo3", "syncWatch(); undoWatch(); const v", "syncWatch(); const v"), ("✕ 沒有刪持股", "undo3", "{ delete H[c]; holdSave(H); }", "{}"),
         ("壞內容出錯", "bad", "catch (e) { return null; } }   // QA114-2", "finally {} }   // QA114-2"), ("不是陣列", "bad", "Array.isArray(a) ? a : null", "a"), ("壞內容清掉持股", "bad", " || !Array.isArray(W) || W.includes(c)", " || Array.isArray(W) && W.includes(c)"),
         ("只填一格就被補上", "half", " && !el.matches('[aria-invalid=\"true\"]')", ""), ("說明被收合", "half", "if (op && $('.h-cap details'))", "if (0)"),
         ("排到別人移除的旁邊", "stale", "while (s && !App.watch.has(id(s)))", "while (0)"), ("空的復原", "stale", "if (App.watch.has(c)) { App.holdUndo", "{ App.holdUndo"),

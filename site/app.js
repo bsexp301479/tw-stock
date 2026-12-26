@@ -158,7 +158,8 @@ function undoWatch() {
   U.splice(App.watchUndo.indexOf(c), 0, c);
   App.watchUndo = App.watch.has(c) ? null : U;
 }
-function saveWatch() { syncWatch(); undoWatch(); localStore('watch', null, JSON.stringify([...App.watch])); watchRaw = localStore('watch', watchRaw); }
+function saveWatch() { syncWatch(); undoWatch(); const v = JSON.stringify([...App.watch]); localStore('watch', null, v); watchRaw = localStore('watch', watchRaw); App.noStore = watchRaw !== v; const e = globalThis.document?.getElementById?.('wSave'); if (e) e.textContent = e.textContent.replace(/^.*?(不會同步|會消失)/, App.saveTxt()); }
+App.saveTxt = () => App.noStore ? '這個瀏覽器無法儲存（可能是私密視窗或封鎖網站資料），重新整理後會消失' : '存在這個瀏覽器裡，換裝置不會同步';   // 第 205 輪 B205-2（R1195）；排序不重畫這一頁，存檔時直接更新（QA205-1）
 // R544：其他分頁改了自選或持股。編輯、輸入中不重畫，只更新沒動過的持股輸入框；按「完成」或之後點一下再重畫
 function watchChanged() {
   syncWatch(); undoWatch(); App.starShow(); starShow();
@@ -2660,7 +2661,7 @@ function renderWatch() {
   $('#view').innerHTML = `<section class="sec watch${App.watchEdit ? ' editing' : ''}">
       ${App.watchAdd ? watchAddNote(S, R) : ''}${App.watchShare ? `<div class="flow-note">${App.watchShare.ok ? '已複製分享連結。' : '請複製這個連結，'}在另一台裝置開啟，確認後會加入那裡的自選。<input class="w-url" readonly value="${esc(App.watchShare.url)}"></div>` : ''}
       ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}　<button class="chip" id="watchUndo">復原</button></div>` : ''}
-      <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span class="muted small">存在這個瀏覽器裡，換裝置不會同步${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張'}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}<button class="chip" id="wBak" aria-expanded="${App.bak != null}">備份／匯入</button></div>
+      <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span id="wSave" class="muted small">${App.saveTxt?.() ?? '存在這個瀏覽器裡，換裝置不會同步'}${stk || HV || ep || !etfs.length ? '' : '。當日行情；成交量為張'}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}<button class="chip" id="wBak" aria-expanded="${App.bak != null}">備份／匯入</button></div>
       ${App.bak != null ? BAK_HTML : ''}
       ${stk ? `<div class="card">${list.length ? HV ? holdCap(HV, App.latest) + holdTable(HV.s, false, HV) : wc === 'flow' ? stockTable(list, span, true) : watchColTable(list, wc)
         : '<div class="empty">還沒有自選股。打開任一檔個股或 ETF，按名稱旁的「☆ 加入自選」；或在上方搜尋，按清單右側的 ☆ 直接加入。<div style="margin-top:10px"><button class="chip" id="watchFind">搜尋股票</button></div></div>'}</div>` : ''}
@@ -3143,7 +3144,7 @@ function holdEdit(sec, c) {
 // 比率的分母只含算得出股利的持股；讀不到、沒拆開現金、外幣、沒有收盤價的列出名稱，不當成 0。dvBad = 換頁次序＋代號，換頁或按「重新載入」才再讀一次
 const dvBad = new Set();
 function holdDv(V) {
-  const t = Date.parse(App.latest.date), y = +App.latest.date.slice(0, 4), o = { m: Array(12).fill(0n), sum: 0n, v: 0n, T: 0n, up: 0n, rows: [], wait: [], bad: [], un: [], nc: [], fx: [], chg: [], y1: [], hi: [], low: [], low2: [] };
+  const t = Date.parse(App.latest.date), y = +App.latest.date.slice(0, 4), o = { m: Array(12).fill(0n), sum: 0n, v: 0n, T: 0n, up: 0n, rows: [], wait: [], bad: [], un: [], nc: [], fx: [], chg: [], y1: [], hi: [], low: [], low2: [], no: [], cy: 0n };
   V.s.rows.concat(V.e.rows).filter(x => x.h).forEach(x => {
     const n = esc(x.x.n), d = x.e && !x.x.dvc ? {} : App.stockCache[x.c];   // 近一年沒有配息的 ETF 不用讀檔
     if (x.fx || x.v == null) return o[x.fx ? 'fx' : 'nc'].push(n);
@@ -3151,13 +3152,16 @@ function holdDv(V) {
     const r = dvYear(d.dv).y.filter(r => r.t !== '權'), q = BigInt(x.h[0]);
     if (r.some(r => r.c == null)) return o.un.push(n);
     let s = 0n;
-    r.forEach(r => { const a = q * BigInt(Math.round(r.c * 1e4 + 1e-6)) / 10000n; s += a; o.m[r.d.slice(5, 7) - 1] += a; });
+    r.forEach(r => { const a = q * BigInt(Math.round(r.c * 1e4 + 1e-6)) / 10000n; s += a; o.m[r.d.slice(5, 7) - 1] += a; if (+r.d.slice(0, 4) === y) o.cy += a; });
     o.sum += s; o.v += x.v; o.T += x.T;
     const chg = (d.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < 31536e6), [a, b, b2] = [y, y - 1, y - 2].map(k => d.dvy?.y.find(r => r[0] === k));
     if (s) { o.rows.push([n, s]); if (chg) o.chg.push(n); if (x.x.dvm >= 1.5 && !x.x.y1) { o.hi.push(n); o.up += s; } }
     if (d.prices && t - Date.parse(d.prices.d[0]) < 31536e6) o.y1.push(n);
     // 第 184 輪 U184-B1（R1098）：比的是兩個年度，股本變動看檔案裡的全部；配股欄 null = 有配股、官方沒有股數，不列（ETF 沒有配股欄）
     const flat = r => x.e || r[2] === 0, cc = (d.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp);
+    // 第 205 輪 A205-1（R1191）：近一年沒有現金股利、前兩個年度有的另列，不放進年度比較
+    const z = !dvYear(d.dv).y.some(r => r.t !== '權') && d.dvy?.y.findLast(r => r[0] >= y - 2 && r[3] && r[1] !== 0);
+    if (z) return o.no.push(`${n}（${z[0]} 年${z[1] == null ? '' : ` ${dfmt(z[1])} 元`}）`);
     if (!cc && a && b && flat(b) && a[1] != null && a[1] < b[1] && a[3] >= b[3]) o.low.push(`${n} ${dfmt(b[1])} → ${dfmt(a[1])}`);
     // 第 182 輪 A1（R1086）：今年次數還不到去年（年初都是），改比去年和前年，和近 5 年股利的規則一致；股本變動看檔案裡的全部（起點 2025-10-30）
     if ((!a || b && a[3] < b[3]) && b && b2 && b[1] != null && b[1] < b2[1] && b[3] >= b2[3] && flat(b) && flat(b2) && !cc) o.low2.push(`${n} ${dfmt(b2[1])} → ${dfmt(b[1])}`);
@@ -3173,8 +3177,9 @@ function holdDvHTML(V) {
   return `<div class="sec-h"><h2>近一年股利</h2><span class="muted small">過去 365 天的除息紀錄 × 現在的股數，不是預估</span></div>` +
     (o.wait.length ? `<div class="muted small">讀取中，還有 ${o.wait.length} 檔</div>` : '') +
     (o.sum ? `<div class="h-all">${o.wait.length ? '已讀取的' : ''}合計 <b class="num">${fmt(Number(o.sum))}</b> 元　<span class="nw">÷ 市值 ${pc(o.v)}</span>　<span class="nw">÷ 成本 ${pc(o.T)}</span></div>` : o.v && !o.wait.length ? '<div>計入的持股近一年沒有現金股利</div>' : '') +
+    (o.sum > o.cy ? `<div class="small">依除息日：<span class="nw">${y} 年 ${fmt(Number(o.cy))} 元（到 ${md(L.date)}）</span>、<span class="nw">${y - 1} 年 ${fmt(Number(o.sum - o.cy))} 元（只含 ${md(new Date(Date.parse(L.date) - 364 * 864e5).toISOString().slice(0, 10))} 以後）</span></div>` : '') +   // 第 205 輪 A205-3（R1193）
     (o.sum || o.wait.length ? `<div class="dv-m">${o.m.map((a, i) => `<div><span>${i + 1} 月</span> <b class="num">${fmt(Number(a))}</b><i style="width:${Number(a * 100n / max)}%"></i></div>`).join('')}</div>` : '') +
-    '<div class="small dv-l">' + li(o.low, t => `${y} 年每股現金比 ${y - 1} 年少（元）：${t}`) + li(o.low2, t => `${y} 年次數還不到 ${y - 1} 年，改看 ${y - 1} 年每股現金比 ${y - 2} 年少（元）：${t}`) +
+    '<div class="small dv-l">' + li(o.no, t => `近一年沒有現金股利，可能是不發、也可能是今年比較晚除息（括號是最近一次的年度與每股合計）：${t}`) + li(o.low, t => `${y} 年每股現金比 ${y - 1} 年少（元）：${t}`) + li(o.low2, t => `${y} 年次數還不到 ${y - 1} 年，改看 ${y - 1} 年每股現金比 ${y - 2} 年少（元）：${t}`) +
     li(o.hi, t => `近一年配息是前三年平均的 1.5 倍以上：${t}（共 ${fmt(Number(o.up))} 元，占合計 ${fmt(Number(o.up) / Number(o.sum) * 100, 1)}%）`) +
     li(o.chg, t => `近一年有配股、減資等股本變動，每股基準不同，金額可能有出入：${t}`) + li(o.y1, t => `資料未滿一年，只含掛牌以來的股利：${t}`) +
     li(o.un, t => `沒有計入（官方表沒有拆開現金與配股）：${t}`) + li(o.nc, t => `沒有計入（沒有收盤價）：${t}`) + li(o.fx, t => `沒有計入（外幣 ETF）：${t}`) +
@@ -3183,7 +3188,7 @@ function holdDvHTML(V) {
     `<div class="muted small" style="margin-top:6px">${noteHTML(s0, [
       '算法和個股頁的「近一年現金股利合計」「近一年配息」相同：以資料日往前 365 天的除息紀錄、換成目前單位的每股金額，乘上現在的股數；每次元以下捨去。這段期間股數有變動、或除息後才買入的，和實際領到的不同。',
       '沒有扣所得稅、二代健保補充保費與匯費；配股不計。「÷ 市值」「÷ 成本」只用有計入的持股當分母，沒有配發的也算在內。',
-      `「${y} 年比 ${y - 1} 年少」依除息年度，${y} 年算到 ${md(L.date)}，只列次數不少於 ${y - 1} 年、期間沒有股本變動的；次數還不到的改用 ${y - 1} 年比 ${y - 2} 年（有配股的不列）。2025/10/30 以前的減資等股本變動不在個股檔裡，沒有排除。以後的股利由公司或發行人決定，可能和過去不同。`,
+      `「${y} 年比 ${y - 1} 年少」依除息年度，${y} 年算到 ${md(L.date)}，只列次數不少於 ${y - 1} 年、期間沒有股本變動的；次數還不到的改用 ${y - 1} 年比 ${y - 2} 年（有配股的不列）。2025/10/30 以前的減資等股本變動不在個股檔裡，沒有排除。「近一年沒有現金股利」只列前兩個年度有發的股票，不含 ETF。以後的股利由公司或發行人決定，可能和過去不同。`,
       o.rows.length && `各檔金額（元）：${o.rows.map(r => `${r[0]} ${fmt(Number(r[1]))}`).join('、')}`].filter(Boolean).map(t => `<div>${t}</div>`).join(''))}</div>`;
 }
 function dvDraw() {
@@ -3351,7 +3356,7 @@ async function recheckLatest() {
   if (Date.now() - App.checkedAt < 60000) return;
   App.checkedAt = Date.now();
   let fresh;
-  try { fresh = await getJSON('data/latest.json', true); } catch (e) { return; }     // 匯出中或離線：下次再檢查
+  try { fresh = await getJSON('data/latest.json', true); } catch (e) { App.checkedAt -= 174e4; return; }     // 匯出中或離線：1 分鐘後換頁再檢查（QA205-3）
   if (newKey(fresh) !== App.key) App.newDate = fresh.date;
   if (fresh.status) App.latest.status = fresh.status;     // 只影響橫幅：登記臨時休市後不用重新整理就會消失
   renderStatus();
@@ -3557,6 +3562,7 @@ async function init(again) {
   document.addEventListener('pointerdown', tipDown, true); $('#view').addEventListener('click', tipTap, true); document.addEventListener('keydown', askEsc, true);   // 第 119 輪
   document.addEventListener('scroll', tipHide, { passive: true, capture: true }); ['resize', 'hashchange'].forEach(t => addEventListener(t, tipHide));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckLatest(); });
+  window.addEventListener('hashchange', () => { if (Date.now() - (App.checkedAt || App.readAt) > 18e5) recheckLatest(); });   // 第 205 輪 B205-1（R1194）：分頁一直在前景時，換頁也會檢查，30 分鐘最多一次
   window.addEventListener('hashchange', route);
   addEventListener('storage', e => { if (!e.key || e.key === 'tw.watch' || e.key === 'tw.hold') watchChanged(); });   // 第 114 輪 F114-1
   addEventListener('pageshow', e => { if (e.persisted) watchChanged(); });   // 從瀏覽器的返回快取回來：離開期間收不到通知

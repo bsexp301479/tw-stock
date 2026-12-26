@@ -168,7 +168,9 @@ function dvyHTML(Y, etf) {
   for (let y = Y.y[0][0]; y <= Math.max(ly, Y.y.at(-1)[0]); y++) rows.push(m.get(y) || [y, 0, 0, 0]);   // D648：事件日晚於資料日的年份也列出
   let i = rows.length - (rows.at(-1)[3] ? 1 : 2), n = 0;
   for (; i >= 0 && rows[i][3]; i--) n++;
-  const run = n <= 1 ? '' : i < 0 && rows[0][0] === fy ? `${fy}${rows.at(-1)[3] ? ' 起' : `～${ly - 1} `}每年都有${k}（${n} 年）` : `連續 ${n} 年有${k}（${rows[i + 1][0]} 起）`, gap = run && !rows.at(-1)[3] ? `，${ly} 年到 ${md(App.latest.date)} 還沒有` : '';   // 用 <= 1：test_iter63 的反證改檔案中第一個「n 小於 2」字面
+  let s = 0;                                                             // 第 205 輪 A205-2（R1192）：今年還沒有、去年剛好是第一個沒有的年度
+  for (let j = rows.length - 3; !n && j >= 0 && rows[j][3]; j--) s++;
+  const run = n <= 1 ? s > 1 ? `${ly - 1} 年沒有${k}，之前 ${ly - 1 - s}～${ly - 2} 每年都有（${s} 年）` : '' : i < 0 && rows[0][0] === fy ? `${fy}${rows.at(-1)[3] ? ' 起' : `～${ly - 1} `}每年都有${k}（${n} 年）` : `連續 ${n} 年有${k}（${rows[i + 1][0]} 起）`, gap = run && !rows.at(-1)[3] ? `，${ly} 年到 ${md(App.latest.date)} 還沒有` : '';   // 用 <= 1：test_iter63 的反證改檔案中第一個「n 小於 2」字面
   const u = etf ? '單位' : '股', org = y => (Y.o || []).filter(o => !y || +o[0].slice(0, 4) === y).map(o => `${o[0].replaceAll('-', '/')} ${o[1] == null ? '權值＋息值 ' : ''}${dfmt(o[1] ?? o[2], 6)} 元`).join('、');
   const tip = r => org(r[0]) ? ` title="換算前的原金額：${org(r[0])}"` : '', card = etf ? '配息與填息' : '股利與填息';
   const us = Y.o && Y.k.map(([d, m, g]) => `${d.replaceAll('-', '/')} ${g ? '推測' : ''}${etf ? (m < 1 ? '合併' : '分割') : '面額變更'}，${m < 1 ? dfmt(1 / m) : 1} ${u}變 ${m < 1 ? 1 : dfmt(m)} ${u}`).join('；') + `；之前的金額已換成目前的${etf ? '單位' : '每股'}`;
