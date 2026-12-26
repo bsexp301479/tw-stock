@@ -233,8 +233,10 @@ function onSeg(id, fn) {
 function groupSeg() { return segHTML('grpSeg', [['industry', '類股'], ['chain', '產業鏈'], ['concept', '概念股']], App.group); }
 
 // ─── 路由 ───────────────────────────────────────────────
+const TO_CARD = { nx: 'nx-box', ir: 'ir-box', al: 'al-box:not(.ir-box):not(.nx-box):not(.mn-box)', mn: 'mn-box' };
 const routes = {
-  today: renderToday,
+  // 第 214 輪 A214-1（R1235）：#/today/ov/nx、ir、al、mn = 總覽並展開、捲到即將除權息、法說會、處置／注意股、重大訊息卡（網址已由 route 換回 #/today/ov）
+  today: (t, to) => { if (!Object.keys(TO_CARD).includes(to)) return renderToday(t); App[to + 'Open'] = true; renderToday(t); requestAnimationFrame(() => $('#view .' + TO_CARD[to])?.closest('.card').scrollIntoView()); },
   bubble: renderBubble,
   rank: arg => arg && arg.startsWith('screen') ? renderScreen(arg.slice(6)) : arg === 'hl' ? renderHl() : renderRank(arg),   // 第 8 輪：#/rank/screen 條件選股；第 21 輪：#/rank/hl 新訊號
   // 第 117 輪 F114-7（R555）：#/watch/ev、#/watch/nx = 自選頁並捲到事件卡、即將除權息卡（網址已由 route 換回 #/watch，返回與重新整理不再捲）
@@ -282,6 +284,7 @@ async function route() {
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
   if (page === 'bubble' && arg && App.bubFrom?.(!k)) { /* 第 207 輪 B207-1：網址帶分組與族群 */ } else
   if ((page === 'watch' || page === 'bubble') && arg) history.replaceState(history.state, '', '#/' + page);   // D28-08：這兩頁沒有子頁
+  if (page === 'today' && sub != null) history.replaceState(history.state, '', '#/today/' + arg);   // 第 214 輪 R1235
   App.watchLate = false;
   if (page !== 'watch') App.dr = App.bak = App.watchShare = App.watchAdd = App.watchUndo = App.watchEdit = null;   // 離開自選頁：清掉復原、結束編輯
   // 第 27 輪 D27-10：瀏覽器分頁標題帶頁面名稱（個股頁由 renderStock 換成「名稱 代號」）
@@ -352,7 +355,7 @@ function setupSearch() {
     ['#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9', '每年配息、金額穩定', '穩定配息、連續配息、穩定股利'],
     ['#/etf', 'ETF 配息率排行', '', 'all', 'dvr'],
     ['#/rank/n-', '法人賣超排行', ''], ['#/rank/f-', '外資賣超排行', ''], ['#/rank/t-', '投信賣超排行', ''], ['#/rank/fs', '外資連買排行', ''], ['#/rank/m-', '融資減少排行', ''],
-    ['#/rank/pe', '本益比最低排行', ''], ['#/rank/dv', '近期除息排行', ''], ['#/today/ov', '即將除權息', '即將除息、領息'],
+    ['#/rank/pe', '本益比最低排行', ''], ['#/rank/dv', '近期除息排行', ''], ['#/today/ov', '即將除權息', '即將除息、領息、除息日、除權日'],
     // 第 144 輪 F142-6（R749）：沒有持股的 ETF 不會出現，名稱寫明主動 ETF
     ['#/etf/active', '主動 ETF 彙總', 'etf持股、etf成分股、持股重疊、etf重疊'],
     ['#/today/ov', '近期法說會', '法人說明會、業績說明會、業績發表會、投資論壇'], ['#/help/chip', '籌碼名詞說明', '千張大戶']];   // 第 143 輪 F142-5（R741）
@@ -370,6 +373,10 @@ function setupSearch() {
   SYN.push(['units', '規模']);
   SYN.push(['inst', '自營商'], ['quad', '漲潮、輪動、觀望、退潮']);   // 第 206 輪 B206-3（R1198）
   PAGES.push(['#/etf', '主動式 ETF', '主動式', 'act'], ['#/etf', '高股息 ETF', '高息etf', 'all', , , '高股息'], ['#/etf', 'ETF 配息次數排行', '每月配息、每季配息、月配息、季配息', 'all', 'dvk']);   // 第 193 輪 A193-5（R1137）
+  // 第 214 輪 A214-2、A214-3（R1236、R1237）：名單與換個說法；都接在最後，原有結果不變
+  SYN.push(['kd', '黃金交叉、死亡交叉'], ['margin', '融資餘額、融券餘額']);
+  PAGES.push(['#/today/ov', '處置股、注意股名單', ''], ['#/today/ov', '重大訊息清單', '重訊'], ['#/rank/screen?lm=1', '收在漲停價的股票', '漲停股'], ['#/rank/screen?lm=-1', '收在跌停價的股票', '跌停股'], ['#/rank/screen?nl=20', '創 20 日新低的股票', '新低、創新低'], ['#/today/fut', '今日期貨', '夜盤']);
+  const TO = { 即將除權息: 'nx', 近期法說會: 'ir', '處置股、注意股名單': 'al', 重大訊息清單: 'mn' };
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
   const seen = () => { try { return [...new Set(JSON.parse(localStore('seen', '[]')))].map(c => [c, row(c)]).filter(h => h[1]).slice(0, 8); } catch (e) { return []; } };
@@ -378,6 +385,8 @@ function setupSearch() {
   const show = () => { hits = seen(); active = -1; draw(); };           // 搜尋框空白時的清單；沒有看過的就不顯示
   const hide = App.qHide = () => { list.hidden = true; active = -1; };   // 收起後，按 Enter 不進入看不到的那一列
   const go = (c, s) => {   // F104-3（R505）：c 是代號，或族群、名詞的網址；族群的做法同個股頁的族群標籤（F42-3）
+    if (s?.to && location.hash === c) history.replaceState(history.state, '', c + '/' + s.to);   // QA214-1：已在總覽時不多一筆上一頁
+    if (s?.to) c += '/' + s.to;                                         // 第 214 輪 R1235：今日總覽的某一張卡
     if (s?.ek) { localStore('etfKind', null, s.ek); localStore('etfMkt', null, 'all'); App.etfQ = ''; if (localStore('etfSort', 'tv') === 'dvq') localStore('etfSort', null, 'tv'); }   // 第 133 輪：清掉其他篩選，才看得到這一類的全部
     if (s?.eq) App.etfQ = s.eq;
     if (s?.so) { localStore('etfSort', null, s.so); App.etfCols = 'flow'; }
@@ -419,7 +428,7 @@ function setupSearch() {
     const T = (typeof HELP === 'undefined' ? [] : HELP).flatMap(g => g[2].map(x => ['#/help/' + x[0], { n: x[1], t: '名詞說明' }]));
     hits = hits.concat(near(Object.keys(GN).flatMap(gk => (App.latest.groups?.[gk] || []).map(g => ['#/bubble', { n: g.name, gk, t: tag(gk, g) }]))),
       [...new Set([...near(T), ...SYN.filter(r => r[1].includes(q)).map(([u, , n]) => n ? [u, { n, t: '工具' }] : T.find(x => x[0] === '#/help/' + u)).filter(Boolean)])].slice(0, 3));
-    hits = hits.concat(PAGES.filter(p => !p[5] || (p[7] == null ? p[2].startsWith(q) : p[2].split('、').includes(q) && find(p[5], p[1]))).filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek, so, gk, eq, seg]) => [u, { n, ek, so, eq, t: '功能', ...gk && { gk, t: tag(gk, find(gk, n)) }, ...seg && { gn: n, f: subKey(n, seg), n: subPath(subKey(n, seg)), t: '子類別' }, ...seg != null && { al: 1 } }]));
+    hits = hits.concat(PAGES.filter(p => !p[5] || (p[7] == null ? p[2].startsWith(q) : p[2].split('、').includes(q) && find(p[5], p[1]))).filter(p => q[1] && (norm(p[1]).includes(q) || p[2].includes(q))).slice(0, 3).map(([u, n, , ek, so, gk, eq, seg]) => [u, { n, ek, so, eq, to: TO[n], t: '功能', ...gk && { gk, t: tag(gk, find(gk, n)) }, ...seg && { gn: n, f: subKey(n, seg), n: subPath(subKey(n, seg)), t: '子類別' }, ...seg != null && { al: 1 } }]));
     // 第 153 輪 A148-5（R867、R868）：產業鏈的區段與子類別，打兩個字以上才找，接在最後，最多 6 筆（同名最多 6 個）；只比對自己的名稱，列出時寫完整路徑
     if (q[1]) hits = hits.concat(like((App.latest.groups?.chain || []).flatMap(g => Object.entries(g.sub || {}).flatMap(([seg, m]) => [...new Set(['', ...Object.keys(m)])].map(b => ['#/bubble', { n: b || seg, gk: 'chain', gn: g.name, f: subKey(g.name, seg, b), t: '子類別' }])))).slice(0, 6).map(([u, s]) => [u, { ...s, n: subPath(s.f) }]));
     // 第 155 輪 E154-5、E154-6（R893、R896）：名稱寫另一種說法的 ETF、已經沒有行情的 ETF 接在最後，代號合計最多 12 檔；原有結果與順序不變
@@ -1818,7 +1827,7 @@ async function renderRank(arg) {
   if (!foot) foot = '金額 = 買賣超張數 × 當日收盤，不含 ETF。成交額門檻以資料日成交額篩選，套用到所有排行。「1日／5日」只切換法人、外資、投信、自營買賣超排行與表格法人欄位的天數；漲幅、跌幅、成交額與連買排行不受影響。連買為連續買超天數，天數相同時以近 5 日金額排序。' +
     (by === 'dv' ? '近期除息 = 近 90 天內除息或除權息，依除息日由近到遠。' + DV_NOTE : '') +
     (by === 'p+' || by === 'p-' ? '漲跌欄的「漲停」「跌停」= 收盤等於當天的漲停價、跌停價（本站依參考價 ±10% 與升降單位推算，和官方家數偶爾差 1 檔，官方不含存託憑證）；新上市前 5 個交易日沒有漲跌幅限制，不標。' : '') +
-    (by === 'dv' ? '還沒除權息的預告見<a href="#/today/ov" style="color:var(--blue)">今日總覽</a>的「即將除權息」卡（沒有預告時不顯示）。' : '') +   // 第 110 輪 F109-4
+    (by === 'dv' ? '還沒除權息的預告見<a href="#/today/ov/nx" style="color:var(--blue)">今日總覽</a>的「即將除權息」卡（沒有預告時不顯示）。' : '') +   // 第 110 輪 F109-4
     (by === 'dtr' ? DT_RANK_NOTE(S) : '') +
     (by === 'pe' ? '「占六成以上」「以外三季合計虧損」指近 4 季 EPS（本站季報）。' + CORE_NOTE : '') +   // 第 142 輪 F142-3
     (by === 'dy' ? CORE_NOTE : '') + (by === 'dy' || by === 'pe' ? DY1_NOTE : '') +

@@ -207,7 +207,7 @@ def test_contrast():
         if good(k, run(**src, only=[k]).get(k)):
             miss.append(n)
     for n, g, a, b in (("編輯後沒更新", check_wire, "  if (nx) nx.outerHTML = watchNx();\n  if (sec.querySelector('.w-dv')) dvLoad();\n", "  if (nx) nx.outerHTML = watchNx();\n"), ("沒有損益說明", check_wire, "不含持有期間領到的股利", ""), ("連結沒切到持股", check_wire, "if (to === 'dv') App.watchCols = 'hold'; ", ""),
-                       ("找不到領息", check_search, "'即將除息、領息'", "'即將除息'"), ("找不到配股", check_search, "股票股利、配股'", "股票股利'"), ("補充保費沒有工具", check_search, ", ['#/tools/dv', '補充保費', '除權息']", "")):
+                       ("找不到領息", check_search, "'即將除息、領息、", "'即將除息、"), ("找不到配股", check_search, "股票股利、配股'", "股票股利'"), ("補充保費沒有工具", check_search, ", ['#/tools/dv', '補充保費', '除權息']", "")):
         if g(_mut(APP, a, b)):
             miss.append(n)
     assert not miss, miss

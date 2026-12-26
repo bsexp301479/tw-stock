@@ -27,7 +27,7 @@ NEW = ("sx", "lm", "roe", "mn", "pm", "ixr")
 WORDS = {"買進", "賣出", "反彈", "見底", "買點", "超賣", "超買", "推薦", "強勢股", "飆股", "勝率", "亮點", "建議", "低估", "高估", "便宜", "價值陷阱",
          "穩定配息", "划算", "填息機率", "貼息", "存股", "配息穩定", "高息", "攤平", "加碼", "解套", "回本", "套牢", "停損", "停利", "目標價", "獲利了結",
          "熱", "冷", "過熱", "利多", "利空", "重要", "貴", "越高越好"} | T55.ADVICE | T45.ADVICE
-LINKS = {"sx": "#/today/flow", "lm": "#/rank/p+", "roe": "#/rank/screen", "mn": "#/today/ov", "pm": "#/etf/active"}
+LINKS = {"sx": "#/today/flow", "lm": "#/rank/p+", "roe": "#/rank/screen", "mn": "#/today/ov/mn", "pm": "#/etf/active"}
 README_TEST = "python3 tests/test_iter57.py                     # 第 57 輪測試（名詞說明補 6 條）"
 
 
@@ -50,7 +50,7 @@ def check_data(src=HELP):
             for k, n, d, l in re.findall(r"^\| ([a-z0-9]+) \| (.+?) \| (.+?) \|(.*?)\|$", PM[PM.index("## 二之一"):PM.index("## 二之二")], re.M)}
     G = {g[0]: [x[0] for x in g[2]] for g in H}
     X = {x[0]: x for g in H for x in g[2]}
-    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe", "pm", "lm")):
+    if sorted(want) != sorted(NEW) or any(X.get(k) != want[k] for k in NEW if k not in ("ixr", "roe", "pm", "lm", "mn")):
         bad.append("6 列和 57/02-pm.md 二之一不同")
     f, p, d, e = G.get("flow", []), G.get("px", []), G.get("fund", []), G.get("etf", [])
     if not ("grp" in f and f[f.index("grp") + 1:f.index("grp") + 2] == ["sx"] and p[-1:] == ["lm"] and d[-3:] == ["rev", "roe", "mn"]
@@ -136,7 +136,7 @@ def test_page():
 
 
 # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
-OTHER_V = (("app.js", "32d4f046"), ("app.css", "8216cc49"), ("stock.js", "8531ff0b"), ("tools.js", "436c7cea"), ("compare.js", "fac0295e"))
+OTHER_V = (("app.js", "58c82696"), ("app.css", "8216cc49"), ("stock.js", "8531ff0b"), ("tools.js", "436c7cea"), ("compare.js", "fac0295e"))
 KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
 
 

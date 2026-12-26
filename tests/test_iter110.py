@@ -77,7 +77,7 @@ def check_wire(app=APP):
     t = _grab(app, "renderToday")
     return ("    ${nxBoard(L)}\n    ${irBoard(L)}\n    ${alertBoard(L)}${newsBoard(L)}`" in t and "$('#view details.nx-box')?.addEventListener('toggle', e => { App.nxOpen = e.target.open; });" in t
             and "$('#view details.al-box:not(.nx-box):not(.ir-box)')?.addEventListener('toggle', e => { App.alOpen" in t and re.search(r"onSeg\('nxSeg', v => \{ App\.nxK = v; [^\n]*b\.classList\.toggle\('on', b\.dataset\.v === v\)\); \$\('#nxL'\)\.innerHTML = nxList\(L\); \}\);\n", t) is not None
-            and "即將除權息: 'nx'" in _grab(app, "HELP_S") and "(by === 'dv' ? '還沒除權息的預告見<a href=\"#/today/ov\"" in _grab(app, "renderRank"))
+            and "即將除權息: 'nx'" in _grab(app, "HELP_S") and "(by === 'dv' ? '還沒除權息的預告見<a href=\"#/today/ov/nx\"" in _grab(app, "renderRank"))
 
 
 def test_board():
