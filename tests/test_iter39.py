@@ -312,7 +312,7 @@ const routes = { tools: async arg => { seen.push([arg, hash]); } };
 
 # ─── 卡片連結（驗收 10）、既有不變（驗收 12）──────────────────────
 def test_card_link():
-    assert hashlib.sha1(T._grab(STK, "divHTML").encode()).hexdigest()[:12] == "d6668194cdd6"                   # 卡片字面不變
+    assert hashlib.sha1(T._grab(STK, "divHTML").encode()).hexdigest()[:12] == "a7408d30de29"                   # 卡片字面不變
     i = STK.index("const dvh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '配息與填息' : '股利與填息'))[0];")
     assert STK.index("ptab.insertAdjacentHTML('beforeend'") < i
     assert "if (dvh) dvh.insertAdjacentHTML('afterend', `<span class=\"sp\"></span><a class=\"small dv-go\" href=\"#/tools/dv?c=${code}\">試算 →</a>`);" in STK

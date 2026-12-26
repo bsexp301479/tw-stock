@@ -377,7 +377,7 @@ def check_web(stk=STK):
 
 
 def check_page(stk=STK, html=HTML):
-    assert "    ${data.co ? coHTML(data.co, data.market) : ''}\n    ${bandHTML(data, capSub)}" in stk   # 第 162 輪 U162-2：排在一年位置的提醒之後
+    assert "    ${data.co ? coHTML(data.co, data.market, data.mn) : ''}\n    ${bandHTML(data, capSub)}" in stk   # 第 162 輪 U162-2：排在一年位置的提醒之後
     assert "perfHTML(data.pf, data.market, noTrade ? P.d[lt] : null)" in stk and "coHTML" not in stk[stk.index("function perfHTML"):stk.index("function coLink")]
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
     assert v == hashlib.sha1(stk.encode()).hexdigest()[:8] and "app.css?v=b0f86683" in html
@@ -468,7 +468,7 @@ def test_contrast():
         ("發言人沒有職稱也加括號（QA59-01）", check_web, STK, "(co.st ? `（${esc(co.st)}）` : '')", "`（${esc(co.st)}）`"),
         ("滿 N 年以出表日計（QA59-01）", check_web, STK, "coYears(d, App.latest.date) >= 1 ? `滿 ${coYears(d, App.latest.date)} 年`", "coYears(d, co.d) >= 1 ? `滿 ${coYears(d, co.d)} 年`"),
         ("沒有 r 列文字", check_web, STK, " : k === 'r' ? `本站資料<span>${md(b)} 起</span>`", ""),
-        ("co 不存在仍輸出卡片", check_page, STK, "${data.co ? coHTML(data.co, data.market) : ''}", "${coHTML(data.co || {}, data.market)}"),
+        ("co 不存在仍輸出卡片", check_page, STK, "${data.co ? coHTML(data.co, data.market, data.mn) : ''}", "${coHTML(data.co || {}, data.market)}"),
         ("?v= 沒更新", lambda h: check_page(STK, h), HTML, re.search(r"stock\.js\?v=\w+", HTML).group(0), "stock.js?v=c5d8e024"),
         ("README 少「地址只存不顯示」", lambda r: check_docs(r, DBL), README, "地址只存不顯示", "地址不顯示"),
         ("dblayout 少 UNIQUE", lambda d: check_docs(README, d), DBL, "- UNIQUE `UQ_company_profile`：(code)", "- UNIQUE：(code)"),

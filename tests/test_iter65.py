@@ -232,7 +232,7 @@ def check_same(cmp=CMP):
 def check_src(cmp=CMP):
     """純函式 0 改動、改前重建整檔雜湊、新行語法與儲存鍵（驗收 9、28、31、37）。"""
     new = [l for l in cmp.splitlines() if l not in old_src(CMP).splitlines()]
-    return (hashlib.sha1("\n".join(_grab(cmp, n) for n in FNS).encode()).hexdigest()[:12] == "960b4ea18a2f"
+    return (hashlib.sha1("\n".join(_grab(cmp, n) for n in FNS).encode()).hexdigest()[:12] == "37455aac1092"
             and (SHA(cmp) != NEW_V or SHA(old_src(cmp)) == OLD_V) and not any(s in l for l in new for s in T61.NODE14)
             and not any(s in cmp for s in ("localStore", "localStorage", "sessionStorage")) and cmp.count("第 65 輪") == 3)
 
@@ -248,7 +248,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=3c421e34", "app.css?v=b0f86683", "stock.js?v=fd76ddc1", "tools.js?v=dc0c183c", "help.js?v=d7033b0e")))
+            and all(s in html for s in ("app.js?v=2beacd85", "app.css?v=b0f86683", "stock.js?v=4ac8b743", "tools.js?v=dc0c183c", "help.js?v=7ac9b514")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):

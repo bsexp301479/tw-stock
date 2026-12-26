@@ -441,7 +441,7 @@ def check_cmp(cmp=CMP):
 def test_cmp():
     assert check_cmp()
     fns = T48.FNS + ("CMP_MAX", "cmpUrl", "pc")
-    assert hashlib.sha1("\n".join(_grab(CMP, n) for n in fns).encode()).hexdigest()[:12] == "960b4ea18a2f"   # 純函式 0 行改動
+    assert hashlib.sha1("\n".join(_grab(CMP, n) for n in fns).encode()).hexdigest()[:12] == "37455aac1092"   # 純函式 0 行改動
 
 
 # ─── 畫面：近期表現（驗收 26）────────────────────────────────
@@ -498,7 +498,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("tools.js?v=dc0c183c", "help.js?v=d7033b0e"):
+    for s in ("tools.js?v=dc0c183c", "help.js?v=7ac9b514"):
         assert s in HTML, s
     assert "app.js?v=692538e8" not in HTML and "stock.js?v=e527a385" not in HTML and "compare.js?v=1c11197d" not in HTML
     assert HTML.count("https://") == 2 and [m.group(1) for m in re.finditer(r'<script src="(\w+)\.js', HTML)] == ["app", "stock", "tools", "help", "compare"]

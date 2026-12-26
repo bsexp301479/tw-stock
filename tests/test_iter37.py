@@ -258,7 +258,7 @@ console.log(JSON.stringify(out));"""
 
 def test_layout_and_hooks():
     i = STK.index("${bandHTML(data, capSub)}")
-    assert STK.index("${finUp ? `<div class=\"small val-note fin-note\">") < i < STK.index("<section class=\"sec grid ${F ? 'g2' : 'g-one'}\">") < STK.index("${data.dv ? divHTML(data.dv, data.market, P) : ''}")
+    assert STK.index("${finUp ? `<div class=\"small val-note fin-note\">") < i < STK.index("<section class=\"sec grid ${F ? 'g2' : 'g-one'}\">") < STK.index("${data.dv ? divHTML(data.dv, data.market, P, false, data.ev) : ''}")
     assert "if (tab === 'fund' && data.band) { renderBand(data, bandView(data));" in STK
     assert "localStore('bandV', null, v);" in STK and "renderBand(data, v); }); }" in STK
     rb = _grab(STK, "renderBand")

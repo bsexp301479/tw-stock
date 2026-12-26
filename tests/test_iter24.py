@@ -288,7 +288,7 @@ console.log(JSON.stringify([divHTML([], 'TWSE', P), divHTML(dv, 'TWSE', P), divH
     assert '<td class="num">100.00</td>' in tp and '<td class="num">198.87</td>' in tp and '<td class="num">3.6</td>' in tp
     assert "<span>除權</span></td><td class=\"num\"><span>--</span></td>" in tp                                          # 上櫃純配股：現金 0 → --
     # 卡片在基本面分頁、季報卡之後；說明用變數傳入（test_iter13 數 noteHTML 字面呼叫）
-    i = STK.index("${data.dv ? divHTML(data.dv, data.market, P) : ''}")
+    i = STK.index("${data.dv ? divHTML(data.dv, data.market, P, false, data.ev) : ''}")
     assert STK.index("<h2>季報</h2>") < i < STK.index("<section class=\"sec card\">", i) and "noteHTML(short, full)" in _grab(STK, "divHTML")
     assert len(re.findall(r"noteHTML\((['`])(.+?)\1,", APP + STK)) == 8
 

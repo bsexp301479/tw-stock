@@ -331,7 +331,7 @@ console.log(JSON.stringify(out));""" % (DATE, json.dumps(H)))
     h, h2 = o["hold"], o["hold2"]
     assert '<button data-v="hold" class="on">持股</button>' in h and "rspanSeg" not in h and "<th>外資1日</th>" not in h and o["loads"] == 0
     assert h.count('class="tbl h-tbl"') == 2 and h.count("h-cap") == 1 and h.index("h-cap") < h.index('data-h="s"') < h.index('data-h="e"')
-    assert "<div>還沒有填持股。按「編輯」或各列的「填入」，輸入股數與平均成本。</div>" in h and o["st0"] is None   # 空狀態；沒有存就不寫
+    assert "<div>還沒有填持股。按「編輯」或各列的「填入」，輸入股數（1 張 = 1,000 股）與平均成本。</div>" in h and o["st0"] is None   # 空狀態；沒有存就不寫
     assert h.count('data-hfill="') == 5 and '<td class="nm h-nm"><button class="wdel" data-unwatch="2330"' in h
     assert "<th>股票</th><th>股數</th><th>平均成本</th><th>收盤</th><th>市值</th><th>今日損益</th><th>未實現損益</th><th>報酬率</th>" in h
     assert '<input class="h-in" data-hq="2330" inputmode="numeric" autocomplete="off" placeholder="股數" aria-label="台積電 股數" value="1350">' in h2

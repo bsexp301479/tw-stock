@@ -80,7 +80,7 @@ function cmpAct(S, L, nm) {
   return T.length ? `<div class="small cmp-act" style="margin-top:8px">主動 ETF 持有（只含本站有收持股清單的主動 ETF，% = 占該 ETF 的權重）：${T.join('；')}</div>` : '';
 }
 function cmpPick(all, q, skip) {
-  const byTv = (a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0), nm = s => s.n.toLowerCase(), a = all.filter(([c]) => !skip.includes(c));
+  const nm = s => s.n.toLowerCase(), rk = ([c, s]) => nm(s) === q ? 0 : /^\d+[LR]$/.test(c) ? 2 : 1, byTv = (a, b) => rk(a) - rk(b) || (b[1].tv ?? 0) - (a[1].tv ?? 0), a = all.filter(([c]) => !skip.includes(c));
   const rest = a.filter(([c]) => !c.toLowerCase().startsWith(q));
   return a.filter(([c]) => c.toLowerCase().startsWith(q)).concat(rest.filter(([, s]) => nm(s).startsWith(q)).sort(byTv), rest.filter(([, s]) => !nm(s).startsWith(q) && nm(s).includes(q)).sort(byTv));
 }
@@ -216,7 +216,7 @@ window.renderCompare = async (arg, sub) => {
     hits = q ? cmpPick(cand(L.stocks), q, list).concat(cmpPick(cand(R), q, list)).slice(0, 8) : [];
     // 第 193 輪 A193-4（R1136）：找不到時分詞再找；「高股息」的兩種寫法一起找（同頂端搜尋、ETF 列表）
     const ws = input.value.trim().split(/\s+/).map(App.norm), hi = s => s.replace(/高股(?=息)/g, '高');
-    if (ws[1] && !hits.length || /高股?息/.test(q)) hits = cand({ ...L.stocks, ...R }).filter(([c, s]) => !list.includes(c) && ws.every(w => c.toLowerCase() === w || hi(s.n).includes(hi(w)))).sort((a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0)).slice(0, 8);
+    if (ws[1] && !hits.length || /高股?息/.test(q)) hits = cand({ ...L.stocks, ...R }).filter(([c, s]) => !list.includes(c) && ws.every(w => c.toLowerCase() === w || hi(s.n).includes(hi(w)))).sort((a, b) => /^\d+[LR]$/.test(a[0]) - /^\d+[LR]$/.test(b[0]) || (b[1].tv ?? 0) - (a[1].tv ?? 0)).slice(0, 8);
     if (!hits.length && L.fn) hits = App.fnPick(q).filter(([c]) => !list.includes(c)).slice(0, 8).map(([c, s]) => [c, { ...s, fw: 1 }]);   // 第 198 輪 B198-1：公司全名，同頂端搜尋
     on = -1; draw(); });
   input.addEventListener('keydown', e => {

@@ -60,7 +60,7 @@ def check_norm(app=APP):
 def check_enter(app=APP):
     """A4～A6：名稱完全相同且只有一檔才進入；同名、只是開頭、選字中都不動作；方向鍵選到的優先；資料還沒載入時不出錯。"""
     o = _run(app, """const r = [enter('台積電'), enter('臺積電'), enter('統一'), enter('元大台灣50'), enter('三商壽'), enter('同名'), enter('大統'), enter('半導體'), enter('台積電', { isComposing: true }), enter('2330.TW')];
-      location.hash = ''; s('統一'); K('ArrowDown'); K('Enter'); r.push(location.hash);
+      location.hash = ''; s('統一'); K('ArrowDown'); K('ArrowDown'); K('Enter'); r.push(location.hash);   // 第 206 輪：第 1 筆是名稱相同的 1216，第 2 筆才是 2855
       App.latest = null; r.push(enter('台積電')); return r;""")
     return o is None or o == ["#/stock/2330", "#/stock/2330", "#/stock/1216", "#/stock/0050", "#/stock/2867", "", "", "", "", "#/stock/2330", "#/stock/2855", ""]
 
@@ -70,8 +70,8 @@ def check_enter2(app=APP):
     o = _run(app, """const r = []; s('統一'); K('ArrowDown'); K('Enter'); location.hash = ''; K('Enter'); r.push(location.hash);
       const L = App.latest; App.latest = null; s('2330'); App.latest = L; K('Enter'); r.push(location.hash); r.push(enter('台積電', { keyCode: 229 }));
       for (let i = 0; i < 14; i++) L.stocks[String(4000 + i)] = { n: '同業' + i, i: '', c: 1, p: 0, tv: 99 };
-      L.stocks['9999'] = { n: '同業', i: '', c: 1, p: 0, tv: 0 }; r.push(enter('同業')); r.push(s('a.twb')); return r;""")
-    return o is None or o != "ERR" and o[:4] == ["", "#/stock/2330", "", "#/stock/9999"] and "找不到「a.twb」" in o[4]
+      L.etfs.rows['00999'] = { n: '同業', c: 1, p: 0, tv: 0 }; r.push(enter('同業')); r.push(s('a.twb')); return r;""")
+    return o is None or o != "ERR" and o[:4] == ["", "#/stock/2330", "", "#/stock/00999"] and "找不到「a.twb」" in o[4]
 
 
 def check_groups(app=APP):

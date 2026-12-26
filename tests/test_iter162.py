@@ -46,7 +46,7 @@ def test_all():
 
 def test_contrast():
     assert not check_files(readme="") and not check_files(HTML.replace("app.js?v=", "app.js?v=0"))
-    co = "    ${data.co ? coHTML(data.co, data.market) : ''}\n"
+    co = "    ${data.co ? coHTML(data.co, data.market, data.mn) : ''}\n"
     assert STK.count(co) == 1 and not check_order(STK.replace(co, "").replace("tab === 'fund' ? `", "tab === 'fund' ? `" + co.strip()))
     L = [("只捲到除權息卡", "($('#view .w-nx') ? '#view .w-nx' : '#view .w-ir')", "'#view .w-nx'")]
     if _node("console.log(1)") is not None:

@@ -101,7 +101,14 @@ const coYears = (d, t) => { const [y, m, n] = d.split('-').map(Number), [ty, tm,
 // 第 91 輪 F87-7：co.ip = 新上市（櫃）未滿 1 年的承銷價（上市）或首日參考價（上櫃）{p 價格, d 最後成交日, c 收盤, x 期間有除權息或減資}；沒有 ip 不輸出
 const IP_NOTE = { TWSE: '承銷價依證交所「最近上市公司」開放資料，上市未滿 1 年才顯示。',
   TPEx: '首日參考價 = 上櫃第一個交易日的收盤 − 漲跌（櫃買中心計算首日漲跌的基準）。櫃買中心沒有承銷價的開放資料；有公開承銷的初次上櫃，首日參考價通常就是承銷價，分割新設、轉換為控股公司則不是。上櫃未滿 1 年才顯示。' };
-function coHTML(co, mkt) {
+// 第 206 輪 A206-1（R1199）：近 30 天自己公司的董事長、總經理、發言人異動公告，每種職稱只引最近一則主旨原文；不判定誰接任
+function coMn(mn) {
+  const out = [];
+  ['董事長', '總經理', '發言人'].forEach(k => { const r = (mn?.r || []).filter(([, , s]) => !/[子孫]公司|授權|競業|司法|之訴|代(?![理表])/.test(s) && /異動|變動|更換|[選委聘解續派]任|推[選舉]|任[命用]|新任|[接擔陞]任|晉升|辭|離職|退休|真除|職務調整|改選|逝世/.test(s) && s.replace(/副(董事長|總經理)|代理發言人|總經理室|事業[群部處].{0,4}總經理/g, '').includes(k))
+    .reduce((a, b) => !a || b[0] + b[1] > a[0] + a[1] ? b : a, null); if (r && !out.includes(r)) out.push(r); });
+  return out.length ? `<div class="small val-note">${out.map(r => `${md(r[0])} 公告「${esc(r[2])}」`).join('、')}（官方主旨原文）；上面的姓名是官方基本資料，可能還沒更新</div>` : '';
+}
+function coHTML(co, mkt, mn) {
   const v = x => x == null ? '--' : esc(x), dt = d => d ? `${d.replace(/-/g, '/')}（${coYears(d, App.latest.date) >= 1 ? `滿 ${coYears(d, App.latest.date)} 年` : '未滿 1 年'}）` : '--';
   const I = co.ip, ipn = mkt === 'TWSE' ? '承銷價' : '首日參考價';
   const rows = [['公司全名', v(co.n)], ['董事長', v(co.ch)], ['總經理', v(co.pr)], ['發言人', co.sp ? v(co.sp) + (co.st ? `（${esc(co.st)}）` : '') : '--'],
@@ -110,7 +117,7 @@ function coHTML(co, mkt) {
     ['實收資本額', co.c == null ? '--' : `${fmt(co.c / 1e8, 2)} 億元`],
     co.pv && ['每股面額', esc(co.pv)], co.ps > 0 && ['特別股', `${fmt(co.ps)} 股`], co.fr && ['外國企業註冊地', esc(co.fr)], co.w && ['公司網址', coLink(co.w)]];
   return `<section class="sec card"><div class="sec-h"><h2>公司資料</h2><span class="muted small">官方基本資料 ${md(co.d)}</span></div>` +
-    rows.filter(Boolean).map(([k, x]) => `<div class="al-near al-l"><span class="muted" style="flex:none;min-width:7.5em">${k}</span><span>${x}</span></div>`).join('') +
+    rows.filter(Boolean).map(([k, x]) => `<div class="al-near al-l"><span class="muted" style="flex:none;min-width:7.5em">${k}</span><span>${x}</span></div>`).join('') + (mn ? coMn(mn) : '') +
     `<div class="muted small">依證交所、櫃買中心每日公開的公司基本資料；姓名、職稱照官方原文。${I ? IP_NOTE[mkt] : ''}</div></section>`;
 }
 
@@ -118,9 +125,10 @@ function coHTML(co, mkt) {
 // f 填息日、n 第幾個交易日、x = [日期, 原因] 股本變動後不再比較、o 換算前的原金額（第 130 輪，loadStock））；填息在匯出端算，這裡只顯示。D36-12：金額最多 4 位小數、去掉尾端 0
 const dfmt = (n, d = 4) => n == null ? '--' : Number(n).toLocaleString('zh-TW', { maximumFractionDigits: d });
 // 第 36 輪 F36-2：etf = true 時為 ETF 版（標題「配息與填息」、沒有配股欄、說明不同），股票輸出不變
-function divHTML(dv, mkt, P, etf = false) {
+function divHTML(dv, mkt, P, etf = false, ev = null) {
   const head = `<section class="sec card"><div class="sec-h"><h2>${etf ? '配息與填息' : '股利與填息'}</h2></div>`, from = P.d[0];
-  if (!dv.length) return `${head}<div class="muted small">${from} 起沒有${etf ? '除息' : '除權息'}紀錄</div></section>`;
+  const inc = (ev || []).filter(e => e.t === '權' && e.k === 'c').at(-1);          // 第 206 輪 A206-2（R1200）
+  if (!dv.length) return `${head}<div class="muted small">${from} 起沒有${etf ? '除息' : '除權息'}紀錄${inc ? `；${md(inc.d)} 的除權是現金增資（要出錢認購），不是股利，所以不列` : ''}</div></section>`;
   const tr = P.c.map((c, i) => c != null ? i : -1).filter(i => i >= 0), lt = tr[tr.length - 1], lc = P.c[lt];
   const late = P.d[lt] !== App.latest.date ? `，最後成交 ${md(P.d[lt])}` : '';      // D37-7：停牌股照算，寫最後成交日
   const split = r => mkt === 'TWSE' && r.t === '權息' ? ` title="上市除權息的官方表只有權值＋息值合計 ${dfmt(r.a, 6)} 元${r.o != null ? `（已換算，原金額 ${dfmt(r.o, 6)} 元）` : ''}，無法拆分現金與配股"` : '';
@@ -548,13 +556,13 @@ window.renderStock = async function (code, sub) {
     ${finUp ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（${F.e4p <= 0 ? '轉盈' : fmt(F.e4 / F.e4p, 1) + ' 倍'}）；${F.q.at(-1)[1] != null && F.q.at(-1)[1] <= 0 ? `但最新一季（${qName(F.q.at(-1)[0])}）EPS ${fmt(F.q.at(-1)[1], 2)} 元，近 4 季的獲利來自之前幾季。` : '請看下方季報卡的單季 EPS 是否已經轉弱。'}</div>` : ''}
     ${finDn ? `<div class="small val-note fin-note">近 4 季 EPS 一年前 ${fmt(F.e4p, 2)} 元 → 現在 ${fmt(F.e4, 2)} 元（減少 ${fmt((1 - F.e4 / F.e4p) * 100, 0)}%）${VAL?.pe?.[0] >= 50 ? '；EPS 減少時本益比會升高，位置高不代表股價漲' : ''}</div>` : ''}
     ${F?.y4 && y4Src(F.y4[0], F.e4) ? `<div class="small val-note">${y4Src(F.y4[0], F.e4)}</div>` : ''}
-    ${data.co ? coHTML(data.co, data.market) : ''}
+    ${data.co ? coHTML(data.co, data.market, data.mn) : ''}
     ${bandHTML(data, capSub)}
     <section class="sec grid ${F ? 'g2' : 'g-one'}">
       <div class="card"><div class="sec-h"><h2>月營收</h2><span class="sp"></span><span id="revSegBox"></span></div><div id="revBox"></div></div>
       ${F ? `<div class="card"><div class="sec-h"><h2>季報</h2><span class="muted small">${qName(F.q.at(-1)[0])}${F.c.fs ? `｜本站收錄 ${md(F.c.fs)}` : ''}｜${FIN_TBL[F.t] || ''}</span></div><div id="finBox"></div></div>` : ''}
     </section>
-    ${data.dv ? divHTML(data.dv, data.market, P) : ''}` : `
+    ${data.dv ? divHTML(data.dv, data.market, P, false, data.ev) : ''}` : `
 
     <section class="sec card">
       <div class="sec-h">
@@ -578,7 +586,7 @@ window.renderStock = async function (code, sub) {
 
     ${data.pf ? perfHTML(data.pf, data.market, noTrade ? P.d[lt] : null) : ''}
     ${E && data.epf ? perfHTML(data.epf, data.market, noTrade ? P.d[lt] : null, data.code) : ''}
-    ${E ? divHTML(data.dv || [], data.market, P, true) : '<section class="sec card"><div class="sec-h"><h2 id="sigTitle">技術面訊號</h2></div><div id="sigBox"></div></section>'}`}`;   // 第 36 輪 F36-2
+    ${E ? divHTML(data.dv || [], data.market, P, true) : '<section class="sec card"><div class="sec-h"><h2 id="sigTitle">技術面訊號</h2><a class="small" href="#/help/kd" style="color:var(--blue)">名詞說明 →</a></div><div id="sigBox"></div></section>'}`}`;   // 第 36 輪 F36-2
 
   starShow();                                                                          // 第 115 輪 F114-5：填入 #sHold
   // 第 119 輪 F119-1（R563）：處置、注意的官方文字，超過兩行才有「展開」；寬度改變時重算
@@ -1221,7 +1229,7 @@ function renderSignals(rows, mode, gone) {
   let tags = `<div>${bull.map(t => `<span class="tag up">${t}</span>`).join('')}${bear.map(t => `<span class="tag dn">${t}</span>`).join('')}${flat.map(t => `<span class="tag">${t}</span>`).join('')}</div>` + oscLine(k, d, rsi, i);
   tags = tags.replace('今日', when);
   const note = (gone ? `${gone} 之後沒有行情，以下是當時的判讀。` : '') + (n < rows.length && n ? `最後一根（${md(rows.at(-1).d)}）無成交，以 ${md(rows[i].d)} 判讀。` : '') +
-    '依均線與 MACD 機械判讀（還原價格），僅供參考。KD、RSI 在急漲急跌時會長時間停在高檔或低檔，交叉也會反覆出現，不計入多空。';
+    '依均線與 MACD 機械判讀（還原價格），只描述過去的價格，不代表之後的走勢；偏多、偏空可能幾天就互換。KD、RSI 在急漲急跌時會長時間停在高檔或低檔，交叉也會反覆出現，不計入多空。';
   $('#sigBox').innerHTML = total < SIG_MIN
     ? `<div class="signal"><div style="font-weight:600;margin-bottom:6px">資料不足，無法判讀</div>${tags}
         <div class="muted small" style="margin-top:8px">${period}只有 ${n} 根 K 棒，有效訊號 ${total} 項（至少需 ${SIG_MIN} 項；MACD 需 ${MACD_MIN} 根以上）。${note}</div></div>`
