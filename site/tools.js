@@ -130,7 +130,7 @@ function tlDtOut(st, I, today) {
     !dt && n > 0 && n % 1000 && m === TL_RULES.minFee ? '零股多數券商每筆最低 1 元，可在「最低手續費」改' : '',   // 第 38 輪 D72 = A：只提示、不改值
     dt ? '當沖需符合券商資格；處置、全額交割股可能不能當沖。' + (rev ? '先賣後買須當日收盤前買回。' : '') : '']);
   if (msg.length) return tlMsg(msg) + rules;
-  const o = { b, s, n, dz: Math.round(d * 100), min: m, k: st.k, dt, rev, today }, rd = I && I.d && I.c != null && ref === tlC(String(I.c)), why = rd && I.why || '', lim = ref > 0 && !why ? tlLimit(ref, e) : null, out = [];   // QA34-03：rd = 帶入的收盤是下一交易日的參考價；第 164 輪 U163-B2（R956）：why = 不能用收盤算的原因，改過參考價就照算
+  const o = { b, s, n, dz: Math.round(d * 100), min: m, k: st.k, dt, rev, today }, rd = I && I.d && I.c != null && ref === tlC(String(I.c)), why = rd && I.why || '', lim = ref > 0 && !why && !(I && I.lr) ? tlLimit(ref, e) : null, out = [];   // QA34-03：rd = 帶入的收盤是下一交易日的參考價；第 164 輪 U163-B2（R956）：why = 不能用收盤算的原因，改過參考價就照算
   let rows = '';
   if ((rev ? b : s) > 0) {
     const r = tlTrade(o);
@@ -153,6 +153,7 @@ function tlDtOut(st, I, today) {
     [[b, '買價'], [s, '賣價']].forEach(([p, l]) => { if (p > 0 && (p > lim[0] || p < lim[1])) out.push(`${l}超出漲跌停範圍`); });
   }
   if (why) out.push(why);
+  if (I && I.lr && !why) out.push(I.lr + '，不計算漲跌停');                                      // 第 197 輪 B197-1（R1159）
   if (I && I.ex && !why.includes('除權息')) out.push(`${md(I.ex)} 除權息，參考價另計`);
   out.push(`升降單位：${pfmt(p0 / 100)} 元價位每檔 ${pfmt(tk / 100)} 元`);
   return `<table class="tl-kv">${rows}</table>` + tlNote(out) + rules;
@@ -272,13 +273,13 @@ function tlDvOut(st, I) {
   const after = ((n * E11 + sh) * BigInt(r) * U + n * C * E11 + U * 50n * E11) / (U * 100n * E11);   // (股數＋配股) × 參考價＋現金股利，四捨五入到元
   const nhi = cash >= 20000n ? (e ? '最多 ' : '') + fmt(Number(((cash < 10000000n ? cash : 10000000n) * 211n + 5000n) / 10000n)) + (e ? ' 元（2.11%）<br><span class="small">整筆配息都計入時</span>' : ' 元（2.11%）') : '未達 2 萬元，不扣';
   let rows = tlRow('除權息參考價', `<b class="tl-big">${fmt(r / 100, 2)}</b>`) +
-    tlRow('除權息當天漲跌停', `漲停 ${tlPx(lim[0], e)}、跌停 ${tlPx(lim[1], e)}`) +
+    tlRow('除權息當天漲跌停', I && I.lr ? `<span class="small">${I.lr}，不計算</span>` : `漲停 ${tlPx(lim[0], e)}、跌停 ${tlPx(lim[1], e)}`) +
     tlRow('可領現金股利', fmt(Number(cash)) + ' 元');
   if (S) rows += tlRow('配發股數', fmt(Number(w)) + ' 股' + (fr ? `<br><span class="small">另有不足 1 股 ${tlDec(fr, 11)} 股</span>` : '')) + tlRow('除權後股數', fmt(Number(n + w)) + ' 股');
   rows += tlRow('除權息前市值', tlY(Number(n * P)) + ' 元') + tlRow('除權息後市值＋現金股利', fmt(Number(after)) + ' 元') + tlRow('二代健保補充保費', nhi);
   if (C) rows += tlRow('本次現金股利 ÷ 前收', fmt(Number(C) / Number(P) / Number(U / 100n), 2) + '%');
-  if (cost && has('y1')) rows += tlRow('成本殖利率（近一年 ÷ 成本）', fmt(Number(y1) / Number(cost) / 100, 2) + '%');
-  return `<table class="tl-kv">${rows}</table>` + hint + tlNote([`漲跌停 = 參考價 ±${TL_RULES.limit}%，依升降單位取到可成交價${e ? '；國外成分、槓反 ETF 漲跌幅規定不同' : ''}。`,
+  if (cost && has('y1')) rows += tlRow('成本殖利率（近一年 ÷ 成本）', fmt(Number(y1) / Number(cost) / 100, 2) + '%' + (I && I.dm && I.dm[1] && I.dm[0] === st.y1 ? `<br><span class="small">${I.dm[1]}</span>` : ''));
+  return `<table class="tl-kv">${rows}</table>` + hint + tlNote([I && I.lr ? '' : `漲跌停 = 參考價 ±${TL_RULES.limit}%，依升降單位取到可成交價${e ? '；國外成分、槓反 ETF 漲跌幅規定不同' : ''}。`,
     `除權息前後的總價值相同${fr ? '（不足 1 股以參考價計）' : ''}，差額來自參考價捨入到 0.01。`]) + note;
 }
 function tlDvForm(st) {
@@ -457,6 +458,9 @@ async function tlLoad(code) {
   TL.cp.y = TL.info.dy != null ? String(TL.info.dy) : '';
   const [o, h] = tlDvLoad(d, !!E);                                                     // 第 39 輪 F39-2；第 40 輪傳 ETF 旗標
   TL.info.dvh = h;
+  // 第 197 輪：槓桿、反向、期貨 ETF（代號 L、R、U 結尾）的漲跌幅不是 ±10%；近一年配息和平常差很多時，成本殖利率下面加一行（y1 = 帶入值，改過就不寫）
+  TL.info.lr = E && /[LRU]$/.test(code) ? '槓桿、反向、期貨 ETF 的漲跌幅規定不同' : '';
+  TL.info.dm = [o.y1, !E || !o.y1 ? '' : E.y1 ? '掛牌未滿一年' : E.dvm >= 1.5 ? `近一年配息是${dvmTxt(E)}` : ''];
   Object.assign(TL.dv, o, { p: c, k: E ? 'e' : 's' });
 }
 // 第 115 輪 F114-5（R549）：帶入這檔的持股（holdLoad，不進網址）。持股沒變就不動，保留使用者改過的數字；平均成本已填其他筆或改過第 1 筆時不動。QA135-1：有股本變動的代號，第 1 筆還是帶入的數字就跟著更新（照提醒改好持股再回來，不留變更前的那一筆）

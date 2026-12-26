@@ -329,7 +329,7 @@ console.log(JSON.stringify(h.html));"""
         assert o == 'afterend<span class="sp"></span><a class="small dv-go" href="#/tools/dv?c=2330">試算 →</a>', o
 
 
-LOCK = {"tlInfo": "b220d23ffc6d", "tlDtOut": "9f05df8db890", "tlCpOut": "c6db343e01c3", "tlPlOut": "33b2e3009b0c", "tlDtForm": "e984af3f3302",
+LOCK = {"tlInfo": "b220d23ffc6d", "tlDtOut": "a433c4a2dc08", "tlCpOut": "c6db343e01c3", "tlPlOut": "33b2e3009b0c", "tlDtForm": "e984af3f3302",
         "tlCpForm": "a9c93d220e22", "tlPlForm": "bfdf0335b02c", "tlLimit": "8e0b8894bb56", "tlDraw": "c2b758e833d8", "tlTrade": "a1601f39951f", "tlPledge": "08b656bbdbf8"}
 
 

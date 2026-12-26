@@ -76,7 +76,7 @@ def check_market(tools=TOOLS, stk=STK):
         n[why] += 1
     for c, (nd, h, t) in o[1].items():                                      # ETF：個股頁首不寫漲跌停，也沒有「前 5 個交易日」
         P = json.loads(SRC(f"site/data/etfp/{c}.json"))
-        if nd or h or "前 5 個交易日" in t or (P["prices"]["c"][-1] is None or P.get("nx") and P["nx"][0]["d"] == L["nd"]) == bool(limits(t)[0]):
+        if nd or h or "前 5 個交易日" in t or (P["prices"]["c"][-1] is None or P.get("nx") and P["nx"][0]["d"] == L["nd"] or c[-1] in "LRU") == bool(limits(t)[0]):      # 第 197 輪：槓反、期貨 ETF 不計算
             return False
     print("  全市場：" + "、".join(f"{k} {v}" for k, v in n.items()) + f"；ETF {len(o[1])} 檔")
     return n["價格"] > 1000
@@ -168,7 +168,7 @@ def test_contrast():
     assert not check_files(readme="") and not check_files(HTML.replace("tools.js?v=", "tools.js?v=0"))
     L = []
     if T34._node("console.log(1)") is not None:
-        L = [("照樣用收盤算", check_cases, "ref > 0 && !why ?", "ref > 0 ?"), ("全市場照樣用收盤算", check_market, "ref > 0 && !why ?", "ref > 0 ?"),
+        L = [("照樣用收盤算", check_cases, "ref > 0 && !why && !(I && I.lr) ?", "ref > 0 ?"), ("全市場照樣用收盤算", check_market, "ref > 0 && !why && !(I && I.lr) ?", "ref > 0 ?"),
              ("改過參考價也不算", check_cases, "why = rd && I.why || ''", "why = I && I.why || ''"), ("沒看成交", check_market, "TL.info.why = i < P.d.length - 1 ?", "TL.info.why = 0 ?"),
              ("現金增資也叫人看除權息分頁", check_cases, "tlNx(d.nx[0])[0] ?", "1 ?"), ("沒看新上市", check_cases, "nw && nw < 5 ?", "0 ?"), ("第 5 天還不寫", check_cases, "nw && nw < 5 ?", "nw && nw <= 5 ?"), ("沒看除權息", check_market, "d.nx && d.nx[0].d === L.nd ?", "0 ?"),
              ("不管哪天除權息", check_cases, "d.nx && d.nx[0].d === L.nd ?", "d.nx ?"), ("沒有公司資料當作舊股", check_cases, ": !e && D.length < 5)", ": false)"),
