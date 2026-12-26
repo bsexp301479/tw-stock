@@ -68,7 +68,7 @@ def test_contrast():
         assert SRC.count(a) == 1, name
         assert not check_dates(SRC.replace(a, b)), name
     for name, chk, src, a, b in (("照漲跌幅", check_top, APP, "k * Number(r.d) >", "k * Number(r.d) / 100 >"), ("外幣也列", check_top, APP, "r.v != null && !r.fx && r.d", "r.v != null && r.d"), ("一檔也寫", check_top, APP, "if (H.all.n < 2) return '';", ""),
-                                 ("少算一天", check_week, APP, "x.s.at(-1) / x.s.at(-6)", "x.s.at(-1) / x.s.at(-5)"), ("法人算 6 天", check_week, APP, "x[k].slice(-5)", "x[k].slice(-6)"), ("缺值當 0", check_week, APP, ".every(v => v != null)", ".length")):
+                                 ("少算一天", check_week, APP, "chg(5, '近 5 日')", "chg(4, '近 5 日')"), ("法人算 6 天", check_week, APP, "row(5, '近 5 日')", "row(6, '近 5 日')"), ("缺值當 0", check_week, APP, ".every(v => v != null)", ".length")):
         assert src.count(a) == 1, (name, src.count(a))
         assert not chk(src.replace(a, b)), name
     a = "[list, W, PE]"

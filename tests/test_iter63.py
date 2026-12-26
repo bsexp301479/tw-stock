@@ -236,7 +236,7 @@ def test_page():
 def check_files(stk=STK, html=HTML):
     v = hashlib.sha1(stk.encode()).hexdigest()[:8]
     other = all(f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" in html for f in ("app.js", "app.css", "tools.js", "help.js", "compare.js"))
-    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=2d8da81e", "app.css?v=b0f86683", "tools.js?v=dc0c183c",
+    return f"stock.js?v={v}" in html and other and html.count("https://") == 2 and all(s in html for s in ("app.js?v=9e34f8db", "app.css?v=b0f86683", "tools.js?v=dc0c183c",
                                                                                                          "help.js?v=5ce4b7b1", "compare.js?v=f1175444"))
 
 

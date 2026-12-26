@@ -68,6 +68,10 @@ def cmd_collect(args):
     if not 1 <= days <= MAX_DAYS:
         print(f"❌ --days 上限 {MAX_DAYS}（更早的缺口請用 python3 -m twstock history）")
         return 1
+    # 第 203 輪 A203-1（R1184）：未來日期查不到資料，卻會把除權息的進度記到那天，之後每晚都不再收
+    if args.date and args.date > tw_now().date():
+        print(f"❌ {args.date} 還沒到，請確認 --date 的年份與日期")
+        return 1
     # 不帶參數 = 今天（台灣時間）
     date_ = None if args.catch_up else args.date or tw_now().date()
     return run(days=days, date_=date_, no_revenue=args.no_revenue, no_export=args.no_export, notify=args.notify)
@@ -103,12 +107,16 @@ def cmd_history(args):
     from .collectors.history import run_history
     from .db import acquire_lock, release_lock
     datasets = tuple(args.only) if args.only else ALL_DATASETS
+    end = args.end or tw_now().date()
+    if args.start > end:                    # 第 203 輪 A203-1（R1184）：0 個請求也會寫「補抓完成」
+        print(f"❌ --start {args.start} 晚於 --end {end}，沒有日期可以補，請確認年份與日期")
+        return 1
     lock = acquire_lock()
     if lock is None:
         print("⏭️  另一個收集程序正在執行，請稍後再跑（同時跑會超過網站節流）")
         return 1
     try:
-        ok = run_history(args.start, args.end or tw_now().date(), datasets=datasets,
+        ok = run_history(args.start, end, datasets=datasets,
                          force=args.force, revenue=not args.no_revenue, delay=args.delay)
     finally:
         release_lock(lock)

@@ -705,16 +705,21 @@ function spark(vals) {
     <polyline points="${pts}" fill="none" stroke="var(--${vals.at(-1) >= vals[0] ? 'up' : 'dn'})" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+// 第 203 輪 B203-1（R1183）：資料日那一週已經結束（下一交易日在之後的週）、而且只有 2～4 個交易日 → [天數, '12/21～12/24（4 日）']；其他 → null。這種週的「近 5 日」會包含前一週
+App.wkCut = d => {
+  const L = App.latest, wk = s => { const t = new Date(s + 'T00:00:00Z'); return t - (t.getUTCDay() + 6) % 7 * 864e5; }, D = (L.dates || []).filter(x => wk(x) === wk(L.date)), n = D.length;
+  return d === L.date && L.nd && wk(L.nd) > wk(L.date) && n > 1 && n < 5 && L.dates.length > n ? [n, `${md(D[0])}～${md(d)}（${n} 日）`] : null;
+};
 function indexCard(x, name, full = true) {   // full = false：省略迷你圖下方的區間漲跌（第 13 輪 F13-4，非總覽分頁）
   if (!x) return `<div class="card stat idx ix"><div class="l">${name}</div><div class="v num">--</div><div class="s">暫無資料</div></div>`;
-  const stale = x.date < App.latest.date;
+  const stale = x.date < App.latest.date, W = App.wkCut?.(x.date), chg = (k, t) => `<div class="s">${t} <span class="${cls(x.s.at(-1) - x.s.at(-1 - k))}">${sgn((x.s.at(-1) / x.s.at(-1 - k) - 1) * 100)}%</span></div>`;
   return `<div class="card stat idx ix">
       <div class="l">${name}<span class="muted">　${md(x.date)}${stale ? '（尚未更新）' : ''}</span></div>
       <div class="v num ${cls(x.ch)}">${fmt(x.c, 2)}</div>
       <div class="s num ${cls(x.ch)}">${x.ch > 0 ? '▲' : x.ch < 0 ? '▼' : ''} ${fmt(Math.abs(x.ch ?? 0), 2)} (${sgn(x.p)}%)</div>
       ${full && x.big != null ? `<div class="s num" title="估算：台積電股數 ×（今天收盤 − 前一天收盤）÷ 前一天上市總市值 × 前一天指數">台積電約 <span class="${cls(Math.round(x.big))}">${sgn(x.big, 0)} 點</span>、其餘約 <span class="${cls(Math.round(x.ch - x.big))}">${sgn(x.ch - x.big, 0)} 點</span></div>` : ''}
       ${spark(x.s)}
-      ${full && x.s.length >= 6 ? `<div class="s">近 5 日 <span class="${cls(x.s.at(-1) - x.s.at(-6))}">${sgn((x.s.at(-1) / x.s.at(-6) - 1) * 100)}%</span></div>` : ''}
+      ${full && x.s.length >= 6 ? chg(5, '近 5 日') + (W ? chg(...W) : '') : ''}
       ${full && x.s.length >= 2 ? `<div class="s"><span class="${x.s.at(-1) >= x.s[0] ? 'up' : 'dn'}">自 ${md(x.from)} 起 ${sgn((x.s.at(-1) / x.s[0] - 1) * 100, 1)}%</span>${x.s.length < 60 ? `（${x.s.length} 個交易日）` : ''}</div>` : ''}
       ${full && name === '加權指數' ? `<button class="chip" id="ixBtn" style="margin-top:6px" aria-expanded="${!!App.ixOn}">${App.ixOn ? '收起走勢圖' : '看走勢圖'}</button>` : ''}
     </div>`;
@@ -1031,7 +1036,8 @@ function instiCard(L) {
   const O = L.insti_official, P = L.insti_official_tpex, X = L.insti_otc, I = L.insti;
   const yi1 = v => v == null ? '--' : sgn(v, 1) + '億';
   const parts = x => `外資 <span class="${cls(x.foreign)}">${yi1(x.foreign)}</span>　投信 <span class="${cls(x.trust)}">${yi1(x.trust)}</span>　自營 <span class="${cls(x.dealer)}">${yi1(x.dealer)}</span>`;
-  const wk = x => { const s = k => x[k].slice(-5).reduce((a, v) => a + v, 0); return x.t?.length >= 5 && [...x.t.slice(-5), ...x.f.slice(-5)].every(v => v != null) ? `\n      <div class="s num">近 5 日合計 <span class="${cls(s('t'))}">${yi1(s('t'))}</span>（外資 <span class="${cls(s('f'))}">${yi1(s('f'))}</span>）</div>` : ''; };   // 第 179 輪 U179-B3（R1069）
+  const wk = x => { const W = App.wkCut?.(x.date), row = (n, t) => { const s = k => x[k].slice(-n).reduce((a, v) => a + v, 0); return `\n      <div class="s num">${t}合計 <span class="${cls(s('t'))}">${yi1(s('t'))}</span>（外資 <span class="${cls(s('f'))}">${yi1(s('f'))}</span>）</div>`; };
+    return x.t?.length >= 5 && [...x.t.slice(-5), ...x.f.slice(-5)].every(v => v != null) ? row(5, '近 5 日') + (W ? row(...W) : '') : ''; };   // 第 179 輪 U179-B3（R1069）
   const stk = s => s > 0 ? `連買 ${s} 日` : s < 0 ? `連賣 ${-s} 日` : '當日持平';
   if (!O) return `<div class="card stat insti"><div class="l">三大法人（${md(L.flow_date)}）</div>
       <div class="v num ${ycls(I.foreign + I.trust + I.dealer)}">${yi(I.foreign + I.trust + I.dealer)}</div>
@@ -3214,10 +3220,10 @@ function holdDyHTML(V) {
   const o = holdDy(V), S = o.S, T = App.cmpIx?.TAIEX.slice(-21), y = v => `<b class="num ${cls(Math.round(v))}">${tlS(Math.round(v), 0)}</b>`, li = (a, t) => a.length ? `<div>${t}：${a.join('、')}</div>` : '';
   const re = '<button type="button" class="chip" data-retry>重新載入</button>';
   if (!o.n) return o.bad.length ? `<div class="muted">近 20 日增減：${o.bad.length} 檔暫時讀不到資料　${re}</div>` : '';
-  const ex = o.nw.length + V.all.fx, R = k => { const i = 20 - k, p = (S[20] / S[i] - 1) * 100, x = T[20] && T[i] ? (T[20] / T[i] - 1) * 100 : null;
-    return `<span class="nw">近 ${k} 日 ${y(S[20] - S[i])} 元</span><span class="nw">（${sgn(cmpR(p))}%${x == null ? '' : `，加權指數 ${sgn(cmpR(x))}%`}）</span>`; };
+  const ex = o.nw.length + V.all.fx, W = App.wkCut?.(o.D[20]), R = (k, t = `近 ${k} 日`) => { const i = 20 - k, p = (S[20] / S[i] - 1) * 100, x = T[20] && T[i] ? (T[20] / T[i] - 1) * 100 : null;
+    return `<span class="nw">${t} ${y(S[20] - S[i])} 元</span><span class="nw">（${sgn(cmpR(p))}%${x == null ? '' : `，加權指數 ${sgn(cmpR(x))}%`}）</span>`; };
   const d = S.slice(1).map((v, i) => [o.D[i + 1], v - S[i]]), max = Math.max(1, ...d.map(r => Math.abs(r[1]))), top = [1, -1].map(k => o.C.filter(r => k * Math.round(r[1]) > 0).sort((a, b) => k * (b[1] - a[1]))[0]).filter(Boolean);
-  return `<details class="note"><summary>以現在的股數回看：${o.wait.length ? `讀取中，還有 ${o.wait.length} 檔　` : ''}${o.bad.length ? `<b>${o.bad.length} 檔讀不到、沒有計入</b>　` : ''}${ex ? `不含 ${ex} 檔　` : ''}${R(5)}、${R(20)}<i>每天</i></summary><div>` +
+  return `<details class="note"><summary>以現在的股數回看：${o.wait.length ? `讀取中，還有 ${o.wait.length} 檔　` : ''}${o.bad.length ? `<b>${o.bad.length} 檔讀不到、沒有計入</b>　` : ''}${ex ? `不含 ${ex} 檔　` : ''}${R(5)}、${W ? R(...W) + '、' : ''}${R(20)}<i>每天</i></summary><div>` +
     `<div class="dv-m">${d.reverse().map(([t, v]) => `<div><span>${md(t)}</span> ${y(v)}<i style="width:${Math.abs(v) / max * 100}%;background:var(--${Math.round(v) > 0 ? 'up' : Math.round(v) < 0 ? 'dn' : 'flat'})"></i></div>`).join('')}</div>` +
     (o.n > 1 && top.length ? `<div>近 20 日影響最大：${top.map(r => `<span class="nw">${r[0]} ${y(r[1])}</span>`).join('、')}（元）</div>` : '') +
     li(o.nw, '沒有計入（20 個交易日前還沒有成交）') + (V.all.fx ? '<div>沒有計入外幣 ETF</div>' : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割、配股或減資換算，見上方提醒</div>' : '') +

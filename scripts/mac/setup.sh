@@ -3,6 +3,14 @@
 set -e
 cd "$(dirname "$0")/../.."
 
+# 第 203 輪 A203-2（R1185）：macOS 內建的 python3 可能是 3.9，裝得起來但執行會出現 TypeError
+PY=python3
+[ -d .venv ] && PY=.venv/bin/python
+if ! "$PY" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+  echo "❌ 需要 Python 3.10 以上，現在的 $PY 是 $("$PY" -V 2>/dev/null || echo 不能執行或沒有安裝)。請先安裝新版（例如 brew install python）$([ "$PY" = python3 ] || echo '，把 .venv 資料夾移走')，再執行一次"
+  exit 1
+fi
+
 if [ ! -d .venv ]; then
   echo "▶ 建立虛擬環境 .venv"
   python3 -m venv .venv
