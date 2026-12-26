@@ -25,13 +25,13 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "e7ee9d3a", "stock.js": "9db3cc79", "tools.js": "dc0c183c", "compare.js": "f1175444", "help.js": "495da995"}
+KEEP_V = {"app.css": "e7ee9d3a", "stock.js": "4feb9ac4", "tools.js": "dc0c183c", "compare.js": "f1175444", "help.js": "495da995"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
 WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md") + "\n" + SRC("docs/iterations/188/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md
 ROW = {k: f"    ['{k}', '{v[1]}', '{v[2]}']," for k, v in WANT.items()}
 SC_OLD = "  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld' };"
-SC_NEW = SC_OLD[:-3] + ", xc: 'cchg', xm: 'mstop' };"
+SC_NEW = SC_OLD[:-3].replace("mc: 'mc', ", "mc: 'mc', mcl: 'mc', ") + ", xc: 'cchg', xm: 'mstop' };"   # 第 200 輪 A200-1 加 mcl
 README_T, README_R = (next(l for l in PM.splitlines() if l.startswith(f"   `{k}")).strip()[1:-1] for k in ("python3 tests/test_iter73.py", "- 第 73 輪前端小項："))
 ITER_H = "- 第 73 輪（2026-12-09 使用者授權自動執行，選股排除條件補詞條 Q70-2，五角色）。"
 KEEP_R = {"- 第 68 輪前端小項：": "8d107a9b", "- 第 70 輪前端小項：": "9e4ffcdc", "- 第 71 輪前端小項：": "3f2958fe", "- 第 72 輪前端小項：": "6aa5dc88"}
@@ -99,7 +99,7 @@ def check_map(app=APP, hlp=HLP):
         return False
     terms, groups = {x[0] for g in t for x in g[1]}, {g[0] for g in t}
     conds = re.findall(r"\{ id: '(\w+)'", _grab(app, "SCREEN_CONDS"))
-    return (sc == [list(x) for x in T68.SC.items()] and len(sc) == 67 and sc[-2:] == [["xc", "cchg"], ["xm", "mstop"]]
+    return (sc == [list(x) for x in T68.SC.items()] and len(sc) == 68 and sc[-2:] == [["xc", "cchg"], ["xm", "mstop"]]
             and all(v in terms and v not in groups for _, v in sc) and set(conds) - {k for k, _ in sc} == T68.NO_SC and {k for k, _ in sc} <= set(conds))
 
 

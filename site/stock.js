@@ -950,8 +950,9 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     if (osc === 'KD') line(mc, d, '#EF9F27', f1);
     refs.forEach(p => oSer.createPriceLine({ price: p, color: text2, lineWidth: 1, lineStyle: 2, axisLabelVisible: true }));
     oVal = i => vals[i];
-    oLeg = i => osc === 'KD' ? `KD (9, 3, 3)${lg('#378ADD', `K <b class="num">${fmt(k[i], 1)}</b>`)}${lg('#EF9F27', `D <b class="num">${fmt(d[i], 1)}</b>`)}`
-      : `RSI (14)${lg('#7F77DD', `RSI <b class="num">${fmt(rsi[i], 1)}</b>`)}`;   // 參考線的值標在右側刻度
+    const few = vals.every(v => v == null) && `${osc} (${osc === 'KD' ? '9, 3, 3' : '14'})<span>${mode}線只有 ${C.length} 根，${osc} 需 ${osc === 'KD' ? 9 : 15} 根以上</span>`;   // 第 200 輪（R1175）：和 MACD 一樣寫明為什麼沒有線
+    oLeg = i => few || osc === 'KD' && `KD (9, 3, 3)${lg('#378ADD', `K <b class="num">${fmt(k[i], 1)}</b>`)}${lg('#EF9F27', `D <b class="num">${fmt(d[i], 1)}</b>`)}`
+      || `RSI (14)${lg('#7F77DD', `RSI <b class="num">${fmt(rsi[i], 1)}</b>`)}`;   // 參考線的值標在右側刻度
   } else {
     // D154-3（R876、R877）：前 34 根暖身不足不畫；根數的算法和下方技術面卡相同（最後的無成交不算），不到 35 根時整張不畫
     const nd = Math.min(...C) < 5 ? 3 : 2, macdFmt = { type: 'price', precision: nd, minMove: 10 ** -nd }, cnt = NT.lastIndexOf(false) + 1;

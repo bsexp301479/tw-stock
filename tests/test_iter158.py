@@ -143,7 +143,7 @@ def check_aria(app=APP):
     o = _node(_grab(app, "scrAria") + f"\nconsole.log(JSON.stringify({J([[a, b] for a, b in C])}.map(([label, k]) => scrAria({{ label, opts: k[0] === '[' ? (k === '[[' ? [[1]] : [1]) : k.slice(1, -1) }}))));")
     if o is None:
         return True
-    if o == "ERR" or len(o) != 56 or cond.count("{v}") != 56:
+    if o == "ERR" or len(o) != 57 or cond.count("{v}") != 57:
         return False
     D = dict(zip((c[0] for c in C), o))
     ok = all(not re.search(r"[≥≤<>{}]", x) and ("以上" in x) == ("≥" in l) and ("以下" in x) == ("≤" in l) and ("超過幾" in x) == ("> {v}" in l) for l, x in D.items())

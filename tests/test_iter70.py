@@ -24,7 +24,7 @@ APP, STK, HLP, HTML, README, ITER, EXP, FC, PM = (SRC(p) for p in (
 _grab, _node, _mut, SHA, NODE14, LINK = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T68.LINK
 WORDS = set(T68.WORDS) | set(T57.WORDS) | set(T45.ADVICE)
 OLD_A, NEW_A, OLD_H, NEW_H = "b66bd5bc", "dc0333a9", "2828a8d1", "6e078421"   # 改前、本輪套用後的 app.js、help.js sha1 前 8 碼
-KEEP_V = {"app.css": "e7ee9d3a", "stock.js": "9db3cc79", "tools.js": "dc0c183c", "compare.js": "f1175444"}
+KEEP_V = {"app.css": "e7ee9d3a", "stock.js": "4feb9ac4", "tools.js": "dc0c183c", "compare.js": "f1175444"}
 
 # ─── 逐字（02-pm.md 二之一 B、C）─────────────────────────────────────────
 B = []                                                                  # 第 72 輪 F71-延伸a：三行補行已併回各自的 const
@@ -139,7 +139,7 @@ def check_map(app=APP, stk=STK, hlp=HLP):
     conds = set(re.findall(r"\{ id: '(\w+)'", _grab(app, "SCREEN_CONDS")))
     vals = list(h2.values()) + [v for _, v in hl] + list(rk.values()) + list(sc.values()) + list(hs.values()) + [v for _, v in hi + hp]
     return ([h2, hl, rk, sc, hs, hi, hp[:4]] == [H2, HL, RK, SC, HS, HI, HP] and set(rk) == ranks and len(ranks) == 32
-            and conds - set(sc) == T68.NO_SC and set(sc) <= conds and len(sc) == 67 and len(h2) == 23
+            and conds - set(sc) == T68.NO_SC and set(sc) <= conds and len(sc) == 68 and len(h2) == 23
             and all(v in terms and v not in groups for v in vals)
             and all(f"<h2>{k}</h2>" in body or f'<h2 id="bandT">{k}</h2>' in body or f"'{k}'" in body or k.endswith("河流圖（近一年）")
                     for k in h2 if k != "台指期近月")

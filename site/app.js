@@ -2020,6 +2020,8 @@ const SCREEN_CONDS = [
   { id: 'a20', g: '流動性', label: '20 日均成交額 ≥ {v} 億', opts: [0.5, 1, 3, 5], def: 1, f: scrGe('a20'), cols: ['a20'] },
   // 第 12 輪 B11：目前股數計算；null（沒有股數）不符合
   { id: 'mc', g: '流動性', label: '市值 ≥ {v} 億', opts: [50, 100, 500, 1000], def: 100, f: scrGe('mc'), cols: ['mc'], title: '收盤 × 目前發行股數' },
+  // 第 200 輪 A200-1（R1173）：找小型股；沒有股數的不符合
+  { id: 'mcl', g: '流動性', kw: '小型股', label: '市值 ≤ {v} 億', opts: [30, 50, 100], def: 50, f: (x, v) => isNum(x.mc) && x.mc <= v, cols: ['mc'], title: '收盤 × 目前發行股數；和「市值 ≥」一起勾選就是區間。小型股成交通常較少，可以和成交額一起勾選' },
   { id: 'to', g: '流動性', label: '週轉率 ≥ {v}%', opts: [1, 3, 5, 10], def: 3, f: scrGe('to'), cols: ['to'], title: '今日成交股數 ÷ 目前發行股數；增資、減資前後可能失真' },
   { id: 'cg', g: '價量', label: '收盤 ≥ {v} 元', opts: 'num', def: 10, f: scrGe('c'), title: '今日收盤（今日無成交用最後成交日的收盤）；和「收盤 ≤」一起勾選就是股價區間' },   // 第 88 輪 F87-5a（R433）
   { id: 'cl', g: '價量', label: '收盤 ≤ {v} 元', opts: 'num', def: 100, f: (x, v) => isNum(x.c) && x.c <= v, title: '今日收盤（今日無成交用最後成交日的收盤）；和「收盤 ≥」一起勾選就是股價區間' },
@@ -2108,7 +2110,7 @@ const SCR_NOTE = '各條件的算法與限制（還原價、法人金額、營�
 const SCR_HELP = { to: 'to', lm: 'lm', r5: 'adj', r20: 'adj', r60: 'adj', ma: 'bias', bx: 'bias', nh: 'nh', nl: 'nh', hd: 'w52', vr: 'vr', dtr: 'dtr', rs20: 'rs', rs60: 'rs', kx: 'kd', rl: 'rsi', ru: 'rsi',
   s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', fh: 'fh', kh: 'big', kh4: 'big', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
   ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd', dvs: 'dvs',
-  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld', xc: 'cchg', xm: 'mstop' };
+  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', mcl: 'mc', p: 'lm', lyr: 'ld', xc: 'cchg', xm: 'mstop' };
 // 第 158 輪 H158-5（R941）：門檻欄位給報讀軟體的名稱，把 ≥、≤ 念成「以上、以下」
 const scrAria = c => c.label.replace(/^0 < /, '大於 0 的').replace(/([≥≤<>]) ([^≥≤<>{（]*?)(\{v\}|[\d,]+) ?(%|百分點|[億元倍日年張])?/g, (_, o, m, v, u = '') =>
   (v = v === '{v}' ? '幾' : v + ' ', o === '≥' ? m + v + u + '以上' : o === '≤' ? m + v + u + '以下' : m + (o === '>' ? '超過' : '低於') + v + u))
@@ -2145,7 +2147,7 @@ function scrParse(q) {
 const scrQuery = st => [...SCREEN_CONDS.map(c => c.id), 'o', 'od', 'ps'].filter(k => k in st).map(k => `${k}=${encodeURIComponent(st[k])}`).join('&');
 
 // 第 108 輪 F104-10（R517）：篩選框比對條件名稱、分組與文字選項（例如「漲停價」），寫法同頂端搜尋
-const scrFind = (c, q) => { const s = App.norm([c.g, c.label.replace('{v}', ''), ...(Array.isArray(c.opts) ? c.opts.map(o => o[1] || '') : c.opts === 'grp' && App.latest ? Object.entries(GRP3).flatMap(([k, t]) => [t, ...App.latest.groups[k].map(g => g.name)]) : [])].join('|')); return q.trim().split(/\s+/).every(w => s.includes(App.norm(w))); };
+const scrFind = (c, q) => { const s = App.norm([c.g, c.kw || '', c.label.replace('{v}', ''), ...(Array.isArray(c.opts) ? c.opts.map(o => o[1] || '') : c.opts === 'grp' && App.latest ? Object.entries(GRP3).flatMap(([k, t]) => [t, ...App.latest.groups[k].map(g => g.name)]) : [])].join('|')); return q.trim().split(/\s+/).every(w => s.includes(App.norm(w))); };
 
 // 第 150 輪 C148-5（R820～R823）：同一組條件上次（較早的資料日）看到的名單 [資料日, '代號,代號…']，沒有就是 undefined；這次的一併存起來。
 // tw.scrSeen = {條件（不含排序）: [這個資料日最後看到的, 較早那次的]}，只存在這個瀏覽器。資料日比存的舊就不寫。最多 20 組，超過時先丟只看過一個資料日的，再丟最久沒看的
@@ -2728,6 +2730,9 @@ function bakPlan(text) {
     odd = odd || /^\D/.test(s) && /(成本|均價).*股數|張數/.test(s);
     if (!s || a === '代號' && !odd) return;
     if (odd) return no('標題列的欄位要依序是代號、名稱、股數、平均成本');
+    // 第 200 輪 B200-1（R1174）：試算表會去掉代號開頭的 0（006208 → 6208 是別檔股票）。不自動補，名稱是另一檔時不收並寫出代號
+    const z = /^\d{2,5}$/.test(c) && ['0', '00', '000'].map(o => o + c).find(k => { const m = flat(bakName(k) || ''); return m && t.startsWith(` ${m} `); });
+    if (z) return no(`代號可能少了開頭的 0：這個名稱是 ${z}`);
     if (!/^[0-9A-Z]{4,6}$/.test(c) || !n && !App.watch.has(c)) return no('找不到這個代號');
     if (seen.has(c)) return no('代號重複，只用第一次出現的');
     const v = (n && t.startsWith(` ${n} `) ? t.slice(n.length + 1) : t.replace(/^ \p{L}\S*/u, '')).trim(), T = raw.trim().split('\t').map(flat);
