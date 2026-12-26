@@ -990,7 +990,7 @@ function valCard(L) {
       ${wpeLine(V)}
       ${spark(V.TWSE?.s)}${V.TWSE?.s?.length > 1 ? `<div class="s">上市本益比中位數，近 ${V.TWSE.s.length} 個交易日（${md(V.TWSE.sf)} 起）</div>` : ''}
       ${finLine(L.fin_progress)}
-      <div class="note-dup">${noteHTML('股票中位數，不是加權指數本益比；只是位置，不是買賣訊號', `一年位置 = 近 ${T.days} 個交易日（${T.from.replaceAll('-', '/')} 起）中，中位數小於或等於今天的天數比例。中位數只計本益比、淨值比大於 0 的股票（上市 ${fmt(V.TWSE?.n)}、上櫃 ${fmt(V.TPEx?.n)} 檔），不是加權指數本益比；本益比用近 4 季 EPS，財報公布期間 EPS 變化也會改變位置；殖利率用最近一個股利所屬年度的股利。只是位置，不是買賣訊號`)}</div>
+      <div class="note-dup">${noteHTML('股票中位數，不是加權指數本益比；只是位置，不是買賣訊號', `一年位置 = 近 ${T.days} 個交易日（${T.from.replaceAll('-', '/')} 起）中，中位數小於或等於今天的天數比例。中位數只計本益比、淨值比大於 0 的股票（上市 ${fmt(V.TWSE?.n)}、上櫃 ${fmt(V.TPEx?.n)} 檔），不是加權指數本益比；本益比用近 4 季 EPS，財報公布期間 EPS 變化也會改變位置；殖利率連沒有配息的 0% 也算進去，所以會比只看有配息股票的中位數低。殖利率用最近一個股利所屬年度的股利。只是位置，不是買賣訊號`)}</div>
     </div>`;
 }
 
@@ -1104,7 +1104,7 @@ function spreadHTML(F, k, roll) {
   const n = Math.min(60, F.d.length), s60 = (F.sp || []).slice(-n), short = '期貨 13:45、加權指數 13:30 收盤，時間不同；結算日是本站推算，以期交所公告為準';
   return `<div class="fut-sp small"><div>${v}　${st}</div>
       ${spreadSpark(s60, F.m.slice(-n))}${s60.filter(x => x != null).length > 1 ? `<div class="muted">價差近 ${n} 個交易日（${md(F.d.at(-n))}～${md(F.d[k])}），虛線 = 換月</div>` : ''}
-      ${noteHTML(short, '價差 = 台指期近月日盤收盤 − 同一天加權指數收盤（夜盤不比），正值為正價差、負值為逆價差，百分比 = 價差 ÷ 加權指數。期貨日盤 13:45 收盤、加權指數 13:30 收盤，尾盤變化大時價差會失真。近月 = 當天有成交的最近到期月份：結算日當天仍是到期月份，下一個交易日換到下個月份，換月當天的價差跳動來自契約不同，不是行情。結算日依「每月第三個週三，遇休市順延到下一個交易日」推算，臨時休市或期交所另行公告時以官方為準。')}</div>`;
+      ${noteHTML(short, '價差 = 台指期近月日盤收盤 − 同一天加權指數收盤（夜盤不比），正值為正價差、負值為逆價差，百分比 = 價差 ÷ 加權指數。台指期的漲跌是期交所公布的數字，日盤和前一天的結算價比，不是前一天收盤，所以和圖上兩天收盤相減會差一些。期貨日盤 13:45 收盤、加權指數 13:30 收盤，尾盤變化大時價差會失真。近月 = 當天有成交的最近到期月份：結算日當天仍是到期月份，下一個交易日換到下個月份，換月當天的價差跳動來自契約不同，不是行情。結算日依「每月第三個週三，遇休市順延到下一個交易日」推算，臨時休市或期交所另行公告時以官方為準。')}</div>`;
 }
 // 價差迷你圖：含 0 軸；換月的日子畫虛線；沒有價差的日子不畫點
 function spreadSpark(v, m) {
@@ -1199,7 +1199,7 @@ function oiHTML(O, FC) {
         ${B.conf_acc != null ? `；機率偏離 5% 以上的 ${B.conf_n} 天命中 <b>${pctTxt(B.conf_acc)}</b>` : ''}。
         ${beat ? '' : '<br>模型目前沒有勝過簡單基準，未平倉對隔日漲跌的預測力很弱，請只當作籌碼面參考。'}</div>
       <div class="fc-recent"><span class="muted small">最近 10 次</span>${FC.recent.map(([d, p, y]) =>
-        `<span class="fc-dot ${(p >= 0.5) === !!y ? 'hit' : 'miss'}" title="${d} 預測上漲 ${pctTxt(p)}，實際${y ? '漲' : '跌'}">${(p >= 0.5) === !!y ? '✓' : '✗'}</span>`).join('')}</div>
+        `<span class="fc-dot ${(p >= 0.5) === !!y ? 'hit' : 'miss'}" title="${d} 收盤後預測下一交易日上漲機率 ${pctTxt(p)}，結果${y ? '漲' : '跌'}">${(p >= 0.5) === !!y ? '✓' : '✗'}</span>`).join('')}</div>
       <div class="muted small">羅吉斯迴歸，特徵為約當大台淨未平倉水位與增減（相對近 60 日標準化），每 20 天以過去資料重新訓練。僅供研究，非投資建議。</div>`;
     fc = beat ? head + factors + bt
       : `<div class="muted small" style="margin-bottom:8px">依 ${md(FC.date)} 收盤後期貨法人未平倉（約當大台 = 大台 + 小台 ÷ 4 + 微台 ÷ 20），各因子相對近 60 日的方向與強弱</div>

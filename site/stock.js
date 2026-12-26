@@ -852,8 +852,8 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     timeScale: { borderVisible: false, visible: timeVisible, fixLeftEdge: true, rightOffset: 3, tickMarkFormatter: tickFmt },
     localization: { locale: 'zh-TW', timeFormatter: t => ymd(t).map(pad).join('/') },
   });
-  const line = (chart, vals, color, fmt = priceFmt) => {
-    const s = chart.addLineSeries({ color, lineWidth: 1, priceFormat: fmt, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  const line = (chart, vals, color, fmt = priceFmt, opt) => {
+    const s = chart.addLineSeries({ color, lineWidth: 1, priceFormat: fmt, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...opt });
     // 沒有值的位置放空白點，維持各圖每根 K 棒索引一致
     s.setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v }));
     return s;
@@ -944,7 +944,9 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     const f1 = { type: 'price', precision: 1, minMove: 0.1 };
     const { k, d } = calcKD(H, L, C), rsi = calcRSI(C);
     const [vals, refs] = osc === 'KD' ? [k, [20, 80]] : [rsi, [30, 70]];
-    oSer = line(mc, vals, osc === 'KD' ? '#378ADD' : '#7F77DD', f1);
+    // 第 199 輪 B199-2（R1172）：縱軸至少包含兩條參考線，小波動才不會看起來像大起伏；線超出時照舊放大
+    const zone = f => { const r = f(), p = r && r.priceRange; return p ? { ...r, priceRange: { minValue: Math.min(p.minValue, refs[0]), maxValue: Math.max(p.maxValue, refs[1]) } } : r; };
+    oSer = line(mc, vals, osc === 'KD' ? '#378ADD' : '#7F77DD', f1, { autoscaleInfoProvider: zone });
     if (osc === 'KD') line(mc, d, '#EF9F27', f1);
     refs.forEach(p => oSer.createPriceLine({ price: p, color: text2, lineWidth: 1, lineStyle: 2, axisLabelVisible: true }));
     oVal = i => vals[i];
@@ -1443,13 +1445,14 @@ function renderRevenueYoY(rows, amt, pc) {
     margin: { l: 44, r: 8, t: 24, b: 28 }, barmode: 'group', bargap: 0.25, hovermode: 'x unified', dragmode: false,
     showlegend: true, legend: { orientation: 'h', x: 0, y: 1.15 },
     hoverlabel: { bgcolor: css('--card2'), bordercolor: css('--border2'), font: { color: css('--text') } },   // 第 166 輪 C163-1（R970）：沒指定時是白底，深色模式看不清楚
-    xaxis: { type: 'category', fixedrange: true }, yaxis: { gridcolor: grid, fixedrange: true, rangemode: 'tozero' },
+    xaxis: { type: 'category', fixedrange: true, tickangle: 0, tickvals: x.map((_, i) => i + 0.01), ticktext: x.map((s, i) => i ? String(i + 1) : s) },   // 第 199 輪 B199-1（R1171）：手機的月份不轉直。刻度偏 0.01 是因為和月份完全重合時，提示框標題會跟著變成「10」（QA199-1）
+    yaxis: { gridcolor: grid, fixedrange: true, rangemode: 'tozero' },
   }, { responsive: true, displayModeBar: false });
 }
 
 function drawRevenue(rows, ym) {
   if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => drawRevenue(rows, ym));
-  const x = rows.map(ym), text2 = css('--text2'), grid = css('--border');
+  const x = rows.map(ym), text2 = css('--text2'), grid = css('--border'), jan = x.filter(s => /\/01$/.test(s));   // 第 199 輪 B199-1（R1171）：只標每年 1 月，手機才放得下；不到兩個 1 月時每 6 個月標一次
   Plotly.newPlot('revC', [
     { type: 'bar', x, y: rows.map(r => r[2] / 1e5), name: '營收',
       marker: { color: rows.map(r => css(r[4] == null ? '--flat' : r[4] >= 0 ? '--up' : '--dn')) },
@@ -1463,7 +1466,7 @@ function drawRevenue(rows, ym) {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { size: 10, color: text2 },
     margin: { l: 44, r: 48, t: 8, b: 28 }, showlegend: false, hovermode: 'x unified', dragmode: false,
     hoverlabel: { bgcolor: css('--card2'), bordercolor: css('--border2'), font: { color: css('--text') } },
-    xaxis: { type: 'category', tickvals: x.filter(s => /\/(01|07)$/.test(s)), fixedrange: true },
+    xaxis: { type: 'category', tickangle: 0, tickvals: jan[1] ? jan : x.filter((_, i) => i % 6 === 0), fixedrange: true },
     yaxis: { gridcolor: grid, fixedrange: true, rangemode: 'tozero' },
     yaxis2: { overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, zeroline: true, zerolinecolor: grid, fixedrange: true },
   }, { responsive: true, displayModeBar: false });
