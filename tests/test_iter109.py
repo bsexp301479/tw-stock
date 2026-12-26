@@ -26,7 +26,7 @@ let hash = '', RULE = {};                                            // RULE[網
 const fetch = async u => { reqs.push(u); const [ms = 0, s = 200, t = 'application/json'] = RULE[u] || []; await W(ms); if (!s) throw new TypeError('Failed to fetch');
   return { ok: s === 200 || s === 'cut', status: s === 'cut' ? 200 : s, headers: { get: () => t }, body: new Response(s === 'cut' ? '{' : JSON.stringify({ u, codes: [], prices: {} })).body }; };
 const location = { get hash() { return hash; } }, history = { state: null, replaceState(s, t, u) { this.state = s; if (u) hash = u; } };
-const window = { scrollY: 0, scrollTo: (x, y) => { window.scrollY = y; scrolls.push(y); } }, document = { title: '', querySelectorAll: () => [] }, console_ = console;
+const window = { renderStock: 1, renderTools: 1, renderHelp: 1, renderCompare: 1, scrollY: 0, scrollTo: (x, y) => { window.scrollY = y; scrolls.push(y); } }, document = { title: '', querySelectorAll: () => [] }, console_ = console;
 const App = { nav: 0, stockCache: {}, latest: { stocks: { A: 1, B: 1 }, gone: {} } }, listNow = () => null, disposeFuturesChart = () => {}, $ = s => s === '#view' ? view : null;
 console.error = () => {};
 const checkNew = async () => {};                                       // 第 176 輪：新舊資料的核對在 test_iter176
@@ -130,7 +130,7 @@ const w = () => libWait('lib', '#box', () => { n++; box.innerHTML += '圖'; });
         return False
     if o is None:
         return True
-    bad = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'
+    bad = '<div class="empty">圖表元件載入失敗，請檢查網路　<button type="button" class="chip" data-reload>重新整理</button></div>'
     return o != "ERR" and o["a"] == "" and "圖表載入中…" in o["b"] and o["c"] == ["圖", 1] and o["d"] == "圖" and o["e"] == [bad, 0] and o["f"] == o["h"] == o["j"] == bad and o["i"] == ["u", "lib", 1, ""] and o["g"] == 0
 
 

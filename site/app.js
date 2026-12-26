@@ -110,7 +110,8 @@ function reloadBack() {
   const H = document.documentElement.style, on = ['wheel', 'touchstart', 'pointerdown', 'keydown'], off = () => { H.overflowAnchor = ''; on.forEach(t => removeEventListener(t, off, true)); };
   H.overflowAnchor = 'none'; on.forEach(t => addEventListener(t, off, { capture: true, passive: true }));   // QA182-2：上方較慢的內容出現時不要跟著往下移，不然每重新載入一次就偏一點
 }
-const failHTML = e => e?.stale ? staleHTML(e) : `<div class="empty" role="alert">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
+// 第 202 輪 A202-2（R1180）：stock.js 等程式檔沒下載到，只重畫這一頁沒有用，要重新整理。各檔互用函式，錯誤訊息不一定，所以看 4 個檔的主函式在不在（QA202-1）
+const failHTML = e => e?.stale ? staleHTML(e) : ['renderStock', 'renderTools', 'renderHelp', 'renderCompare'].some(k => !window[k]) ? `<div class="empty" role="alert">網頁程式沒有載完，請檢查網路${App.typed ? '；重新整理會清掉還沒存的輸入' : ''}　<button type="button" class="chip" data-reload>重新整理</button></div>` : `<div class="empty" role="alert">${e?.net ? '連線失敗，請檢查網路' : e?.miss ? '資料暫時讀不到，可能正在更新' : '載入失敗：' + esc(e?.message)}　<button type="button" class="chip" data-retry>重新載入</button></div>`;
 const staleHTML = e => `<div class="empty" role="alert">${e.stale === 2 ? `網站資料已更新（資料日 ${md(App.newDate)}），重新整理後才看得到${App.typed ? '；還沒存的輸入會清掉' : ''}　<button type="button" class="chip" data-reload>重新整理</button>`
   : `網站資料正在更新，先不顯示，避免新舊數字混在一起${atHome() ? '。如果沒有在匯出，請執行 python3 -m twstock export' : ''}　<button type="button" class="chip" data-retry>重新載入</button>`}</div>`;
 // F109-10（R522）：圖表程式庫還沒載完時先顯示文字與表格，載完再畫；id = index.html 的 script
@@ -121,7 +122,7 @@ function libWait(id, sel, draw) {
     const x = document.createElement('script'); x.id = id; x.dataset.src = s.getAttribute('src');
     x.onload = () => { x.dataset.ran = 1; }; x.onerror = () => { x.dataset.bad = 1; }; s.replaceWith(x); s = x;
   }
-  const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路後重新整理</div>'; };
+  const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路' + (App.typed ? '；重新整理會清掉還沒存的輸入' : '') + '　<button type="button" class="chip" data-reload>重新整理</button></div>'; };
   if (s.dataset.bad || s.dataset.ran) return bad();                      // QA109-1：載完了卻沒有這個程式庫（內容不完整，或被換成網頁）也算失敗
   if (s.dataset.src) { s.dataset.nav = App.nav; s.src = s.dataset.src; delete s.dataset.src; }    // 第 158 輪 H158-4（R940）：第一次要畫圖時才下載（第 180 輪起線圖程式庫也是）
   const t = setTimeout(() => { box.innerHTML = '<div class="empty">圖表載入中…</div>'; }, 200);
@@ -2272,7 +2273,7 @@ async function renderScreen(q) {
         ${left.length ? `<details style="margin-top:4px"><summary>不在這次名單的 ${fmt(left.length)} 檔</summary>${left.map(c => `<a href="#/stock/${c}" style="color:var(--blue)">${esc((L.stocks[c] || L.gone?.[c])?.n || c)}</a>`).join('、')}<div class="muted">上次 = 這個瀏覽器較早的資料日最後一次用相同條件看到的名單。不在名單可能是數字變了，也可能是停牌、無成交或進入處置。</div></details>` : ''}</div>` : ''}
       <div class="card">${hits.length ? screenTable(list.slice(0, 100), cols, { sort: o, dir, cap: conds.some(c => c.val), nw })
         : `<div class="empty">${less()}</div>`}</div>
-      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內有除權、減資或面額變更的股票官方值可能尚未調整，預設排除。殖利率另外排除近一年有過的。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20；「站上MA20(日)」從那天算第 1 日；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。單季 EPS 創新高包含虧損縮小、EPS 仍是負數的公司。單季 EPS 下的「營業虧損」= 那一季營業利益是負數，獲利來自本業以外。${CORE_NOTE}季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
+      <div class="muted small" style="margin-top:6px">篩選結果只是條件的機械比對，不是投資建議。本益比、殖利率、淨值比為官方值，90 天內因除權、減資等使參考價變動 10% 以上的，官方值可能尚未調整，預設排除。殖利率改看近一年。${noteHTML(SCR_NOTE, `報酬、乖離、均線、新高新低、KD、RSI 都用還原價格（除權息、減資、面額變更不會造成跳動）；今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20；「站上MA20(日)」從那天算第 1 日；量比 = 今日成交額 ÷ 前 20 個交易日平均（無成交日以 0 計），不受面額變更影響。法人金額為張數 × 收盤估算，不含 ETF；投信買超會受主動 ETF 申購影響（申購的資金會被動地用來增加持股，個股頁「主動 ETF 持有」卡列出已收主動 ETF 占投信買超的張數）。營收條件以各股最新公布的月份判斷：每月 1～10 日是公布期間，已公布的公司當天就換成新月份，各股月份不同（營收欄會標出和欄名不同的月份）。單季 EPS 創新高包含虧損縮小、EPS 仍是負數的公司。單季 EPS 下的「營業虧損」= 那一季營業利益是負數，獲利來自本業以外。${CORE_NOTE}季報條件以各股最新一季判斷：單季 EPS 由累計相減，去年同季虧損時不計算年增，金融業沒有毛利率；財報公布期間各股季別不同（欄位會標出和欄名不同的季別）。ROE、負債比用和季報條件同一季的季底資產負債表：ROE = 近 4 季歸屬母公司淨利 ÷ 一年前同季底與本季底權益的平均，負債比 = 負債總計 ÷ 資產總計（只計一般業，金融、保險等業別不列入）；新上市沒有一年前同季權益的股票不計算 ROE。融資融券為張；融資增加率、券資比只計入融資 1,000 張以上的股票。${DV_NOTE}`)}</div></section>`;
     keyCol($(`#view th.sort[data-k="${o}"]`)?.cellIndex);
     const changed = () => { const { id, dataset: { c, v } } = document.activeElement; delete st.ps; save(); if (App.slow) return; draw();   // QA113-2：換頁移除輸入框時也會觸發 change，這時不能重畫
       $(id === 'scrQ' ? '#scrQ' : `#view .scr-c [data-${c ? 'c' : 'v'}="${c || v}"]`)?.focus({ preventScroll: true }); };   // 第 113 輪 D880：重畫後焦點留在原本的條件

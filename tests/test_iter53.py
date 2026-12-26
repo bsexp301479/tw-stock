@@ -528,7 +528,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("app.css?v=e7ee9d3a", "tools.js?v=dc0c183c", "help.js?v=495da995", "compare.js?v=f1175444"):
+    for s in ("app.css?v=b0f86683", "tools.js?v=dc0c183c", "help.js?v=5ce4b7b1", "compare.js?v=f1175444"):
         assert s in HTML, s
     assert "app.js?v=6cde9106" not in HTML and "stock.js?v=7c592b0f" not in HTML and HTML.count("https://") == 2
     assert "python3 tests/test_iter53.py" in README and "第 53 輪" in (ROOT / "docs" / "iterations" / "README.md").read_text(encoding="utf-8")

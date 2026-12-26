@@ -404,6 +404,7 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 /* 第 108 輪 F104-9：自選資金表的法人欄，手機移到漲跌後面；右邊還有欄位時右緣淡出。F104-10：選股條件的篩選列 */
 .w-m{display:none}@media (max-width:720px){.w-m{display:table-cell}.w-c{display:none}.watch .tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}}
 .scr-f{display:flex;gap:6px;padding:8px 0}.scr-f input{flex:0 1 240px;min-width:0}.scr-f .chip{flex:none}.scr-c[hidden],.scr-grp[hidden]{display:none}@media (max-width:720px){.scr-f input{font-size:16px}}
+@media (pointer:coarse){.search input,#mnQ,#etfQ,#cmpQ,.scr-f input,.scr-c input[type=number]{font-size:16px}.search input::placeholder,#mnQ::placeholder,#etfQ::placeholder,#cmpQ::placeholder{font-size:14px}}   /* 第 202 輪 A202-1（R1179）：iPhone 點小於 16px 的輸入框會放大整頁 */
 .w-nav{display:flex;align-items:center;gap:10px;margin-top:8px}.w-nav :disabled{opacity:.4;cursor:default}@media (max-width:720px){.w-nav{justify-content:space-between}}   /* 第 117 輪 F114-8：個股頁上一檔／下一檔 */
 /* 第 119 輪：頁首的處置、注意文字（兩行，可展開）；觸控的說明方塊；平板三處改一欄，表格最後一欄不被切 */
 .al-txt{margin-top:6px;width:0;min-width:100%}.al-txt>div{overflow-wrap:anywhere}.al-txt:not(.open)>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.al-txt>[hidden]{display:none}
