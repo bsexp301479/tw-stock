@@ -134,7 +134,7 @@ def test_contrast():
         ("展開後鈕不見", check_fold, STK, "if (!d.classList.contains('open')) b.hidden", "b.hidden"), ("aria", check_fold, STK, "b.setAttribute('aria-expanded', on);", ""),
         ("滑鼠也跳", check_tip, APP, "App.touch = e.pointerType !== 'mouse';", "App.touch = true;"), ("還是進個股頁", check_tip, APP, "e.stopPropagation(); $('#qList')", "$('#qList')"), ("搜尋清單沒收", check_tip, APP, "$('#qList').hidden = true;", ""), ("點方塊點到底下", check_tip, APP, "if (e.target.closest('#tip')) return;", ""),
         ("再點不收", check_tip, APP, "  if (t === App.tipOld) return;", "  if (0) return;"), ("擋到連結", check_tip, APP, "closest('a, button, label,", "closest('button, label,"), ("擋到條件標籤", check_tip, APP, "a, button, label, input", "a, button, input"),
-        ("超出右邊", check_tip, APP, "Math.min(r.left, innerWidth - p.offsetWidth - 8)", "r.left"), ("蓋到底部選單", check_tip, APP, "innerHeight - 70 ?", "innerHeight ?"),
+        ("超出右邊", check_tip, APP, "Math.min(r.left, innerWidth - p.offsetWidth - m)", "r.left"), ("蓋到底部選單", check_tip, APP, "innerHeight - 70 ?", "innerHeight ?"),
         ("Esc 焦點", check_tip, APP, "$(a.closest('.search') ? '#q' : '#starBtn').focus();", ""), ("Esc 清掉輸入", check_tip, APP, "e.preventDefault(); e.stopPropagation();\n  $(a.closest", "$(a.closest"),
         ("搜尋框的 Esc", check_tip, APP, " || !a.closest('.search') && e.target.closest('.search')", ""), ("看不到的確認列", check_tip, APP, "!a?.offsetParent", "!a"),
         ("捲動不收", check_wire, APP, "document.addEventListener('scroll', tipHide", "document.addEventListener('x', tipHide"),

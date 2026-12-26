@@ -3345,6 +3345,7 @@ function watchToday(L, rows) {
 // 第 146 輪 F145-24（R774）：執行指令只給在自己電腦上看的人，公開網站不顯示
 const atHome = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const FRESH_HOUR = 18;              // 交易日 18:00 後才要求有當天資料
+App.safe = () => { const v = parseFloat(getComputedStyle($('.top')).paddingRight); return v > 16 ? v : 8; };   // 左右至少留多少：瀏海的安全區，沒有就 8
 App.now = () => new Date();         // 測試可替換：App.now = () => new Date('2026-11-02T18:30:00+08:00')
 App.checkedAt = 0;
 App.newDate = null;
@@ -3546,7 +3547,8 @@ function tipTap(e) {
   App.tipEl = t;
   $('#tip').onclick = tipHide;                                          // QA119-1：點方塊本身只收起，不點到底下的列
   const p = $('#tip'), r = t.getBoundingClientRect(), y = r.bottom + 6;
-  p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + 'px';
+  const m = App.safe?.() || 8;                                          // QA213-1：橫放時避開瀏海
+  p.style.left = Math.max(m, Math.min(r.left, innerWidth - p.offsetWidth - m)) + 'px';
   p.style.top = (y + p.offsetHeight > innerHeight - 70 ? Math.max(8, r.top - p.offsetHeight - 6) : y) + 'px';   // 70：手機底部選單
 }
 function askEsc(e) {                                                    // QA114-9（R567）：確認列按 Esc 等於按「取消」，搜尋清單與輸入的字留著

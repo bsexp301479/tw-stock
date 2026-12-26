@@ -425,4 +425,10 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 .cmp-r{display:contents}
 @media (max-width:720px){.cmp-r{display:flex;gap:6px;flex:1 1 200px;min-width:0;overflow-x:auto;padding-bottom:2px}.cmp-r .chip{flex:none;white-space:nowrap}a.chip{display:inline-flex;align-items:center}}
 .y4{margin-top:8px}.y4 td,.y4 th{white-space:nowrap}
+/* 第 213 輪 B213-1（R1233）：index.html 有 viewport-fit=cover，有瀏海的手機橫放時左右要自己留，否則左緣的字被蓋住；沒有安全區時照舊 16px */
+@media (orientation:landscape){.top,.datebar,.wrap,.foot{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  .fresh{margin-left:max(16px,env(safe-area-inset-left),calc((100% - 1088px)/2));margin-right:max(16px,env(safe-area-inset-right),calc((100% - 1088px)/2))}}
+@media (max-width:720px) and (orientation:landscape){.qlist{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right))}}   /* QA213-2 */
+/* 第 213 輪 B213-2（R1234）：觸控時選股條件的每一列至少 28px，不容易勾到隔壁 */
+@media (pointer:coarse){.scr-c{min-height:28px}}
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */
