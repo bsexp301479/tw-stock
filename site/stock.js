@@ -234,6 +234,13 @@ function bandHTML(data, capSub) {
   return `${h}<span class="sp"></span>${segHTML('bandSeg', [['pe', '本益比'], ['pb', '淨值比']], bandView(data))}</div><div id="bandBox"></div></section>`;
 }
 function renderBand(data, k) {
+  // 第 218 輪 B210-2（R1241，取代 D68）：最高點超過股價最高點 3 倍的倍數線照畫，但不決定縱軸，股價才看得清楚。
+  // out = 每條線要不要排除；off = 有一部分真的在圖外的線（圖表上緣另留約 2/7 的空間）
+  const bandAxis = (L, C) => {
+    const v = a => a.filter(x => x != null), hi = a => Math.max(...v(a)), out = L.map(l => hi(l) > hi(C) * 3);
+    const A = v([C, ...L.filter((l, i) => !out[i])].flat()), top = hi(A) + (hi(A) - Math.min(...A)) * 2 / 7;
+    return { out, off: L.map((l, i) => out[i] && hi(l) > top ? i : -1).filter(i => i >= 0) };
+  };
   disposeKCharts();                                                                    // 河流圖放在 charts，disposeStockCharts 一併釋放
   const B = data.band[k], f = data.fund || {}, P = data.prices, [nm, base] = BAND_NM[k], box = $('#bandBox'), LC = window.LightweightCharts, W = (data.vu || {})[k] || [], UN = W.filter(x => !x[3]), U = UN.length ? UN : null, M = W.filter(x => x[3]);
   $('#bandT').textContent = nm + '河流圖（近一年）';
@@ -247,13 +254,15 @@ function renderBand(data, k) {
   P.d.forEach((d, i) => { if (d < B.s[0][0] || d > data.band.d) return;
     while (j + 1 < B.s.length && B.s[j + 1][0] <= d) j++;
     T.push(d); C.push(P.c[i]); E.push(B.s[j][1]); });
+  const BL = B.k.map(x => E.map(e => e == null ? null : e * x)), AX = T.length ? bandAxis(BL, C) : { out: [], off: [] };
   const li = P.d.reduce((a, d, i) => d <= f.date && P.c[i] != null ? i : a, -1), close = P.c[li], V = (data.val || {})[k];   // 第 210 輪 B210-1（R1219）：官方值那天（含）以前最後一個收盤，日期、收盤、倍數才對得起來
   const pos = !V ? '' : f[k] <= V[1] ? '（近一年最低）' : f[k] >= V[2] ? '（近一年最高）' : `（近一年第 ${V[0]} 百分位）`;   // 和頁首一年位置同一個數字
   const ex = [k === 'pe' ? '本卡的 EPS 由官方本益比反推（收盤 ÷ 本益比），和季報卡的近 4 季 EPS（財報累計相減）算法不同；多數股票差異很小，增資、減資，或有庫藏股、子公司持有母公司股票時，可能差很多。' : '',   // 第 42 輪 F42-6（D109 = A）
     U ? `線斷開 = ${unitTxt({ [k]: U }, k)}官方值和股價不是同一個每股單位` : '',
     M.length ? `${unitTxt({ [k]: M }, k)}的官方${nm}由本站依發行股數換算過` : '',
     B.s.some(x => x[1] == null && !(U || []).some(([a, b]) => x[0] >= a && x[0] <= b)) ? `線斷開 = 當時${k === 'pe' ? '近 4 季 EPS ≤ 0，官方不計算本益比' : '官方沒有淨值比'}` : '',
-    data.industry === '金融保險' ? '金融業獲利受利率、匯率影響較大，常搭配淨值比觀察' : '', k === 'pe' && f.pe > 100 ? 'EPS 很小時本益比會很大，倍數線間距很寬' : ''];
+    data.industry === '金融保險' ? '金融業獲利受利率、匯率影響較大，常搭配淨值比觀察' : '', k === 'pe' && f.pe > 100 ? 'EPS 很小時本益比會很大，倍數線間距很寬' : '',
+    AX.off.length ? `圖的高度以股價為主，第 ${AX.off.map(i => BAND_PCT[i]).join('、')} 百分位的線${AX.off.length === 5 ? '都' : ''}有一部分在圖外` : ''];
   const lg = B.k.map((x, i) => `<span class="lg"><i class="${BAND_STY[i][0] ? 'dash' : BAND_STY[i][1] > 1 ? 'mid' : ''}"></i>第 ${BAND_PCT[i]} 百分位 ${fmt(x, 2)} 倍</span>`).reverse().join('');
   const short = '倍數是用近一年的資料算的，不代表股價會回到某條線';                      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   box.innerHTML = `<div class="kleg" id="bandL"></div><div id="bandC" class="chart-box" style="height:220px"></div>
@@ -271,9 +280,9 @@ function renderBand(data, k) {
       tickMarkFormatter: (t, type) => { const [y, m, d] = dt(t).split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; } },
     localization: { locale: 'zh-TW', timeFormatter: t => dt(t).split('-').join('/') } });
   const px = { type: 'custom', minMove: 0.01, formatter: pfmt };
-  const add = (vals, color, st, w) => c.addLineSeries({ color, lineStyle: st, lineWidth: w, priceFormat: px, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+  const add = (vals, color, st, w, o) => c.addLineSeries({ ...(o ? { autoscaleInfoProvider: () => null } : {}), color, lineStyle: st, lineWidth: w, priceFormat: px, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
     .setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v, ...(vals !== C && vals[i + 1] === null ? { color: 'transparent' } : {}) }));   // 圖表程式庫會把空值前後連起來，空值前那一點到下一點的線要設成透明（QA131-1）
-  B.k.forEach((x, i) => add(E.map(e => e == null ? null : e * x), css('--blue'), ...BAND_STY[i]));   // 虧損期間 null：線斷開，不補值
+  BL.forEach((l, i) => add(l, css('--blue'), ...BAND_STY[i], AX.out[i]));   // 虧損期間 null：線斷開，不補值
   add(C, css('--text'), 0, 2);
   charts = [c];
   c.timeScale().fitContent();

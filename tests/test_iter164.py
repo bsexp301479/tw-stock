@@ -181,7 +181,8 @@ def test_contrast():
         assert not f(TOOLS.replace(a, b)), name
     if L:
         a = "tlNewDay(P.d, data.co?.l, E)"
-        assert STK.count(a) == 1 and not check_market(stk=STK.replace(a, "tlNewDay(P.d, data.co?.l, true)")) and not check_cases(stk=STK.replace(a, "tlNewDay(P.d, data.co?.l, true)"))
+        assert STK.count(a) == 1 and not check_cases(   # 第 218 輪：市場上不一定有缺公司資料的新股，只用固定例子反證
+            stk=STK.replace(a, "tlNewDay(P.d, data.co?.l, true)"))
     print(f"  反證 {len(L) + 4} 項")
 
 

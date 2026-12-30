@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "8216cc49", "stock.js": "8531ff0b", "tools.js": "432f8ea2", "compare.js": "fac0295e", "help.js": "64d66fcc"}
+KEEP_V = {"app.css": "8216cc49", "stock.js": "6ff635b0", "tools.js": "432f8ea2", "compare.js": "fac0295e", "help.js": "64d66fcc"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
 WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md") + "\n" + SRC("docs/iterations/188/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md

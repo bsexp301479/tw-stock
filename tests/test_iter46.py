@@ -151,7 +151,7 @@ def test_site_data():
         assert [x[0] for x in pf[:6]] == [5, 20, 60, 120, "y", "w"] and (len(pf) == 6 or pf[6][0] == "s"), code
         want = {v: x[2] for x in pf for k, v in export.EPF_KEYS.items() if x[0] == k and x[2] is not None}
         assert {k: r[k] for k in ("r20", "r60", "ry", "rw") if k in r} == want, code               # 列表 = epf 第 3 欄，缺值不輸出
-        assert list(r)[-len(want):] == list(want) if want else True, code                           # 新欄放在最後
+        assert [k for k in r if k != "rel"][-len(want):] == list(want) if want else True, code   # 第 218 輪：前一天沒成交的 ETF 另有 rel（第 172 輪），在最後                           # 新欄放在最後
         for x in pf:
             if x[2] is not None and str(x[0]) in E["ix"]:
                 assert x[3] == E["ix"][str(x[0])], (code, x)                                         # 上市、上櫃都對照加權
