@@ -29,7 +29,7 @@ from .analysis.flow import LONG, group_flows, load_concepts, streak
 from .analysis.forecast import build_forecast, load_oi
 from .config import SITE_DATA_DIR, tw_now
 from .health import ALERTS_SETTLED, FIN_DUE, HOLDINGS, build_status, fin_quarter_for, load_state, prev_quarter, share_exists
-from .tradingcal import is_trading_day, load_closed, trading_days
+from .tradingcal import is_trading_day, load_closed, trading_days, week_of
 from .health import news_gaps, news_state         # 第 53 輪 F53-4
 from .health import newlisting_rows               # 第 91 輪 F87-7
 
@@ -2649,8 +2649,8 @@ def screen_chip(fhr, sh, fhd, shd):
 
 
 def week4(sh_stock, shd):
-    """第 150 輪 C148-4（R816）：全市場 4 週前的那一週（和 shd 差 28 天，前後 3 天內；同個股頁的「4週」）；那一週沒收到 → None。"""
-    return next((d for d in sorted({d for x in sh_stock.values() for d in x["d"]}) if abs((date.fromisoformat(shd) - date.fromisoformat(d)).days - 28) < 4), None)
+    """第 150 輪 C148-4（R816）：全市場 4 週前的那一週（同個股頁的「4週」；第 249 輪 R1344：比週次，不比差幾天，農曆年那週只有週一交易也對得到）；那一週沒收到 → None。"""
+    return next((d for d in sorted({d for x in sh_stock.values() for d in x["d"]}) if (week_of(date.fromisoformat(shd)) - week_of(date.fromisoformat(d))).days == 28), None)
 
 
 def share_d4(sh, d0, d1, t0, t1):
@@ -2667,7 +2667,7 @@ def share_skip(sh, tot):
     """第 155 輪 E154-1（R886）：個股 sh 的 q = {"1"|"4": 集保庫存合計和 1、4 週前比的變動 %}，只列差 SH_ADJ 以上的（同 kh4 的規則，網站不列比例的變化）。tot = {週: 集保庫存合計}；週的找法同網站（差 4 天內）。"""
     d1, out = sh["d"][-1], {}
     for k in (1, 4):
-        d0 = next((d for d in sh["d"] if abs((date.fromisoformat(d1) - date.fromisoformat(d)).days - 7 * k) < 4), None)
+        d0 = next((d for d in sh["d"] if (week_of(date.fromisoformat(d1)) - week_of(date.fromisoformat(d))).days == 7 * k), None)
         if d0 and abs(tot[d1] - tot[d0]) >= SH_ADJ * tot[d0]:
             out[str(k)] = round((tot[d1] / tot[d0] - 1) * 100, 1)
     return out

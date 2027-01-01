@@ -34,10 +34,10 @@ def _fn(src, name):
 
 # ─── C148-4 匯出 ───────────────────────────────────────────
 def check_week(src=EXP):
-    """R816：照日期找 4 週前（前後 3 天內），中間缺週不影響；那一週沒收到、不滿 5 週 → None。"""
+    """R816：照日期找 4 週前（同一週，第 249 輪起），中間缺週不影響；那一週沒收到、不滿 5 週 → None。"""
     f, w = _fn(src, "week4"), lambda *n: {"A": {"d": [str(date(2026, 12, 18) - timedelta(days=i)) for i in sorted(n, reverse=True)]}, "B": {"d": ["2026-12-18"]}}
     return ([f(w(*n), "2026-12-18") for n in ((0, 7, 14, 21, 28), (0, 28), (0, 27, 35), (0, 31), (0, 7, 14, 21), (0, 21, 35), (0, 24), (0, 32))]
-            == ["2026-11-20", "2026-11-20", "2026-11-21", "2026-11-17", None, None, None, None] and f(w(0, 26), "2027-01-08") is None and f({"A": {"d": ["2026-12-31"]}}, "2027-01-29") == "2026-12-31")
+            == ["2026-11-20", "2026-11-20", "2026-11-21", "2026-11-17", None, None, None, "2026-11-16"] and f(w(0, 26), "2027-01-08") is None and f({"A": {"d": ["2026-12-31"]}}, "2027-01-29") == "2026-12-31")
 
 
 def check_diff(src=EXP):
@@ -157,7 +157,7 @@ def test_real():
 def test_contrast():
     A, E = APP, EXP
     L = [
-        ("前後 4 天也算", check_week, E, ".days - 28) < 4", ".days - 28) <= 4"), ("改找 3 週前", check_week, E, ".days - 28) < 4", ".days - 21) < 4"),
+        ("缺週拿更早的", check_week, E, ".days == 28)", ".days >= 28)"), ("改找 3 週前", check_week, E, ".days == 28)", ".days == 21)"),
         ("沒有排除股本變動", check_diff, E, " or abs(t1 - t0) >= SH_ADJ * t0", ""), ("門檻改 10%", check_diff, E, "SH_ADJ = 0.03 ", "SH_ADJ = 0.1 "), ("只看增加", check_diff, E, "abs(t1 - t0) >= SH_ADJ", "t1 - t0 >= SH_ADJ"),
         ("缺週算 0", check_diff, E, "not {d0, d1} <= set(sh[\"d\"])", "False"), ("庫存欄位錯", check_wire, E, "r[18] for r in sh_rows", "r[17] for r in sh_rows"), ("沒有輸出", check_wire, E, '               "kh4",', "              "),
         ("沒連名詞", check_cond, A, " kh4: 'big',", ""), ("名稱沒寫級距", check_cond, A, "label: '持股超過 1,000 張比率 4 週增加", "label: '大戶比率 4 週增加"), ("空白也符合", check_cond, A, "f: scrGe('kh4')", "f: (x, v) => !(x.kh4 < v)"),

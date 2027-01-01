@@ -152,7 +152,7 @@ def test_all():
 def test_contrast():
     assert not check_files(readme="") and not check_files(HTML.replace("stock.js?v=", "stock.js?v=0"))
     X, S, A = EXP, STK, APP
-    L = [("門檻差一點也算", check_skip, X, ">= SH_ADJ * tot[d0]:", "> SH_ADJ * tot[d0]:"), ("只看 4 週", check_skip, X, "    for k in (1, 4):", "    for k in (4,):"), ("缺週拿別週", check_skip, X, ".days - 7 * k) < 4)", ".days - 7 * k) < 40)"),
+    L = [("門檻差一點也算", check_skip, X, ">= SH_ADJ * tot[d0]:", "> SH_ADJ * tot[d0]:"), ("只看 4 週", check_skip, X, "    for k in (1, 4):", "    for k in (4,):"), ("缺週拿別週", check_skip, X, ".days == 7 * k)", ".days >= 7 * k)"),
          ("ETF 也套用 3%", check_skip, X, "for code, x in out[0].items():  ", "for code, x in [*out[0].items(), *out[1].items()]:  "),
          ("分割沒換算", check_size, X, "(t1 / (t0 * n) - 1)", "(t1 / t0 - 1)"), ("外幣也估", check_size, X, 'code[-1] in "KC" or not c', "not c"), ("剛分割也估", check_size, X, " or any(d1 - timedelta(days=7) < s <= d1 for s, _, _ in sp)", ""),
          ("用最新收盤", check_size, X, "c, t1, t0 = last_close(px, d1)", "c, t1, t0 = last_close(px, date.max)"), ("之後的分割也換", check_size, X, "< str(s) <= str(d1))", "< str(s))"),

@@ -146,7 +146,7 @@ def test_docs():
 
 def test_contrast():
     R = [("1 戶照列", check_share, EXP, " and (r[1] or r[-1] > 1))", ")"), ("ETF 也套用", check_share, EXP, "(r[1] or r[-1] > 1)", "r[-1] > 1"), ("2 人也不列", check_share, EXP, "r[-1] > 1)", "r[-1] > 2)"),
-         ("週變化照筆數", check_week, STK, "sh.d.findIndex(d => Math.abs(Date.parse(sh.d[i]) - Date.parse(d) - k * 6048e5) < 3456e5)", "i - k"), ("日期要剛好", check_week, STK, "< 3456e5", "< 1"),
+         ("週變化照筆數", check_week, STK, "sh.d.findIndex(d => wk(sh.d[i]) - wk(d) === k)", "i - k"), ("日期要剛好", check_week, STK, "Math.floor((Date.parse(d) / 864e5 + 3) / 7)", "(Date.parse(d) / 864e5 + 3) / 7"),
          ("全部改用官方", check_shares, EXP, "1 / SHARE_GAP < n / x[-1][1] < SHARE_GAP", "False"), ("只看偏多", check_shares, EXP, "1 / SHARE_GAP < n / x[-1][1]", "0 < n / x[-1][1]"),
          ("配股空窗也改", check_shares, EXP, "return n if wait else x[-1][1]", "return x[-1][1]"), ("任何除權都等", check_shares, EXP, 'e["p"] >= SHARE_GAP * e["r"]', "True"),
          ("面額變更也等", check_shares, EXP, 'any(e["t"] in ("權", "權息") and', "any("), ("從不改用", check_swap, EXP, "return n if wait else x[-1][1]", "return n"),

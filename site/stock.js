@@ -1076,9 +1076,9 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
   charts.forEach(c => c.timeScale().setVisibleLogicalRange({ from: Math.max(0, raw.length - VIEW), to: raw.length - 1 + 3 }));
 }
 
-// 第 43 輪 F43-3：集保股權分散 4 張卡（i = 最新一週；1週、4週 = 和日期最接近 1 週、4 週前的那一筆比，差 4 天以上寫 --）
+// 第 43 輪 F43-3：集保股權分散 4 張卡（i = 最新一週；1週、4週 = 和 1 週、4 週前那一週的那一筆比，那一週沒有資料寫 --）
 function shCards(sh, etf) {
-  const i = sh.d.length - 1, w = (a, k, nd) => { const j = sh.d.findIndex(d => Math.abs(Date.parse(sh.d[i]) - Date.parse(d) - k * 6048e5) < 3456e5);   // 第 142 輪 F142-1：照日期找 k 週前（差 4 天內），中間缺週不會拿更早的比
+  const wk = d => Math.floor((Date.parse(d) / 864e5 + 3) / 7), i = sh.d.length - 1, w = (a, k, nd) => { const j = sh.d.findIndex(d => wk(sh.d[i]) - wk(d) === k);   // 第 142 輪 F142-1：照日期找 k 週前（第 249 輪 R1344：比週次，不比差幾天），中間缺週不會拿更早的比
     return j < 0 || nd && (sh.q && sh.q[k] || (sh.sp || []).some(d => d > sh.d[j])) ? '--' : sgn((Math.round((a[i] - a[j]) * 100) + 0) / 100, nd); };
   const pp = a => `<span class="nw">1週 ${w(a, 1, 2)}</span>　<span class="nw">4週 ${w(a, 4, 2)}</span>（百分點）`;
   return [['持股超過 400 張', fmt(sh.b[i], 2) + '%', '', pp(sh.b) + '<br>' + fmt(sh.bn[i]) + ' 人'], ['持股超過 1,000 張', fmt(sh.k[i], 2) + '%', '', pp(sh.k)],
