@@ -123,7 +123,7 @@ def check_over(stk=STK):
 # ── R940：Plotly ──
 def check_lazy(app=APP, html=HTML):
     o = _node("""const App = { nav: 1 }; let n = 0; const S = { dataset: { src: 'u' }, addEventListener: () => { n++; } }, L = { dataset: {}, addEventListener: () => {} }, box = { isConnected: true }, $ = s => s === '#lib' ? S : s === '#lc' ? L : s === '#none' ? null : box;
-""" + _grab(app, "libWait") + """
+""" + _grab(app, "libGo") + "\n" + _grab(app, "libWait") + """
 libWait('lib', '#none', () => {}); const a = S.src; libWait('lib', '#c', () => {}); const b = S.src; S.src = 'keep'; libWait('lib', '#c', () => {}); libWait('lc', '#c', () => {});
 console.log(JSON.stringify([a ?? null, b, S.src, n, 'src' in L])); process.exit(0);""")
     return ((o is None or o == [None, "u", "keep", 4, False]) and html.count('<script data-src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js" id="libPlotly" ') == 1

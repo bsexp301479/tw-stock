@@ -503,7 +503,7 @@ def test_call_not_copy_and_counts():
     calc = T32._grab(APP, "holdCalc")
     assert "tlSell(" in calc and "tlTax(" in calc and "tlFeePref(fee)" in calc and "1425" not in calc and "1000000n" not in calc and "tlLot" not in calc
     assert "mo: 1 }" in calc                                                                  # 零股最低固定 1 元
-    assert APP.count("ycls(") == 14 and APP.count('class="note-dup"') == 3 and STK.count("note-dup") == 2
+    assert APP.count("ycls(") == 15 and APP.count('class="note-dup"') == 3 and STK.count("note-dup") == 2
     assert APP.count("addEventListener('click', onEtfRow)") == 2 and APP.count("rm ? wCtl(c) : ''") == 1 and APP.count('<td class="nm">${wCtl(c)}') == 1
     new = "".join(T32._grab(APP, n) for n in HOLD[:-2]) + T32._grab(STK, "grpTag") + T32._grab(STK, "etfCards")
     assert new.count("noteHTML(") == 1 and "data-group" not in new and "tl-" not in new

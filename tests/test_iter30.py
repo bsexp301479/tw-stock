@@ -45,7 +45,7 @@ def test_zero_color():
     # D30-10：yi 顯示 0億 時顏色為灰色；個股卡片也依顯示值
     assert ", ycls = n => cls(n != null && !Math.round(n * 1e4) ? 0 : n);" in APP
     assert "${v === '0億' ? 'flat' : c || ''}" in STK
-    assert "${cls(n5)}\">${yi(n5)}" not in APP and APP.count("ycls(") == 14
+    assert "${cls(n5)}\">${yi(n5)}" not in APP and APP.count("ycls(") == 15
     o = t28._node(t28.HELPERS + "\nconsole.log(JSON.stringify([0.04, -0.04, 0.05, -0.2, null, 0].map(v => [yi(v), ycls(v)])));")
     if o is not None:
         assert o == [["+400萬", "up"], ["-400萬", "dn"], ["+0.1億", "up"], ["-0.2億", "dn"], ["--", "flat"], ["0億", "flat"]], o
@@ -118,7 +118,7 @@ console.log(JSON.stringify(alertBoard({json.dumps(W, ensure_ascii=False)})));"""
 
 def test_bubble_list_node():
     S = {str(1100 + i): {"n": f"股{i}", "c": 10, "p": 1, "n1": 0.01 * i, "n5": i} for i in range(12)}
-    js = AT + t28.HELPERS + "\n" + G("pctCell", "segHTML", "groupMeta", "groupRows", "gCap", "noteHTML", "bubbleList") + f"""
+    js = AT + t28.HELPERS + "\n" + G("pctCell", "segHTML", "gFlow5", "groupMeta", "groupRows", "gCap", "noteHTML", "bubbleList") + f"""
 const App = {{ group: 'industry', blOpen: 'A', blHit: '觀望', latest: {{ dates: ['2026-11-13', '2026-11-16'], flow_date: '2026-11-16', stocks: {json.dumps(S)} }} }};
 const G = [{{ name: 'A', quadrant: '漲潮', frames: [null, [5, 1, 1.5, 100]], codes: {json.dumps(list(S))}, net_5d: 5, streak: 2 }},
   {{ name: 'B', quadrant: '觀望', frames: [null, [-3, 1, -0.5, 20]], codes: [], net_5d: -3, streak: -1 }}];

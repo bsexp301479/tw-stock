@@ -117,6 +117,10 @@ const failHTML = e => e?.stale ? staleHTML(e) : ['renderStock', 'renderTools', '
 const staleHTML = e => `<div class="empty" role="alert">${e.stale === 2 ? `網站資料已更新（資料日 ${md(App.newDate)}），重新整理後才看得到${App.typed ? '；還沒存的輸入會清掉' : ''}　<button type="button" class="chip" data-reload>重新整理</button>`
   : `網站資料正在更新，先不顯示，避免新舊數字混在一起${atHome() ? '。如果沒有在匯出，請執行 python3 -m twstock export' : ''}　<button type="button" class="chip" data-retry>重新載入</button>`}</div>`;
 // F109-10（R522）：圖表程式庫還沒載完時先顯示文字與表格，載完再畫；id = index.html 的 script
+function libGo(id) {                                                     // 第 224 輪 B223-1：已經知道會畫圖時先開始下載
+  const s = $('#' + id);
+  if (s?.dataset.src) { s.dataset.nav = App.nav; s.src = s.dataset.src; delete s.dataset.src; }
+}
 function libWait(id, sel, draw) {
   const box = $(sel); let s = $('#' + id);
   if (!box) return;
@@ -126,9 +130,9 @@ function libWait(id, sel, draw) {
   }
   const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路' + (sel === '#bubble' ? '；也可以按上面的「清單」看數字' : '') + (App.typed ? '；重新整理會清掉還沒存的輸入' : '') + '　<button type="button" class="chip" data-reload>重新整理</button></div>'; };
   if (s.dataset.bad || s.dataset.ran) return bad();                      // QA109-1：載完了卻沒有這個程式庫（內容不完整，或被換成網頁）也算失敗
-  if (s.dataset.src) { s.dataset.nav = App.nav; s.src = s.dataset.src; delete s.dataset.src; }    // 第 158 輪 H158-4（R940）：第一次要畫圖時才下載（第 180 輪起線圖程式庫也是）
+  libGo(id);    // 第 158 輪 H158-4（R940）：第一次要畫圖時才下載（第 180 輪起線圖程式庫也是）
   const t = setTimeout(() => { box.innerHTML = '<div class="empty">圖表載入中…</div>'; }, 200);
-  s.addEventListener('load', () => { clearTimeout(t); if (box.isConnected) { box.innerHTML = ''; draw(); } });
+  s.addEventListener('load', () => { clearTimeout(t); if (!box.isConnected) return; const k = { libLC: 'LightweightCharts', libPlotly: 'Plotly' }[id]; if (k && !window[k]) return bad(); box.innerHTML = ''; draw(); });   // QA225-6：載完了卻沒有程式庫，比較頁會一直重畫
   s.addEventListener('error', () => { clearTimeout(t); bad(); });
 }
 async function loadStock(code, dir = 'stocks') {     // 第 15 輪 F15-2：ETF 個股頁讀 data/etfp/
@@ -1627,7 +1631,14 @@ function drawBubble(groups, dates) {
   });
 }
 
-const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}　連${g.streak >= 0 ? '買' : '賣'} ${Math.abs(g.streak)} 天　`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
+// 第 225 輪 A225-2（R1257）：近 20 日每 5 日一段的法人合計；只看「最近 2 天連續賣超」容易以為整段都在賣。子類別（key）沒有這份資料
+function gFlow5(g) {
+  const D = App.latest.dates, f = g.flows;
+  if (g.key || f?.length !== 20 || D?.length !== 20) return '';
+  const w = [0, 5, 10, 15].map(i => [`${md(D[i])}～${md(D[i + 4])}`, Math.round((i === 15 && g.net_5d != null ? g.net_5d : f.slice(i, i + 5).reduce((a, b) => a + b, 0)) * 1e4) / 1e4]);   // QA225-2：最後一段和「法人5日」同一個數字；QA225-4：先四捨五入再看方向
+  return `<div style="margin-top:4px">每 5 個交易日的法人合計：${w.map(([t, v]) => `<span class="nw">${t} <b class="${ycls(v)}">${yi(v)}</b></span>`).join('　')}${w.every(x => x[1] > 0) ? '（4 段都是買超）' : w.every(x => x[1] < 0) ? '（4 段都是賣超）' : ''}</div>`;
+}
+const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}　${g.streak ? `最近 ${Math.abs(g.streak)} 天${Math.abs(g.streak) > 1 ? '連續' : ''}${g.streak > 0 ? '買' : '賣'}超　` : ''}`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${gFlow5(g)}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
 // 第 153 輪 A148-5（R861～R866）：產業鏈的子類別。g.sub = {區段: {子類別: [g.codes 的序號]}}，沒有子類別的公司放在 ''。選了哪一個和族群存在同一個 focus：「產業鏈⇥區段⇥子類別」，
 // 所以改點別的族群就回到整條產業鏈。key = 選到的那一個，codes 換成它的成分股；找不到（舊資料、名稱改了）就照整條產業鏈
 const subKey = (...a) => a.filter(Boolean).join('\t'), subPath = k => k.split('\t').join(' › ');
@@ -2283,9 +2294,9 @@ async function renderScreen(q) {
     const nOn = App.scrNew === key && nw.size > 0, list = nOn ? hits.filter(x => nw.has(x.code)) : hits;
     const oName = o === 'p' ? '漲跌' : o === 'tv' ? '成交額' : o === 'ry' && M ? `營收年增（${mon(M)}）` : SCR_COLS[o][0];
     const cnt = c => {                                              // 單獨符合（排除類為排除檔數）；目前門檻、對全體計算
-      const v = c.id in st ? st[c.id] : c.def;
-      if (c.n) return X.filter(c.n).length;
-      return c.g === '排除' ? X.filter(x => !c.f(x, v, st)).length : X.filter(x => c.f(x, v, st)).length;
+      const v = c.id in st ? st[c.id] : c.def, m = X.cnt || (X.cnt = {}), key = `${c.id}=${v}=${!!st.xc}`;
+      // 第 224 輪 B223-2（R1255）：同一份資料算過的記住，改一個條件不用 70 多個全部重算；條件函式用到 st 的只有 xc，之後用到別的欄位要加進 key
+      return m[key] ?? (m[key] = c.n ? X.filter(c.n).length : c.g === '排除' ? X.filter(x => !c.f(x, v, st)).length : X.filter(x => c.f(x, v, st)).length);
     };
     const ctl = c => {
       const v = c.id in st ? st[c.id] : c.def;
@@ -3274,8 +3285,9 @@ async function dvLoad() {
 // 第 181 輪 U181-1（R1076）：以現在的股數回看近 20 個交易日每天增減。每檔每天的價值 = 現在的股數 × 還原收盤（cmpAdj，同近期表現；沒有成交的日子沿用前一個收盤），所以除息不會變成虧損
 // 只算合計裡的持股（外幣、沒有收盤價的不算）；20 日前還沒有成交、讀不到的整檔不算並列出名稱。個股檔沿用股利卡讀過的，只多讀沒有配息的 ETF 與 ix.json
 function holdDy(V) {
-  const ix = App.cmpIx, D = ix && ix.d.at(-1) === App.latest.date ? ix.d.slice(-21) : [], o = { D, S: D.map(() => 0), n: 0, C: [], wait: [], bad: [], nw: [] };
+  const ix = App.cmpIx, D = ix && ix.d.at(-1) === App.latest.date ? ix.d.slice(-21) : [], o = { D, S: D.map(() => 0), n: 0, C: [], P: [], wait: [], bad: [], nw: [] };
   if (D.length < 21) return o;
+  const M = o.M = ix.d.filter(t => t < App.latest.date.slice(0, 8) + '01').at(-1);      // 第 225 輪 A225-1（R1256）：上個月最後一個交易日，「這個月」從這天的收盤起算
   V.s.rows.concat(V.e.rows).filter(x => !x.fx && x.h && x.v != null).forEach(x => {
     const d = App.stockCache[x.c], n = esc(x.x.n);
     if (!d) return dvBad.has(App.nav + x.c) ? o.bad.push(n) : o.wait.push(x);
@@ -3283,8 +3295,21 @@ function holdDy(V) {
     if (!(v[0] > 0)) return o.nw.push(n);
     v.forEach((a, i) => { o.S[i] += a; });
     o.n++; o.C.push([n, v[20] - v[0]]);
+    const m = M && cmpAt(d.prices.d, adj, M)?.[1] * x.h[0];
+    o.P.push([n, v[20] - v[15], m > 0 ? v[20] - m : null, v[20] - v[0], m > 0 ? m : 0]);
   });
   return o;
+}
+// 第 225 輪 A225-1（R1256）：每檔近 5 日、這個月、近 20 日增減，依這個月（沒有就依近 20 日）的金額大小；這個月的起點還沒有成交的寫 --，不放進那一欄的合計
+function dyTbl(o, T, y) {
+  const L = App.latest, ix = App.cmpIx, mi = o.M ? ix.d.indexOf(o.M) : -1, S = o.S, c = (v, f) => v == null ? '<td class="num">--</td>' : `<td class="num">${f(v)}</td>`, sum = i => o.P.reduce((a, r) => a + (r[i] || 0), 0);
+  const k = mi < 0 ? 3 : 2, cols = mi < 0 ? [1, 3] : [1, 2, 3], pc = v => `<span class="${cls(cmpR(v))}">${sgn(cmpR(v))}%</span>`, mb = sum(4), e = ix.TAIEX[ix.d.length - 1];
+  const p = { 1: (S[20] / S[15] - 1) * 100, 2: mb ? sum(2) / mb * 100 : null, 3: (S[20] / S[0] - 1) * 100 }, x = { 1: e && T[15] ? (e / T[15] - 1) * 100 : null, 2: e && ix.TAIEX[mi] ? (e / ix.TAIEX[mi] - 1) * 100 : null, 3: e && T[0] ? (e / T[0] - 1) * 100 : null };
+  const tr = (n, f, s = '') => `<tr${s}><td>${n}</td>${cols.map(f).join('')}</tr>`;
+  return `<div class="tbl-wrap"><table class="tbl dy-t"><thead><tr><th>增減（元）</th><th>近 5 日</th>${mi < 0 ? '' : `<th>${+L.date.slice(5, 7)} 月<span class="sub2">共 ${ix.d.length - 1 - mi} 日</span></th>`}<th>近 20 日</th></tr></thead><tbody>` +
+    [...o.P].sort((a, b) => Math.abs(b[k] || 0) - Math.abs(a[k] || 0)).map(r => tr(r[0], i => c(r[i], y))).join('') +
+    (o.n > 1 ? tr('合計', i => c(sum(i), y)) : '') + tr('比例', i => c(p[i], pc)) + tr('加權指數', i => c(x[i], pc)) + '</tbody></table></div>' +
+    (mi < 0 ? '' : `<div class="muted">${+L.date.slice(5, 7)} 月從 ${md(o.M)} 的收盤起算，共 ${ix.d.length - 1 - mi} 個交易日${o.P.some(r => r[2] == null) ? '；「--」= 那天以前還沒有成交，不放進這一欄的合計' : ''}</div>`);
 }
 function holdDyHTML(V) {
   const o = holdDy(V), S = o.S, T = App.cmpIx?.TAIEX.slice(-21), y = v => `<b class="num ${cls(Math.round(v))}">${tlS(Math.round(v), 0)}</b>`, li = (a, t) => a.length ? `<div>${t}：${a.join('、')}</div>` : '';
@@ -3292,10 +3317,9 @@ function holdDyHTML(V) {
   if (!o.n) return o.bad.length ? `<div class="muted">近 20 日增減：${o.bad.length} 檔暫時讀不到資料　${re}</div>` : '';
   const ex = o.nw.length + V.all.fx + (V.all.no || 0), W = App.wkCut?.(o.D[20]), R = (k, t = `近 ${k} 日`) => { const i = 20 - k, p = (S[20] / S[i] - 1) * 100, x = T[20] && T[i] ? (T[20] / T[i] - 1) * 100 : null;
     return `<span class="nw">${t} ${y(S[20] - S[i])} 元</span><span class="nw">（${sgn(cmpR(p))}%${x == null ? '' : `，加權指數 ${sgn(cmpR(x))}%`}）</span>`; };
-  const d = S.slice(1).map((v, i) => [o.D[i + 1], v - S[i]]), max = Math.max(1, ...d.map(r => Math.abs(r[1]))), top = [1, -1].map(k => o.C.filter(r => k * Math.round(r[1]) > 0).sort((a, b) => k * (b[1] - a[1]))[0]).filter(Boolean);
-  return `<details class="note"><summary>以現在的股數回看：${o.wait.length ? `讀取中，還有 ${o.wait.length} 檔　` : ''}${o.bad.length ? `<b>${o.bad.length} 檔讀不到、沒有計入</b>　` : ''}${ex ? `不含 ${ex} 檔　` : ''}${R(5)}、${W ? R(...W) + '、' : ''}${R(20)}<i>每天</i></summary><div>` +
+  const d = S.slice(1).map((v, i) => [o.D[i + 1], v - S[i]]), max = Math.max(1, ...d.map(r => Math.abs(r[1])));
+  return `<details class="note"><summary>以現在的股數回看：${o.wait.length ? `讀取中，還有 ${o.wait.length} 檔　` : ''}${o.bad.length ? `<b>${o.bad.length} 檔讀不到、沒有計入</b>　` : ''}${ex ? `不含 ${ex} 檔　` : ''}${R(5)}、${W ? R(...W) + '、' : ''}${R(20)}<i>每檔、每天</i></summary><div>` + dyTbl(o, T, y) +
     `<div class="dv-m">${d.reverse().map(([t, v]) => `<div><span>${md(t)}</span> ${y(v)}<i style="width:${Math.abs(v) / max * 100}%;background:var(--${Math.round(v) > 0 ? 'up' : Math.round(v) < 0 ? 'dn' : 'flat'})"></i></div>`).join('')}</div>` +
-    (o.n > 1 && top.length ? `<div>近 20 日影響最大：${top.map(r => `<span class="nw">${r[0]} ${y(r[1])}</span>`).join('、')}（元）</div>` : '') +
     li(o.nw, '沒有計入（20 個交易日前還沒有成交）') + (V.all.fx ? '<div>沒有計入外幣 ETF</div>' : '') + (V.all.no ? `<div>沒有計入當天無成交的 ETF ${V.all.no} 檔</div>` : '') + (V.all.old ? '<div>有 ETF 行情還沒更新，最後一天的 ETF 損益以 0 計</div>' : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割、配股或減資換算，見上方提醒</div>' : '') +
     (o.bad.length ? `<div>沒有計入（暫時讀不到資料）：${o.bad.join('、')}　${re}</div>` : '') +
     `<div class="muted">不是實際賺賠：每天都用現在的股數計算，這段期間有買賣、或還沒買的日子也照算。用還原收盤，除息、除權不算虧損；金額四捨五入到元，未扣手續費與稅。最後一天可能和上方的今日損益不同：除息當天的 ETF 這裡會計入；前一天沒有成交的上櫃股票，這裡和上次成交的收盤比，今日損益用官方漲跌；現金增資除權的參考價有進位差。</div></div></details>`;

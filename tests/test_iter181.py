@@ -18,7 +18,7 @@ PRE = "const md = d => String(d).slice(5).replace('-', '/'), cls = v => v > 0 ? 
 
 def check_dy(app=APP):
     """25 個交易日，漲跌與除息都用假資料：A 每天 +1、第 24 日除息 10；B 有兩天沒有成交；C 上市不到 20 日；D 讀不到；E 還沒讀；F 外幣。"""
-    o = _node(PRE + _grab(app, "holdDy") + "\n" + _grab(app, "holdDyHTML") + """
+    o = _node(PRE + _grab(app, "holdDy") + "\n" + _grab(app, "dyTbl") + "\n" + _grab(app, "holdDyHTML") + """
 const D = [...Array(25)].map((_, i) => '2026-12-' + String(i + 1).padStart(2, '0')), App = { nav: 1, latest: { date: D[24] }, stockCache: {}, cmpIx: { d: D, TAIEX: D.map((_, i) => 1000 + i) } }, dvBad = new Set(['1D']);
 const P = c => ({ prices: { d: D, c, ch: c.map(() => 0) }, dv: [] });
 App.stockCache.A = { ...P(D.map((_, i) => 100 + i - (i >= 23 ? 10 : 0))), dv: [{ d: D[23], p: 122, r: 112 }] };
@@ -35,7 +35,7 @@ console.log(JSON.stringify([a.n, a.nw, a.bad, a.wait.map(r => r.c), day, Math.ro
     day = [round(1000 * k)] * 7 + [round(1000 * k) - 1000] + [round(1000 * k)] * 10 + [1000, 1000]
     n, nw, bad, wait, got, tot, C, h, old, none, one = o
     return (n == 2 and nw == ["股C"] and bad == ["股D"] and wait == ["E"] and all(abs(p - q) <= 1 for p, q in zip(got, day)) and len(got) == 20
-            and abs(tot - sum(day)) <= 2 and C[1] == -1000 and old == none == "" and one == "近 20 日增減：1 檔暫時讀不到資料　重新載入" and all(t in h for t in ("回看：1 檔讀不到、沒有計入　不含 1 檔　近 5 日", "加權指數 +1.99%", "沒有計入（20 個交易日前還沒有成交）：股C", "沒有計入（暫時讀不到資料）：股D", "股B -1000", "不是實際賺賠")))
+            and abs(tot - sum(day)) <= 2 and C[1] == -1000 and old == none == "" and one == "近 20 日增減：1 檔暫時讀不到資料　重新載入" and all(t in h for t in ("回看：1 檔讀不到、沒有計入　不含 1 檔　近 5 日", "加權指數 +1.99%）", "沒有計入（20 個交易日前還沒有成交）：股C", "沒有計入（暫時讀不到資料）：股D", "股B0-1000", "不是實際賺賠")))
 
 
 def check_px(stk=STK):

@@ -142,6 +142,12 @@ window.renderCompare = async (arg, sub) => {
   disposeKCharts();
   const L = App.latest, R = L.etfs?.rows || {}, view = $('#view'), nm = c => (L.stocks[c] || R[c]).n;
   let { list, k, msg } = cmpNorm(arg, sub, L);
+  // 第 224 輪 B223-1（R1254）：下面會一個接一個等的檔案先同時下載；這裡失敗不處理，照原本的流程再讀一次
+  if (list.length) {
+    window.libGo?.('libLC');
+    list.forEach(c => loadStock(c, L.stocks[c] ? 'stocks' : 'etfp').catch(() => {}));
+    if (!App.cmpIxr && !(Date.now() - App.ixrBad < 60000)) getJSON('data/ixr.json').then(x => { App.cmpIxr = x; }).catch(() => {});
+  }
   const ix = App.cmpIx || (App.cmpIx = await getJSON('data/ix.json').catch(e => { if (e.net) throw e; return null; }));
   // 第 116 輪 F114-9（R552）：讀不到的那檔先略過（bad），仍留在網址與已選清單，可移除或重新載入；全部讀不到才整頁失敗
   const bad = {}, data = (ix ? await Promise.all(list.map(c => loadStock(c, L.stocks[c] ? 'stocks' : 'etfp').catch(e => { bad[c] = e; }))) : []).filter(Boolean);

@@ -113,7 +113,7 @@ def test_fail():
 
 # ─── R522 圖表程式庫 ────────────────────────────────────────────
 def check_lib(app=APP):
-    js = _grab(app, "libWait") + r"""
+    js = _grab(app, "libGo") + "\n" + _grab(app, "libWait") + r"""
 const App = { nav: 1 }, document = { createElement: () => ({ dataset: {}, addEventListener() {} }) }, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; let box, s, n = 0;
 const $ = q => q === '#lib' ? s : q === '#box' ? box : null, reset = () => { box = { innerHTML: '', isConnected: true }; s = { dataset: {}, on: {}, addEventListener(t, f) { (this.on[t] = this.on[t] || []).push(f); }, fire(t) { (this.on[t] || []).forEach(f => f()); } }; n = 0; };
 const w = () => libWait('lib', '#box', () => { n++; box.innerHTML += '圖'; });
@@ -170,7 +170,7 @@ def test_contrast():
         ("失敗後一直沒有排行", check_fail, APP, "if (App.screen === null) App.screen = undefined;", ""), ("同一頁一直重讀", check_fail, APP, "App.screen = null; App.screenErr", "App.screenErr"), ("沒有按鈕", check_fail, APP, " data-retry>", ">"),
         ("沒有跳脫", check_fail, APP, "'載入失敗：' + esc(e?.message)", "'載入失敗：' + e?.message"), ("失敗沒處理", check_fail, APP, "view.innerHTML = failHTML(e);", ""),
         ("排行換成別的", check_pages, APP, "const avail = RANKS; ", "const avail = RANKS.filter(r => !r[4] || S); "), ("latest 不能重試", check_pages, APP, " : init(true);", " : 0;"),
-        ("程式庫載完沒畫", check_lib, APP, "box.innerHTML = ''; draw();", "box.innerHTML = '';"), ("載入中的字還在", check_lib, APP, "box.innerHTML = ''; draw();", "draw();"), ("已換頁還畫", check_lib, APP, "if (box.isConnected) { box", "{ box"),
+        ("程式庫載完沒畫", check_lib, APP, "box.innerHTML = ''; draw();", "box.innerHTML = '';"), ("載入中的字還在", check_lib, APP, "box.innerHTML = ''; draw();", "draw();"), ("已換頁還畫", check_lib, APP, "if (!box.isConnected) return; const k", "const k"),
         ("先失敗的沒說明", check_lib, APP, "if (s.dataset.bad || s.dataset.ran) return", "if (s.dataset.ran) return"), ("載完卻不能用沒說明", check_lib, APP, "if (s.dataset.bad || s.dataset.ran) return", "if (s.dataset.bad) return"), ("換頁後不再試", check_lib, APP, "+s.dataset.nav !== App.nav", "false"), ("同一頁一直重試", check_lib, APP, "+s.dataset.nav !== App.nav", "true"),
         ("重試時重複註冊", check_pages, APP, "if (again !== true) {", "{"),
         ("舊畫面的切換按鈕還會改網址", check_pages, APP, "'click', 'change'].forEach", "'x'].forEach"), ("失敗沒說明", check_lib, APP, "clearTimeout(t); bad(); });", "clearTimeout(t); });"), ("期貨圖不等", check_wire, APP, "'libLC', '#fC'", "'', ''"),

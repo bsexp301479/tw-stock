@@ -98,7 +98,7 @@ def check_late(app=APP, stk=STK):
 def check_screen(app=APP):
     line = next(x for x in app.splitlines() if x.startswith("  { id: 'gp',"))
     L = {"groups": {"industry": [{"name": "半導體", "codes": ["1", "2"]}], "chain": [{"name": "半導體", "codes": ["2"]}, {"name": "R&D:甲/乙", "codes": ["3"]}], "concept": []}}
-    o = js(app, ("isNum", "scrParse", "scrQuery", "GRP3", "grpOf", "grpTxt", "groupMeta"), f"""const c = SCREEN_CONDS[0], f = v => ['1', '2', '3'].filter(x => c.f({{ code: x }}, v)).join('');
+    o = js(app, ("isNum", "scrParse", "scrQuery", "GRP3", "grpOf", "grpTxt", "gFlow5", "groupMeta"), f"""const c = SCREEN_CONDS[0], f = v => ['1', '2', '3'].filter(x => c.f({{ code: x }}, v)).join('');
 const st = scrParse('gp=chain%3AR%26D%3A%E7%94%B2%2F%E4%B9%99&ts=3&o=tv'), Q = scrQuery(st);
 App.group = 'chain'; const link = groupMeta({{ name: 'R&D:甲/乙', quadrant: '漲潮', net_5d: 1, streak: 1 }}).match(/href="([^"]+)"/)[1], sub = groupMeta({{ name: '半導體', key: 'x', quadrant: '漲潮' }}).includes('在選股篩');
 console.log(JSON.stringify([f('industry:半導體'), f('chain:半導體'), st, Q, f(st.gp), grpTxt(st.gp), ['chain:沒有', 'abc', '__proto__:x', 5, ''].map(v => !!grpOf(v)), link, sub, scrParse('ts=abc&gp=')]));""",
