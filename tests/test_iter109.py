@@ -141,7 +141,7 @@ def check_wire(app=APP, stk=STK, cmp=CMP, html=HTML):
              (stk, "renderRevenueYoY", "'libPlotly', '#revC'"), (stk, "drawRevenue", "'libPlotly', '#revC'")]
     tag = re.findall(r'<script data-src="(https://[^"]+)"([^>]*)>', html)   # 第 180 輪：兩個都是要畫圖時才下載
     return (all(_grab(s, f).count(x) == 1 for s, f, x in calls) and cmp.count("'libLC', '#cmpC', () => { App.cmpMsg = msg; redrawKeepScroll(); }") == 1
-            and [(("plotly" in u), a) for u, a in tag] == [(True, ' id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async'), (False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async')]
+            and [(("plotly" in u), a) for u, a in tag] == [(True, ' id="libPlotly" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async integrity="sha384-wQ3lfCxuvLfhHGiSdHF5+e3NZ1zNwEMd8/nII+K7VKChF9llO/OwOcn/aVRkB7az" crossorigin="anonymous"'), (False, ' id="libLC" onload="this.dataset.ran=1" onerror="this.dataset.bad=1" async integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"')]
             and len(re.findall(r'<script src="\w+\.js\?v=\w{8}" defer>', html)) == 5)
 
 

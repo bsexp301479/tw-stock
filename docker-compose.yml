@@ -10,7 +10,7 @@ services:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${DB_PASSWORD:?請先在 .env 設定 DB_PASSWORD}
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"      # 只讓本機連；不加 127.0.0.1 時，同一個區域網路的裝置也連得到
     volumes:
       - mssql-data:/var/opt/mssql
     restart: unless-stopped

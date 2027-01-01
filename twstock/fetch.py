@@ -111,6 +111,8 @@ def request(method: str, url: str, expect_json: bool = True, isolated: bool = Fa
         try:
             resp = _SESSION.request(method, url, timeout=30, **kwargs)
             _offline = 0
+            if str(getattr(resp, "url", "")).startswith("http:"):      # 第 251 輪 A251-5（R1349）：被轉到沒有加密的網址，內容可能被改過
+                raise FetchError("被轉到 http 網址，不收")
             if resp.status_code in (403, 429) or resp.status_code >= 500:
                 raise FetchError(f"HTTP {resp.status_code}（可能被限流）")
             resp.raise_for_status()

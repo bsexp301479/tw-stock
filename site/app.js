@@ -126,7 +126,7 @@ function libWait(id, sel, draw) {
   const box = $(sel); let s = $('#' + id);
   if (!box) return;
   if ((s.dataset.bad || s.dataset.ran) && +s.dataset.nav !== App.nav) {  // QA158-2：上次沒載成，換頁後再試一次（失敗的 script 不能重用，換新的）
-    const x = document.createElement('script'); x.id = id; x.dataset.src = s.getAttribute('src');
+    const x = document.createElement('script'); x.id = id; x.dataset.src = s.getAttribute('src'); x.integrity = s.integrity; x.crossOrigin = 'anonymous';   // 第 251 輪 A251-2（R1348）：重試也要核對內容
     x.onload = () => { x.dataset.ran = 1; }; x.onerror = () => { x.dataset.bad = 1; }; s.replaceWith(x); s = x;
   }
   const bad = () => { box.innerHTML = '<div class="empty">圖表元件載入失敗，請檢查網路' + (sel === '#bubble' ? '；也可以按上面的「清單」看數字' : '') + (App.typed ? '；重新整理會清掉還沒存的輸入' : '') + '　<button type="button" class="chip" data-reload>重新整理</button></div>'; };

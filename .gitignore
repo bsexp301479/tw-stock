@@ -15,3 +15,6 @@ __pycache__/
 # 系統檔
 .DS_Store
 Thumbs.db
+1230/
+*.bak
+*.bak.part
