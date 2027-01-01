@@ -34,6 +34,8 @@ console.log(JSON.stringify([...[4, 5, 6, 7, 8, 9].map(i => f(D.slice(0, i + 1)))
 def test_all():
     assert check_py() is True, check_py()
     assert check_js() is True, check_js()
+    app = (ROOT / "site" / "app.js").read_text(encoding="utf-8")
+    assert "if (e.persisted && scrollKey) window.scrollTo(0, scrollAt[scrollKey] || 0);" in app and "try { history.replaceState(null, '', '#/rank/screen?' + scrQuery(st)); } catch (e) { }" in app   # 第 250 輪 QA250-1、2（在 WebKit 實際操作過）
 
 
 if __name__ == "__main__":

@@ -2309,7 +2309,7 @@ async function renderScreen(q) {
   const pass = (c, x) => !c.f || c.f(x, st[c.id], st);
 
   const draw = () => {
-    history.replaceState(null, '', '#/rank/screen?' + scrQuery(st));
+    try { history.replaceState(null, '', '#/rank/screen?' + scrQuery(st)); } catch (e) { }   // 第 250 輪 QA250-2（R1346）：Safari 10 秒內超過 100 次會丟例外，名單照樣重畫
     const conds = SCREEN_CONDS.filter(c => c.id in st);
     const hits = X.filter(x => conds.every(c => pass(c, x)));
     const cols = [...new Set(conds.flatMap(c => c.cols || []))];
@@ -3669,6 +3669,7 @@ async function init(again) {
   const topH = () => { document.documentElement.style.setProperty('--top-h', $('.top').offsetHeight + 'px'); stickHeads(); };
   topH(); addEventListener('resize', topH); addEventListener('scroll', stickHeads, { passive: true });
   history.scrollRestoration = 'manual';                                 // D28-03：捲動位置由 route() 還原（內容是重畫的，瀏覽器自己還原會被蓋掉）
+  addEventListener('pageshow', e => { if (e.persisted && scrollKey) window.scrollTo(0, scrollAt[scrollKey] || 0); });   // 第 250 輪 QA250-1（R1345）：從別的網站返回時不會重跑 route()，Safari 會停在最上方
   // QA116-3：popstate 在換網址時立刻發生，早於 hashchange（route）；這段空檔不再記位置，免得把上一頁的鍵寫進新的紀錄。網址其實沒變時 0.1 秒後恢復
   addEventListener('popstate', () => { const k = scrollKey, n = App.hop = App.nav; if (k) scrollAt[k] = window.scrollY; scrollKey = null;
     setTimeout(() => { if (App.nav === n) { scrollKey = scrollKey || k; App.hop = null; } }, 100); });
