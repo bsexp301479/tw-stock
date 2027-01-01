@@ -82,7 +82,7 @@ def _prob(w: list, x: list) -> float:
 
 def build_forecast(oi: dict, tx_dates: list, tx_change: list, gaps=()):
     """tx_dates / tx_change：近月台指期日盤（由舊到新）；gaps：有開盤、但沒有收到期貨資料的日子（第 238 輪 R1310）：跨過它的增減與下一交易日不拿來訓練與回測。回傳網站用的 dict，資料不足時回傳 None。"""
-    dates = [d for d in tx_dates if d in oi]
+    dates = sorted(oi)      # 第 242 輪 R1319：只漏台指期、法人有收到的日子也要算增減（沒有漲跌，不拿來訓練）
     if len(dates) < WINDOW + MIN_TRAIN // 2:
         return None
     chg = dict(zip(tx_dates, tx_change))
@@ -125,7 +125,7 @@ def build_forecast(oi: dict, tx_dates: list, tx_change: list, gaps=()):
     k_last = dates.index(d_last)
     return {
         "date": str(d_last),
-        **({"gap": miss} if (miss := [str(g) for g in gaps if dates[max(0, k_last - 5)] < g < d_last]) else {}),
+        **({"gap": miss} if (miss := [str(g) for g in gaps if g not in oi and dates[max(0, k_last - 5)] < g < d_last]) else {}),
         "p_up": round(p, 3),
         "view": "偏多" if p >= 0.5 + THRESHOLD else "偏空" if p <= 0.5 - THRESHOLD else "中性",
         "factors": [{"key": k, "name": name, "value": round(raw[k][k_last]),

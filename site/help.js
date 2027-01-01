@@ -89,10 +89,10 @@ function helpHTML(id) {
 }
 
 // #/help/代號：畫完整頁後捲到名詞或組（route() 捲到頂端之後）；代號不存在 → 網址改回 #/help、不捲動
-window.renderHelp = function (arg) {
+window.renderHelp = function (arg, back) {
   const ids = HELP.reduce((a, g) => a.concat(g[0], g[2].map(x => x[0])), []);
   const id = ids.indexOf(arg) >= 0 ? arg : '';
   if (arg && !id) history.replaceState(history.state, '', '#/help');
   document.getElementById('view').innerHTML = helpHTML(id);
-  if (id) requestAnimationFrame(() => { const e = document.getElementById('help-' + id); if (e) e.scrollIntoView(); });   // 已換頁就不捲
+  if (id && back !== true) requestAnimationFrame(() => { const e = document.getElementById('help-' + id); if (e) e.scrollIntoView(); });   // 已換頁就不捲；第 242 輪 R1324：返回時停在離開的位置
 };

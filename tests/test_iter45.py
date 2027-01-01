@@ -146,7 +146,7 @@ const routes = { help: async arg => { seen.push([arg, hash, document.title]); } 
     o = T._node(js)
     if o is not None:
         assert o == [[None, "#/help", "名詞說明｜台股資金流"], ["vr", "#/help/vr", "名詞說明｜台股資金流"]], o
-    assert "  help: arg => window.renderHelp(arg),                   // 第 45 輪：名詞說明 #/help、#/help/代號（help.js）\n" in APP
+    assert "  help: (arg, back) => window.renderHelp(arg, back),                   // 第 45 輪：名詞說明 #/help、#/help/代號（help.js）\n" in APP
 
 
 # ─── 入口（驗收 10）──────────────────────────────────────────────

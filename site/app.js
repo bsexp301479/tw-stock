@@ -12,11 +12,12 @@ const App = {
 // ─── 小工具 ─────────────────────────────────────────────
 function localStore(key, fallback, value) {
   // 私密視窗或封鎖網站資料時 localStorage 會丟錯，失敗就當作沒有存
+  const m = localStore.m = localStore.m || {};   // 第 242 輪 R1321：存不進去的設定留在記憶體，分頁與篩選這次仍可用；自選、持股靠讀回比對判斷能不能存，不可留
   if (key === 'focus') { if (value !== undefined) localStore.f = value; else if (localStore.f) return localStore.f; }   // QA207-1：看的族群在記憶體也留一份，存不進去時泡泡圖的連結仍打得開
   try {
-    if (value === undefined) return localStorage.getItem('tw.' + key) ?? fallback;
-    localStorage.setItem('tw.' + key, value);
-  } catch (e) { /* 忽略 */ }
+    if (value === undefined) return key in m ? m[key] : localStorage.getItem('tw.' + key) ?? fallback;
+    localStorage.setItem('tw.' + key, value); delete m[key];
+  } catch (e) { if (value !== undefined && !['watch', 'hold', 'seen'].includes(key)) m[key] = String(value); }
   return fallback;
 }
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -250,7 +251,7 @@ const routes = {
   etf: (code, hit) => code === 'active' ? renderActive() : code && code[0] !== '?' ? renderHoldings(code, hit, hit) : renderEtf(code),   // 第 7 輪：#/etf/active 彙總排行
   stock: (code, sub) => window.renderStock(code, sub),   // 第 25 輪 D25-08：#/stock/代號/分頁
   tools: arg => window.renderTools(arg),                 // 第 34 輪：試算工具 #/tools/dt|cp|pl（tools.js）
-  help: arg => window.renderHelp(arg),                   // 第 45 輪：名詞說明 #/help、#/help/代號（help.js）
+  help: (arg, back) => window.renderHelp(arg, back),                   // 第 45 輪：名詞說明 #/help、#/help/代號（help.js）
   compare: (arg, sub) => window.renderCompare(arg, sub),   // 第 48 輪：報酬率比較 #/compare/代號,代號/區間（compare.js）
 };
 
@@ -268,7 +269,7 @@ function listNow() {
   return { n: $('#gSub')?.dataset.n || $('#gTitle, #blBox tr.on b')?.textContent || n, c: [...$('#view').querySelectorAll('tr[data-code]:not(.hl-sub)')].filter(r => r.offsetParent).map(r => r.dataset.code) };
 }
 const cardKey = h => h.id === 'bandT' ? '河流圖' : h.textContent;
-async function route() {
+async function route(fresh) {
   const share = location.hash.match(/^#\/watch\?add=([^&#]*)/);   // 第 32 輪 F32-2：分享連結先記下代號、網址換回 #/watch（重新整理不會再問）
   if (share) { App.watchAdd = share[1].split(','); history.replaceState(history.state, '', '#/watch'); }
   const tl = location.hash.match(/^#\/tools(?:\/([^?]*))?(\?.*)?$/);   // 第 34 輪：#/tools、#/tools?c=、不認得的分頁補成 #/tools/dt（保留 ?c=）
@@ -277,8 +278,9 @@ async function route() {
   if (cd && (cd[3] || cd[2] !== cd[2].toUpperCase())) history.replaceState(history.state, '', `#/${cd[1]}/${cd[2].toUpperCase()}${cd[4]}`);
   if (/^#\/rank\/.*%2b/i.test(location.hash)) history.replaceState(history.state, '', location.hash.replace(/%2b/gi, '+'));   // 第 186 輪 U186-B3（R1105）：轉貼時「+」被編碼
   if (/^#\/rank\/(?!screen|hl)[^?]*%3f|^#\/etf\/%3f|^#\/rank\/(?!screen|hl).*%26/i.test(location.hash)) history.replaceState(history.state, '', location.hash.replace(/%3f/gi, '?').replace(/%3d/gi, '=').replace(/%26/g, '&'));   // QA192-4：排行網址的篩選被整段編碼
+  if (/^#\/rank\/screen%3f/i.test(location.hash)) try { history.replaceState(history.state, '', decodeURIComponent(location.hash)); } catch (e) { /* 解不開就照舊 */ }   // 第 242 輪 R1323：選股連結整段被編碼
   const [, page = 'today', arg, sub] = location.hash.split('/');
-  const k = history.state?.k;
+  const k = fresh === true ? null : history.state?.k;
   // 第 117 輪 F114-8（R556）、第 121 輪（R578）：從自選、選股、排行、新訊號、族群進來的個股頁才有上一檔／下一檔（stock.js）。每筆瀏覽紀錄各自記住（scrollAt['w' + 鍵]），返回、前進時不變；同一檔換到別的分頁也保留
   const w = App.wOn = page !== 'stock' ? null : k ? scrollAt['w' + k] : App.wOn && (App.wStep || App.stockCode === arg) ? App.wOn : App.slow && App.wOn || listNow(), nk = k || Date.now() + Math.random();
   scrollAt['w' + nk] = w; if (w && !k) history.replaceState({ k: nk }, '');   // 第 146 輪 F145-17（R781）：還在讀取就去別頁，返回時也要有那一列；App.slow = 前一檔還沒畫好，畫面上仍是那張清單
@@ -306,7 +308,7 @@ async function route() {
   clearTimeout(App.slow);
   App.slow = setTimeout(() => { view.innerHTML = '<div class="loading" role="status">載入中…</div>'; }, 200);   // F109-2（R519）：200 毫秒內畫好就不顯示
   try {
-    await (routes[page] || renderToday)(arg, sub);
+    await (routes[page] || renderToday)(page === 'etf' && k && !arg && App.redraw !== App.nav ? '?' : arg, page === 'help' ? scrollAt[k] != null : sub);   // 第 242 輪 R1322：返回、重新整理到沒有參數的 ETF 列表 = 全部用預設，不沿用後來選的（QA242-1：同一頁重畫不算，篩選字打到一半才不會被清掉）；R1324：名詞說明返回時不再捲到名詞
     if (page === 'stock') App.seen?.(arg);                              // 第 122 輪（R583）：畫好才記
   } catch (e) {
     console.error(e);
@@ -408,7 +410,7 @@ function setupSearch() {
     if (s?.so) { localStore('etfSort', null, s.so); App.etfCols = 'flow'; }
     list.hidden = true; input.value = ''; input.blur(); hits = []; active = -1;
     if (s?.gk) { setGroup(s.gk); localStore('focus', null, s.f || s.n); Object.assign(App, { blOpen: s.gn || s.n, blAll: false, blJump: 1 }); }
-    if (c[0] === '#' && location.hash === c) route();                   // 已在同一頁：網址不變，直接重畫
+    if (c[0] === '#' && location.hash === c) route(/^#\/(etf|help)/.test(c));                   // 已在同一頁：網址不變，直接重畫；第 242 輪：ETF、名詞重新搜尋不算返回
     else location.hash = c[0] === '#' ? c : '#/stock/' + c;
   };
   const draw = () => {

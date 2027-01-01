@@ -38,9 +38,9 @@ App.group = 'concept'; App.bubUrl(); out.push(location.hash, log.every(k => k ==
 
 
 def check_mem(app=APP):
-    """QA207-1：瀏覽器不能儲存時，看的族群仍讀得回來；其他設定照舊當作沒有存。"""
+    """QA207-1：瀏覽器不能儲存時，看的族群仍讀得回來；其他設定這次也留在記憶體（第 242 輪 R1321）。"""
     o = _node("const localStorage = { getItem() { throw 1; }, setItem() { throw 1; } };\n" + _grab(app, "localStore") + "\nlocalStore('focus', null, 'a'); localStore('group', null, 'b'); console.log(JSON.stringify([localStore('focus', ''), localStore('group', 'x')]));")
-    return o is None or o == ["a", "x"] or o
+    return o is None or o == ["a", "b"] or o
 
 
 def check_text(app=APP, hlp=HLP):

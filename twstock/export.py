@@ -1979,8 +1979,9 @@ def highlights(d_, adj, tv, pct, net, trust, days, flow_days, idx):
 def futures_gaps(cur, fd, oi):
     """第 238 輪 R1310：加權指數有收盤、但沒有收到台指期或期貨法人的日子（由舊到新）；指數收錄起點以前看不出來。"""
     have = {date.fromisoformat(x) for x in fd} & set(oi)
+    last = max([*have, *oi], default=None)      # QA242-3：當天只有法人先到時，因子已經走到那一天
     return [r[0] for r in cur.execute("SELECT trade_date FROM market_index WHERE index_code = 'TAIEX' ORDER BY trade_date").fetchall()
-            if have and min(have) < r[0] < max(have) and r[0] not in have]
+            if have and min(have) < r[0] < last and r[0] not in have]
 
 
 def pos_show(v, now):

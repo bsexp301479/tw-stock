@@ -20,7 +20,7 @@ def check_gap_text():
 
 def check_late():
     a, b = T239.line("futures", H.ABNORMAL), T239.line("futures", H.ABNORMAL, late=True)
-    return "中午前" in a and b.endswith("這天的期貨多半已補不回來") and "中午前" not in b
+    return "中午前" in a and "這天的期貨多半已補不回來" in b and "中午前" not in b
 
 
 def check_closure():

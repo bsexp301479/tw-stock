@@ -136,8 +136,8 @@ def test_page():
 
 
 # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
-OTHER_V = (("app.js", "281620d6"), ("app.css", "fe61a4df"), ("stock.js", "e7f99e3a"), ("tools.js", "e6b38ae4"), ("compare.js", "db859ccd"))
-KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
+OTHER_V = (("app.js", "b62e1728"), ("app.css", "fe61a4df"), ("stock.js", "e7f99e3a"), ("tools.js", "e6b38ae4"), ("compare.js", "db859ccd"))
+KEEP = {"head": "74e794347094", "tail": "ff7c007f7f20"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
 
 
 def check_files(help_=HELP, html=HTML):
@@ -205,7 +205,7 @@ def test_contrast():
         ("比較頁報酬指數說明改了", lambda c: check_sync(cmp=c), _m(CMP, ("把成分股的現金股利再投入指數計算", "把成分股的股利再投入計算"))),
         ("定義加「建議」", lambda h: check_words(h), _m(HELP, ("不含說明全文", "不含說明全文，建議"))),
         ("定義加「2027」", check_data, _m(HELP, ("目前是統一、群益", "2027 年前是統一、群益"))),
-        ("#/help/代號 不捲動", check_page, _m(HELP, ("  if (id) requestAnimationFrame(", "  if (0) requestAnimationFrame("))),
+        ("#/help/代號 不捲動", check_page, _m(HELP, ("  if (id && back !== true) requestAnimationFrame(", "  if (0) requestAnimationFrame("))),
         ("helpHTML 改了程式", check_files, _m(HELP, ("名詞說明只描述算法與定義", "名詞說明只描述算法"))),
         ("help.js?v= 沒更新", lambda h: check_files(html=h), _m(HTML, ("help.js?v=" + V, "help.js?v=5c260c9a"))),
         ("https:// 多 1 個", lambda h: check_files(html=h), _m(HTML, ("</body>", '<a href="https://x.test/">x</a></body>'))),

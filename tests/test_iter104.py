@@ -154,7 +154,7 @@ def test_contrast():
         ("選字中也送出", check_enter, "if (e.isComposing || e.keyCode === 229) return;", ""), ("沒有資料會出錯", check_enter, "...L?.stocks", "...L.stocks"),
         ("原有順序被打亂", check_groups, "hits = hits.concat(near(Object.keys(GN)", "hits = hits.reverse().concat(near(Object.keys(GN)"), ("不限 3 筆", check_groups, ".slice(0, 3);", ";"), ("不排序", check_groups, "nm(a).indexOf(q) - nm(b).indexOf(q) || a.n.length - b.n.length", "0"),
         ("名詞比對內文", check_groups, "n: x[1], t: '名詞說明'", "n: x[1] + x[2], t: '名詞說明'"), ("不跳脫", check_groups, """}>${esc(s.n)}</span><span class="px muted small">${s.t}""", """}>${s.n}</span><span class="px muted small">${s.t}"""),
-        ("不切分組", check_groups, "setGroup(s.gk); ", ""), ("不捲到該列", check_groups, ", blJump: 1 }); }\n    if (c[0]", " }); }\n    if (c[0]"), ("同一頁不重畫", check_groups, "location.hash === c) route();", "location.hash === c) ;"),
+        ("不切分組", check_groups, "setGroup(s.gk); ", ""), ("不捲到該列", check_groups, ", blJump: 1 }); }\n    if (c[0]", " }); }\n    if (c[0]"), ("同一頁不重畫", check_groups, "location.hash === c) route(", "location.hash === c) void ("),
         ("選到的列不捲動", check_groups, "list.querySelector?.('a.on')?.scrollIntoView({ block: 'nearest' });", ""), ("點擊不看第幾列", check_groups, "hits[a.dataset?.x] || ", ""),
         ("沒有 groups 會出錯", check_order, "App.latest.groups?.[gk] || []", "App.latest.groups[gk]"), ("沒有 HELP 會出錯", check_order, "typeof HELP === 'undefined' ? [] : HELP", "HELP"), ("說明文字沒改", check_order, "代號、名稱、族群或名詞的一部分", "代號或名稱的一部分"),
         ("ETF 篩選沒套用", check_filters, "App.norm(tr.dataset.etf + tr.cells[0].textContent)", "(tr.dataset.etf + tr.cells[0].textContent)"), ("ETF 輸入沒套用", check_filters, "App.etfQ.split(/\\s+/).map(App.norm)", "App.etfQ.split(/\\s+/)"),

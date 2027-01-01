@@ -363,10 +363,13 @@ def last_lines(result, items, days, n, undated, aux, gap, offline, export, data_
         a = f"✅ {day}收集齊全{f'（近 {n} 個交易日）' if n else ''}"
     if nxt and any(k in health.LATEST_ONLY and d == days[-1] for k, d in bad | wait):     # 第 239 輪 R1312：nxt = 最新一天的下一個交易日
         a += "；期貨官方只給最新一天，這天的期貨多半已補不回來" if late else f"；期貨官方只給最新一天，最晚 {nxt:%m/%d} 中午前要收到，之後補不回來"
+    lost = late and not undated and not offline and not wait and bad and all(k in health.LATEST_ONLY for k, _ in bad)
+    if lost:     # 第 242 輪 R1320：只剩補不回來的期貨，不叫人再跑
+        a = f"❌ {day}有 {len(bad)} 項沒有收到（見上方 ❌）；期貨官方只給最新一天，這天的期貨多半已補不回來，不用再為它執行，下次照常收集即可" + ("；更早的還有缺口，請執行上方「資料缺口」那一行的指令" if gap else "")
     if aux and not offline:
         a += f"；另有 {len(aux)} 項附屬資料失敗（見上方 ⚠️），下次執行會再試"
     d = f"{data_date:%m/%d}" if data_date else "最新資料日"
-    more = "" if a.startswith("✅") else "；之後補齊了要再部署一次"
+    more = "" if a.startswith("✅") or lost and not gap else "；之後補齊了要再部署一次"
     return [a, {"done": f"🌐 網站檔案已更新到 {d}，可以部署{more}", "same": "🌐 網站檔案沒有變動", "held": "🌐 網站檔案維持原本的資料（先不匯出，原因見上方）",
                 "off": "🌐 這次沒有匯出，網站檔案沒有變動", "failed": "🌐 匯出沒有完成，先不要部署；排除後請執行 python3 -m twstock export"}[export]]
 
