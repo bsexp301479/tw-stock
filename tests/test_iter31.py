@@ -27,7 +27,7 @@ FACTORS = [{"key": "foreign_level", "name": "外資淨未平倉水位", "value":
 
 def _run(acc, base):
     fc = {"date": "2026-11-16", "p_up": 0.532, "view": "中性", "factors": FACTORS,
-          "backtest": {"from": "2024-05-23", "to": "2026-11-13", "n": 602, "acc": acc, "baseline": base, "conf_n": 370, "conf_acc": 0.516},
+          "backtest": {"from": "2024-05-23", "to": "2026-11-13", "n": 602, "acc": acc, "baseline": base, "up": 0.54, "guess_up": 580, "high_n": 370, "high_up": 0.516},
           "recent": [["2026-11-13", 0.518, 0]]}
     js = t28.HELPERS + "\n" + "\n".join(t28._grab(APP, n) for n in ("OI_COLORS", "pctTxt", "oiHTML")) + \
         f"\nconsole.log(JSON.stringify(oiHTML({json.dumps(O)}, {json.dumps(fc, ensure_ascii=False)})));"

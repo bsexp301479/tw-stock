@@ -116,7 +116,7 @@ def build_forecast(oi: dict, tx_dates: list, tx_change: list, gaps=()):
         preds.append((labeled[i][0], _prob(w, labeled[i][1]), labeled[i][2]))
     hits = [(p >= 0.5) == bool(y) for _, p, y in preds]
     up_rate = sum(y for _, _, y in preds) / len(preds)
-    conf = [(p >= 0.5) == bool(y) for _, p, y in preds if abs(p - 0.5) >= THRESHOLD]
+    high = [y for _, p, y in preds if p >= 0.5 + THRESHOLD]      # 第 253 輪 A253-2（R1353）：機率寫 55% 以上的日子，實際上漲幾成
 
     # 用全部樣本訓練，預測最新一天的隔日方向
     w = _fit([r[1] for r in labeled], [r[2] for r in labeled])
@@ -135,7 +135,8 @@ def build_forecast(oi: dict, tx_dates: list, tx_change: list, gaps=()):
             "from": str(preds[0][0]), "to": str(preds[-1][0]), "n": len(preds),
             "acc": round(sum(hits) / len(hits), 3),
             "baseline": round(max(up_rate, 1 - up_rate), 3),
-            "conf_n": len(conf), "conf_acc": round(sum(conf) / len(conf), 3) if conf else None,
+            "up": round(up_rate, 3), "guess_up": sum(p >= 0.5 for _, p, _ in preds),
+            "high_n": len(high), "high_up": round(sum(high) / len(high), 3) if high else None,
         },
         "recent": [[str(d), round(p, 3), y] for d, p, y in preds[-10:]],
     }

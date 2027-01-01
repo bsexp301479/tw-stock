@@ -1233,8 +1233,8 @@ function oiHTML(O, FC, L) {
   const rows = O.inv.map(r => `<tr><td><i class="dot" style="background:${OI_COLORS[r.k]}"></i>${r.n}</td>
       <td class="num">${fmt(r.long)}</td><td class="num">${fmt(r.short)}</td>${lots(r.net)}${lots(r.chg)}${lots(r.eq)}${lots(r.eq_chg)}</tr>`).join('');
   let fc = '<div class="empty">期貨法人資料不足，無法預測</div>';
-  // 模型未勝過「永遠猜多數方向」基準（acc <= baseline）時降級為「籌碼因子觀察」，機率與回測收進摺疊區
-  const beat = FC ? FC.backtest.acc > FC.backtest.baseline : true;
+  // 模型沒有明顯勝過「永遠猜多數方向」基準時降級為「籌碼因子觀察」，機率與回測收進摺疊區
+  const beat = FC ? FC.backtest.acc - FC.backtest.baseline > 1 / Math.sqrt(FC.backtest.n) : true, near = FC && FC.backtest.acc > FC.backtest.baseline ? '明顯' : '';   // 第 253 輪 A253-1（R1352）：差距要大於約兩個標準誤，只高一點可能是碰巧
   if (FC) {
     const B = FC.backtest;
     const maxE = Math.max(0.05, ...FC.factors.map(f => Math.abs(f.effect)));
@@ -1248,18 +1248,17 @@ function oiHTML(O, FC, L) {
     const factors = `<div class="fc-factors">${FC.factors.map(f => { const [v, c] = bar(f); return `<div class="fc-f" title="z 分數 ${f.z}（相對近 60 日${!beat && Math.abs(f.z) > 3 ? '，長條截在 3' : ''}）">
           <span class="nm">${f.name}</span><span class="num muted">${sgn(f.value, 0)} 口</span>
           <span class="fc-bar"><span style="${v >= 0 ? 'left:50%' : 'right:50%'};width:${Math.abs(v) * 50}%;background:${c}"></span></span></div>`; }).join('')}
-        <div class="muted small">${beat ? '長條往右 = 推升上漲機率，往左 = 壓低' : '長條往右 = 比近 60 日平常偏多（水位較高或增加較多），往左 = 偏少，越長越少見；只描述籌碼，不代表隔天漲跌'}${FC.gap ? `。${FC.gap.map(md).join('、')} 沒有收到資料，${FC.gap.some(d => d > O.prev) ? '1 日、5 日' : '5 日'}增減是和再前一天比` : ''}</div></div>`;
-    const bt = `<div class="fc-bt ${beat ? '' : 'warn'}">回測 ${B.from.slice(0, 7).replace('-', '/')}～${B.to.slice(0, 7).replace('-', '/')} 共 ${B.n} 天：
-        命中率 <b>${pctTxt(B.acc)}</b>，「永遠猜多數方向」基準 <b>${pctTxt(B.baseline)}</b>
-        ${B.conf_acc != null ? `；機率偏離 5% 以上的 ${B.conf_n} 天命中 <b>${pctTxt(B.conf_acc)}</b>` : ''}。
-        ${beat ? '' : '<br>模型目前沒有勝過簡單基準，未平倉對隔日漲跌的預測力很弱，請只當作籌碼面參考。'}</div>
-      <div class="fc-recent"><span class="muted small">最近 10 次</span>${FC.recent.map(([d, p, y]) =>
-        `<span class="fc-dot ${(p >= 0.5) === !!y ? 'hit' : 'miss'}" title="${d} 收盤後預測下一交易日上漲機率 ${pctTxt(p)}，結果${y ? '漲' : '跌'}">${(p >= 0.5) === !!y ? '✓' : '✗'}</span>`).join('')}</div>
-      <div class="muted small">羅吉斯迴歸，特徵為約當大台淨未平倉水位與增減（相對近 60 日標準化），每 20 天以過去資料重新訓練。僅供研究，非投資建議。</div>`;
+        <div class="muted small">${beat ? '長條往右 = 推升上漲機率，往左 = 壓低；起點是平常的上漲比例，不是 50%' : '長條往右 = 比近 60 日平常偏多（水位較高或增加較多），往左 = 偏少，越長越少見；只描述籌碼，不代表隔天漲跌'}${FC.gap ? `。${FC.gap.map(md).join('、')} 沒有收到資料，${FC.gap.some(d => d > O.prev) ? '1 日、5 日' : '5 日'}增減是和再前一天比` : ''}</div></div>`;
+    const bt = `<div class="fc-bt ${beat ? '' : 'warn'}">回測 ${B.from.slice(0, 7).replace('-', '/')}～${B.to.slice(0, 7).replace('-', '/')} 共 ${B.n} 天${B.guess_up != null ? `（${B.guess_up} 天猜漲）` : ''}：
+        命中率 <b>${pctTxt(B.acc)}</b>，「永遠猜多數方向」基準 <b>${pctTxt(B.baseline)}</b>${B.high_up != null ? `。機率寫 55% 以上的 ${B.high_n} 天，實際上漲 <b>${pctTxt(B.high_up)}</b>（全部日子是 ${pctTxt(B.up)}）` : ''}。
+        ${beat ? '' : `<br>模型沒有${near}勝過簡單基準，看不出未平倉能預測隔日漲跌，上漲機率也不準，請只當作籌碼面參考。`}</div>
+      <div class="fc-recent"><span class="muted small">最近 10 次（回測）</span>${FC.recent.map(([d, p, y]) =>
+        `<span class="fc-dot ${(p >= 0.5) === !!y ? 'hit' : 'miss'}" title="${d} 收盤後，回測的下一交易日上漲機率 ${pctTxt(p)}，結果${y ? '漲' : '跌'}">${(p >= 0.5) === !!y ? '✓' : '✗'}</span>`).join('')}</div>
+      <div class="muted small">羅吉斯迴歸，特徵為約當大台淨未平倉水位與增減（相對近 60 日標準化），每 20 天以過去資料重新訓練。命中率只數台指期漲跌的對錯，不是報酬，沒有計入交易成本，也不適用個股。僅供研究，非投資建議。</div>`;
     fc = beat ? head + factors + bt
       : `<div class="muted small" style="margin-bottom:8px">依 ${md(FC.date)} 收盤後期貨法人未平倉（約當大台 = 大台 + 小台 ÷ 4 + 微台 ÷ 20），各因子相對近 60 日的方向與強弱</div>
          ${factors}
-         <details class="fc-more"><summary>模型回測（實驗性，未勝過基準）</summary>${head}${bt}</details>`;
+         <details class="fc-more"><summary>模型回測（實驗性，未${near}勝過基準）</summary>${head}${bt}</details>`;
   }
   const gap = L && L.dates && O.prev ? L.dates.filter(d => d > O.prev && d < O.date) : [];   // 第 237 輪 R1303：中間漏收的日子，增減就不是一天的變化
   return `<section class="sec grid g2">

@@ -29,7 +29,7 @@ const ym = r => `${r[0]}/${String(r[1]).padStart(2, '0')}`, mk = n => Array.from
 
 
 def check_text(app=APP):
-    return all(app.count(s) == 1 for s in ("收盤後預測下一交易日上漲機率 ${pctTxt(p)}，結果${y ? '漲' : '跌'}", "殖利率連沒有配息的 0% 也算進去", "日盤和前一天的結算價比，不是前一天收盤"))
+    return all(app.count(s) == 1 for s in ("收盤後，回測的下一交易日上漲機率 ${pctTxt(p)}，結果${y ? '漲' : '跌'}", "殖利率連沒有配息的 0% 也算進去", "日盤和前一天的結算價比，不是前一天收盤"))
 
 
 def test_all():
