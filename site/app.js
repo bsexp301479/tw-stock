@@ -267,6 +267,7 @@ function listNow() {
   if (App.slow || App.page !== 'rank' && App.page !== 'bubble') return null;
   return { n: $('#gSub')?.dataset.n || $('#gTitle, #blBox tr.on b')?.textContent || n, c: [...$('#view').querySelectorAll('tr[data-code]:not(.hl-sub)')].filter(r => r.offsetParent).map(r => r.dataset.code) };
 }
+const cardKey = h => h.id === 'bandT' ? '河流圖' : h.textContent;
 async function route() {
   const share = location.hash.match(/^#\/watch\?add=([^&#]*)/);   // 第 32 輪 F32-2：分享連結先記下代號、網址換回 #/watch（重新整理不會再問）
   if (share) { App.watchAdd = share[1].split(','); history.replaceState(history.state, '', '#/watch'); }
@@ -312,6 +313,12 @@ async function route() {
   }
   App.slow = clearTimeout(App.slow);                                    // undefined = 沒有在換頁
   window.scrollTo(0, k && scrollAt[k] || 0);
+  const wc = App.wCard; App.wCard = App.wKeep = null;
+  if (wc && wc[1] === arg && $('#view .pt-stick')) {                    // 第 226 輪 B226-2（R1260）：從固定的分頁列按「›」換檔，停在同名的卡片；沒有同名的停在分頁列下方
+    const pt = $('#view .pt-stick'), e = [...document.querySelectorAll('#view .sec-h h2')].find(h => cardKey(h) === wc[0])?.closest('.card');
+    pt.style.position = 'static'; const y = (e || pt).getBoundingClientRect().top + window.scrollY - $('.top').offsetHeight - (e ? pt.offsetHeight + 8 : 0); pt.style.position = '';
+    window.scrollTo(0, y); App.wKeep = [wc[0], window.scrollY];          // QA226-1：這一檔沒有那張卡、或頁面較短捲不到時，沒有再捲動就照舊找原本那張
+  }
   scrollKey = nk;
   App.wStep = null;
   if (App.hop !== App.nav && history.state?.k !== scrollKey) history.replaceState({ k: scrollKey }, '');   // 不帶網址：保留各頁補正後的網址
@@ -2555,7 +2562,7 @@ function unitsLine(L) {
     .map(([c, h]) => `<a href="#/etf/${c}">${c}</a> <span class="${cls(h.u1)}">${h.u1 == null ? '--' : sgn(h.u1) + '%'}</span>`).join('、');
   const cur = H.filter(([, h]) => h.d === top), other = H.filter(([, h]) => h.d !== top);
   const od = [...new Set(other.map(([, h]) => md(h.d)))].join('、');
-  return `<details class="note"><summary>各檔單位數 1 日<i>展開</i></summary><div class="small num act-l" style="margin-top:4px">單位數 1 日：${part(cur)}${other.length ? `；跨境（${od}）：${part(other)}` : ''}</div></details>
+  return `<details class="note"${App.unOpen ? ' open' : ''} ontoggle="App.unOpen = this.open"><summary>各檔單位數 1 日<i>展開</i></summary><div class="small num act-l" style="margin-top:4px">單位數 1 日：${part(cur)}${other.length ? `；跨境（${od}）：${part(other)}` : ''}</div></details>
     <div class="muted small">單位數增加 = 淨申購。申購的資金會由經理人用來增加持股，所以多檔單位數同時增加的日子，「合計增持」會偏多，不全是看好。</div>`;
 }
 
@@ -2721,7 +2728,7 @@ function renderWatch() {
   const eD = (d => d ? `ETF 行情：${d}` : '當日行情')(App.etfOld?.());
   $('#view').innerHTML = `<section class="sec watch${App.watchEdit ? ' editing' : ''}">
       ${App.watchAdd ? watchAddNote(S, R) : ''}${App.watchShare ? `<div class="flow-note">${App.watchShare.ok ? '已複製分享連結。' : '請複製這個連結，'}在另一台裝置開啟，確認後會加入那裡的自選。<input class="w-url" readonly value="${esc(App.watchShare.url)}"></div>` : ''}
-      ${App.watchUndo ? `<div class="flow-note">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}${App.holdUndo?.[1] ? '（持股一起刪除）' : ''}　<button class="chip" id="watchUndo">復原</button>${(n => n ? `<span class="muted small">　之前還有 ${n} 檔，可接著復原</span>` : '')((App.undoMore || []).filter(p => !App.watch.has(p[0][0])).length)}</div>` : ''}
+      ${App.watchUndo ? `<div class="flow-note${App.watchEdit ? ' w-undo' : ''}">已從自選移除 ${esc(App.watchUndo.filter(c => !App.watch.has(c)).map(c => (S[c] || R[c] || App.latest.gone?.[c])?.n || c).join('、'))}${App.holdUndo?.[1] ? '（持股一起刪除）' : ''}　<button class="chip" id="watchUndo">復原</button>${(n => n ? `<span class="muted small">　之前還有 ${n} 檔，可接著復原</span>` : '')((App.undoMore || []).filter(p => !App.watch.has(p[0][0])).length)}</div>` : ''}
       <div class="sec-h">${stk || !etfs.length ? '<h2>自選</h2>' : '<h2>自選 ETF</h2>'}<span id="wSave" class="muted small">${App.saveTxt?.() ?? '存在這個瀏覽器裡，換裝置不會同步'}${stk || HV || ep || !etfs.length ? '' : `。${eD}；成交量為張`}</span><span class="sp"></span>${list.length ? App.screen === null ? `<span class="muted small">表現、基本面資料${App.screenErr?.net ? '連線失敗' : '尚未產生'} <button type="button" class="chip" data-retry>重新載入</button></span>` : segHTML('wcolSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面'], ['hold', '持股']], wc) : etfs.length ? segHTML('wcolSeg', [['flow', '行情'], ...pf ? [['perf', '表現']] : [], ['hold', '持股']], HV ? 'hold' : ep ? 'perf' : 'flow') : ''}${stk && !list.length ? spanSeg(span) : ''}${cmpGo('cmpS', list, '股票')}${cmpGo('cmpE', etfs, ' ETF')}${list.length || etfs.length ? `<button class="chip" id="watchEdit">${App.watchEdit ? '完成' : '編輯'}</button><button class="chip" id="watchShare">分享清單</button>` : ''}<button class="chip" id="wBak" aria-expanded="${App.bak != null}">備份／匯入</button></div>
       ${App.bak != null ? BAK_HTML : ''}
       ${stk ? `<div class="card">${list.length ? HV ? holdCap(HV, App.latest) + holdTable(HV.s, false, HV) : wc === 'flow' ? stockTable(list, span, true) : watchColTable(list, wc)

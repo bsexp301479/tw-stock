@@ -619,6 +619,15 @@ window.renderStock = async function (code, sub) {
   const ptab = $('#view .page-tabs'), topH = () => $('.top').offsetHeight;   // 第 30 輪 D30-01
   ptab.classList.add('pt-stick');
   ptab.insertAdjacentHTML('beforeend', `<span class="pt-nm">${esc(data.name)} <b class="num ${cls(change)}">${pfmt(close)}</b>${noTrade || pct == null ? '' : ` <span class="num ${cls(change)}">${sgn(pct)}%</span>`}</span>`);
+  if (wl[wi + 1] && wi > -1) {                                             // 第 226 輪 B226-2（R1260）：分頁列固定住時也能換下一檔，停在現在這張卡
+    const c = wl[wi + 1];
+    ptab.classList.add('has-go');
+    ptab.insertAdjacentHTML('beforeend', `<button class="chip pt-go" type="button" aria-label="下一檔：${esc((S[c] || App.latest.etfs.rows[c]).n)}" title="下一檔">›</button>`);
+    const go = ptab.lastElementChild;
+    go.addEventListener('click', () => { const K = App.wKeep, h = [...document.querySelectorAll('#view .sec-h h2')].filter(x => x.getBoundingClientRect().top < topH() + ptab.offsetHeight + 90).pop();
+      App.wCard = [K && Math.abs(window.scrollY - K[1]) < 2 ? K[0] : h ? cardKey(h) : '-', c]; App.wStep = 1; location.replace(`#/stock/${c}/${tab0}`); });
+    if (App.wCard?.[1] === code) { ptab.classList.add('stuck'); go.focus({ preventScroll: true }); }
+  }
   new IntersectionObserver(([e]) => ptab.classList.toggle('stuck', !e.isIntersecting), { rootMargin: `-${topH()}px 0px 0px 0px` }).observe($('#view .s-head'));
   if (App.ptStuck) { App.ptStuck = false; ptab.style.position = 'static'; const y = ptab.getBoundingClientRect().top + scrollY; ptab.style.position = ''; scrollTo(0, y - topH()); }   // 固定狀態換分頁：新分頁從分頁列下方開始
   const dvh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '配息與填息' : '股利與填息'))[0];   // 第 39 輪 F39-3：連結加在 divHTML 外，卡片字面不變

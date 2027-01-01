@@ -128,7 +128,7 @@ def test_contrast():
         ("一檔失敗整頁失敗", check_skip, CMP, ".catch(e => { bad[c] = e; })", ""), ("全部失敗沒說明", check_skip, CMP, "  if (lost.length && !got.length) throw bad[lost[0]];\n", ""), ("顏色對錯檔", check_skip, CMP, "S.findIndex(s => s.c === c)", "list.indexOf(c)"),
         ("讀不到的從網址消失", check_skip, CMP, "list = list.filter(c => !no.includes(c));", "list = S.map(s => s.c);"), ("沒寫哪一檔", check_skip, CMP, "${lost.map(c => c + ' ' + esc(nm(c))).join('、')}", "一檔"),
         ("沒有同類在前", check_quick, CMP, ".sort((a, b) => same(b) - same(a))", ""), ("先取 8 檔才排", check_quick, CMP, ".sort((a, b) => same(b) - same(a)).slice(0, 8)", ".slice(0, 4).sort((a, b) => same(b) - same(a))"), ("混合也重排", check_quick, CMP, "list.every(x => st(x)", "[list[0]].every(x => st(x)"),
-        ("移除鈕太小", check_css, CSS, "min-width:36px;", ""),
+        ("移除鈕太小", check_css, CSS, "min-width:36px;min-height:32px", "min-height:32px"),
     ]
     miss = [name for name, f, s, a, b in rows if f(_mut(s, a, b))]
     assert not miss, miss
