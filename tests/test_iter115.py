@@ -129,7 +129,7 @@ def test_contrast():
         ("沒填也顯示", "head", "app", "  if (!h) return '';\n  const V", "  if (!h) return '我的持股';\n  const V"), ("過期沒提醒", "head", "app", "tlTax(x.kd, false, V.today).over ?", "0 ?"), ("移除後還在", "star", "app", "  if ($('#sHold')) $('#sHold').innerHTML = holdHead(location.hash.split('/')[2]);\n", ""),
         ("上一檔的股數留著", "fill", "tools", "  if (TL.hold) Object.assign(TL.dv, { n: '1000', cost: '' });", ""), ("沒帶入", "fill", "tools", "  tlHold();\n", ""), ("沒有持股也改股數", "fill", "tools", "if (TL.hold) Object.assign(TL.dv, { n", "if (1) Object.assign(TL.dv, { n"),
         ("每次都蓋掉", "back", "tools", "  if (key === (TL.hold || '')) return;\n", ""), ("第 2 筆已填仍蓋掉", "back", "tools", " && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i])", ""), ("改過第 1 筆仍蓋掉", "back", "tools", "(now === '|' || now === A.h) && ", ""),
-        ("失敗後不再帶入", "retry", "tools", "  TL.hold = '';\n", ""), ("手續費重複計", "cost", "tools", "held ? [0] : ", ""), ("改過仍當持股", "cost", "tools", "!i && st.h === ps + '|' + ns", "!i && !!st.h"), ("換一檔後誤認", "cost", "tools", "cur: '', h: '' }", "cur: '' }"),
+        ("失敗後不再帶入", "retry", "tools", "  TL.hold = '';\n", ""), ("手續費重複計", "cost", "tools", "held ? [0] : ", ""), ("改過仍當持股", "cost", "tools", "!i && !!st.h && st.h === tlDec(BigInt(p), 2) + '|' + q", "!i && !!st.h"), ("換一檔後誤認", "cost", "tools", "cur: '', h: '' }", "cur: '' }"),
         ("印到主控台", "priv", "tools", "  TL.hold = key;\n", "  TL.hold = key; console.log(key);\n"), ("放進網址", "priv", "tools", "  TL.hold = key;\n", "  TL.hold = key; history.replaceState(null, '', key);\n"),
         ("1～1 月", "jan", "stk", "(M > 1 ? `1～${M} 月` : '1 月')", "`1～${M} 月`"),
     ]

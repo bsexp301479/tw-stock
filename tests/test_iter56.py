@@ -258,7 +258,7 @@ def test_data():
 def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "fe61a4df"), ("stock.js", "08623db3"), ("tools.js", "246221e2"),
+            and all(f"{n}?v={h}" in html for n, h in (("app.css", "fe61a4df"), ("stock.js", "08623db3"), ("tools.js", "e6b38ae4"),
                                                       ("help.js", "65e690da"), ("compare.js", "db859ccd"))))
 
 
@@ -312,7 +312,7 @@ def test_contrast():
         ("重大訊息段移到注意原因之後", check_watch, APP, MNR + WHY, WHY + MNR),
         ("說明前多關一個 </div>", check_watch, APP, "開始處置${ev.some(", "開始處置</div>${ev.some("),
         ("標題沒改", check_watch, APP, "<h2>近期新訊號、處置／注意、重大訊息</h2>", "<h2>近期新訊號、處置／注意</h2>"),
-        ("今日小卡拿掉重大訊息", check_today, APP, ", m && `重大訊息 ${m} 檔`]", "]"),
+        ("今日小卡拿掉重大訊息", check_today, APP, ", m && `重大訊息 ${m} 檔`, (n", ", (n"),
         ("今日小卡只數前 5 檔", check_today, APP, "const m = S.filter(s => s.mnr).length;", "const m = S.slice(0, 5).filter(s => s.mnr).length;"),
         ("mna 沒有取 Math.max(0, …)", check_row, APP, "x.mna = Math.max(0, Math.round(", "x.mna = (Math.round("),
         ("screenRow 先讀 App.latest.mn", check_row, APP, "if (x.mnr && App.latest?.mn) x.mna", "if (App.latest.mn && x.mnr) x.mna"),

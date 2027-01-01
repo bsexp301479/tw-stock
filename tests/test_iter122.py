@@ -57,7 +57,7 @@ WANT = {"連買": ["#/help/hl", "#/rank/fs"], "配息率": ["#/help/dy", "#/etf"
         "新訊號": ["#/help/hl"], "市場寬度": ["#/help/brd"], "年化波動": ["#/help/mdd"],
         "配息": ["2887", "#/help/exd", "#/help/dy", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9", "#/etf", "#/etf"],                                # 股票在前
         "除權": ["#/help/nx", "#/help/exd", "#/help/dvs", "#/today/ov"], "股利": ["#/help/dvs", "#/help/exd", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9", "#/watch/dv"],   # 名稱符合的先，不重複，最多 3 筆
-        "營收": ["#/help/rev", "#/rank/screen?rh=1&tv=0.5&xd=1&xn=1&xc=1&o=tv"], "股": ["00981A", "#/help/cchg", "#/help/holders", "#/help/sx"], "2330": ["2330"], "營益率": None}
+        "營收": ["#/help/rev", "#/rank/screen?rh=1&tv=0.5&xd=1&xn=1&xc=1&o=tv", "#/rank/screen?rvn=1"], "股": ["00981A", "#/help/cchg", "#/help/holders", "#/help/sx"], "2330": ["2330"], "營益率": None}
 
 
 def check_syn(app=APP, hlp=HLP):

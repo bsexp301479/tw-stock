@@ -391,7 +391,7 @@ function setupSearch() {
   PAGES.push(['#/etf', '主動式 ETF', '主動式', 'act'], ['#/etf', '高股息 ETF', '高息etf', 'all', , , '高股息'], ['#/etf', 'ETF 配息次數排行', '每月配息、每季配息、月配息、季配息', 'all', 'dvk']);   // 第 193 輪 A193-5（R1137）
   // 第 214 輪 A214-2、A214-3（R1236、R1237）：名單與換個說法；都接在最後，原有結果不變
   SYN.push(['kd', '黃金交叉、死亡交叉'], ['margin', '融資餘額、融券餘額']);
-  PAGES.push(['#/today/ov', '處置股、注意股名單', ''], ['#/today/ov', '重大訊息清單', '重訊'], ['#/rank/screen?lm=1', '收在漲停價的股票', '漲停股'], ['#/rank/screen?lm=-1', '收在跌停價的股票', '跌停股'], ['#/rank/screen?nl=20', '創 20 日新低的股票', '新低、創新低'], ['#/today/fut', '今日期貨', '夜盤']);
+  PAGES.push(['#/today/ov', '處置股、注意股名單', ''], ['#/today/ov', '重大訊息清單', '重訊'], ['#/rank/screen?lm=1', '收在漲停價的股票', '漲停股'], ['#/rank/screen?lm=-1', '收在跌停價的股票', '跌停股'], ['#/rank/screen?nl=20', '創 20 日新低的股票', '新低、創新低'], ['#/today/fut', '今日期貨', '夜盤'], ['#/rank/screen?rvn=1', '這次收到營收的股票', '營收公布、公布營收']);
   const TO = { 即將除權息: 'nx', 近期法說會: 'ir', '處置股、注意股名單': 'al', 重大訊息清單: 'mn' };
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
@@ -2021,7 +2021,8 @@ const epsTurn = x => isNum(x.eq) && isNum(x.eb) && x.eb <= 0 && x.eq > 0;   // �
 // 營收年增排行表下一行：比欄名月份舊而未列入的檔數（市場、成交額門檻同排行）與基期低的定義
 function revNote(inMkt, minTv) {
   const M = revMonth(), n = M ? screenRows().filter(x => isNum(x.ry) && x.rm < M && inMkt(x) && (x.tv ?? 0) >= minTv).length : 0;
-  return `<div class="muted small" style="margin-top:6px">${n ? `另有 ${fmt(n)} 檔的最新營收早於 ${mon(M)}，未列入排行（選股的營收條件仍包含）。` : ''}「基期低」= 去年同月營收不到 1,000 萬元，年增率容易很大。</div>`;
+  const R = M ? screenRows().filter(x => isNum(x.ry) && x.rm > M && inMkt(x) && (x.tv ?? 0) >= minTv) : [];   // 第 236 輪 A236-3（R1300）
+  return `<div class="muted small" style="margin-top:6px">${R.length ? `其中 ${fmt(R.length)} 檔已公布較新的 ${mon(Math.max(...R.map(x => x.rm)))}，和其他股票的 ${mon(M)} 排在一起，月份標在數字下方。` : ''}${n ? `另有 ${fmt(n)} 檔的最新營收早於 ${mon(M)}，未列入排行（選股的營收條件仍包含）。` : ''}「基期低」= 去年同月營收不到 1,000 萬元，年增率容易很大。</div>`;
 }
 
 // 結果表的動態欄：[欄名, 取值, 格式, 預設方向（1 遞增）]
@@ -2171,6 +2172,7 @@ const SCREEN_CONDS = [
   { id: 'l5', g: '信用', label: '借券 5 日增加 ≥ {v} 張', opts: [500, 1000, 5000], def: 1000, f: scrGe('l5'), cols: ['lb', 'l5'] },
   { id: 'ry', g: '基本面', label: '營收年增 ≥ {v}%', opts: [20, 30, 50], def: 30, f: scrGe('ry'), cols: ['ry'] },
   { id: 'rc', g: '基本面', label: '累計年增 ≥ {v}%', opts: [20, 30, 50], def: 30, f: scrGe('rc'), cols: ['rc'] },
+  { id: 'rvn', g: '基本面', label: '這次收到營收', sw: true, f: x => !!x.rvn, cols: ['ry'], title: '最近一次收集才收到最新月營收的股票；多半在每月 1～10 日，其他日子通常是 0 檔。是本站收到的日子，不一定是公司公布日' },   // 第 236 輪 A236-2（R1299）
   { id: 'rh', g: '基本面', label: '營收創新高', sw: true, f: scrPos('rh'), cols: ['rh'], title: '和本站收錄的月份比，不是歷史新高；不到 25 個月的不計算' },
   { id: 'r3', g: '基本面', label: '連續 3 個月年增', sw: true, f: x => x.r3 === 1, cols: ['r3'] },
   // 第 10 輪 B5：季報（最新一季；null = 沒有季報、去年同季虧損、金融業的毛利率 → 不符合）
@@ -2209,7 +2211,7 @@ const SCREEN_CONDS = [
 const SCR_NOTE = '各條件的算法與限制（還原價、法人金額、營收、季報、ROE、信用、股利）';   // 第 158 輪 H158-6
 const SCR_HELP = { to: 'to', lm: 'lm', r5: 'adj', r20: 'adj', r60: 'adj', ma: 'bias', bx: 'bias', nh: 'nh', nl: 'nh', hd: 'w52', vr: 'vr', dtr: 'dtr', rs20: 'rs', rs60: 'rs', kx: 'kd', rl: 'rsi', ru: 'rsi',
   s: 'inst', fs: 'inst', ts: 'inst', f5: 'inst', t5: 'inst', n5: 'inst', t5r: 'inst', n5r: 'inst', n20: 'inst', fh: 'fh', kh: 'big', kh4: 'big', m5d: 'margin', m5u: 'margin', sr: 'sr', mu: 'mu', lp: 'sbl', l5: 'sbl',
-  ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd', dvs: 'dvs',
+  ry: 'rev', rc: 'rev', rh: 'rev', r3: 'rev', rvn: 'rev', ey: 'eps', gmy: 'rev', e4: 'eps', eh: 'eps', ed: 'eps', et: 'eps', roe: 'roe', dr: 'roe', pe: 'pe', dy: 'dy', dvk: 'exd', dvf: 'fill', dvu: 'fill', dvr: 'exd', dvs: 'dvs',
   nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', mcl: 'mc', p: 'lm', lyr: 'ld', xc: 'cchg', xm: 'mstop' };
 // 第 158 輪 H158-5（R941）：門檻欄位給報讀軟體的名稱，把 ≥、≤ 念成「以上、以下」
 const scrAria = c => c.label.replace(/^0 < /, '大於 0 的').replace(/([≥≤<>]) ([^≥≤<>{（]*?)(\{v\}|[\d,]+) ?(%|百分點|[億元倍日年張])?/g, (_, o, m, v, u = '') =>
@@ -2742,6 +2744,7 @@ function renderWatch() {
       `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(e => hlTag(e, s)).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>` +
       m.slice(0, 3).map((x, i) => `<div class="muted small al-why" style="padding-bottom:5px"><a href="#/stock/${c}/mn"${i < 2 ? ` title="${esc(x[3])}">${md(M.d)}　${esc(x[3])}` : `>${md(M.d)}　另有 ${m.length - 2} 則`}</a></div>`).join('');
   };
+  const rv = list.filter(([, s]) => s.rvn);                                         // 第 236 輪 A236-1（R1298）：這次收集才收到的營收（資料日當天或之後）
   const HV = wc === 'hold' && (list.length || etfs.length) ? holdView() : null;    // 第 42 輪 F42-1：持股欄組（不載入 screen.json）
   const pf = Object.values(R).some(r => r.r20 != null || r.r60 != null || r.ry != null || r.rw != null), ep = pf && wc === 'perf';   // 第 47 輪 F47-6：同 ETF 列表 hasPf（EPF_COLS 的鍵）
   // 第 107 輪 F104-7（R512）：「比較 →」帶入前 4 檔；股票、ETF 都有時各一個（自選順序是股票在前，合成一個會帶不到 ETF）
@@ -2756,9 +2759,10 @@ function renderWatch() {
         : '<div class="empty">還沒有自選股。打開任一檔個股或 ETF，按名稱旁的「☆ 加入自選」；或在上方搜尋，按清單右側的 ☆ 直接加入。<div style="margin-top:10px"><button class="chip" id="watchFind">搜尋股票</button></div></div>'}</div>` : ''}
       ${etfs.length ? `${stk ? '<div class="sec-h" style="margin-top:12px"><h2>ETF</h2>' + (HV || ep ? '' : `<span class="muted small">${eD}；成交量為張</span>`) + '</div>' : ''}
       <div class="card">${HV ? (list.length ? '' : holdCap(HV, App.latest)) + holdTable(HV.e, true, HV) : ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)}</div>` : ''}${HV ? '<div class="card w-dv" hidden></div>' : ''}${gone.length ? watchGone(gone) : ''}${App.latest.nx ? watchNx() : ''}${App.latest.ir ? watchIr() : ''}
-      ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>
+      ${ev.length || rv.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>
       <div class="al-grp"><h3>${D} 新出現　<span class="muted small">${evN.length} 檔${(z => !z ? '' : `（${z.m.length > 1 ? '' : z.m[0] === 'TWSE' ? '上市' : '上櫃'}注意股尚未收到）`)(App.latest.alerts?.late)}</span></h3>${evN.map(evRow).join('') || `<div class="muted small">${D} 沒有新出現的</div>`}</div>
-      ${evM.length ? `<div class="al-grp"><h3>${md(App.latest.mn.d)} ${evM.some(([, s]) => s.mnr[0] > App.latest.mn.d) ? '起' : ''}有重大訊息　<span class="muted small">${evM.length} 檔</span></h3>${evM.map(evRow).join('')}</div>` : ''}
+      ${rv.length ? `<div class="al-grp"><h3>這次收到營收　<span class="muted small">${rv.length} 檔；本站收到的日子，不一定是公司公布日</span></h3><div class="small" style="line-height:1.9">${rv.map(([c, s]) => `<span class="nw"><a href="#/stock/${c}/fund" style="color:var(--blue)">${esc(s.n)}</a> ${s.rvn[0] % 100} 月年增 ${s.rvn[1] == null ? '--' : `<b class="num ${cls(s.rvn[1])}">${sgn(s.rvn[1])}%</b>`}</span>`).join('　')}</div></div>` : ''}
+      ${evM.length ? `<div class="al-grp"><h3>${md(App.latest.mn.d)} ${evM.some(([, s]) => s.mnr[0] > App.latest.mn.d) ? '起' : ''}有重大訊息　<span class="muted small">${evM.length} 檔${(n => n ? `；另有 ${n} 檔列在上面` : '')(evN.filter(([, s]) => s.mnr && s.mnr[0] >= App.latest.mn.d).length)}</span></h3>${evM.map(evRow).join('')}</div>` : ''}
       ${evO.length ? `<details class="al-box al-grp ev-box"${App.evOpen ?? !(evN.length && window.matchMedia?.('(max-width:720px)').matches) ? ' open' : ''}><summary class="sec-h"><h3>前幾天　<span class="muted small">${evO.length} 檔</span></h3><span class="sp"></span><i></i></summary>${evO.map(evRow).join('')}</details>` : ''}<details class="note small" style="margin-top:6px"><summary>新出現${ev.some(([, s]) => s.mnr) ? '、重大訊息' : ''}怎麼算<i>說明</i></summary><div>新出現 = ${D} 才有的新訊號、當天列為注意股、當天或下一交易日開始處置${ev.some(([, s]) => s.mnr) ? `。重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨只列 ${md(App.latest.mn.d)} 的，每檔最多 2 則，其他請點股票看。官方當天的公告隔天才收到，所以不算新出現；本站沒收到的日子不會算入` : ''}</div></details></div>` : ''}
       ${list.length || etfs.length ? '<div class="muted small w-tip">按「✕」從自選移除；按住「≡」上下拖曳調整順序（也可按上下鍵）。完成後按「完成」</div>' : ''}</section>`;
   if ($('#rspanSeg')) onSeg('rspanSeg', v => { localStore('rspan', null, v); renderWatch(); });
@@ -3397,7 +3401,7 @@ function watchToday(L, rows) {
   const xt = X.slice(0, 3).map(([d, n, t], i, A) => `${!i ? '' : A[i - 1][0] === d ? '、' : '；'}${i && A[i - 1][0] === d ? '' : md(d) + ' '}${esc(n)} ${t}`).join('') + (X.length > 3 ? `，另有 ${X.length - 3} 件` : '');
   const Z = W.filter(c => L.stocks[c] && evNew(L.stocks[c])), zh = Z.length ? holdLoad() : {}, zn = [...Z.filter(c => zh[c]), ...Z.filter(c => !zh[c])].map(c => esc(L.stocks[c].n));   // 第 233 輪 B233-1（R1287）：當天新出現的寫名稱（有持股的在前，最多 3 檔）；   // 第 47 輪 F47-1d：自選全部（不只前 5 檔）；第 156 輪 F156-4：當天新出現
   const m = S.filter(s => s.mnr).length;                                           // 第 56 輪 F56-3：近 7 天有重大訊息的自選股（不只前 5 檔）
-  const ev = [a && `近期新訊號 ${a} 檔`, b && `處置／注意 ${b} 檔`, m && `重大訊息 ${m} 檔`].filter(Boolean).join('、'), go = (t, k) => t ? `<a class="w-ev-l" href="#/watch/${k}">${t} →</a>` : '';   // 第 117 輪 F114-7：兩張卡各一個連結
+  const ev = [a && `近期新訊號 ${a} 檔`, b && `處置／注意 ${b} 檔`, m && `重大訊息 ${m} 檔`, (n => n && `這次收到營收 ${n} 檔`)(S.filter(s => s.rvn).length)].filter(Boolean).join('、'), go = (t, k) => t ? `<a class="w-ev-l" href="#/watch/${k}">${t} →</a>` : '';   // 第 117 輪 F114-7：兩張卡各一個連結
   // 第 174 輪 U173-C2（R1034）：超過 5 檔時寫全部自選的漲跌檔數、漲幅與跌幅最大的那一檔（同幅取自選順序在前的）。無成交、除息、沒有漲跌的不列入，也不當成 0%；沒有上漲（下跌）的就不寫漲幅（跌幅）最大
   const P = W.length > 5 ? W.map(c => [c, L.stocks[c] || R[c]]).filter(([c, s]) => s.c != null && s.p != null && !s.nt && (L.stocks[c] || (s.p || s.dvd !== L.date) && !(L.etfs.dates?.[s.m] < L.date))) : [];
   const nOf = k => P.filter(x => Math.sign(x[1].p) === k).length, far = (t, k) => { const [c, s] = P.reduce((a, x) => k * (x[1].p - a[1].p) > 0 ? x : a);

@@ -19,13 +19,13 @@ console.log(JSON.stringify(r));""")
     if o is None:
         return True
     return (o[0] == ["持股已改成 2219 股、36.22（原本 2000 股、35.20）", [2219, 3622], [1, 2], "", "38", ""]
-            and o[1][0].startswith("持股已經在其他分頁改過") and o[1][1:] == [[5, 3520], [1, 2], "45.46", "38", "x"]
+            and o[1][0].startswith("持股已經改過") and o[1][1:] == [[5, 3520], [1, 2], "45.46", "38", "x"]
             and "無法儲存" in o[2][0] and o[2][1:] == [[2000, 3520], [1, 2], "45.46", "38", "x"]) or o
 
 
 def test_all():
     assert check_save() is True, check_save()
-    assert "held && rows.length > 1 && I && I.code && tlAcOk(I.code) ? tlRow('持股'" in TL and "const tlAcOk = c => !App.latest.sp?.[c] && !App.latest.cr?.[c];" in TL
+    assert "held && rows.length > 1 && I && I.code && B.N < 1e12) ? '' : !tlAcOk(I.code) ? tlRow('持股'" in TL and "const tlAcOk = c => !App.latest.sp?.[c] && !App.latest.cr?.[c];" in TL
     assert "不是預估；這一年陸續買入的，實際領到的比較少" in APP and "殖利率看近 365 天" in APP
 
 

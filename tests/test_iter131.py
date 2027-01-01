@@ -111,7 +111,7 @@ def check_wire(src=EXP):
     loop = src[src.index("for code, rows in prices.items():"):]
     i = loop.find("stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()), (bal or {}).get(code))")
     # 在 val、band、選股的淨值比位置之前換掉；官方當天的值（fund）與市場中位數（_load_valuation 裡）不經過這裡
-    return (0 < i < loop.index('**({"val": ') < loop.index('"pbp": (stock_val.get(code)') and '**({"vu": vu} if vu and not cap else {}),' in loop
+    return (0 < i < loop.index('**({"val": ') < loop.index('"pbp": pos_show((stock_val.get(code)') and '**({"vu": vu} if vu and not cap else {}),' in loop
             and "unit_" not in src[src.index("def _load_valuation"):src.index("return (mv or None")] and src.count("unit_valuation(") == 2)
 
 

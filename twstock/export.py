@@ -1976,6 +1976,16 @@ def highlights(d_, adj, tv, pct, net, trust, days, flow_days, idx):
     return out
 
 
+def pos_show(v, now):
+    """第 236 輪 R1301（QA236-2）：一年位置 v = [百分位, 最低, 最高]；現值不是最高時最多 99（同個股頁 R1286）。沒有 v → None。"""
+    return None if not v else min(v[0], 99) if now is not None and now < v[2] else v[0]
+
+
+def revenue_new(rows, seen, d):
+    """第 236 輪 R1298：最新一個月的營收在資料日 d 當天或之後才收到 → {"rvn": [年月, 年增]}；其他 → {}（不輸出）。"""
+    return {"rvn": [rows[-1][0] * 100 + rows[-1][1], rows[-1][4]]} if rows and (seen.get((rows[-1][0], rows[-1][1])) or date.min) >= d else {}
+
+
 def highlight_revenue(rows, seen, since):
     """營收事件 [["rv", 日期, 年月]]：最新一個月年增 ≥ 30% 且創新高（同選股 ry、rh），日期 ≥ since。
     日期 = 本站首次收錄日；晚於法定期限（次月 10 日）5 天以上視為補抓，改用法定期限。"""
@@ -3163,6 +3173,7 @@ def export_all() -> float:
             **({"nt": str(d_[j])} if no_trade else {}),
             **({"rel": str(rel[-1])} if not no_trade and rel[-1] else {}),
             **({"lm": lm} if (lm := None if no_trade else limit_flag(c[-1], chs[-1], is_new_listing(listed.get(code), d_[0], p_days, d_[0] > db_first and len(d_) <= 5), ex_ref)) else {}),   # 第 50 輪 F50-1（R73）：收在漲停 1、跌停 -1
+            **revenue_new(rev_rows, rev_seen.get(code, {}), latest_date),
             "v": round((v[-1] or 0) / 1000), "tv": _f((tv[-1] or 0) / YI),
             "n1": _f(net_value[-1]) if net_value else None,
             "n5": _f(sum(net_value[n5:])), "n20": _f(sum(net_value[n20:])),
@@ -3194,7 +3205,7 @@ def export_all() -> float:
                         "a5": _f(sum(float(x or 0) for x in tv[n5:n]) / YI) if n else None,     # 第 191 輪 B191-3（R1125）：和 t5、n5 同一段期間的成交額
                         **revenue_stats(rev_rows), "cap": int(cap is not None), "dyk": dy_mark(ev, latest_date),   # 第 83 輪 F82-2
                         **screen_margin(mrows, mlast.get(mkt), m5.get(mkt), conv, mkt),
-                        "pbp": (stock_val.get(code) or {}).get("pb", [None])[0],     # F9-4：淨值比一年位置（cap 由前端估值規則排除）
+                        "pbp": pos_show((stock_val.get(code) or {}).get("pb"), _f(fund[code][1]) if code in fund else None),     # F9-4：淨值比一年位置（cap 由前端估值規則排除）
                         **fin_screen(fin.get(code)),                                  # 第 10 輪 B5
                         **bs_screen(fin.get(code), (bal or {}).get(code), fin_meta.get(code, (None,))[0]),   # 第 52 輪 F52-4：roe、dr
                         **{k: (sbl or {}).get(k) for k in ("lb", "l1", "l5", "lp")},   # 第 11 輪 B14

@@ -361,7 +361,7 @@ function tlAcOut(st, I, today) {
     any = true;
     if (!ps) msg.push(`第 ${i + 1} 筆請填價格`); else if (!(p > 0)) msg.push(`第 ${i + 1} 筆價格請填大於 0 的數字，小數最多 2 位`);
     if (!ns) msg.push(`第 ${i + 1} 筆請填股數`); else if (!(q > 0)) msg.push(`第 ${i + 1} 筆股數請填正整數`);
-    if (p > 0 && q > 0) rows.push([i + 1, p, q, !i && st.h === ps + '|' + ns]);
+    if (p > 0 && q > 0) rows.push([i + 1, p, q, !i && !!st.h && st.h === tlDec(BigInt(p), 2) + '|' + q]);   // QA236-5：比數值，35.20 和 35.2 相同
   }
   if (!any) msg.push('請至少填一筆價格與股數');
   const d = tlNum(st.d, 2), m = tlNum(st.m, 0), mo = tlNum(st.mo, 0), hc = tlAcV(st, 'cur').trim() !== '', cur = tlC(st.cur), okd = d > 0 && d <= 10;
@@ -383,7 +383,7 @@ function tlAcOut(st, I, today) {
   let out = tlRow('總股數', `${fmt(B.N)} 股<br><span class="small">${lots}</span>`) + tlRow('成交金額合計', tlY(Number(B.A)) + ' 元') +
     tlRow('買入手續費合計', fmt(B.F) + ' 元') + tlRow('總成本（含手續費）', tlY(Number(B.T)) + ' 元') +
     tlRow('平均成交價', fmt(B.avg / 100, 2) + `<br><span class="small">${held ? '持股以平均成本計，其他筆' : ''}不含手續費</span>`) + tlRow('平均成本（含手續費）', `<b class="tl-big">${fmt(B.cost / 100, 2)}</b>`) +
-    (held && rows.length > 1 && I && I.code && tlAcOk(I.code) ? tlRow('持股', `<button type="button" class="chip" id="tlAcS" data-n="${B.N}" data-k="${B.cost}">改成 ${fmt(B.N)} 股、${fmt(B.cost / 100, 2)}</button>`) : '') +   // 第 235 輪 B235-1（R1295）：近期有股本變動的不出現，持股要先換算
+    (!(held && rows.length > 1 && I && I.code && B.N < 1e12) ? '' : !tlAcOk(I.code) ? tlRow('持股', '<span class="small">近一年有股本變動，請到自選頁的「持股」修改</span>') : tlRow('持股', `<button type="button" class="chip" id="tlAcS" data-n="${B.N}" data-k="${B.cost}">改成 ${fmt(B.N)} 股、${fmt(B.cost / 100, 2)}</button>`)) +   // 第 235 輪 B235-1（R1295）：近期有股本變動的不出現，持股要先換算
     tlRow('損益兩平賣價（理論）', fmt(be.th / 100, 2));
   out += be.p == null ? tlRow('損益兩平賣價（可成交）', '2,000 檔內仍未打平') :
     tlRow('損益兩平賣價（可成交）', `<b class="tl-big">${tlPx(be.p, e)}</b><br><span class="small">平均成本進位到 ${tlPx(be.p0, e)}${be.k ? `，再上漲 ${be.k} 檔` : ' 即打平'}</span>`) +
@@ -486,7 +486,7 @@ function tlSp(I, n, p) {
 const tlAcOk = c => !App.latest.sp?.[c] && !App.latest.cr?.[c];
 function tlAcSave(b) {
   const c = TL.info.code, H = holdLoad(), h = H[c], A = TL.ac, t = ([n, k]) => `${fmt(n)} 股、${fmt(k / 100, 2)}`;
-  if (!h || A.h !== tlDec(BigInt(h[1]), 2) + '|' + h[0]) return '持股已經在其他分頁改過，沒有存。請重新整理再算一次';
+  if (!h || A.h !== tlDec(BigInt(h[1]), 2) + '|' + h[0]) return '持股已經改過，和第 1 筆不同，沒有存。請重新整理再算一次';
   H[c] = [Number(b.dataset.n), Number(b.dataset.k)];
   if (!holdSave(H)) return '這個瀏覽器無法儲存持股（可能是私密視窗或封鎖網站資料），沒有存';
   for (let i = 1; i < 10; i++) A['p' + i] = A['n' + i] = '';
