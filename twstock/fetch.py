@@ -111,7 +111,7 @@ def request(method: str, url: str, expect_json: bool = True, isolated: bool = Fa
         try:
             resp = _SESSION.request(method, url, timeout=30, **kwargs)
             _offline = 0
-            if str(getattr(resp, "url", "")).startswith("http:"):      # 第 251 輪 A251-5（R1349）：被轉到沒有加密的網址，內容可能被改過
+            if any(str(getattr(r, "url", "")).startswith("http:") for r in (resp, *(getattr(resp, "history", None) or ()))):      # 第 251 輪 A251-5（R1349）：被轉到沒有加密的網址，內容可能被改過
                 raise FetchError("被轉到 http 網址，不收")
             if resp.status_code in (403, 429) or resp.status_code >= 500:
                 raise FetchError(f"HTTP {resp.status_code}（可能被限流）")
@@ -134,6 +134,8 @@ def request(method: str, url: str, expect_json: bool = True, isolated: bool = Fa
     if isolated:            # 第 24 輪 F24-7c：附屬查詢不重試，失敗不代表被封鎖
         raise FetchError(f"{host} 附屬查詢失敗（不重試，收集繼續）：{last_err}")
     why = "連不上（網路中斷或對方暫停服務），請確認網路後再跑" if unreachable else "可能已被封鎖，請隔 30 分鐘以上再跑"
+    if "http 網址" in str(last_err):        # QA252-2
+        why = "官方網站轉到沒有加密的網址，資料沒有寫入；隔天仍這樣就要檢查網址"
     raise FetchError(f"{host} 連續失敗，{why}：{last_err}")
 
 

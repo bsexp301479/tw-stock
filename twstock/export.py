@@ -2664,7 +2664,7 @@ def share_d4(sh, d0, d1, t0, t1):
 
 
 def share_skip(sh, tot):
-    """第 155 輪 E154-1（R886）：個股 sh 的 q = {"1"|"4": 集保庫存合計和 1、4 週前比的變動 %}，只列差 SH_ADJ 以上的（同 kh4 的規則，網站不列比例的變化）。tot = {週: 集保庫存合計}；週的找法同網站（差 4 天內）。"""
+    """第 155 輪 E154-1（R886）：個股 sh 的 q = {"1"|"4": 集保庫存合計和 1、4 週前比的變動 %}，只列差 SH_ADJ 以上的（同 kh4 的規則，網站不列比例的變化）。tot = {週: 集保庫存合計}；週的找法同網站（比週次）。"""
     d1, out = sh["d"][-1], {}
     for k in (1, 4):
         d0 = next((d for d in sh["d"] if (week_of(date.fromisoformat(d1)) - week_of(date.fromisoformat(d))).days == 7 * k), None)

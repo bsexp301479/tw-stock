@@ -14,16 +14,22 @@ from twstock import fetch as F  # noqa: E402
 
 def check_fetch():
     """R1349：回應的網址是 http 就不收；https 照常。"""
-    ok = lambda url: SimpleNamespace(url=url, status_code=200, raise_for_status=lambda: None, json=lambda: {"a": 1})
+    ok = lambda url, *via: SimpleNamespace(url=url, history=[SimpleNamespace(url=u) for u in via], status_code=200, raise_for_status=lambda: None, json=lambda: {"a": 1})
     with mock.patch.object(F, "_last_request", {}), mock.patch.object(F, "_dead_hosts", set()), mock.patch.object(F.time, "sleep", lambda s: None), contextlib.redirect_stdout(io.StringIO()):
-        for url, want in (("https://x.test/a", True), ("http://x.test/a", False)):
-            with mock.patch.object(F._SESSION, "request", lambda *a, **k: ok(url)):
+        for url, want in ((("https://x.test/a",), True), (("https://x.test/b", "https://x.test/a"), True), (("http://x.test/a",), False), (("https://x.test/b", "https://x.test/a", "http://x.test/b"), False)):
+            with mock.patch.object(F._SESSION, "request", lambda *a, **k: ok(*url)):
                 try:
                     got = F.request("GET", "https://x.test/a", isolated=True) == {"a": 1}
                 except F.FetchError as e:
                     got = "http 網址" not in str(e)
             if got is not want:
                 return url, got
+        with mock.patch.object(F._SESSION, "request", lambda *a, **k: ok("http://x.test/a")):
+            try:
+                F.request("GET", "https://x.test/a")
+            except F.FetchError as e:
+                if "封鎖" in str(e) or "沒有加密" not in str(e):
+                    return str(e)
     return True
 
 

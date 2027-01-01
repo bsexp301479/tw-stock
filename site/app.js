@@ -2309,7 +2309,7 @@ async function renderScreen(q) {
   const pass = (c, x) => !c.f || c.f(x, st[c.id], st);
 
   const draw = () => {
-    try { history.replaceState(null, '', '#/rank/screen?' + scrQuery(st)); } catch (e) { }   // 第 250 輪 QA250-2（R1346）：Safari 10 秒內超過 100 次會丟例外，名單照樣重畫
+    history.replaceState(null, '', '#/rank/screen?' + scrQuery(st));
     const conds = SCREEN_CONDS.filter(c => c.id in st);
     const hits = X.filter(x => conds.every(c => pass(c, x)));
     const cols = [...new Set(conds.flatMap(c => c.cols || []))];
@@ -2435,7 +2435,7 @@ async function renderScreen(q) {
     $('#scrCopy').addEventListener('click', e => {
       e.preventDefault();
       const say = t => { if ($('#scrCopy')) $('#scrCopy').textContent = t; };   // 按下後可能剛好重畫
-      navigator.clipboard?.writeText(location.href).then(() => { say('已複製'); setTimeout(say, 1500, '複製條件連結'); })
+      navigator.clipboard?.writeText(location.href.split('#')[0] + '#/rank/screen?' + scrQuery(st)).then(() => { say('已複製'); setTimeout(say, 1500, '複製條件連結'); })
         .catch(() => prompt('複製這個連結', location.href)) ?? prompt('複製這個連結', location.href);
     });
   };
@@ -3668,6 +3668,7 @@ async function init(again) {
   // 第 27 輪：頂欄高度給固定表頭、選股條件列（--top-h）；畫面重畫、捲動、改變大小時重算表頭位置（D27-01）
   const topH = () => { document.documentElement.style.setProperty('--top-h', $('.top').offsetHeight + 'px'); stickHeads(); };
   topH(); addEventListener('resize', topH); addEventListener('scroll', stickHeads, { passive: true });
+  const rs = history.replaceState.bind(history); history.replaceState = (...a) => { try { rs(...a); } catch (e) { } };   // QA250-2、QA252-1（R1346）：Safari 10 秒內超過 100 次會丟例外，畫面照樣要換
   history.scrollRestoration = 'manual';                                 // D28-03：捲動位置由 route() 還原（內容是重畫的，瀏覽器自己還原會被蓋掉）
   addEventListener('pageshow', e => { if (e.persisted && scrollKey) window.scrollTo(0, scrollAt[scrollKey] || 0); });   // 第 250 輪 QA250-1（R1345）：從別的網站返回時不會重跑 route()，Safari 會停在最上方
   // QA116-3：popstate 在換網址時立刻發生，早於 hashchange（route）；這段空檔不再記位置，免得把上一頁的鍵寫進新的紀錄。網址其實沒變時 0.1 秒後恢復
