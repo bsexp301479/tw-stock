@@ -454,6 +454,7 @@ function setupSearch() {
     { const F = App.fnPick(q), R = hits.filter(h => !h[1].al), one = F.filter(([c]) => norm(App.latest.fn[c]) === q && !hits.some(h => h[0] === c));
       hits = R.concat((R.length ? one : F.slice(0, 12)).map(([c, s]) => [c, { ...s, n: `${s.n}（${App.latest.fn[c]}）`, fw: 1 }]), hits.filter(h => h[1].al)); }   // QA204-1：第 204 輪的說法不影響全名比對，排在公司後面
       // 第 198 輪 B198-1（R1164）：都找不到才比對公司全名；和全名完全相同的，已有其他結果時接在後面（QA198-2）
+    { const G = hits.filter(h => h[0] === '#/bubble' && !h[1].f && nm(h[1]) === q); if (G.length) hits = [...new Set([...G, ...hits])]; }   // 第 229 輪 A229-2（R1272）：名稱完全相同的族群排最前，不會被同名開頭的股票擠到看不見
     active = -1;                                                        // 第 39 輪：預設不選取；Enter 要先用方向鍵選到，或輸入完整代號
     draw();
   });

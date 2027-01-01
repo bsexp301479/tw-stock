@@ -142,6 +142,7 @@ window.renderCompare = async (arg, sub) => {
   disposeKCharts();
   const L = App.latest, R = L.etfs?.rows || {}, view = $('#view'), nm = c => (L.stocks[c] || R[c]).n;
   let { list, k, msg } = cmpNorm(arg, sub, L);
+  if (App.cmpMsg) { msg = App.cmpMsg; App.cmpMsg = null; }                // 第 229 輪 A229-1（R1271）：線圖程式庫載完的重畫，網址已經整理過，沿用第一次的說明
   // 第 224 輪 B223-1（R1254）：下面會一個接一個等的檔案先同時下載；這裡失敗不處理，照原本的流程再讀一次
   if (list.length) {
     window.libGo?.('libLC');
@@ -194,7 +195,7 @@ window.renderCompare = async (arg, sub) => {
     ${W.length && !full ? `<div class="cmp-w small"><span class="muted">自選：</span><div class="cmp-r">${W.map(c => `<a href="#" class="chip" data-add="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div></div>` : ''}
     ${PE.length ? `<div class="cmp-w small"><span class="muted">${esc(nm(p1))}的同類股（${esc(PI)}，依 ${md(L.date)} 成交額排列）：</span><div class="cmp-r">${PE.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div></div>` : ''}
     ${SN.length ? `<div class="cmp-w small" id="cmpSeen"><span class="muted">最近看過：</span><div class="cmp-r">${SN.map(c => `<a href="#" class="chip" data-peer="${c}">${c} ${esc(nm(c))}</a>`).join('')}</div></div>` : ''}
-    ${msg.map(t => `<div class="muted small cmp-msg">${esc(t)}</div>`).join('')}
+    ${[...new Set(msg)].map(t => `<div class="muted small cmp-msg">${esc(t)}</div>`).join('')}
     ${lost.length ? `<div class="small cmp-msg" role="alert">暫時讀不到 ${lost.map(c => c + ' ' + esc(nm(c))).join('、')} 的資料，先比較其他檔　<button type="button" class="chip" data-retry>重新載入</button></div>` : ''}
     ${!ix ? failHTML({ miss: true }) : !X ? '<div class="empty">輸入代號或名稱，加入要比較的股票或 ETF（最多 4 檔）。也可以從自選頁，或個股頁、ETF 頁的「近期表現」卡點「比較 →」進來。</div>' : `
     ${segHTML('cmpSeg', CMP_KEYS, k)}
@@ -251,7 +252,7 @@ window.renderCompare = async (arg, sub) => {
     (XR ? `<span><i class="cmp-dot" style="${ring}"></i>含息 <b>${XR.line[i][2] ? '--' : pc(XR.line[i][1]) + '%'}</b></span>` : ''); };
   const LC = window.LightweightCharts, T = X.ix.line.length;
   show(T - 1);
-  if (!LC) return window.libWait?.('libLC', '#cmpC', redrawKeepScroll);
+  if (!LC) return window.libWait?.('libLC', '#cmpC', () => { App.cmpMsg = msg; redrawKeepScroll(); });
   const dt = t => typeof t === 'string' ? t : [t.year, t.month, t.day].map(x => String(x).padStart(2, '0')).join('-');
   const c = LC.createChart($('#cmpC'), { autoSize: true, handleScroll: false, handleScale: false,
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
