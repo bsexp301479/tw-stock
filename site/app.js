@@ -1519,7 +1519,7 @@ function drawBubble(groups, dates) {
   const text = css('--text'), text2 = css('--text2'), grid = css('--border');
   const valid = dates.map((d, k) => groups.filter(g => g.frames[k]));
   const all = valid.flatMap((gs, k) => gs.map(g => g.frames[k]));
-  if (!all.length) { $('#bubble').innerHTML = '<div class="empty">法人資料不足 20 個交易日，無法計算加速度</div>'; return; }
+  if (!all.length) { $('#bubble').innerHTML = '<div class="empty">法人資料不足 20 個交易日，無法分類</div>'; return; }
   if (!window.Plotly) return libWait('libPlotly', '#bubble', () => drawBubble(groups, dates));
   const limX = Math.max(...all.map(f => Math.abs(symlog(f[0])))) * 1.12;
   const limY = Math.max(...all.map(f => Math.abs(symlog(f[1])))) * 1.12;
@@ -1661,7 +1661,7 @@ function gFlow5(g) {
   const w = [0, 5, 10, 15].map(i => [`${md(D[i])}～${md(D[i + 4])}`, Math.round((i === 15 && g.net_5d != null ? g.net_5d : f.slice(i, i + 5).reduce((a, b) => a + b, 0)) * 1e4) / 1e4]);   // QA225-2：最後一段和「法人5日」同一個數字；QA225-4：先四捨五入再看方向
   return `<div style="margin-top:4px">每 5 個交易日的法人合計：${w.map(([t, v]) => `<span class="nw">${t} <b class="${ycls(v)}">${yi(v)}</b></span>`).join('　')}${w.every(x => x[1] > 0) ? '（4 段都是買超）' : w.every(x => x[1] < 0) ? '（4 段都是賣超）' : ''}</div>`;
 }
-const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}${gMain(g)}　${g.streak ? `最近 ${Math.abs(g.streak)} 天${Math.abs(g.streak) > 1 ? '連續' : ''}${g.streak > 0 ? '買' : '賣'}超　` : ''}`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}&o=${App.gCols ? (App.gSort || ['tv'])[0] : 'n5'}${App.gCols && App.gSort ? '&od=' + (App.gSort[1] < 0 ? 'd' : 'a') : ''}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${gFlow5(g)}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
+const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}${gMain(g)}　${g.streak ? `最近 ${Math.abs(g.streak)} 天${Math.abs(g.streak) > 1 ? '連續' : ''}${g.streak > 0 ? '買' : '賣'}超　` : ''}`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}&o=${App.gCols ? (App.gSort || ['tv'])[0] : 'n5'}${App.gCols && App.gSort ? '&od=' + (App.gSort[1] < 0 ? 'd' : 'a') : ''}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${gFlow5(g)}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
 // 第 153 輪 A148-5（R861～R866）：產業鏈的子類別。g.sub = {區段: {子類別: [g.codes 的序號]}}，沒有子類別的公司放在 ''。選了哪一個和族群存在同一個 focus：「產業鏈⇥區段⇥子類別」，
 // 所以改點別的族群就回到整條產業鏈。key = 選到的那一個，codes 換成它的成分股；找不到（舊資料、名稱改了）就照整條產業鏈
 const subKey = (...a) => a.filter(Boolean).join('\t'), subPath = k => k.split('\t').join(' › ');
@@ -2710,7 +2710,7 @@ async function renderHoldings(code, hit, go) {   // hit = 要標示的股票代�
       <div class="sec-h"><h2>持股異動</h2><span class="muted small">${prev ? `${md(S.d)} 和前一個持股日 ${md(prev)} 相比` : ''}</span></div>
       <div class="small num">${moves}</div>
       ${S.u1 == null ? '' : `<div class="muted small" style="margin-top:6px">單位數 1 日 ${sgn(S.u1)}%（${S.u1 > 0 ? '淨申購' : S.u1 < 0 ? '淨贖回' : '幾乎沒有淨申購或淨贖回'}）。${S.u1 > 0 ? mvs[1][1].length ? '增幅接近這個比例的，多半是跟著申購增持；差很多的才比較像經理人的判斷。' : ''
-        : S.u1 < 0 ? mvs[2][1].length ? '減幅接近這個比例的，多半是因應贖回減持；差很多的才比較像經理人的判斷。' : '' : any ? '這些增減不是當天申購、贖回帶動的。' : ''}</div>`}</section>
+        : S.u1 < 0 ? mvs[2][1].length ? '減幅接近這個比例的，多半是因應贖回減持；差很多的才比較像經理人的判斷。' : '' : any ? '這些增減不是當天申購、贖回帶動的，但可能受前幾天的申購、贖回影響。' : ''}</div>`}</section>
     <section class="sec card">
       <div class="sec-h"><h2>持股</h2><span class="muted small">${prev ? `1 日：相對 ${md(prev)}` : '只有一個持股日'}${d5 ? `；5 日：相對 ${md(d5)}` : ''}${d20 ? `；20 日：相對 ${md(d20)}` : ''}</span><span class="sp"></span>${segHTML('holdSeg', HOLD_SORT, by)}</div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>持有${N > 1 ? `，近 ${N} 日` : ''}</th><th>權重</th><th>1 日增減</th><th class="${wc}">1 日權重變化</th><th>5 日增減</th><th>20 日增減</th></tr></thead><tbody>` +

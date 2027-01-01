@@ -67,7 +67,7 @@ def check_moves(app=APP):
             and "12/22 和前一個持股日 12/21 相比" in m[0]
             and "單位數 1 日 +0.21%（淨申購）。增幅接近這個比例的，多半是跟著申購增持；差很多的才比較像經理人的判斷。" in m[0]
             and "單位數 1 日 -0.45%（淨贖回）。減幅接近這個比例的，多半是因應贖回減持；" in m[1]
-            and "單位數 1 日 0.00%（幾乎沒有淨申購或淨贖回）。這些增減不是當天申購、贖回帶動的。" in m[2]
+            and "單位數 1 日 0.00%（幾乎沒有淨申購或淨贖回）。這些增減不是當天申購、贖回帶動的，但可能受前幾天的申購、贖回影響。" in m[2]
             and TXT(m[3]).startswith("持股異動12/22 和前一個持股日 12/21 相比 沒有新進、增持、減持或出清。 單位數 1 日 +0.21%（淨申購）。") and "增幅接近" not in m[3]
             and TXT(m[4]) == "持股異動 只有一個持股日，還沒有可以比較的資料。" and all("undefined" not in x and "NaN" not in x and "Infinity" not in x for x in m)
             and ds[1].count('<span style="display:inline-block">') == 3 and ds[1].count('、</span>') == 2 and '、<' not in ds[1].replace('、</span>', '')   # QA106-1、4
