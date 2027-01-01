@@ -1236,9 +1236,9 @@ function oiHTML(O, FC, L) {
     const B = FC.backtest;
     const maxE = Math.max(0.05, ...FC.factors.map(f => Math.abs(f.effect)));
     const vcls = FC.view === '偏多' ? 'up' : FC.view === '偏空' ? 'dn' : 'flat';
-    const nx = L?.dates?.[0] <= FC.date ? L.dates.find(d => d > FC.date) : null;                  // 第 231 輪 A231-3（R1277）：下一交易日已經過了，就寫出是哪一天
+    const nx = L?.dates?.[0] <= FC.date ? L.dates.find(d => d > FC.date) : null, old = L?.dates?.[0] > FC.date;                  // 第 231 輪 A231-3（R1277）：下一交易日已經過了，就寫出是哪一天
     const head = `<div class="fc-head"><span class="fc-view ${vcls}">${FC.view}</span>
-        <span>${nx ? `${md(nx)}（${md(FC.date)} 的下一交易日）` : '下一交易日'}上漲機率 <b class="num ${vcls}">${pctTxt(FC.p_up)}</b></span>
+        <span>${nx ? `${md(nx)}（${md(FC.date)} 的下一交易日）` : old ? `${md(FC.date)} 的下一交易日` : '下一交易日'}上漲機率 <b class="num ${vcls}">${pctTxt(FC.p_up)}</b></span>
         <span class="muted small">依 ${md(FC.date)} 收盤後未平倉</span></div>`;
     // 第 31 輪 D31-01：模型沒勝過基準時，長條改畫 z 分數本身（±3 截斷、中性藍色），只描述籌碼相對近 60 日的位置
     const bar = f => beat ? [f.effect / maxE, `var(--${f.effect >= 0 ? 'up' : 'dn'})`] : [Math.max(-3, Math.min(3, f.z)) / 3, 'var(--blue)'];
@@ -1657,7 +1657,7 @@ function gFlow5(g) {
   const w = [0, 5, 10, 15].map(i => [`${md(D[i])}～${md(D[i + 4])}`, Math.round((i === 15 && g.net_5d != null ? g.net_5d : f.slice(i, i + 5).reduce((a, b) => a + b, 0)) * 1e4) / 1e4]);   // QA225-2：最後一段和「法人5日」同一個數字；QA225-4：先四捨五入再看方向
   return `<div style="margin-top:4px">每 5 個交易日的法人合計：${w.map(([t, v]) => `<span class="nw">${t} <b class="${ycls(v)}">${yi(v)}</b></span>`).join('　')}${w.every(x => x[1] > 0) ? '（4 段都是買超）' : w.every(x => x[1] < 0) ? '（4 段都是賣超）' : ''}</div>`;
 }
-const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}${gMain(g)}　${g.streak ? `最近 ${Math.abs(g.streak)} 天${Math.abs(g.streak) > 1 ? '連續' : ''}${g.streak > 0 ? '買' : '賣'}超　` : ''}`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${gFlow5(g)}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
+const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}${gMain(g)}　${g.streak ? `最近 ${Math.abs(g.streak)} 天${Math.abs(g.streak) > 1 ? '連續' : ''}${g.streak > 0 ? '買' : '賣'}超　` : ''}`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}&o=${App.gCols ? (App.gSort || ['tv'])[0] : 'n5'}${App.gCols && App.gSort ? '&od=' + (App.gSort[1] < 0 ? 'd' : 'a') : ''}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${gFlow5(g)}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
 // 第 153 輪 A148-5（R861～R866）：產業鏈的子類別。g.sub = {區段: {子類別: [g.codes 的序號]}}，沒有子類別的公司放在 ''。選了哪一個和族群存在同一個 focus：「產業鏈⇥區段⇥子類別」，
 // 所以改點別的族群就回到整條產業鏈。key = 選到的那一個，codes 換成它的成分股；找不到（舊資料、名稱改了）就照整條產業鏈
 const subKey = (...a) => a.filter(Boolean).join('\t'), subPath = k => k.split('\t').join(' › ');
@@ -2366,7 +2366,7 @@ async function renderScreen(q) {
       ${'rc' in st ? '<div class="flow-note">累計年增：用官方公布的累計營收計算；沒有收錄官方累計的股票由各月營收加總，公司重編過去年營收的月份用官方年增反推，無法反推、或去年累計是 0 或負數的寫「--」，不會符合這個條件</div>' : ''}
       ${'kh4' in st ? `<div class="flow-note">千張比率的 4 週增減：${S.shd4 ? `${md(S.shd)} 和 ${md(S.shd4)} 比` : '本站沒有 4 週前那一週的資料，這次沒有股票符合'}。兩週的集保庫存合計相差 3% 以上（分割、減資、增資等）的不列入</div>` : ''}
       ${(u => u.length ? `<div class="muted small" style="margin-top:8px">名詞說明：${u.map(i => `<a href="#/help/${i}" style="color:var(--blue)">${HELP.flatMap(g => g[2]).find(x => x[0] === i)[1]}</a>`).join('　')}</div>` : '')([...new Set(conds.map(c => SCR_HELP[c.id]).filter(Boolean))])}
-      <div class="sec-h" id="scrRes" style="margin:8px 0"><h2>符合 ${fmt(hits.length)} 檔</h2>${list.length > 100 ? `<span class="muted small">依「${oName}」排序顯示前 100 檔</span>` : ''}</div>
+      <div class="sec-h" id="scrRes" style="margin:8px 0"><h2>符合 ${fmt(hits.length)} 檔</h2>${list.length > 100 ? `<span class="muted small">依「${oName}」排序顯示前 100 檔</span>` : ''}${list.length > 1 ? `<a class="chip" href="#/compare/${list.slice(0, 4).map(x => x.code).join(',')}">比較${list.length > 4 ? '前 4 檔' : ''} →</a>` : ''}</div>
       ${was ? `<div class="small" id="scrDiff" style="margin-bottom:8px">和上次 ${md(was[0])} 的名單比：新進 ${fmt(nw.size)} 檔${nw.size ? ` <button class="chip${nOn ? ' on' : ''}" id="scrNew" aria-pressed="${nOn}">只看新進</button>` : ''}
         ${left.length ? `<details style="margin-top:4px"><summary>不在這次名單的 ${fmt(left.length)} 檔</summary>${left.map(c => `<a href="#/stock/${c}" style="color:var(--blue)">${esc((L.stocks[c] || L.gone?.[c])?.n || c)}</a>`).join('、')}<div class="muted">上次 = 這個瀏覽器較早的資料日最後一次用相同條件看到的名單。不在名單可能是數字變了，也可能是停牌、無成交或進入處置。</div></details>` : ''}</div>` : ''}
       <div class="card">${hits.length ? screenTable(list.slice(0, 100), cols, { sort: o, dir, cap: conds.some(c => c.val), nw })
@@ -2734,7 +2734,7 @@ function renderWatch() {
   const ev = list.filter(([, s]) => s.hl || s.dsp || s.ntc || s.mnr);               // 第 25 輪 D25-09：自選股的近期新訊號、處置／注意；第 56 輪 F56-2：近 7 天重大訊息
   const wc = App.screen === null && list.length ? 'flow' : App.watchCols || 'flow';   // 第 32 輪 F32-1：欄位組只記在這次瀏覽；screen.json 不存在時只有資金（只有 ETF 時照樣可選持股）
   const D = md(App.latest.date), evH = ev.length ? holdLoad() : {}, evS = a => [...a.filter(x => evH[x[0]]), ...a.filter(x => !evH[x[0]])],   // 第 210 輪 A210-4（R1218）：有持股的排前面
-    evN = evS(ev.filter(x => evNew(x[1]))), mnD = x => !evNew(x[1]) && !!x[1].mnr && x[1].mnr[0] === App.latest.mn?.d, evM = evS(ev.filter(mnD)), evO = evS(ev.filter(x => !evNew(x[1]) && !mnD(x)));   // 第 156 輪 F156-4；第 233 輪 B233-2（R1288）：最新發言日有公告的自成一段、不收合
+    evN = evS(ev.filter(x => evNew(x[1]))), mnD = x => !evNew(x[1]) && !!x[1].mnr && x[1].mnr[0] >= App.latest.mn?.d, evM = evS(ev.filter(mnD)), evO = evS(ev.filter(x => !evNew(x[1]) && !mnD(x)));   // 第 156 輪 F156-4；第 233 輪 B233-2（R1288）：最新發言日有公告的自成一段、不收合；第 234 輪 A234-1（R1291）：之後的假日公告也算
   const evRow = ([c, s]) => {
     const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
     const M = App.latest.mn, m = s.mnr ? (M?.r || []).filter(x => x[0] === c) : [];   // 第 156 輪 F156-5：最新一個發言日的主旨
@@ -2758,7 +2758,7 @@ function renderWatch() {
       <div class="card">${HV ? (list.length ? '' : holdCap(HV, App.latest)) + holdTable(HV.e, true, HV) : ep ? etfWatchPerf(etfs, App.latest.etfs.ix) : etfWatchTable(etfs)}</div>` : ''}${HV ? '<div class="card w-dv" hidden></div>' : ''}${gone.length ? watchGone(gone) : ''}${App.latest.nx ? watchNx() : ''}${App.latest.ir ? watchIr() : ''}
       ${ev.length ? `<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>
       <div class="al-grp"><h3>${D} 新出現　<span class="muted small">${evN.length} 檔${(z => !z ? '' : `（${z.m.length > 1 ? '' : z.m[0] === 'TWSE' ? '上市' : '上櫃'}注意股尚未收到）`)(App.latest.alerts?.late)}</span></h3>${evN.map(evRow).join('') || `<div class="muted small">${D} 沒有新出現的</div>`}</div>
-      ${evM.length ? `<div class="al-grp"><h3>${md(App.latest.mn.d)} 有重大訊息　<span class="muted small">${evM.length} 檔</span></h3>${evM.map(evRow).join('')}</div>` : ''}
+      ${evM.length ? `<div class="al-grp"><h3>${md(App.latest.mn.d)} ${evM.some(([, s]) => s.mnr[0] > App.latest.mn.d) ? '起' : ''}有重大訊息　<span class="muted small">${evM.length} 檔</span></h3>${evM.map(evRow).join('')}</div>` : ''}
       ${evO.length ? `<details class="al-box al-grp ev-box"${App.evOpen ?? !(evN.length && window.matchMedia?.('(max-width:720px)').matches) ? ' open' : ''}><summary class="sec-h"><h3>前幾天　<span class="muted small">${evO.length} 檔</span></h3><span class="sp"></span><i></i></summary>${evO.map(evRow).join('')}</details>` : ''}<details class="note small" style="margin-top:6px"><summary>新出現${ev.some(([, s]) => s.mnr) ? '、重大訊息' : ''}怎麼算<i>說明</i></summary><div>新出現 = ${D} 才有的新訊號、當天列為注意股、當天或下一交易日開始處置${ev.some(([, s]) => s.mnr) ? `。重大訊息 = 近 7 天（到 ${md(App.latest.mn.d)} 發言日為止）公開資訊觀測站的公告則數，含更正與補充，不分類；主旨只列 ${md(App.latest.mn.d)} 的，每檔最多 2 則，其他請點股票看。官方當天的公告隔天才收到，所以不算新出現；本站沒收到的日子不會算入` : ''}</div></details></div>` : ''}
       ${list.length || etfs.length ? '<div class="muted small w-tip">按「✕」從自選移除；按住「≡」上下拖曳調整順序（也可按上下鍵）。完成後按「完成」</div>' : ''}</section>`;
   if ($('#rspanSeg')) onSeg('rspanSeg', v => { localStore('rspan', null, v); renderWatch(); });

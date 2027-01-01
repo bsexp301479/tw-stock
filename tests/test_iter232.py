@@ -18,7 +18,7 @@ def check_fut(app=APP):
 const t = L => { const h = oiHTML(O, F, L); return [h.includes('（尚未更新），口'), (h.match(/<span>([^<]*)上漲機率/) || [])[1]]; };
 console.log(JSON.stringify([t(), t({ date: '2026-11-16', dates: ['2026-11-13', '2026-11-16'] }), t({ date: '2026-11-18', dates: ['2026-11-16', '2026-11-17', '2026-11-18'] }), t({ date: '2026-12-18', dates: ['2026-11-20', '2026-12-18'] })]));"""
     o = T28._node(js)
-    return o is None or o == [[False, "下一交易日"], [False, "下一交易日"], [True, "11/17（11/16 的下一交易日）"], [True, "下一交易日"]] or o
+    return o is None or o == [[False, "下一交易日"], [False, "下一交易日"], [True, "11/17（11/16 的下一交易日）"], [True, "11/16 的下一交易日"]] or o
 
 
 def test_all():

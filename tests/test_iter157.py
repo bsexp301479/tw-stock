@@ -107,7 +107,7 @@ console.log(JSON.stringify([f('industry:半導體'), f('chain:半導體'), st, Q
     src = ("const lost = 'gp' in st && !grpOf(st.gp);" in r and "  if (lost) delete st.gp;\n" in r and "lost && !('gp' in st) ?" in r and "c.id === 'gp' ? grpTxt(v) : o ?" in r and "c.id === 'gp' ? v : v !== undefined" in r
            and "if (el.dataset.v !== 'gp' && (el.value === '' || isNaN(el.value))) return;" in r and "el.dataset.v === 'gp' ? el.value : Number(el.value);" in r and "conds.some(c => c.g !== '排除')" in r)
     q = "gp=chain%3AR%26D%3A%E7%94%B2%2F%E4%B9%99"
-    return src and (o is None or o == ["12", "2", {"gp": "chain:R&D:甲/乙", "ts": 3, "o": "tv"}, q + "&ts=3&o=tv", "3", "產業鏈「R&amp;D:甲/乙」", [False] * 5, "#/rank/screen?" + q, False, {"gp": ""}])
+    return src and (o is None or o == ["12", "2", {"gp": "chain:R&D:甲/乙", "ts": 3, "o": "tv"}, q + "&ts=3&o=tv", "3", "產業鏈「R&amp;D:甲/乙」", [False] * 5, "#/rank/screen?" + q + "&o=n5", False, {"gp": ""}])
 
 
 
