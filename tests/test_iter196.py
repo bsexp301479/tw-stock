@@ -40,7 +40,7 @@ def check_over(src=EXP):
     fin = lambda e4=2.0, **k: {"q": [[202501 + i, 0.5] for i in range(4)], "e4": e4, **k}
     dv, T = [{"d": "2026-07-01", "t": "息", "c": 2.02}], date(2026, 12, 24)
     return ([f(dv, [], fin(), T), f([{**dv[0], "c": 2.0}], [], fin(), T), f(dv, [], fin(2.5), T), f(dv, [], fin(-1), T), f(dv, [], fin(None), T), f(dv, [], None, T), f([], [], fin(), T)] == [1, None, None, 1, None, None, None]
-            and f(dv, [], fin(adj=[1]), T) is None and f([{**dv[0], "o": 4}], [], fin(), T) is None and f([{**dv[0], "c": None}], [], fin(), T) is None
+            and f(dv, [], fin(adj=[[202604, 2]]), T) is None and f([{**dv[0], "o": 4}], [], fin(), T) is None and f([{**dv[0], "c": None}], [], fin(), T) is None
             and [f(dv, [{"d": d, "t": t, "k": k}], fin(), T) for d, t, k in (("2026-05-01", "減", None), ("2026-05-01", "權", "c"), ("2025-12-24", "減", None), ("2025-12-25", "減", None))] == [None, 1, 1, None]
             and f([{**dv[0], "d": "2025-12-24"}], [], fin(), T) is None)
 

@@ -34,9 +34,9 @@ VER = {"export.py": ("a430983d", "57bcce99"), "app.js": ("6f3d79d9", "1d155a44")
 CONST = 'EPS_ADJ_MIN, EPS_EV_DAYS, EPS_SIGN_TOL = 0.03, 100, Decimal("0.02")   # 第 83 輪 F82-1：股數變動未滿 3% 不換算；減資、面額變更最晚到申報截止後幾天；捨入造成的正負相反（元）不算\n'
 HEAD = "# ─── 第 83 輪 F82-1：每股盈餘換成最新股數（配股、面額變更、彌補虧損減資會回頭改算以前各季的 EPS，累計相減前要先換成同一個股數）───\n"
 WIRE = ("        if code in fin:\n"
-        "            fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), ev)   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值\n")
+        "            fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), eps_old(events.get(code, []), d_[0], ev))   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值\n")
 ADJ, DYK = ', **({"adj": eadj} if eadj else {})}}', ' "dyk": dy_mark(ev, latest_date),   # 第 83 輪 F82-2'
-R_EXP = [(CONST, ""), (HEAD + _grab_py(EXP, "eps_jump") + _grab_py(EXP, "eps_rebase").split("# ─── 第 10 輪")[0], ""), (_grab_py(EXP, "dy_mark"), ""), (WIRE, ""), (ADJ, "}}"), (DYK, ""), ('"cap", "dyk", ', '"cap", ')]
+R_EXP = [(CONST, ""), (HEAD + _grab_py(EXP, "eps_jump") + _grab_py(EXP, "eps_old") + _grab_py(EXP, "eps_rebase").split("# ─── 第 10 輪")[0], ""), (_grab_py(EXP, "dy_mark"), ""), (WIRE, ""), (ADJ, "}}"), (DYK, ""), ('"cap", "dyk", ', '"cap", ')]
 FOOT = "    (by === 'dy' ? '官方殖利率把配股用面額折成股利一起算，近一年有配股的標「含配股」；近一年股本變動 10% 以上的，每股股利和現在的股價不是同一個股數，不列入。' : '') +\n"
 COL = """(v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 ? '股本變動' : '含配股'}</span>` : '') + (x.dy1 != null ? `<span class="sub2" title="近 365 天除息的現金股利合計 ÷ 收盤">近一年 ${fmt(x.dy1, 2)}%</span>` : '') + (x.dyo ? '<span class="sub2">股利高於EPS</span>' : '')],   // 第 83 輪 F82-2\n """
 R_APP = [(FOOT, ""), (COL, "spct],"), (" && x.cap !== 1 && x.dyk !== 2,", " && x.cap !== 1,"), (" && (!st.xc || x.dyk !== 2)", "")]
@@ -218,7 +218,7 @@ def check_wire(src=EXP):
         return False
     ns, ev, got = _ns(src), [_e("2026-05-10", 2, "權")], []
     for bal, e in (({"X": {}}, ev), (None, ev), (None, [])):
-        ns.update(fin={"X": _mk(two(2), {})[0]}, fin_meta={"X": ("ci", None)}, code="X", bal=bal, ev=e)
+        ns.update(fin={"X": _mk(two(2), {})[0]}, fin_meta={"X": ("ci", None)}, code="X", bal=bal, ev=e, events={}, d_=[__import__("datetime").date(2025, 10, 30)])
         exec(wire.group(0).replace("\n            ", "\n    ").strip(), ns)
         x = eval("{" + part.strip() + "}", ns)["fin"]
         got.append((x.get("adj", "無"), x["q"][0][1]))

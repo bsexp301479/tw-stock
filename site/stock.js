@@ -165,7 +165,7 @@ function dvSumHTML(dv, ev, lc) {
 // 第 158 輪 H158-3（R937～R939）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS 時加一行；四季不齊、股本變動、EPS 有換算過時不寫
 function dvOver(dv, ev, F) {
   const { c } = dvYear(dv), t = Date.parse(App.latest.date);
-  if (!c.length || !F || F.adj || c.some(r => r.c == null || r.o != null) || (ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) < 365 * 864e5)) return '';
+  if (!c.length || !F || (F.adj || []).some(a => a[1] == null || a[0] > F.q.at(-1)[0] - 100) || c.some(r => r.c == null || r.o != null) || (ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) < 365 * 864e5)) return '';
   const Y = c.at(-1).d.slice(0, 4) - 1, q = F.q.filter(r => Math.floor(r[0] / 100) === Y && r[1] != null), e = q.reduce((a, r) => a + r[1], 0), s = c.reduce((a, r) => a + r.c, 0);
   return q.length === 4 && F.e4 != null && s - Math.max(e, F.e4) >= 0.01 ? `<div class="small val-note">現金股利合計高於近 4 季 EPS ${fmt(F.e4, 2)} 元，也高於 ${Y} 全年 EPS ${fmt(e, 2)} 元；多出的部分可能來自更早的盈餘或公積</div>` : '';
 }

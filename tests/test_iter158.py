@@ -114,7 +114,7 @@ def check_over(stk=STK):
     d = lambda c, day="2026-07-13", t="息", **k: {"d": day, "t": t, "c": c, **k}
     s = lambda a, b: f'<div class="small val-note">現金股利合計高於近 4 季 EPS {a} 元，也高於 2025 全年 EPS {b} 元；多出的部分可能來自更早的盈餘或公積</div>'
     C = [([d(3.5)], [], F(), s("2.00", "3.00")), ([d(2.5)], [], F(), ""), ([d(3.5)], [], F(4.0), ""), ([d(3.0)], [], F(), ""), ([d(1.0)], [], F(-0.12, (0, 0, 0.2, 0.12)), s("-0.12", "0.32")), ([d(2.0), d(1.5, "2026-10-01")], [], F(), s("2.00", "3.00")),
-         ([d(3.5)], [], F(e=(0.5, 0.5, None, 1.0)), ""), ([d(3.5)], [], F(None), ""), ([d(3.5)], [], F(adj=[[202501, 2]]), ""), ([d(3.5)], [{"d": "2026-08-01", "t": "減"}], F(), ""), ([d(3.5)], [{"d": "2026-08-01", "t": "權", "k": "c"}], F(), s("2.00", "3.00")),
+         ([d(3.5)], [], F(e=(0.5, 0.5, None, 1.0)), ""), ([d(3.5)], [], F(None), ""), ([d(3.5)], [], F(adj=[[202504, 2]]), ""), ([d(3.5)], [], F(adj=[[202501, None]]), ""), ([d(3.5)], [], F(adj=[[202503, 2]]), s("2.00", "3.00")), ([d(3.5)], [{"d": "2026-08-01", "t": "減"}], F(), ""), ([d(3.5)], [{"d": "2026-08-01", "t": "權", "k": "c"}], F(), s("2.00", "3.00")),
          ([d(3.5, "2025-07-13")], [], F(), ""), ([d(3.5), d(None, "2026-08-01", "權息")], [], F(), ""), ([d(3.5, o=35)], [], F(), ""), ([d(3.5)], [], None, ""), (None, None, F(), "")]
     o = _node(FMT + "const App = { latest: { date: '2026-12-24' } };\n" + _grab(stk, "dvYear") + "\n" + _grab(stk, "dvOver") + f"\nconsole.log(JSON.stringify({J([c[:3] for c in C])}.map(c => dvOver(...c))));")
     return o is None or (o == [c[3] for c in C] and "if (dvh && !E && data.dv) dvh.closest('section').querySelector('.val-note')?.insertAdjacentHTML('afterend', dvOver(" in stk)
@@ -180,7 +180,7 @@ def test_contrast():
               ("去年已反映也寫", check_cut, STK, ">= Math.sqrt(e.r / e.p) ? pre(k) : k;", ">= Math.sqrt(e.r / e.p) ? k : k;"), ("沒看季底", check_cut, STK, "&& at <= B.q; });", "; });"), ("重複說明", check_cut, STK, "a[1] != null && a[0] > B.q - 100)", "0)"),
               ("調降也寫", check_cut, STK, "e.t === '調' && e.r > e.p", "e.t === '調'"), ("分成兩段", check_cut, STK, "if (F.adj && n?.", "if (0 && n?."), ("第 1 季的上一季", check_cut, STK, "k % 100 === 1 ? k - 97 : k - 1;", "k - 1;"),
               ("只比近 4 季", check_over, STK, "Math.max(e, F.e4)", "F.e4"), ("只比全年", check_over, STK, "Math.max(e, F.e4)", "e"), ("缺季也算", check_over, STK, "q.length === 4 &&", "q.length &&"), ("一樣也寫", check_over, STK, ">= 0.01 ?", ">= 0 ?"),
-              ("換算過也寫", check_over, STK, "|| F.adj ||", "||"), ("股本變動也寫", check_over, STK, "e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) < 365 * 864e5)) return '';\n  const Y", "0)) return '';\n  const Y"),
+              ("換算過也寫", check_over, STK, "a[1] == null || a[0] > F.q.at(-1)[0] - 100", "a[1] == null"), ("更早換算過就不寫", check_over, STK, " || a[0] > F.q.at(-1)[0] - 100", " || 1"), ("股本變動也寫", check_over, STK, "e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) < 365 * 864e5)) return '';\n  const Y", "0)) return '';\n  const Y"),
               ("EPS 已換算仍寫沒有", check_cut, STK, "${had ? '' : ' EPS 與'}", " EPS 與"), ("寫到減資後那一季", check_cut, STK, "${qName(pre(at))} 以前", "${qName(at)} 以前"),
               ("壞的週期", check_store, STK, "localStore('kmode')) || '日'", "localStore('kmode')) || 'x'"), ("壞的族群", check_store, APP, "localStore('group')) || 'industry'", "localStore('group'))"),
               ("沒有下載", check_lazy, APP, "s.src = s.dataset.src; delete", "delete"), ("每次重設", check_lazy, APP, " delete s.dataset.src; }", " }"),

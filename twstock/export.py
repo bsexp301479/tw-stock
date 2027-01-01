@@ -62,6 +62,7 @@ NH_DAYS = (240, 120, 60, 20)    # C3：創 N 日新高／新低的 N（由大到
 HL_DAYS, HL_REV_DAYS = 5, 20     # 第 21 輪 F21-1：近期新訊號看最近 5 個交易日；營收看最近 20 個交易日
 HL_EPS_YOY, HL_EPS_BASE = 50, 0.1   # 第 22 輪 F22-11：EPS 年增事件門檻（%）；去年同季 < 0.1 元為基期低（同前端 EPS_BASE），不產生事件
 EPS_ADJ_MIN, EPS_EV_DAYS, EPS_SIGN_TOL = 0.03, 100, Decimal("0.02")   # 第 83 輪 F82-1：股數變動未滿 3% 不換算；減資、面額變更最晚到申報截止後幾天；捨入造成的正負相反（元）不算
+EPS_CASH = 1.5          # 第 262 輪 A262-1：季底股數增加時，權益增加超過股數增幅的幾倍就當成現金增資（協易機私募 1.71、神達配股 1.21）
 PF_DAYS = (5, 20, 60, 120)       # 第 23 輪 F23-1：個股頁近期表現的 N 日區間（另有今年以來 y、52 週 w、上市以來 s）
 EPF_KEYS = {20: "r20", 60: "r60", "y": "ry", "w": "rw"}   # 第 46 輪 F46-3：ETF 列表的含息報酬欄（epf 的區間 → latest.json ETF 列的鍵）
 CONV_MIN = 0.03                 # 融資融券換算：|k − 1| ≥ 3% 才視為官方已換算（第 185 輪 U185-2：原本 10%，漏掉 3591、4207；3% 用全部歷史事件驗過沒有誤判）
@@ -2092,8 +2093,18 @@ def eps_jump(cum: dict, bal: dict, ev, a, b):
         if x == b and (nr <= 0 or (nr - 1) * (m - 1) >= EPS_ADJ_MIN * abs(m - 1)):
             return None
         if m > 0 and abs(m - 1) >= (0.1 if b[1] > 1 else 0.5) and ok(m):
+            n = (fin_single(cum, *y) or [None] * 5)[3]
+            if m > 1 and n is not None and float(bs_equity(bal[y]) - bs_equity(bal[x]) - n) > EPS_CASH * (m - 1) * float(bs_equity(bal[x])):
+                return None                                     # 第 262 輪 A262-1（R1374）：扣掉當季淨利後權益也跟著增加 → 拿到現金的增資，不是配股
             return m
     return m if 1 + EPS_ADJ_MIN <= m <= top else None
+
+
+def eps_old(official, first, ev) -> list:
+    """第 262 輪 A262-2（R1375）：EPS 換算用的事件 = 第一筆日線 first 以前的官方「權」「權息」（回補的）＋ ev；更早的減資、面額變更仍用季底股數比判斷（一起加會換算兩次）。
+    上櫃「權」而每千股配股是 0 → 現金增資（k = c）。"""
+    return [{"d": str(e["d"]), "t": e["t"], "p": e["p"], "r": e["r"], "k": "c" if e["t"] == "權" and e["a"][2] == 0 else e["k"]}
+            for e in sorted(official, key=lambda e: e["d"]) if e["d"] < first and e["t"] in ("權", "權息")] + ev
 
 
 def eps_rebase(cum: dict, bal: dict, ev) -> tuple:
@@ -2185,7 +2196,7 @@ def div_over(dv, ev, fin, latest_date):
     only = 0 < k(latest_date.year) >= k(latest_date.year - 1)     # 第 257 輪 A257-1（R1364）：同 stock.js dvYear，今年的次數已達去年，去年較早的不算
     day = lambda r: date.fromisoformat(r["d"])
     c = [r for r in m if near(r["d"]) and not (only and day(r).year < latest_date.year and (day(m[-1]) - day(r)).days >= 200)]   # 第 258 輪 QA257-1（R1366）：不到 200 天的照算
-    if not c or not fin or fin.get("adj") or any(r.get("c") is None or r.get("o") is not None for r in c) \
+    if not c or not fin or any(a[1] is None or a[0] > fin["q"][-1][0] - 100 for a in fin.get("adj") or []) or any(r.get("c") is None or r.get("o") is not None for r in c) \
             or any(near(e["d"]) and e["t"] != "息" and e.get("k") != "c" for e in ev):
         return None
     y = int(c[-1]["d"][:4]) - 1
@@ -3052,7 +3063,7 @@ def export_all() -> float:
             t_lots = round(tn[d_.index(dates[-1])] / 1000)
             act = {"d": str(dates[-1]), "t": t_lots, "e": act_lots[code], "p": trust_share(t_lots, act_lots[code])}
         if code in fin:
-            fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), ev)   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值
+            fin[code], eadj = eps_rebase(fin[code], (bal or {}).get(code, {}), eps_old(events.get(code, []), d_[0], ev))   # 第 83 輪 F82-1：以下的季報 EPS 都用換算後的值
         top = fin_top(fin.get(code, {})) if not cap and code in fund and fund[code][0] else None     # 第 142 輪 F142-3：寫在本益比旁邊，沒有本益比或剛有股本變動不寫
         core = fin_core(fin.get(code) if fin_meta.get(code, (None,))[0] == "ci" else None)     # 第 196 輪 A196-1：只有一般業
         ip = ipo_export(info["market"], listed.get(code), d_, c, ch, (nl_all or {}).get(code, {}), [e["d"] for e in events.get(code, [])], latest_date, closed)
