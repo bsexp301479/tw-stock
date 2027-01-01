@@ -76,7 +76,7 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
             pct.append(w / m if m else 0.0)   # 市值加權漲跌幅（第 139 輪 R693，和類股指數同一種算法）
             side.append([up, dn])
 
-        frames = []
+        frames, x, y = [], 0, 0
         for i in range(len(dates) - replay, len(dates)):
             if i < LONG - 1:
                 frames.append(None)
@@ -85,7 +85,6 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
             y = x / SHORT - sum(net[i - LONG + 1:i + 1]) / LONG
             frames.append([round(x, 2), round(y, 2), round(pct[i], 2), round(turnover[i], 1), *side[i]])
 
-        last = frames[-1] or [0, 0]
         cap = {c: daily[c][dates[-1]]["cap"] for c in codes if dates[-1] in daily[c]}
         top = max(cap, key=cap.get, default=None)
         share = cap[top] / sum(cap.values()) * 100 if top and cap[top] else 0
@@ -100,7 +99,7 @@ def group_flows(groups: dict, daily: dict, dates: list, replay: int) -> list:
             "chg_1d": round(pct[-1], 2),
             "turnover": round(turnover[-1], 1),
             "streak": streak(net),
-            "quadrant": quadrant(last[0], last[1]),
+            "quadrant": quadrant(x, y),      # 第 254 輪 A254-3（R1357）：用沒有四捨五入的值，−0.004 億不會變成流入
             "flows": [round(v, 2) for v in net[-LONG:]],
             "frames": frames,
             **({"big": [top, round(share)], **rest} if share >= BIG and len(codes) > 1 else {}),   # 第 139 輪 QA139-1：最新一天市值占一半以上的那一檔

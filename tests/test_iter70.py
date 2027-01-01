@@ -35,7 +35,7 @@ HL = T68.HL
 RK = {**T68.RK, "tv": "tv"}
 SC = {**T68.SC, "tv": "tv", "a20": "tv", "mc": "mc", "p": "lm", "lyr": "ld"}
 HS = {"處置／注意股": "alert", "重大訊息": "mn", "即將除權息": "nx"}
-HI = [["主動 ETF 一起買了什麼", "aetf"], ["主動 ETF 彙總（", "aetf"]]
+HI = [["主動 ETF 合計增減了什麼", "aetf"], ["主動 ETF 彙總（", "aetf"]]
 HP = [["加權指數同期：", "tr"], ["加權報酬指數（含息）同期：", "ixr"], ["含息報酬為 ", "tr"], ["當沖占市場成交量：", "dtr"]]
 P_CNT = {"加權指數同期：": 1, "加權報酬指數（含息）同期：": 2, "含息報酬為 ": 1, "當沖占市場成交量：": 1}    # 二之一前 PM 核對表
 NEW_T, IXR_ADD = ("tv", "mc", "ld", "oi"), "ETF 列表與自選的「表現」、"
@@ -172,7 +172,7 @@ SEC, SUM, MS = (lambda *k: ["div", "sec-h", list(k)]), (lambda *k: ["summary", "
 H2E, SP = (lambda t: ["h2", "", [t]]), ["span", "sp", []]
 P_OV = [SUM(H2E("處置／注意股"), ["span", "muted small", ["32 檔"]], SP, ["span", "muted small", ["展開"]]), SUM(H2E("處置／注意股（測試）")),
         SUM(H2E("重大訊息")), MS("muted small", "當沖占市場成交量：12.3%　", ["a", "", ["當沖比率排行 →"]])]
-P_ACT = [SEC(H2E("12/08 主動 ETF 一起買了什麼")), SEC(H2E("主動 ETF 彙總（統一、群益）"), SP, ["a", "", ["← ETF 列表"]])]
+P_ACT = [SEC(H2E("12/08 主動 ETF 合計增減了什麼")), SEC(H2E("主動 ETF 彙總（統一、群益）"), SP, ["a", "", ["← ETF 列表"]])]
 P_LINE = [MS("muted small", "加權指數同期：近 1 月 +0.5%"), MS("muted small", "加權報酬指數（含息）同期：近 1 月 +1.2%"),
           MS("muted small tbl-cap", "含息報酬為 12/08 收盤；加權指數同期：近 1 月 +0.5%；加權報酬指數（含息）同期：近 1 月 +1.2%"), MS("muted small", "；加權指數同期：近 1 月")]
 P_MIX = [SEC(H2E("資金象限")), SEC(H2E("主動 ETF 彙總（統一、群益）"), SP)]
@@ -183,7 +183,7 @@ M = ' data-hm="1"'
 OV = (f'<summary class="sec-h"><h2{M}>處置／注意股</h2><span class="muted small">32 檔</span>{LINK("alert")}<span class="sp"></span><span class="muted small">展開</span></summary>'
       f'<summary class="sec-h"><h2{M}>處置／注意股（測試）</h2></summary><summary class="sec-h"><h2{M}>重大訊息</h2>{LINK("mn")}</summary>'
       f'<div class="muted small"{M}>當沖占市場成交量：12.3%　<a>當沖比率排行 →</a>　{LINK("dtr")}</div>')
-ACT1 = f'<div class="sec-h"><h2{M}>12/08 主動 ETF 一起買了什麼</h2>{LINK("aetf")}</div>'
+ACT1 = f'<div class="sec-h"><h2{M}>12/08 主動 ETF 合計增減了什麼</h2>{LINK("aetf")}</div>'
 MIX = (f'<div class="sec-h"><h2 X>資金象限</h2>{LINK("quad")}</div>'
        f'<div class="sec-h"><h2 X>主動 ETF 彙總（統一、群益）</h2>{LINK("aetf")}<span class="sp"></span></div>')
 EXPECT = [

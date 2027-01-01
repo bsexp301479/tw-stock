@@ -507,7 +507,7 @@ function setupSearch() {
 
 // ─── 今日 ───────────────────────────────────────────────
 const QUADS = [
-  ['漲潮', '加速流入'], ['輪動', '流入但放緩'], ['觀望', '流出但放緩'], ['退潮', '加速流出'],
+  ['漲潮', '流入變多或剛轉流入'], ['輪動', '流入但放緩'], ['觀望', '流出但放緩'], ['退潮', '流出變多或剛轉流出'],
 ];
 
 function renderToday(t) {
@@ -1407,10 +1407,11 @@ function renderBubble() {
         <div class="tbl-wrap panel-list"><table class="tbl" id="gTable"></table></div><div class="muted small g-z" id="gZ"></div></div>`}
       <div class="card"><div class="sec-h"><h2>象限說明</h2></div>
         <div class="small" style="line-height:1.9">
-          <div><b class="up">漲潮</b>：近 5 日淨流入，而且比 20 日平均更積極 → 流入加速</div>
+          <div><b class="up">漲潮</b>：近 5 日淨流入，而且日均比 20 日平均多 → 流入變多，或剛由流出轉為流入</div>
           <div><b style="color:var(--amber)">輪動</b>：仍是淨流入，但日均比 20 日平均少 → 流入放緩</div>
           <div><b style="color:var(--blue)">觀望</b>：仍是淨流出，但日均比 20 日平均少 → 流出放緩</div>
-          <div><b class="dn">退潮</b>：近 5 日淨流出，而且日均比 20 日平均多 → 流出加速</div>
+          <div><b class="dn">退潮</b>：近 5 日淨流出，而且日均比 20 日平均多 → 流出變多，或剛由流入轉為流出</div>
+          <div class="muted" style="margin-top:6px">本站自訂的分類，常常一兩天就換類，不代表之後的漲跌。</div>
           ${list ? '' : `<div class="muted" style="margin-top:6px">按圖下方 ▶ 可回放近 ${L.dates.length} 個交易日的變化；軸為對稱對數刻度。</div>`}
         </div></div>
     </section>`;
@@ -2599,7 +2600,7 @@ function activeCard(R) {
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>估算金額</th><th>張數</th></tr></thead><tbody>${actRows(list.slice(0, 5)) ||
     '<tr><td colspan="3" class="muted">無</td></tr>'}</tbody></table></div></div>`;
   const top = R.etfs.map(x => x.d).sort().pop(), old = R.etfs.filter(x => x.d !== top);   // 第 27 輪 D27-10：各檔持股日可能不同
-  return `<section class="sec"><div class="sec-h"><h2>${actTitle(R)}主動 ETF 一起買了什麼</h2><span class="muted small">${R.etfs.length} 檔合計，持股日 ${md(top)}${old.length ? `（${old.length} 檔 ${[...new Set(old.map(x => md(x.d)))].join('、')}）` : ''}</span>
+  return `<section class="sec"><div class="sec-h"><h2>${actTitle(R)}主動 ETF 合計增減了什麼</h2><span class="muted small">${R.etfs.length} 檔合計，持股日 ${md(top)}${old.length ? `（${old.length} 檔 ${[...new Set(old.map(x => md(x.d)))].join('、')}）` : ''}</span>
       <span class="sp"></span><a class="muted small" href="#/etf/active">完整排行 →</a></div>
     <div style="margin:-6px 0 10px">${unitsLine(App.latest)}</div>
     <div class="grid g2">${tbl('主動 ETF 合計增持', R.buy)}${tbl('主動 ETF 合計減持', R.sell)}</div><div class="muted small" style="margin-top:6px">股票分割、配股會讓張數跳增，這裡沒有還原</div></section>`;
@@ -3542,7 +3543,7 @@ function helpLinks() {
 // 第 70 輪 F70-2（Q68-1、Q68-2）：helpLinks 之外的三種位置，另一個函式處理（helpLinks 與對照表的字不變）
 // S = 可收合卡片標題（summary.sec-h > h2，全文相同）；I = 含動態字的卡片標題（div.sec-h > h2，包含）；P = 說明行（div.muted.small，開頭相同，接在行尾）
 const HELP_S = { '處置／注意股': 'alert', 重大訊息: 'mn', 即將除權息: 'nx' };
-const HELP_I = [['主動 ETF 一起買了什麼', 'aetf'], ['主動 ETF 彙總（', 'aetf']];
+const HELP_I = [['主動 ETF 合計增減了什麼', 'aetf'], ['主動 ETF 彙總（', 'aetf']];
 const HELP_P = [['加權指數同期：', 'tr'], ['加權報酬指數（含息）同期：', 'ixr'], ['含息報酬為 ', 'tr'], ['當沖占市場成交量：', 'dtr'],
   ['點線 = 證交所', 'ixr'], ['獲利大增時本益比會落到一年低點', 'pos'], ['ROE 用近 4 季淨利與平均權益', 'roe']];
 function helpMore() {
