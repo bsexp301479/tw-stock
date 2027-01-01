@@ -285,7 +285,7 @@ def test_contrast():
         ("STOCK_TABS 多一個", check_src, STK, "['fund', '基本面']];", "['fund', '基本面'], ['mn', '重大訊息']];"),
         ("今日頁少 /mn", check_lists, APP, ROW, ROW_OLD),
         ("沒有個股頁的列也加連結", check_lists, APP, "`<div class=\"al-row mn-r\" data-c=\"${esc(c)}\">${inner}</div>`", "`<a class=\"al-row mn-r\" " + ROW),
-        ("事件卡標籤也用 nw", check_lists, APP, '<span class="small num">${d[0] > App.latest.date', '<span class="small num nw">${d[0] > App.latest.date'),
+        ("事件卡標籤也用 nw", check_lists, APP, '<span class="small num">${App.dspSoon?.(d[0])', '<span class="small num nw">${App.dspSoon?.(d[0])'),
         ("事件卡加名詞連結", check_lists, APP, "${r ? `<div class=\"muted small al-why\">注意：", "${helpA('mn')}${r ? `<div class=\"muted small al-why\">注意："),
         ("自選攔截整列", check_click, APP, "e.target.closest('.w-ev .nw')", "e.target.closest('.al-row')"),
         ("少 preventDefault", check_click, APP, "e.preventDefault(); location.hash = m.closest", "location.hash = m.closest"),

@@ -148,7 +148,7 @@ const $ = s => s === '#view' ? view : view.innerHTML.includes(`id="${s.slice(1)}
 let STORE = {}, loads = 0;
 const localStore = (k, f, v) => v === undefined ? (k in STORE ? STORE[k] : f) : (STORE[k] = v, f);
 const onRowClick = () => {}, saveWatch = () => {}, loadScreen = () => { loads++; return new Promise(() => {}); }, location = { hash: '#/watch' };
-const App = { latest: %s, watch: new Set() }, LAT = JSON.parse(JSON.stringify(App.latest)), SCR = %s;
+const App = { now: () => Date.parse('2026-11-24T10:00:00Z'), latest: %s, watch: new Set() }, LAT = JSON.parse(JSON.stringify(App.latest)), SCR = %s;
 function run(w, o, hold, lat) { App.latest = lat || LAT; App.watch = new Set(w); App.watchCols = undefined; App.screen = SCR; Object.assign(App, o || {});
   STORE = hold ? { hold: JSON.stringify(hold) } : {}; for (const k in els) delete els[k]; view.innerHTML = ''; renderWatch(); return view.innerHTML; }
 const card = h => { const i = h.indexOf('<div class="card w-nx">'); return i < 0 ? '' : h.slice(i, h.indexOf('</div></div>', h.lastIndexOf('<div class="muted small">來自')) + 12); };
@@ -156,7 +156,7 @@ const card = h => { const i = h.indexOf('<div class="card w-nx">'); return i < 0
 
 
 def _watch(body, app=APP, stk=STK, tools=TOOLS):
-    js = "\n".join(_grab(app, n) for n in W_NAMES) + "\n" + _grab(stk, "dfmt") + "\n" + HARN % (json.dumps(LATEST, ensure_ascii=False), json.dumps(SCREEN)) + tools + "\n" + body
+    js = "\n".join(_grab(app, n) for n in W_NAMES) + "\n" + _grab(app, "twParts") + "\n" + _grab(stk, "dfmt") + "\n" + HARN % (json.dumps(LATEST, ensure_ascii=False), json.dumps(SCREEN)) + tools + "\n" + body
     return T._node(js)
 
 

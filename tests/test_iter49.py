@@ -176,7 +176,7 @@ def test_head_css():
 NAMES = T35.NAMES
 NX = {"A": ["2026-11-26", "息", 1], "B": ["2026-12-03", "權息", 1], "C": ["2026-12-04", "權", 0], "D": ["2026-12-05", "其他", 1], "E": ["2027-01-05", "息", None]}
 COND = ("  { id: 'nxd', g: '基本面', label: '{v} 天內將除息', opts: [7, 14, 30], def: 14, f: (x, v) => isNum(x.nxa) && x.nxa <= v, cols: ['nx'], "
-        "title: '證交所、櫃買中心除權除息預告表中，資料日之後的下一次除息或除權息；天數為日曆天；只有除權（多為現金增資）的不算；以公司公告為準' },")
+        "title: '證交所、櫃買中心除權除息預告表中，資料日之後的下一次除息或除權息；天數從今天算，為日曆天；只有除權（多為現金增資）的不算；以公司公告為準' },")
 
 
 def _nxd(app):
@@ -185,8 +185,8 @@ def _nxd(app):
 
 def check_screen(app=APP):
     S = {"d": "2026-11-25", "rows": {}}
-    lt = {"date": "2026-11-24", "nx": NX}   # latest.date 故意和 S.d 不同：天數只看 S.d
-    o = T._node("\n".join(_grab(app, n) for n in NAMES) + "\nconst App = { screen: { rmd: {}, fqd: {} }, latest: %s };\n" % json.dumps(lt, ensure_ascii=False) + """
+    lt = {"date": "2026-11-24", "nx": NX}   # 第 230 輪 R1273：天數從台灣今天（App.now）算，不看 S.d 與 latest.date
+    o = T._node("\n".join(_grab(app, n) for n in NAMES) + "\n" + _grab(app, "twParts") + "\nconst App = { now: () => Date.parse('2026-11-26T00:30:00Z'), screen: { rmd: {}, fqd: {} }, latest: %s };\n" % json.dumps(lt, ensure_ascii=False) + """
 const S = %s, out = {}, K = ['nxd', 'nxa', 'nxt'], [, g, f] = SCR_COLS.nx;
 for (const c of ['A', 'B', 'C', 'D', 'E', 'Z']) { const x = screenRow(c, { c: 1 }, S); out[c] = K.map(k => k in x ? x[k] : 'u').concat(g(x) == null ? null : f(g(x), x)); }
 out.noS = K.some(k => k in screenRow('A', { c: 1 }, null));
@@ -194,9 +194,9 @@ delete App.latest; out.noL = K.some(k => k in screenRow('A', { c: 1 }, S));
 console.log(JSON.stringify(out));""" % json.dumps(S))
     if o is None:
         return True
-    assert o["A"] == ["2026-11-26", 1, "息", '11/26<span class="sub2">1 天後</span>'], o["A"]
-    assert o["B"] == ["2026-12-03", 8, "權息", '12/03<span class="sub2">8 天後（權息）</span>'], o["B"]
-    assert o["E"][:3] == ["2027-01-05", 41, "息"]
+    assert o["A"] == ["2026-11-26", 0, "息", '11/26<span class="sub2">今天</span>'], o["A"]
+    assert o["B"] == ["2026-12-03", 7, "權息", '12/03<span class="sub2">7 天後（權息）</span>'], o["B"]
+    assert o["E"][:3] == ["2027-01-05", 40, "息"]
     assert o["C"] == o["D"] == o["Z"] == ["u", "u", "u", None]
     assert o["noS"] is False and o["noL"] is False
     assert re.search(r"^  nx: \['即將除息', x => x\.nxa, .*'</span>', 1\],   // 第 49 輪", app, re.M)   # 近的在前
@@ -215,7 +215,7 @@ def test_screen():
     check_screen()
     check_cond()
     assert COND + "   // 第 49 輪 F47-12（R71）" in APP.splitlines()
-    assert "`" + COND.strip() + "`" in PM
+    assert "`" + COND.strip().replace("天數從今天算，為日曆天", "天數為日曆天") + "`" in PM
     assert "const SCREEN_GROUPS = ['族群', '流動性', '價量', '技術', '法人', '信用', '基本面', '排除'];" in APP
 
 
@@ -289,7 +289,7 @@ def test_contrast():
         (check_foot, sub(APP, "t.querySelectorAll('tbody tr').length", "t.querySelectorAll('tr').length")),   # 成分股列數含表頭
         (check_wire, sub(APP, "</table></div><div class=\"muted small g-z\" id=\"gZ\"></div></div>`}", "<div class=\"muted small g-z\" id=\"gZ\"></div></table></div></div>`}")),   # 放進捲動框
         (check_screen, sub(APP, "(n[1] === '息' || n[1] === '權息')", "n[1]")),                          # 「權」也算
-        (check_screen, sub(APP, "Date.parse(n[0]) - Date.parse(S.d)", "Date.parse(n[0]) - Date.parse(App.latest.date)")),   # 錯誤基準
+        (check_screen, sub(APP, "Date.parse(n[0]) - Date.parse(twParts(App.now()).date)", "Date.parse(n[0]) - Date.parse(App.latest.date)")),   # 錯誤基準
         (check_screen, sub(APP, "App.latest?.nx?.[code]", "App.latest.nx[code]")),                     # 假 App 沒有 latest 會拋錯
         (check_screen, sub(APP, "'（權息）' : '') + '</span>', 1],", "'（權息）' : '') + '</span>', -1],")),   # 遠的在前
         (check_cond, sub(APP, "isNum(x.nxa) && x.nxa <= v", "isNum(x.nxa) && x.nxa < v")),             # 邊界

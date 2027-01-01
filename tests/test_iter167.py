@@ -24,8 +24,8 @@ def check_market(cmp=CMP):
     """全市場：個股檔算出的四格 = 選股表同欄（含註記），個股頁卡片用的數字相同；ETF 規模 = ETF 列表。"""
     if not (DATA / "screen.json").exists():
         return True
-    o = _node(LIB + _grab(cmp, "cmpInfo") + f"""
-const fs = require('fs'), rd = p => JSON.parse(fs.readFileSync({json.dumps(str(DATA))} + '/' + p + '.json')), L = rd('latest'), S = rd('screen'), App = {{ latest: L, screen: S }}, bad = [], n = {{}};
+    o = _node(LIB + _grab(APP, "twParts") + "\n" + _grab(cmp, "cmpInfo") + f"""
+const fs = require('fs'), rd = p => JSON.parse(fs.readFileSync({json.dumps(str(DATA))} + '/' + p + '.json')), L = rd('latest'), S = rd('screen'), App = {{ now: () => Date.now(), latest: L, screen: S }}, bad = [], n = {{}};
 S.rows = {{}}; S.codes.forEach((c, i) => {{ const r = S.rows[c] = {{}}; for (const k in S) if (Array.isArray(S[k]) && k !== 'codes') r[k] = S[k][i]; }});
 const add = k => {{ n[k] = (n[k] || 0) + 1; }}, X = {{}}, own = ['股本變動', '未反映配股', '台灣掛牌股數'];
 for (const c of Object.keys(L.stocks)) {{ const x = X[c] = rd('stocks/' + c), q = screenRow(c, L.stocks[c], S), b = cmpInfo([{{ c, x }}], L), t = tds(b.rows[0]), f = x.fund || {{}};

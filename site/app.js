@@ -286,6 +286,7 @@ async function route() {
   App.page = page;
   scrollKey = null;                                                     // 換頁中（內容長度改變）的捲動不記
   App.nav++;                                                            // F109-1
+  if (App.rows && App.rowD !== twParts(App.now()).date) { App.rowD = twParts(App.now()).date; App.rows = null; }   // 第 230 輪：選股列記著「幾天後」，換日就重算
   for (const c in App.latest?.nx) if (App.latest.nx[c][0] < twParts(App.now()).date) delete App.latest.nx[c];   // 第 156 輪 F156-3（R906）：過了除權息日（台灣日期）的預告，各頁都不再寫「即將」
   if (App.screen === null) App.screen = undefined;                      // F109-3（R521）：選股資料上次沒讀到，換頁再讀
   if (page === 'bubble' && arg && App.bubFrom?.(!k)) { /* 第 207 輪 B207-1：網址帶分組與族群 */ } else
@@ -737,7 +738,7 @@ const alertBadge = s =>
   (s.ntc ? '<i class="al al-n" title="注意股（當日公布注意交易資訊）">注</i>' : '') +
   (s.xd ? `<i class="al al-r" title="${md(App.latest.date)} ${nxKind(s.xd[0])}，漲跌是和參考價比">${s.xd[0] === '增' ? '權' : s.xd[0]}</i>` : ''),   // 第 156 輪 F156-2：資料日當天除權息
   // 第 150 輪 C148-6（R826、R827）：s、e = 這一段的起訖；end = 這檔所有處置的最晚迄日（沒有最新行情時沒有）。下一交易日（nd，休市表）已超過迄日就是最後一天；後面還有一段就不寫
-  dspTxt = (s, e, end) => s > App.latest.date ? `即將處置（${md(s)} 起）` : e === end && App.dspOver?.(e) ? `處置已結束（至 ${md(e)}）` : `處置中（至 ${md(e)}${e === end && e < App.latest.nd ? '，最後一天' : ''}）`;
+  dspTxt = (s, e, end) => App.dspSoon?.(s) ?? s > App.latest.date ? `即將處置（${md(s)} 起）` : e === end && App.dspOver?.(e) ? `處置已結束（至 ${md(e)}）` : `處置中（至 ${md(e)}${e === end && e < App.latest.nd ? '，最後一天' : ''}）`;
 
 // ─── 加權／櫃買指數卡（首頁） ───────────────────────────
 function spark(vals) {
@@ -1984,7 +1985,7 @@ function screenRow(code, st, S) {             // st = latest.json stocks 的一�
     x.dvg = !isNum(x.dvn) && !x.dvx && isNum(x.c) && x.dvp > 0 ? (x.c / x.dvp - 1) * 100 : null;
   }
   const n = S && App.latest?.nx?.[code];   // 第 49 輪 F47-12（R71）：預告表的下一次除息（日曆天，相對選股資料日）；「權」不算
-  if (n && (n[1] === '息' || n[1] === '權息')) { x.nxd = n[0]; x.nxt = n[1]; x.nxa = Math.round((Date.parse(n[0]) - Date.parse(S.d)) / 864e5); }
+  if (n && (n[1] === '息' || n[1] === '權息')) { x.nxd = n[0]; x.nxt = n[1]; x.nxa = Math.round((Date.parse(n[0]) - Date.parse(twParts(App.now()).date)) / 864e5); }   // 第 230 輪 A230-1（R1273）：從台灣今天算，不從資料日算
   if (x.ld && S) { x.lda = Math.round((Date.parse(S.d) - Date.parse(x.ld)) / 864e5); x.ly = S.d.slice(0, 4) - x.ld.slice(0, 4) - (S.d.slice(5) < x.ld.slice(5) ? 1 : 0); }   // 第 60 輪 F60-1（R167）：上市天數、滿幾年（相對選股資料日，算法同 stock.js 的 coYears）
   if (x.mnr && App.latest?.mn) x.mna = Math.max(0, Math.round((Date.parse(App.latest.mn.d) - Date.parse(x.mnr[0])) / 864e5));   // 第 56 輪 F56-4（R127）：距本站最新發言日的日曆天（較晚的週末公告算 0）
   if (x.cap === 1) x.pbp = null;   // 第 156 輪 F156-6：股本變動 90 天內不算淨值比位置，同個股頁
@@ -2062,7 +2063,7 @@ const SCR_COLS = {
   dvg: ['距填息價', x => x.dvg, spct, 1],
   dvs: ['連續現金股利', x => x.dvs, v => v + ' 年'],   // 第 92 輪 F92-1
   dv5: ['近 5 年股利', x => x.dv5 ? x.dv5[0] / x.dv5[1] * 100 : null, (v, x) => x.dv5.map(n => n.toLocaleString('zh-TW', { maximumFractionDigits: 4 })).join('～') + `<span class="sub2">最少是最多的 ${Math.floor(v + 1e-9)}%</span>`],   // 第 140 輪 F139-5（R710）
-  nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + v + ' 天後' + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
+  nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + (v ? v + ' 天後' : '今天') + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
   mn: ['重大訊息', x => x.mna, (v, x) => md(x.mnr[0]) + '<span class="sub2">近 7 天 ' + x.mnr[1] + ' 則</span>', 1],   // 第 56 輪 F56-4：排序 = 距本站最新發言日天數，近的在前
   ld: ['上市櫃日期', x => x.lda, (v, x) => x.ld.replace(/-/g, '/') + '<span class="sub2">' + (x.ly >= 1 ? '滿 ' + x.ly + ' 年' : '未滿 1 年') + '</span>', 1],   // 第 60 輪 F60-1：排序 = 上市天數，少的在前
   mc: ['市值', x => x.mc, v => fmt(v, v >= 100 ? 0 : 1) + '億'], to: ['週轉率', x => x.to, v => fmt(v, 2) + '%'],   // 第 12 輪 B11
@@ -2190,7 +2191,7 @@ const SCREEN_CONDS = [
   { id: 'dvf', g: '基本面', label: '最近一次已填息', sw: true, f: x => isNum(x.dvn), cols: ['dv'], title: DV_TITLE },
   { id: 'dvu', g: '基本面', label: '最近一次尚未填息', sw: true, f: x => !!x.dvd && !isNum(x.dvn) && !x.dvx, cols: ['dv', 'dvg'], title: DV_TITLE },
   { id: 'dvr', g: '基本面', label: '近 {v} 天內除息', opts: [30, 60, 90], def: 60, f: (x, v) => isNum(x.dva) && x.dva <= v, cols: ['dv'] },
-  { id: 'nxd', g: '基本面', label: '{v} 天內將除息', opts: [7, 14, 30], def: 14, f: (x, v) => isNum(x.nxa) && x.nxa <= v, cols: ['nx'], title: '證交所、櫃買中心除權除息預告表中，資料日之後的下一次除息或除權息；天數為日曆天；只有除權（多為現金增資）的不算；以公司公告為準' },   // 第 49 輪 F47-12（R71）
+  { id: 'nxd', g: '基本面', label: '{v} 天內將除息', opts: [7, 14, 30], def: 14, f: (x, v) => isNum(x.nxa) && x.nxa <= v, cols: ['nx'], title: '證交所、櫃買中心除權除息預告表中，資料日之後的下一次除息或除權息；天數從今天算，為日曆天；只有除權（多為現金增資）的不算；以公司公告為準' },   // 第 49 輪 F47-12（R71）
   { id: 'mnd', g: '基本面', label: '近 {v} 天有重大訊息', opts: [1, 3, 7], def: 3, f: (x, v) => isNum(x.mna) && x.mna < v, cols: ['mn'], title: '公開資訊觀測站的重大訊息（含更正、補充，不分類）；天數為日曆天，以本站最新一個交易日的發言日為終點（同今日頁重大訊息卡），1 天 = 只看那一天；官方當天的公告隔天才收到；本站沒收到的日子不會算入' },   // 第 56 輪 F56-4（R127～R130）
   { id: 'lyr', g: '基本面', label: '上市（櫃）未滿 {v} 年', opts: [1, 2, 3, 5], def: 1, f: (x, v) => isNum(x.ly) && x.ly < v, cols: ['ld'], title: '官方上市、上櫃日期（目前所在市場）；轉換市場（例如櫃轉市）以轉換後的日期起算；滿幾年以選股資料日計算，算法同個股頁公司資料卡' },   // 第 60 輪 F60-1（R167～R169）
   { id: 'pb', g: '基本面', label: '淨值比 ≤ {v}', opts: [1, 1.5, 2], def: 1, val: true, f: (x, v, st) => isNum(x.pb) && x.pb > 0 && x.pb <= v && valGuard(x, st), cols: ['pb'] },
@@ -2737,7 +2738,7 @@ function renderWatch() {
   const evRow = ([c, s]) => {
     const d = s.dsp, r = s.ntc && App.latest.alerts?.n?.find(x => x[0] === c)?.[1];   // 第 27 輪 D27-08：處置期間（最後一天加註）、注意原因
     const M = App.latest.mn, m = s.mnr ? (M?.r || []).filter(x => x[0] === c) : [];   // 第 156 輪 F156-5：最新一個發言日的主旨
-    return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${evH[c] ? '<i class="pill" style="font-style:normal;margin-left:4px">有持股</i>' : ''}${alertBadge(s)}${d ? `　<span class="small num">${d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${App.dspOver?.(d[1]) ? '（已結束）' : d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
+    return `<a class="al-row" href="#/stock/${c}"><b>${esc(s.n)}</b>${evH[c] ? '<i class="pill" style="font-style:normal;margin-left:4px">有持股</i>' : ''}${alertBadge(s)}${d ? `　<span class="small num">${App.dspSoon?.(d[0]) ?? d[0] > App.latest.date ? '即將處置' : '處置'} ${md(d[0])}～${md(d[1])}${App.dspOver?.(d[1]) ? '（已結束）' : d[1] < App.latest.nd ? '（最後一天）' : ''}</span>` : ''}` +
       `　${s.hl ? s.hl.filter(e => HL_KINDS[e[0]]).map(e => hlTag(e, s)).join('') : ''}${s.mnr ? `${s.hl ? '　' : ''}<span class="small nw">重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）</span>` : ''}${r ? `<div class="muted small al-why">注意：${esc(r)}</div>` : ''}</a>` +
       m.slice(0, 3).map((x, i) => `<div class="muted small al-why" style="padding-bottom:5px"><a href="#/stock/${c}/mn"${i < 2 ? ` title="${esc(x[3])}">${md(M.d)}　${esc(x[3])}` : `>${md(M.d)}　另有 ${m.length - 2} 則`}</a></div>`).join('');
   };
@@ -3414,6 +3415,7 @@ function watchToday(L, rows) {
 const atHome = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const FRESH_HOUR = 18;              // 交易日 18:00 後才要求有當天資料
 App.safe = () => { const v = parseFloat(getComputedStyle($('.top')).paddingRight); return v > 16 ? v : 8; };   // 左右至少留多少：瀏海的安全區，沒有就 8
+App.dspSoon = s => s > App.latest.date && s > twParts(App.now()).date;   // 第 230 輪 A230-2（R1274）：開始日當天（台灣日期）起就不是「即將」
 App.dspOver = e => twParts(App.now()).date > e;                          // 第 217 輪 R1239：過了處置迄日（台灣日期）
 App.now = () => new Date();         // 測試可替換：App.now = () => new Date('2026-11-02T18:30:00+08:00')
 App.checkedAt = 0;

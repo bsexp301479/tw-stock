@@ -25,8 +25,8 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
-HASH = {"SCR_COLS": "c3f3ba92a72a", "screenTable": "46d1021d6c85", "screenRow": "c387f051d377", "SCREEN_CONDS": "459bbe0ad602",
-        "renderWatch": "710b24cb5204", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "543253584962", "holdTable": "6b382ab11db6"}   # 改前
+HASH = {"SCR_COLS": "bb5e4c06a1b0", "screenTable": "46d1021d6c85", "screenRow": "e636f60f0af7", "SCREEN_CONDS": "0a6e4e6ed21a",
+        "renderWatch": "6d8e4a05e115", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "543253584962", "holdTable": "6b382ab11db6"}   # 改前
 WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], chip: ['n20', 'm5p', 'mu', 'l5', 'lp', 'kh4', 'fh'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
 OLD_WC = "const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp'] };\n"
