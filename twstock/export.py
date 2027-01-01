@@ -2057,7 +2057,7 @@ def eps_jump(cum: dict, bal: dict, ev, a, b):
       1. 事件（本季第一天～申報截止日，減資、面額變更、上櫃反推再加 EPS_EV_DAYS 天；只有現增的「權」不算）：純配股、減資、面額變更、上櫃反推 m = 前收 ÷ 參考價；
          面額變更、上櫃反推 m ≥ 1.5 時，EPS 接近 0（捨入誤差超過上面的一半）的改看季底股數比，和 m 差 10% 內也算；
          含現金的「權息」不知道配股倍數，r 在 1＋EPS_ADJ_MIN 與 m 之間就用 r；
-      2. 季底股數比（權益 ÷ 每股淨值）：本站沒有 2025/10/30 以前的事件，變動 ≥ 10%（跨年度 ≥ 50%）才用；先看本季 ÷ 上一季，再看下一季 ÷ 本季（季底後才除權；下一季 r 沒有往同方向再變，同一次變動才不會用兩次）；
+      2. 季底股數比（權益 ÷ 每股淨值）：本站沒有 2025/10/30 以前的事件，變動 ≥ 9.5%（跨年度 ≥ 50%）才用；先看本季 ÷ 上一季，再看下一季 ÷ 本季（季底後才除權；下一季 r 沒有往同方向再變，同一次變動才不會用兩次）；
       3. 配股的「權息」而 r 比 m 還大（例如特別股股利集中在本季扣除）：下一季 ÷ 本季的季底股數比在 1＋EPS_ADJ_MIN 與 m 之間就用它，條件同上。
     """
     (na, ea), (nb, eb) = cum[a][3:], cum[b][3:]
@@ -2071,6 +2071,11 @@ def eps_jump(cum: dict, bal: dict, ev, a, b):
     c, top = (b[0] + b[1] // 4, b[1] % 4 + 1), 0
     sh = lambda k: float(bs_equity(bal[k])) / float(bal[k][4]) if bal.get(k) and bal[k][4] and bs_equity(bal[k]) else 0
     ok = lambda m: er < abs(m - 1) / 2 and abs(r - m) <= 0.1 * abs(m - 1) + er
+
+    def cash(x, y, m):      # 第 262 輪 A262-1（R1374）、第 263 輪 QA262-1（R1377）：扣掉當季淨利後權益也跟著股數增加 → 拿到現金的增資，不是配股
+        n = (fin_single(cum, *y) or [None] * 5)[3]
+        return m > 1 and n is not None and float(bs_equity(bal[y]) - bs_equity(bal[x]) - n) > EPS_CASH * (m - 1) * float(bs_equity(bal[x]))
+
     lo, hi = str(date(b[0], b[1] * 3 - 2, 1)), date.fromisoformat(fin_due_dates(b[0] * 100 + b[1])[-1])
     for e in ev:
         if e["t"] not in CAP_TYPES or e.get("k") == "c" or not lo <= e["d"] <= str(hi + timedelta(days=EPS_EV_DAYS * (e["t"] in ("減", "面", "調")))):
@@ -2084,6 +2089,8 @@ def eps_jump(cum: dict, bal: dict, ev, a, b):
                 return m
         elif er < (r - 1) / 2:
             if r <= m + 0.1 * (m - 1) + er:
+                if not e.get("sd") and sh(a) and sh(b) and cash(a, b, r) or sh(b) and 2 * (r - 1) < sh(c) / sh(b) - 1 <= m - 1 + 0.02:
+                    continue                                    # 第 263 輪 QA262-1（R1377）：增資（官方有每千股配股數的不用看）；或下一季才換股數
                 return r
             top = m if e.get("k") == "s" else top
     nc, ec = cum.get(c, (None,) * 5)[3:]
@@ -2092,18 +2099,17 @@ def eps_jump(cum: dict, bal: dict, ev, a, b):
         m = sh(y) / sh(x) if sh(x) else 0
         if x == b and (nr <= 0 or (nr - 1) * (m - 1) >= EPS_ADJ_MIN * abs(m - 1)):
             return None
-        if m > 0 and abs(m - 1) >= (0.1 if b[1] > 1 else 0.5) and ok(m):
-            n = (fin_single(cum, *y) or [None] * 5)[3]
-            if m > 1 and n is not None and float(bs_equity(bal[y]) - bs_equity(bal[x]) - n) > EPS_CASH * (m - 1) * float(bs_equity(bal[x])):
-                return None                                     # 第 262 輪 A262-1（R1374）：扣掉當季淨利後權益也跟著增加 → 拿到現金的增資，不是配股
-            return m
+        if m > 0 and abs(m - 1) >= (0.095 if b[1] > 1 else 0.5) and (ok(m) or x == a and 1 + EPS_ADJ_MIN <= m <= top):   # 第 263 輪 QA262-2（R1378）：每股淨值只有 2 位小數，剛好 10% 會算成 9.97%
+            return None if cash(x, y, m) else m
     return m if 1 + EPS_ADJ_MIN <= m <= top else None
 
 
 def eps_old(official, first, ev) -> list:
     """第 262 輪 A262-2（R1375）：EPS 換算用的事件 = 第一筆日線 first 以前的官方「權」「權息」（回補的）＋ ev；更早的減資、面額變更仍用季底股數比判斷（一起加會換算兩次）。
-    上櫃「權」而每千股配股是 0 → 現金增資（k = c）。"""
-    return [{"d": str(e["d"]), "t": e["t"], "p": e["p"], "r": e["r"], "k": "c" if e["t"] == "權" and e["a"][2] == 0 else e["k"]}
+    上櫃「權」而每千股配股是 0 → 現金增資（k = c）。sd = 官方的每千股配股（上市沒有）。"""
+    sd = {(str(e["d"]), e["t"]): e["a"][2] for e in official}
+    ev = [{**e, "sd": sd.get((e["d"], e["t"]))} for e in ev]
+    return [{"d": str(e["d"]), "t": e["t"], "p": e["p"], "r": e["r"], "k": "c" if e["t"] == "權" and e["a"][2] == 0 else e["k"], "sd": e["a"][2]}
             for e in sorted(official, key=lambda e: e["d"]) if e["d"] < first and e["t"] in ("權", "權息")] + ev
 
 

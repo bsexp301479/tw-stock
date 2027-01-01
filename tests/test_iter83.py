@@ -416,7 +416,7 @@ def test_contrast():
         ("不看事件日期", check_cases, EXP, 'not lo <= e["d"] <= ', 'not "" <= e["d"] <= "9" + '), ("第一天不算", check_cases, EXP, 'not lo <= e["d"]', 'not lo < e["d"]'),
         ("減資只看到截止日", check_cases, EXP, "EPS_SIGN_TOL = 0.03, 100,", "EPS_SIGN_TOL = 0.03, 0,"), ("除權也加 100 天", check_cases, EXP, '(e["t"] in ("減", "面", "調"))', "1"), ("只用較早的截止日", check_cases, EXP, "fin_due_dates(b[0] * 100 + b[1])[-1]", "fin_due_dates(b[0] * 100 + b[1])[0]"),
         ("門檻 3% 改 2%", check_cases, EXP, "EPS_SIGN_TOL = 0.03,", "EPS_SIGN_TOL = 0.02,"), ("門檻 3% 改 5%", check_cases, EXP, "EPS_SIGN_TOL = 0.03,", "EPS_SIGN_TOL = 0.05,"),
-        ("跨年度門檻改 10%", check_cases, EXP, "(0.1 if b[1] > 1 else 0.5)", "0.1"), ("不看下一季", check_cases, EXP, "((a, b), (b, c))", "((a, b),)"), ("不看本季", check_cases, EXP, "((a, b), (b, c))", "((b, c),)"),
+        ("跨年度門檻改 10%", check_cases, EXP, "(0.095 if b[1] > 1 else 0.5)", "0.1"), ("不看下一季", check_cases, EXP, "((a, b), (b, c))", "((a, b),)"), ("不看本季", check_cases, EXP, "((a, b), (b, c))", "((b, c),)"),
         ("不看下一季的 r", check_cases, EXP, nxt, ""), ("沒有下一季也換算", check_cases, EXP, "nr <= 0 or ", ""),
         ("甲不看事件", check_cases, EXP, "(b[0] + b[1] // 4, b[1] % 4 + 1), 0\n", "(b[0] + b[1] // 4, b[1] % 4 + 1), 9\n"), ("甲讓 sc 通過", check_cases, EXP, top, "top = m"), ("甲讓 c 通過", check_cases, _mut(EXP, ' or e.get("k") == "c"', ""), top, "top = m"),
         ("甲用 r", check_cases, EXP, last, last.replace("return m", "return r")), ("甲用 m", check_cases, EXP, last, last.replace("return m", "return top")), ("甲拿掉下限", check_cases, EXP, last, "return m if 1 < m <= top else None"), ("甲拿掉上限", check_cases, EXP, last, "return m if top and 1 + EPS_ADJ_MIN <= m else None"),
