@@ -2,7 +2,8 @@
 期貨每日行情、三大法人 → futures_daily_prices、futures_institutional。
 
 第 237 輪（R1303）：www.taifex.com.tw 從 2026/12/30 起對程式回 403（Cloudflare 機器人驗證，不繞過），
-最新一天改用期交所官方 OpenAPI（沒有日期參數，只給最新一天）；更早的日子才問原網站的下載檔，只問一次、不重試。
+最新一天改用期交所官方 OpenAPI（沒有日期參數，只給最新一天）。第 238 輪（R1307）：收集不再問原網站，更早的日子補不到、不算異常
+（health.gone）；只有使用者自己執行 futures 指令時才向原網站的下載檔問一次、不重試。
 原網站一次請求最多一個月；同一交易日分「一般」（日盤）與「盤後」（夜盤）兩列。
 盤後的交易日期是成交量歸屬日：標示 10/29 的夜盤 = 10/28 15:00 ~ 10/29 05:00。
 """
@@ -25,13 +26,33 @@ API_DAILY, API_INSTI = "DailyMarketReportFut", "MarketDataOfMajorInstitutionalTr
 def fetch_openapi(name: str) -> tuple:
     """期交所官方 OpenAPI 的最新一天 → (日期, 原始列)。一份資料應該只有一天，否則當作格式改了。"""
     data = request("GET", OPENAPI + name)
-    days = {r.get("Date") for r in data} if isinstance(data, list) else set()
-    if len(days) != 1:
-        raise FetchError(f"期交所 OpenAPI {name} 的格式和預期不同（日期 {len(days)} 種）")
-    return datetime.strptime(days.pop(), "%Y%m%d").date(), data
+    try:
+        day, = {r["Date"] for r in data}
+        return datetime.strptime(day, "%Y%m%d").date(), data
+    except (KeyError, ValueError, TypeError) as e:
+        raise FetchError(f"{BAD_FORMAT}（日期，{type(e).__name__}）")
+
+
+BAD_FORMAT = "期交所 OpenAPI 的格式和預期不同或資料不完整，這次沒有寫入"
+
+
+def checked(parse, ok, data, *a) -> list:
+    """第 238 輪 R1309（QA238-5、8）：欄位少了、日期格式改了、該有的數字是空的 → FetchError，不寫入半套資料。"""
+    try:
+        rows = parse(data, *a)
+    except (KeyError, ValueError, TypeError, AttributeError) as e:
+        raise FetchError(f"{BAD_FORMAT}（{type(e).__name__}）")
+    if not ok(rows):
+        raise FetchError(BAD_FORMAT)
+    return rows
 
 
 def openapi_daily(data: list, commodity: str = "TX") -> list:
+    """夜盤與遠月沒有成交時是空的，只要求日盤至少有一列收盤價。"""
+    return checked(parse_daily, lambda rows: any(r["session"] == "DAY" and r["close_price"] is not None for r in rows), data, commodity)
+
+
+def parse_daily(data: list, commodity: str = "TX") -> list:
     """欄位和下載檔相同；跳過週選與價差單。"""
     n = lambda r, k, cast=float: clean_number(r[k], cast)
     return [{"trade_date": datetime.strptime(r["Date"], "%Y%m%d").date().isoformat(),
@@ -44,8 +65,10 @@ def openapi_daily(data: list, commodity: str = "TX") -> list:
             and r["ContractMonth(Week)"].strip().isdigit() and len(r["ContractMonth(Week)"].strip()) == 6]
 
 
-def older_end(cursor, start: date, end: date, api_day: date):
-    """OpenAPI 那天以前還有交易日要補 → 補到哪一天；沒有 → None。"""
+def older_end(cursor, start: date, end: date, api_day: date, older: bool):
+    """older（futures 指令）而且 OpenAPI 那天以前還有交易日 → 補到哪一天；沒有 → None。"""
+    if not older:
+        return None
     to = min(end, api_day - timedelta(days=1))
     return to if to >= start and trading_days(start, to, load_closed(cursor)) else None
 
@@ -106,7 +129,7 @@ def merge_futures(cursor, rows: list):
     """, db.to_json(rows))
 
 
-def collect_futures(start: date, end: date = None, commodity: str = "TX") -> int:
+def collect_futures(start: date, end: date = None, commodity: str = "TX", older: bool = False) -> int:
     """最新一天用官方 OpenAPI，先寫入；更早的日子依月份切段向原網站下載（一次最多一個月）。"""
     end = end or start
     total = 0
@@ -120,7 +143,7 @@ def collect_futures(start: date, end: date = None, commodity: str = "TX") -> int
             conn.commit()
             total += len(rows)
         say_api("📈", commodity, api_day, start, end, len(rows))
-        d, end = start, older_end(cursor, start, end, api_day)
+        d, end = start, older_end(cursor, start, end, api_day, older)
         while end and d <= end:
             seg_end = min(end, d.replace(day=calendar.monthrange(d.year, d.month)[1]))
             rows = fetch_futures_daily(d, seg_end, commodity)
@@ -170,7 +193,7 @@ def fetch_futures_institutional(start: date, end: date, commodity: str = "TXF") 
     return rows
 
 
-def openapi_institutional(data: list) -> list:
+def parse_institutional(data: list) -> list:
     """大台、小台、微台 × 自營商、投信、外資；金額單位千元，和下載檔相同。"""
     n = lambda r, k: clean_number(r[k], int)
     return [{"trade_date": datetime.strptime(r["Date"], "%Y%m%d").date().isoformat(),
@@ -179,6 +202,10 @@ def openapi_institutional(data: list) -> list:
              "long_oi": n(r, "OpenInterest(Long)"), "short_oi": n(r, "OpenInterest(Short)"), "net_oi": n(r, "OpenInterest(Net)"),
              "net_oi_amount": n(r, "ContractValueofOpenInterest(Net)(Thousands)")}
             for r in data if r["ContractCode"].strip() in API_INSTI_NAME and r["Item"].strip() in INVESTOR]
+
+
+def openapi_institutional(data: list) -> list:
+    return checked(parse_institutional, lambda rows: len(rows) == 9 and all(v is not None for r in rows for v in r.values()), data)
 
 
 def merge_futures_institutional(cursor, rows: list):
@@ -201,7 +228,7 @@ def merge_futures_institutional(cursor, rows: list):
     """, db.to_json(rows))
 
 
-def collect_futures_institutional(start: date, end: date = None) -> int:
+def collect_futures_institutional(start: date, end: date = None, older: bool = False) -> int:
     """大台、小台、微台的三大法人未平倉；最新一天用官方 OpenAPI，更早的每次請求最多抓三個月（只提供近 3 年）。"""
     end = end or start
     total = 0
@@ -215,7 +242,7 @@ def collect_futures_institutional(start: date, end: date = None) -> int:
             conn.commit()
             total += len(rows)
         say_api("🏦", "期貨法人", api_day, start, end, len(rows))
-        d, end = start, older_end(cursor, start, end, api_day)
+        d, end = start, older_end(cursor, start, end, api_day, older)
         while end and d <= end:
             m = d.month - 1 + INSTI_MONTHS_PER_REQUEST
             seg_end = min(end, date(d.year + m // 12, m % 12 + 1, 1) - timedelta(days=1))

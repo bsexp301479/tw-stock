@@ -150,8 +150,26 @@ def is_due(spec: Spec, d: date, days=None) -> bool:
     return not spec.delay or days is None or (d in days and days.index(d) + spec.delay < len(days))
 
 
+LATEST_ONLY = ("futures", "futures_oi")      # 第 238 輪 R1307：官方 OpenAPI 只給最新一天
+
+
+def gone(key: str, d: date, snap: dict) -> bool:
+    """這天沒有收到、之後的日子已經收到 → 官方來源不再提供，補不到；不算缺、也不再查。"""
+    rows = snap.get(key, {})
+    return key in LATEST_ONLY and not rows.get(d, Row()).n and any(x > d and r.n for x, r in rows.items())
+
+
+def gone_line(days, snap: dict):
+    miss = {SPEC[k].label: "、".join(f"{d:%m/%d}" for d in days if gone(k, d, snap)) for k in LATEST_ONLY}
+    by = {}
+    for label, ds in miss.items():
+        if ds:
+            by.setdefault(ds, []).append(label)
+    return "ℹ️  補不到的日子（期交所官方來源只給最新一天，不算異常，不用再執行）：" + "；".join(f"{'、'.join(v)} {ds}" for ds, v in by.items()) if by else None
+
+
 def missing_keys(d: date, keys, snap: dict, med: dict, days=None) -> tuple:
-    return tuple(k for k in keys if is_due(SPEC[k], d, days) and assess(SPEC[k], snap[k].get(d, Row()), med[k]))
+    return tuple(k for k in keys if not gone(k, d, snap) and is_due(SPEC[k], d, days) and assess(SPEC[k], snap[k].get(d, Row()), med[k]))
 
 
 def due_days(now: datetime, n: int, closed: set) -> list:
@@ -166,7 +184,7 @@ def evaluate(days, snap: dict, now: datetime, errors=None) -> list:
     errors, med, items = errors or {}, medians(snap), []
     for spec in SPECS:
         for i, d in enumerate(days):
-            if not is_due(spec, d, days):
+            if not is_due(spec, d, days) or gone(spec.key, d, snap):
                 continue
             row = snap[spec.key].get(d, Row())
             bad = assess(spec, row, med[spec.key])
@@ -202,7 +220,7 @@ def all_missing_days(items) -> list:
         if not SPEC[i.key].delay:
             by_day.setdefault(i.date, []).append(i)
     return sorted(d for d, its in by_day.items()
-                  if len(its) == sum(is_due(s, d) for s in SPECS if not s.delay) and all(i.status == ABNORMAL and not i.n for i in its))
+                  if sum(i.key not in LATEST_ONLY for i in its) == sum(is_due(s, d) for s in SPECS if not s.delay and s.key not in LATEST_ONLY) and all(i.status == ABNORMAL and not i.n for i in its))
 
 
 def problem_lines(items, last_run=None) -> list:
@@ -548,6 +566,8 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     if gaps:
         out.append("ℹ️  投信沒有持股明細（不算缺）：" + "、".join(f"{label} {d}（{'無持股清單' if r == 'A' else '只有彙總'}）"
                                                     for label, d, r in gaps))
+    if gl := gone_line(days, snap):
+        out.append(gl)
     alerts = state.get("alerts_at")
     out.append(f"\n處置／注意股最後成功：{alerts:%Y-%m-%d %H:%M}" if alerts else "\n處置／注意股最後成功：尚無執行紀錄")
     # 第 24 輪 F24-7b：除權息事件最後成功與筆數、最後一次收集的警告（只顯示，不算異常）
@@ -601,13 +621,13 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
 
 
 def gap_fix(start: date, today: date) -> str:
-    """第 183 輪 U183-A1（R1088）：資料缺口怎麼補。history 不含三大法人金額、台指期、借券、外資持股、當沖、主動 ETF 持股，30 個交易日內用 collect --catch-up --days N 才補得齊。"""
+    """第 183 輪 U183-A1（R1088）：資料缺口怎麼補。history 不含三大法人金額、借券、外資持股、當沖、主動 ETF 持股，30 個交易日內用 collect --catch-up --days N 才補得齊。"""
     n = len(trading_days(start, today))
     if n <= 30:
         n = min(n + 5, 30)          # 多 5 天：隔幾天才執行也補得到
         return f"請補抓：python3 -m twstock collect --catch-up --days {n}"
     return (f"請補抓：先執行 python3 -m twstock history --start {start}，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export"
-            f"（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start {start} --only amount tpex_index sbl qfii dt holdings、python3 -m twstock futures --start {start}）")
+            f"（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start {start} --only amount tpex_index sbl qfii dt holdings；台指期與期貨法人只給最新一天，補不到）")
 
 
 def run_fail_lines(state, last_day: date) -> list:

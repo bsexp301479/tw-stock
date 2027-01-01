@@ -463,6 +463,8 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         conn.close()
 
     _print_summary(items, day_list)
+    if day_list and (gl := health.gone_line(day_list, after)):      # 第 238 輪 R1307
+        print("  " + gl)
     for k in undated_errors:
         print(f"  ❌ {k}：{errors[k]}")
     if gap_hint:

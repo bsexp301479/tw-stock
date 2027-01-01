@@ -30,7 +30,7 @@ def test_old_gaps():
     D = H.due_days(now, H.MEDIAN_DAYS, set())
     full = {s.key: {d: H.Row(10 ** 6, 10 ** 6, 10 ** 6, 10 ** 6) for d in trading_days(D[0] - timedelta(days=40), D[-1], set())} for s in H.SPECS}
     assert C.old_gaps(full, now, 10, set()) is None
-    full["futures"] = {d: r for d, r in full["futures"].items() if d not in (D[3], D[4], D[-2])}
+    full["sbl.TWSE"] = {d: r for d, r in full["sbl.TWSE"].items() if d not in (D[3], D[4], D[-2])}
     out = C.old_gaps(full, now, 10, set())
     assert out and f"{D[3]:%m/%d}、{D[4]:%m/%d}" in out and f"{D[-2]:%m/%d}" not in out and "--catch-up --days" in out, out
     assert C.old_gaps(full, now, 20, set()) is None

@@ -21,8 +21,8 @@ OI = {"Date": "20261231", "ContractCode": "小型臺指期貨", "Item": "外資�
 
 
 def check_parse():
-    r = F.openapi_daily([DAY, NIGHT, {**DAY, "ContractMonth(Week)": "202701W1"}, {**DAY, "ContractMonth(Week)": "202701/202702"}, {**DAY, "Contract": "MTX"}])
-    o = F.openapi_institutional([OI, {**OI, "ContractCode": "電子期貨"}])
+    r = F.parse_daily([DAY, NIGHT, {**DAY, "ContractMonth(Week)": "202701W1"}, {**DAY, "ContractMonth(Week)": "202701/202702"}, {**DAY, "Contract": "MTX"}])
+    o = F.parse_institutional([OI, {**OI, "ContractCode": "電子期貨"}])
     return (len(r) == 2 and r[0] == {"trade_date": "2026-12-31", "commodity_id": "TX", "contract_month": "202701", "session": "DAY", "open_price": 38425.0, "high_price": 39205.0,
                                      "low_price": 38424.0, "close_price": 38870.0, "change": -320.0, "volume": 38445, "settlement": 38875.0, "open_interest": 122518}
             and (r[1]["session"], r[1]["settlement"], r[1]["open_interest"], r[1]["high_price"]) == ("NIGHT", None, None, None)
@@ -54,7 +54,7 @@ def _run(start, end, old=None):
     with mock.patch.object(F, "request", req), mock.patch.object(F.db, "connect", mock.MagicMock()), mock.patch.object(F, "load_closed", lambda c: {date(2027, 1, 1)}), \
             mock.patch.object(F, "merge_futures", lambda c, rows: wrote.extend(r["trade_date"] for r in rows)), contextlib.redirect_stdout(io.StringIO()):
         try:
-            F.collect_futures(start, end)
+            F.collect_futures(start, end, older=True)
             return wrote, asked, False
         except FetchError:
             return wrote, asked, True

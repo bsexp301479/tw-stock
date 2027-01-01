@@ -44,7 +44,7 @@ NOCOLOR = "['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl'
 HASH_PY = {"profile_export": "b41dcac53541", "co_note": "02f6ca87414b", "_load_profile": "3db1e1a51306", "div_screen": "94d75e61cd81"}   # 改前（HEAD a0f245c）
 HASH_JS = {"SCREEN_PRESETS": "7ba92f927172", "SCREEN_GROUPS": "80799e6d4d8c", "SCREEN_DEFAULT": "0e662981aefc", "scrParse": "914941b57816", "scrQuery": "276258c1b2c3"}
 WATCH_OLD = "a09085e09046"   # 改前自選事件卡重大訊息那一行的 sha1
-SELECTS = 69                 # export.py 的 "SELECT" 個數；第 179 輪法人日多 2 個子查詢（QA179-1）
+SELECTS = 70                 # export.py 的 "SELECT" 個數；第 179 輪法人日多 2 個子查詢（QA179-1）
 
 
 # ─── 匯出（驗收 1、2）─────────────────────────────────────────────

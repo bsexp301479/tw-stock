@@ -1976,6 +1976,13 @@ def highlights(d_, adj, tv, pct, net, trust, days, flow_days, idx):
     return out
 
 
+def futures_gaps(cur, fd, oi):
+    """第 238 輪 R1310：加權指數有收盤、但沒有收到台指期或期貨法人的日子（由舊到新）；指數收錄起點以前看不出來。"""
+    have = {date.fromisoformat(x) for x in fd} & set(oi)
+    return [r[0] for r in cur.execute("SELECT trade_date FROM market_index WHERE index_code = 'TAIEX' ORDER BY trade_date").fetchall()
+            if have and min(have) < r[0] < max(have) and r[0] not in have]
+
+
 def pos_show(v, now):
     """第 236 輪 R1301（QA236-2）：一年位置 v = [百分位, 最低, 最高]；現值不是最高時最多 99（同個股頁 R1286）。沒有 v → None。"""
     return None if not v else min(v[0], 99) if now is not None and now < v[2] else v[0]
@@ -2850,7 +2857,7 @@ def export_all() -> float:
     futures = _load_futures(cur)
     oi = load_oi(cur)
     futures_oi = _load_futures_oi(cur, oi)
-    forecast = build_forecast(oi, [date.fromisoformat(x) for x in futures["d"]], futures["ch"]) \
+    forecast = build_forecast(oi, [date.fromisoformat(x) for x in futures["d"]], futures["ch"], futures_gaps(cur, futures["d"], oi)) \
         if futures else None
     if futures:
         futures.update({k: futures[k][-FUTURES_DAYS:] for k in ("d", "m", "o", "h", "l", "c", "ch", "v", "oi")})

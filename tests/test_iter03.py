@@ -945,6 +945,7 @@ def test_s3_adhoc_closure_flow():
     # 期交所有資料：不判定，算異常
     w = World(D(10, 30))
     w.published["futDataDown"].add(FIRST_DAY)
+    run_world(w, T(11, 2, 23, 0))                       # 第 238 輪 R1307：官方只給最新一天，當天就要收到
     w.publish(D(11, 3))
     rc, out = run_world(w, T(11, 3, 18, 0))
     assert rc == 1 and "判定為臨時休市" not in out and not [h for h in w.holidays if h[1] == "adhoc"]
@@ -1045,7 +1046,7 @@ def test_plan_pure():
     snap = _full_snapshot(days, skip={("insti.TWSE", D(10, 30)), ("futures", D(10, 29)), ("futures", D(10, 30))})
     state = {"alerts_at": datetime(2026, 11, 2, 18), "events_to": D(11, 2), "revenue_on": D(11, 2), "collected_at": None}
     p = catchup.make_plan(T(11, 2, 18, 30), 10, snap, state, CLOSED, {(2026, 8): 1980, (2026, 9): 1980})
-    assert p["by_date"] == [(D(10, 30), ("insti.TWSE",))] and p["futures"] == (D(10, 29), D(10, 30))
+    assert p["by_date"] == [(D(10, 30), ("insti.TWSE",))] and p["futures"] is None      # 第 238 輪 R1307：之後的日子已收到，補不到、不再查
     assert p["alerts"] is False and p["events"] is None and p["revenue"] == []
     # 19:00 後再抓一次處置／注意股；已抓過就不再抓
     assert catchup.make_plan(T(11, 2, 19, 30), 10, snap, state, CLOSED, {})["alerts"] is True

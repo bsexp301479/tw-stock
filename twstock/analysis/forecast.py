@@ -37,7 +37,8 @@ def load_oi(cur) -> dict:
     first = {}
     for d, com, inv, net in cur.execute(
             "SELECT trade_date, commodity_id, investor, net_oi FROM futures_institutional ORDER BY trade_date"):
-        raw[d][inv][com] = net or 0
+        if net is not None:             # 第 238 輪 QA238-5：沒有數字的日子整天不採用，不當成 0
+            raw[d][inv][com] = net
         first.setdefault(com, d)
     out = {}
     for d, invs in raw.items():
@@ -79,13 +80,14 @@ def _prob(w: list, x: list) -> float:
     return 1 / (1 + math.exp(-max(-30, min(30, z))))
 
 
-def build_forecast(oi: dict, tx_dates: list, tx_change: list):
-    """tx_dates / tx_change：近月台指期日盤（由舊到新）。回傳網站用的 dict，資料不足時回傳 None。"""
+def build_forecast(oi: dict, tx_dates: list, tx_change: list, gaps=()):
+    """tx_dates / tx_change：近月台指期日盤（由舊到新）；gaps：有開盤、但沒有收到期貨資料的日子（第 238 輪 R1310）：跨過它的增減與下一交易日不拿來訓練與回測。回傳網站用的 dict，資料不足時回傳 None。"""
     dates = [d for d in tx_dates if d in oi]
     if len(dates) < WINDOW + MIN_TRAIN // 2:
         return None
     chg = dict(zip(tx_dates, tx_change))
     nxt = {d: tx_dates[i + 1] for i, d in enumerate(tx_dates[:-1])}
+    cross = lambda a, b: any(a < g < b for g in gaps)
 
     fo = [oi[d]["foreign"] for d in dates]
     tr = [oi[d]["trust"] for d in dates]
@@ -99,7 +101,7 @@ def build_forecast(oi: dict, tx_dates: list, tx_change: list):
         x = [_z(raw[k], i) for k, _ in FEATURES]
         if any(v is None for v in x):
             continue
-        c = chg.get(nxt.get(d)) if d in nxt else None
+        c = chg.get(nxt.get(d)) if d in nxt and not cross(dates[max(0, i - 5)], nxt[d]) else None
         rows.append((d, x, None if c is None else 1 if c > 0 else 0))
 
     labeled = [r for r in rows if r[2] is not None]
@@ -123,6 +125,7 @@ def build_forecast(oi: dict, tx_dates: list, tx_change: list):
     k_last = dates.index(d_last)
     return {
         "date": str(d_last),
+        **({"gap": miss} if (miss := [str(g) for g in gaps if dates[max(0, k_last - 5)] < g < d_last]) else {}),
         "p_up": round(p, 3),
         "view": "偏多" if p >= 0.5 + THRESHOLD else "偏空" if p <= 0.5 - THRESHOLD else "中性",
         "factors": [{"key": k, "name": name, "value": round(raw[k][k_last]),

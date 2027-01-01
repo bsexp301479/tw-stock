@@ -162,11 +162,11 @@ def check_lines(hea=HEA):
             ({"export_errors": [N(12, 3), N(12, 2, 23, 59)]}, [EX + "12/03 00:00" + NOT_YET]),                   # 邊界
             ({"export_errors": [N(12, 2, 23, 59)], "gap_errors": [(N(12, 2, 23, 59), ("a", "b"))]}, []),
             ({"gap_errors": [(N(12, 3, 22, 28), ("2026-10-05", "2026-11-19")), (N(12, 3, 9), ("2026-09-01", "2026-11-18"))]},
-             [GP + "12/03 09:00、12/03 22:28，缺口從 2026-10-05 起；請補抓：先執行 python3 -m twstock history --start 2026-10-05，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start 2026-10-05 --only amount tpex_index sbl qfii dt holdings、python3 -m twstock futures --start 2026-10-05）"]),
+             [GP + "12/03 09:00、12/03 22:28，缺口從 2026-10-05 起；請補抓：先執行 python3 -m twstock history --start 2026-10-05，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start 2026-10-05 --only amount tpex_index sbl qfii dt holdings；台指期與期貨法人只給最新一天，補不到）"]),
             ({"run_errors": [(N(12, 3, 22, 28), {"revenue": "m"})], "ok_at": {"revenue": N(12, 3, 23)}, "export_errors": one,
               "export_ok": N(12, 3, 23), "gap_errors": [(N(12, 3, 22, 28), ("2026-10-05", "2026-11-19"))]},
              ["⚠️  最近收集失敗：月營收，12/03 22:28，訊息：m；之後已成功（12/03 23:00）", EX + "12/03 22:28；之後已成功（12/03 23:00）",
-              GP + "12/03 22:28，缺口從 2026-10-05 起；請補抓：先執行 python3 -m twstock history --start 2026-10-05，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start 2026-10-05 --only amount tpex_index sbl qfii dt holdings、python3 -m twstock futures --start 2026-10-05）"]),
+              GP + "12/03 22:28，缺口從 2026-10-05 起；請補抓：先執行 python3 -m twstock history --start 2026-10-05，再執行 python3 -m twstock collect --catch-up --days 30，最後執行 python3 -m twstock export（30 個交易日以前的其他資料要在匯出前另外補：python3 -m twstock history --start 2026-10-05 --only amount tpex_index sbl qfii dt holdings；台指期與期貨法人只給最新一天，補不到）"]),
             ({"run_errors": [(N(12, 3, 22), {"alerts": "a"})]}, ["⚠️  最近收集失敗：處置／注意股，12/03 22:00，訊息：a；之後還沒有成功紀錄"])]
     for st, want in rows:
         got = f({**S0, **st}, D(12, 3))

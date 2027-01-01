@@ -23,7 +23,7 @@
   python -m twstock events --start 2025-10-30        補抓除權息／減資／面額變更事件（還原價格用；第 19 輪起另存減除股利參考價，分辨配股與現金增資；第 24 輪起一併寫入股利金額與 ETF 除息；和收集共用鎖；第 90 輪起歷年股利也用舊年度，2021 起每半年一個指令回補，例如 --start 2021-01-01 --end 2021-07-02）
   python -m twstock export                           從資料庫匯出網站 JSON（site/data：latest.json、screen.json、stocks/、etfs/、etfp/；含季報、期現貨價差與下次結算日、營收與 EPS 基期、ETF 個股頁、處置／注意股清單與接近處置推算）
   python -m twstock serve                            本機預覽網站 http://localhost:8000
-  python -m twstock futures --start 2025-01-01       台指期日 K 與期貨三大法人未平倉
+  python -m twstock futures --start 2025-01-01       台指期日 K 與期貨三大法人未平倉（官方 OpenAPI 只給最新一天；更早的向原網站問一次，2026/12/30 起多半被拒絕）
   python -m twstock chains                           更新產業鏈族群（櫃買產業價值鏈平台）
   python -m twstock newlisting                       只更新最近上市公司的承銷價（證交所 1 個請求；有寫入日線的收集也會一併更新）
   python -m twstock chanlun 2330                     纏論結構圖（output/chanlun_2330.svg）
@@ -197,10 +197,17 @@ def cmd_serve(args):
 
 def cmd_futures(args):
     from .collectors.futures import collect_futures, collect_futures_institutional
+    from .fetch import FetchError
     start = args.date or args.start or date.today()
     end = (args.end or date.today()) if args.start and not args.date else start
-    collect_futures(start, end, args.commodity)
-    collect_futures_institutional(start, end)
+    err = None
+    for fn, a in ((collect_futures, (start, end, args.commodity)), (collect_futures_institutional, (start, end))):
+        try:
+            fn(*a, older=True)
+        except FetchError as e:         # 第 238 輪 QA238-2：一種失敗，另一種照樣抓
+            err = err or FetchError(f"{e}。官方 OpenAPI 只給最新一天，更早的要向原網站下載；原網站可能不讓程式存取，重跑不一定有用")
+    if err:
+        raise err
 
 
 def cmd_chains(args):
