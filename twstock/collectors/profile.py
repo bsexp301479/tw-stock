@@ -90,6 +90,9 @@ def parse_profiles(rows: list, market: str, today) -> tuple:
             skipped += 1
             continue
         out.append(x)
+    bad = [c for c in ("founded", "listed", "capital") if out and all(x[c] is None for x in out)]
+    if bad:
+        raise ValueError(f"{market} 的 {'、'.join(bad)} 整欄讀不出來，官方欄位可能改過，沿用原本的資料")
     return out, skipped
 
 

@@ -99,6 +99,7 @@ def check_events(ns):
 def check_insti(ns):
     row = [""] * 24
     row[0], row[10], row[13], row[22], row[23] = "3085", "600", "100", "30", "730"
+    row[4], row[7], row[11], row[12], row[16], row[19] = "500", "100", "150", "50", "20", "10"      # 第 243 輪 R1330：分項也要對得上
     tab = lambda *r: {"tables": [{"data": list(r)}]}
 
     def tp(*r):

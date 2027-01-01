@@ -82,7 +82,11 @@ def fetch_financials(market: str, year: int, quarter: int) -> dict:
 
 
 def fetch_balance(market: str, year: int, quarter: int) -> dict:
-    return _fetch("07", balance_row, market, year, quarter)
+    out = _fetch("07", balance_row, market, year, quarter)
+    bad = [c for c, x in out.items() if None not in (v := (x["total_assets"], x["total_liab"], x["total_equity"])) and abs(v[0] - v[1] - v[2]) > 2]
+    if len(bad) * 10 > len(out):        # 第 243 輪 R1330：差 2 千元以內是進位；一成以上對不上多半是欄位放錯
+        raise SchemaError(f"OpenAPI {market} 資產負債表 {len(bad)} 家的負債加權益不等於資產（例如 {bad[0]}），欄位可能改過")
+    return out
 
 
 def collect_financials(year: int, quarter: int, first_seen=None, markets=("TWSE", "TPEx")) -> int:

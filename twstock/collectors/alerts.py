@@ -40,7 +40,7 @@ def roc_date(s):
         return None
     try:
         y, m, d = (int(x) for x in parts)
-        return date(y + 1911, m, d)
+        return date(y if y > 1911 else y + 1911, m, d)
     except ValueError:
         return None
 
@@ -82,6 +82,8 @@ def parse_twse_notice(data) -> list:
     if data.get("stat") != "OK":
         return []
     fields = data.get("fields") or []
+    if data.get("data") and TWSE_NOTICE[5] not in fields:
+        raise FetchError(f"上市注意股找不到「{TWSE_NOTICE[5]}」欄，官方欄位可能改過")
     return [a for a in (parse_alert(dict(zip(fields, r)), *TWSE_NOTICE[1:]) for r in data.get("data") or []) if a]
 
 
@@ -98,6 +100,8 @@ def fetch_tpex_notice(end: date, days: int = NOTICE_DAYS) -> list:
     t = (data.get("tables") or [None])[0] if isinstance(data, dict) else None
     if not isinstance(t, dict) or not isinstance(t.get("data"), list):
         raise FetchError("上櫃注意股回應格式不符")
+    if t["data"] and TPEX_NOTICE[5] not in (t.get("fields") or []):
+        raise FetchError(f"上櫃注意股找不到「{TPEX_NOTICE[5]}」欄，官方欄位可能改過")
     got = [a for a in (parse_alert(dict(zip(t.get("fields") or [], r)), *TPEX_NOTICE[1:]) for r in t["data"]) if a]
     if not got:          # QA221-1：30 天內一定有；讀不出來多半是欄名或日期寫法改了
         raise FetchError("上櫃注意股近 30 天沒有讀到任何一筆，官方欄位可能改過")
@@ -163,7 +167,7 @@ def write_alerts(rows) -> None:
                 ) AS s
                 ON t.stock_id = s.stock_id AND t.alert_type = s.alert_type AND t.announce_date = s.announce_date
                 WHEN MATCHED THEN UPDATE SET
-                    start_date = s.start_date, end_date = s.end_date, reason = s.reason, measure = s.measure
+                    start_date = s.start_date, end_date = s.end_date, reason = COALESCE(s.reason, t.reason), measure = COALESCE(s.measure, t.measure)
                 WHEN NOT MATCHED THEN
                     INSERT (stock_id, alert_type, announce_date, start_date, end_date, reason, measure)
                     VALUES (s.stock_id, s.alert_type, s.announce_date, s.start_date, s.end_date, s.reason, s.measure);

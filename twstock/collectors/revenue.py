@@ -9,7 +9,7 @@ import io
 from datetime import date
 
 from .. import db
-from ..fetch import FetchError, clean_number, request
+from ..fetch import FetchError, SchemaError, clean_number, request
 
 _OPENAPI = {
     "TWSE": "https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
@@ -85,9 +85,10 @@ def _revise(cursor, market: str, year: int, month: int, prev: dict) -> int:
         FROM monthly_revenue mr JOIN stocks s ON s.stock_id = mr.stock_id
         WHERE mr.revenue_year = ? AND mr.revenue_month = ? AND s.market_type = ?
     """, year, month, market)
-    fixed = []
+    fixed, seen = [], 0
     for code, sid, old, *pct in cursor.fetchall():
         new = prev.get(code)
+        seen += bool(new and old is not None)
         if not new or old is None or new == old:
             continue
         mom, yoy = (round((100 + float(p)) * new / old - 100, 2) if p is not None and new > 0 < old else None for p in pct)
@@ -97,6 +98,8 @@ def _revise(cursor, market: str, year: int, month: int, prev: dict) -> int:
             WHERE stock_id = ? AND revenue_year = ? AND revenue_month = ?
         """, new, mom, yoy, new - old, sid, year, month)
         fixed.append(f"{code} {old:,}→{new:,}")
+    if len(fixed) > max(10, seen // 20):      # 第 243 輪 R1327：平常一次最多十幾家，超過半成多半是整份檔案的單位或欄位錯了
+        raise SchemaError(f"{market} {len(fixed)} 家的上月營收和本站 {year}/{month:02d} 不同，單位或欄位可能改過，這次不寫入")
     if fixed:
         print(f"    ✏️  {market} {year}/{month:02d} 公司更正營收 {len(fixed)} 家（千元）：{'、'.join(fixed)}")
     return len(fixed)
@@ -109,7 +112,7 @@ def collect_monthly_revenue(year: int, month: int, force: bool = False) -> int:
     """
     conn = db.connect()
     cursor = conn.cursor()
-    total = 0
+    total, err = 0, None
     try:
         for market in ("TWSE", "TPEx"):
             cursor.execute("""
@@ -155,10 +158,17 @@ def collect_monthly_revenue(year: int, month: int, force: bool = False) -> int:
                         INSERT (stock_id, revenue_year, revenue_month, revenue, revenue_mom, revenue_yoy, ytd_revenue, ytd_prev)
                         VALUES (s.stock_id, ?, ?, s.revenue, s.revenue_mom, s.revenue_yoy, s.ytd_revenue, s.ytd_prev);
                 """, db.to_json(rows), year, month, year, month)
-            _revise(cursor, market, *revenue_month_for(date(year, month, 1)), {c: r["prev"] for c, r in revenue.items()})
+            try:
+                _revise(cursor, market, *revenue_month_for(date(year, month, 1)), {c: r["prev"] for c, r in revenue.items()})
+            except SchemaError as e:            # QA243-1：這個市場整批不寫，另一個市場照收，最後再報錯
+                conn.rollback()
+                err = e
+                continue
             conn.commit()
             print(f"    📋 {market} {year}/{month:02d}：{'重抓' if force else '待補'} {len(pending)} 家，寫入 {len(rows)} 家")
             total += len(rows)
     finally:
         conn.close()
+    if err:
+        raise err
     return total

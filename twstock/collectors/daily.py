@@ -5,6 +5,7 @@
 每張表一次資料庫往返，取代逐筆查詢/更新的上萬次往返。
 """
 import json
+import re
 from datetime import date
 
 import pyodbc
@@ -57,9 +58,7 @@ def parse_taiex(data: dict, d: date):
             if str(row[idx["指數"]]).strip() != "發行量加權股價指數":
                 continue
             # 漲跌點數是絕對值，正負號在「漲跌(+/-)」欄（HTML 片段），與個股相同
-            change = clean_number(row[idx["漲跌點數"]])
-            if change is not None and "-" in str(row[idx["漲跌(+/-)"]]):
-                change = -change
+            change = _signed(row[idx["漲跌點數"]], row[idx["漲跌(+/-)"]])
             close = clean_number(row[idx["收盤指數"]])
             return {"index_code": "TAIEX", "trade_date": d.isoformat(),
                     "close_price": close, "change": change} if close is not None else None
@@ -91,9 +90,7 @@ def parse_twse_indices(data: dict, d: date) -> dict:
             name, close = str(row[idx[first]]).strip(), clean_number(row[idx["收盤指數"]])
             if not name or len(name) > 40 or name in seen or close is None or close <= 0:
                 continue
-            change = clean_number(row[idx["漲跌點數"]])
-            if change is not None and "-" in str(row[idx["漲跌(+/-)"]]):
-                change = -change
+            change = _signed(row[idx["漲跌點數"]], row[idx["漲跌(+/-)"]])
             seen.add(name)
             rows.append({"trade_date": d.isoformat(), "kind": kind, "seq": i, "index_name": name, "close_price": close, "change": change,
                          "note": str(row[k]).strip() if k is not None and len(row) > k else ""})
@@ -101,12 +98,27 @@ def parse_twse_indices(data: dict, d: date) -> dict:
     return out
 
 
+def _signed(val, mark):
+    """漲跌點數是絕對值，正負號另在一欄（HTML 片段）。去掉標籤後不是 + 或 -，而漲跌不是 0 → None（不猜方向）。"""
+    n, s = clean_number(val), re.sub(r"<[^>]*>|&nbsp;|\s", "", str(mark))
+    return n if not n or s == "+" else -n if s == "-" else None
+
+
+def _filled(rows: list, cols, name: str) -> list:
+    """某一欄超過一半讀不出來 → 官方寫法改過，當作沒收到。"""
+    bad = [c for c in cols if sum(r[c] is None for r in rows) * 2 > len(rows)]
+    if bad:
+        raise SchemaError(f"{name}的 {'、'.join(bad)} 超過一半讀不出來，官方寫法可能改過")
+    return rows
+
+
+QUOTE_COLS = ("open_price", "high_price", "low_price", "close_price", "volume", "trade_value", "trade_count", "change")
+
+
 def _twse_quote(row: list, idx: dict) -> dict:
     """MI_INDEX 行情表的一列（股票與 ETF 共用）。"""
     # 漲跌價差是絕對值，正負號在「漲跌(+/-)」欄（HTML 片段，如 <p style= color:green>-</p>）
-    change = clean_number(row[idx["漲跌價差"]])
-    if change is not None and "-" in str(row[idx["漲跌(+/-)"]]):
-        change = -change
+    change = _signed(row[idx["漲跌價差"]], row[idx["漲跌(+/-)"]])
     return {
         "stock_code": str(row[idx["證券代號"]]).strip(), "stock_name": str(row[idx["證券名稱"]]).strip(),
         "open_price":  clean_number(row[idx["開盤價"]]),
@@ -120,9 +132,22 @@ def _twse_quote(row: list, idx: dict) -> dict:
     }
 
 
+def _of_day(data: dict, d: date) -> dict:
+    """第 243 輪 R1326：回應寫的日期不是要的那天（尚未公布時給前一個交易日）→ 當作尚無資料；那天已經過去還這樣 → 報錯（QA243-2：不可當成臨時休市）。沒有日期、或寫法不認得時照舊放行。"""
+    s = re.sub(r"\D", "", str(data.get("date") or ""))
+    s = str(int(s) + 19110000) if len(s) == 7 else s
+    if not re.fullmatch(r"20\d{6}", s) or s == f"{d:%Y%m%d}":
+        return data
+    what = f"官方給的是 {s[4:6]}/{s[6:]} 的資料，不是 {d:%m/%d}"
+    if d < tw_now().date() and (data.get("data") or any(t.get("data") for t in data.get("tables") or [])):
+        raise SchemaError(what)
+    print(f"    ℹ️  {what}，當作還沒公布")
+    return {}
+
+
 def _mi_index(d: date) -> dict:
-    return request("GET", f"{TWSE}/afterTrading/MI_INDEX",
-                   params={"response": "json", "date": f"{d:%Y%m%d}", "type": "ALLBUT0999"})
+    return _of_day(request("GET", f"{TWSE}/afterTrading/MI_INDEX",
+                   params={"response": "json", "date": f"{d:%Y%m%d}", "type": "ALLBUT0999"}), d)
 
 
 def fetch_twse_daily(d: date, data=None):
@@ -141,14 +166,14 @@ def fetch_twse_daily(d: date, data=None):
         idx = {f: i for i, f in enumerate(fields)}
         code = lambda row: str(row[idx["證券代號"]]).strip()
         rows = table.get("data", [])
-        results = [_twse_quote(r, idx) for r in rows if is_valid_stock_code(code(r))]
+        results = _filled([_twse_quote(r, idx) for r in rows if is_valid_stock_code(code(r))], QUOTE_COLS, "上市行情")
         return results, taiex, (idx, [r for r in rows if is_etf_code(code(r))])
     raise SchemaError("MI_INDEX 找不到含「證券代號」的個股表")
 
 
 def fetch_twse_pe(d: date) -> dict:
-    data = request("GET", f"{TWSE}/afterTrading/BWIBBU_d",
-                   params={"response": "json", "date": f"{d:%Y%m%d}", "selectType": "ALL"})
+    data = _of_day(request("GET", f"{TWSE}/afterTrading/BWIBBU_d",
+                   params={"response": "json", "date": f"{d:%Y%m%d}", "selectType": "ALL"}), d)
     if data.get("stat") != "OK":
         return {}
     idx = {f: i for i, f in enumerate(data.get("fields", []))}
@@ -177,8 +202,8 @@ def _check_insti(rows: dict, name: str) -> dict:
 
 def fetch_twse_insti(d: date) -> dict:
     """上市三大法人買賣超（股）。外資 = 外陸資（不含外資自營商）+ 外資自營商。"""
-    data = request("GET", f"{TWSE}/fund/T86",
-                   params={"response": "json", "date": f"{d:%Y%m%d}", "selectType": "ALLBUT0999"})
+    data = _of_day(request("GET", f"{TWSE}/fund/T86",
+                   params={"response": "json", "date": f"{d:%Y%m%d}", "selectType": "ALLBUT0999"}), d)
     if data.get("stat") != "OK":
         return {}
     idx = {f: i for i, f in enumerate(data["fields"])}
@@ -222,6 +247,8 @@ def parse_twse_breadth(data: dict, d: date):
 # ─── 上櫃 ─────────────────────────────────────────────────
 def _tpex_tables(path: str, d: date) -> list:
     data = request("POST", f"{TPEX}/{path}", data={"date": f"{d:%Y/%m/%d}", "response": "json"})
+    if path != "indexInfo/inx":             # 櫃買指數一次一個月，每列有自己的日期
+        data = _of_day(data, d)
     return [t for t in data.get("tables", []) if t.get("fields") and t.get("data")]
 
 
@@ -248,7 +275,7 @@ def fetch_tpex_daily(d: date) -> tuple:
         if "代號" not in idx:
             continue
         code = lambda row: str(row[idx["代號"]]).strip()
-        return ([_tpex_quote(r, idx) for r in table["data"] if is_valid_stock_code(code(r))], None,
+        return (_filled([_tpex_quote(r, idx) for r in table["data"] if is_valid_stock_code(code(r))], QUOTE_COLS, "上櫃行情"), None,
                 (idx, [r for r in table["data"] if is_etf_code(code(r))]))
     if tables:
         raise SchemaError("dailyQuotes 找不到含「代號」的行情表")
@@ -336,16 +363,20 @@ def fetch_tpex_insti(d: date) -> dict:
     4 外資(不含外資自營商) / 7 外資自營商 / 10 外資合計 / 13 投信 /
     16 自營商自行買賣 / 19 自營商避險 / 22 自營商合計 / 23 三大法人合計
     """
-    data = request("GET", f"{TPEX}/insti/dailyTrade",
-                   params={"type": "Daily", "sect": "EW", "date": f"{d:%Y/%m/%d}", "response": "json"})
+    data = _of_day(request("GET", f"{TPEX}/insti/dailyTrade",
+                   params={"type": "Daily", "sect": "EW", "date": f"{d:%Y/%m/%d}", "response": "json"}), d)
     tables = data.get("tables") or [{}]
     num = lambda row, i: clean_number(row[i], int) or 0
+    rows = [r for r in tables[0].get("data", []) if is_valid_stock_code(r[0])]
+    bad = [r[0] for r in rows if num(r, 4) + num(r, 7) != num(r, 10) or num(r, 11) - num(r, 12) != num(r, 13) or num(r, 16) + num(r, 19) != num(r, 22)]
+    if len(bad) * 10 > len(rows):
+        raise SchemaError(f"上櫃法人買賣超 {len(bad)} 檔的分項和合計對不上（例如 {bad[0]}），欄位順序可能改過")
     return _check_insti({
         row[0].strip(): {
             "foreign_net": num(row, 10), "trust_net": num(row, 13),
             "dealer_net": num(row, 22), "total_net": num(row, 23),
         }
-        for row in tables[0].get("data", []) if is_valid_stock_code(row[0])
+        for row in rows
     }, "上櫃")
 
 
@@ -413,7 +444,7 @@ def parse_twse_margin(data: dict) -> tuple:
     by = {}
     for r in total_t.get("data") or []:
         label = str(r[0])
-        key = "amount" if label.startswith("融資金額") else "margin" if label.startswith("融資(") else \
+        key = "amount" if label.startswith("融資金額(仟元") else "margin" if label.startswith("融資(") else \
             "short" if label.startswith("融券(") else None
         if key and len(r) > max(i, j):
             by[key] = (r[i], r[j])
@@ -448,7 +479,7 @@ def parse_tpex_margin(data: dict) -> tuple:
     if isinstance(summary, str):
         summary = json.loads(summary)
     lots = next((s for s in summary if any("合計" in str(x) for x in s)), None)
-    amount = next((s for s in summary if any("融資金" in str(x) for x in s)), None)
+    amount = next((s for s in summary if any("融資金(仟元" in str(x) for x in s)), None)
     if lots is None or amount is None or min(len(lots), len(amount)) < len(idx):
         raise SchemaError(f"margin/balance summary 不符：{str(summary)[:200]}")
     mp, mb, sp, sb = (idx[f] for f in ("前資餘額(張)", "資餘額", "前券餘額(張)", "券餘額"))
@@ -456,12 +487,12 @@ def parse_tpex_margin(data: dict) -> tuple:
 
 
 def fetch_twse_margin(d: date) -> tuple:
-    return parse_twse_margin(request("GET", f"{TWSE}/marginTrading/MI_MARGN",
-                                     params={"response": "json", "date": f"{d:%Y%m%d}", "selectType": "ALL"}))
+    return parse_twse_margin(_of_day(request("GET", f"{TWSE}/marginTrading/MI_MARGN",
+                                     params={"response": "json", "date": f"{d:%Y%m%d}", "selectType": "ALL"}), d))
 
 
 def fetch_tpex_margin(d: date) -> tuple:
-    return parse_tpex_margin(request("POST", f"{TPEX}/margin/balance", data={"date": f"{d:%Y/%m/%d}", "response": "json"}))
+    return parse_tpex_margin(_of_day(request("POST", f"{TPEX}/margin/balance", data={"date": f"{d:%Y/%m/%d}", "response": "json"}), d))
 
 
 # ─── 借券賣出（第 11 輪 B14；上市 TWT93U、上櫃 margin/sbl；股；股票、ETF、其他證券同一個回應）──
@@ -992,8 +1023,8 @@ def parse_insti_amount(data: dict, d: date) -> list:
 
 
 def fetch_twse_insti_amount(d: date) -> list:
-    data = request("GET", f"{TWSE}/fund/BFI82U",
-                   params={"response": "json", "type": "day", "dayDate": f"{d:%Y%m%d}"})
+    data = _of_day(request("GET", f"{TWSE}/fund/BFI82U",
+                   params={"response": "json", "type": "day", "dayDate": f"{d:%Y%m%d}"}), d)
     return parse_insti_amount(data, d)
 
 
@@ -1168,6 +1199,7 @@ def _collect_key(key: str, d: date, cache: dict) -> int:
         else:
             row = fetch_tpex_breadth(d)
         if row:
+            _filled([row], ("up", "up_limit", "down", "down_limit", "flat"), "漲跌家數")
             _save(merge_breadth, row)
         return 1 if row else 0
     if dataset == HOLDINGS_DS:
@@ -1214,10 +1246,12 @@ def _collect_key(key: str, d: date, cache: dict) -> int:
     if dataset == QFII:
         stocks = [r for r in fetch_qfii(d, market) if is_valid_stock_code(r["stock_code"])]
         if stocks:
+            _filled(stocks, ("issued", "fh_shares"), "外資持股")
             _save(merge_qfii, d, stocks)
         return len(stocks)                              # 0 = 尚未公布
     amount = (fetch_tpex_insti_amount if market == "TPEx" else fetch_twse_insti_amount)(d)    # "amount" = 上市、"amount.TPEx" = 上櫃
     if amount:
+        _filled(amount, ("buy_amount", "sell_amount", "net_amount"), "法人金額")
         _save(merge_insti_amount, amount)
     return len(amount)
 

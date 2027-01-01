@@ -254,6 +254,9 @@ def run_history(start: date, end: date, datasets=ALL_DATASETS, force=False,
                 print(f"  ❌ {e}")
                 blocked_at = end
                 break
+            except PARSE_ERRORS as e:          # QA243-3
+                schema_err = (date(y, m, 1), e)
+                break
 
     print(f"\n{'=' * 50}\n✅ 成功：{f'{success} 天' if keys else f'{month_ok} 個月'}")
     if no_data:

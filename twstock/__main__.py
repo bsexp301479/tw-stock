@@ -306,7 +306,7 @@ def main(argv=None):
 
     args = p.parse_args(argv)
     import pyodbc
-    from .fetch import FetchError
+    from .fetch import FetchError, SchemaError
     hint = EXPORT_HINT if args.cmd in ("collect", "export") else ""
     try:
         return args.fn(args) or 0
@@ -317,9 +317,9 @@ def main(argv=None):
         from .db import why
         print(f"❌ 連不上資料庫或資料表不存在（{why(e) or '請確認 Docker 與容器已啟動，並執行過 setup-db'}）：{str(e).splitlines()[0][:200]}")
         return 2
-    except (FetchError, OSError) as e:      # 第 180 輪：連線失敗、磁碟滿不印 Traceback
+    except (FetchError, SchemaError, OSError) as e:      # 第 180 輪：連線失敗、磁碟滿不印 Traceback
         at = [f for f in traceback.extract_tb(e.__traceback__) if "twstock" in f.filename]
-        where = "" if isinstance(e, FetchError) or not at else f"（{type(e).__name__}，{Path(at[-1].filename).name}:{at[-1].lineno}）"
+        where = "" if isinstance(e, (FetchError, SchemaError)) or not at else f"（{type(e).__name__}，{Path(at[-1].filename).name}:{at[-1].lineno}）"
         print(f"\n❌ {e}{where}\n   排除原因後用同樣的指令重跑即可" + hint)
         return 1
     except KeyboardInterrupt:

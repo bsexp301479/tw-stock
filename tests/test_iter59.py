@@ -122,7 +122,7 @@ def check_parse(src=PRO):
     y = by["911608"]
     assert (y["par_text"], y["par"], y["spokes_title"], y["president"], y["founded"], y["listed"], y["capital"], y["out_date"]) == \
         ("不適用", None, None, None, None, None, None, D(2026, 12, 1))
-    assert P["parse_profiles"]([{"出表日期": "11512xx", "公司代號": "1", "公司名稱": "甲"}], "TWSE", TODAY)[0][0]["out_date"] == TODAY   # 出表日期無法解析 → 今天
+    assert P["parse_profiles"]([{"出表日期": "11512xx", "公司代號": "1", "公司名稱": "甲", "成立日期": "19870221", "上市日期": "19940905", "實收資本額": "1"}], "TWSE", TODAY)[0][0]["out_date"] == TODAY   # 出表日期無法解析 → 今天
     z = {x["code"]: x for x in b}["8291"]
     assert (z["capital"], z["private_sh"], z["president"], z["website"], z["address"][:6], z["tax_id"]) == (85644400, 3535453, "何新斌", "www.shinemore.com.tw", "No.208", "16431363")
     assert {x["code"]: x for x in b}["5236"]["par_text"] == "0.1" and {x["code"]: x for x in b}["5236"]["par"] is None

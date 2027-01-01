@@ -104,7 +104,7 @@ def check_parse(src=DLY):
 
 def test_parse():
     assert check_parse()
-    assert hashlib.sha1(inspect.getsource(daily.parse_taiex).encode()).hexdigest()[:12] == "0607285b4af3"   # parse_taiex 不改
+    assert hashlib.sha1(inspect.getsource(daily.parse_taiex).encode()).hexdigest()[:12] == "fb81e07e5243"   # parse_taiex 不改（第 243 輪 R1325：正負號共用 _signed）
 
 
 def check_abnormal(src=DLY):
@@ -119,7 +119,7 @@ def check_abnormal(src=DLY):
         t["fields"], t["data"] = t["fields"][:5], [r[:5] for r in t["data"]]
     a, b, c = f(sample(first=("指標", "報酬指數")), D3), f(sample(first=("指數", "指數")), D3), f(no_note, D3)
     return (names == ["發行量加權股價指數", "水泥窯製類指數", "塑膠化工類指數", "名" * 40, "正號", "空白號"] and g["P"][1]["close_price"] == 692.91
-            and [r["change"] for r in g["P"][3:]] == [-1, 2, 3] and a["P"] is None and len(a["R"]) == 4 and b["R"] is None and len(b["P"]) == 40
+            and [r["change"] for r in g["P"][3:]] == [-1, 2, None] and a["P"] is None and len(a["R"]) == 4 and b["R"] is None and len(b["P"]) == 40
             and len(c["P"]) == 40 and all(r["note"] == "" for r in c["P"]) and f({"stat": "OK", "tables": []}, D3) == {"P": None, "R": None})
 
 
