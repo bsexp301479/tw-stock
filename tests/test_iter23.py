@@ -210,8 +210,8 @@ console.log(JSON.stringify([perfHTML(full, 'TWSE', null), perfHTML(fresh, 'TWSE'
     assert '<td>今年以來</td><td class="num dn">-13.06%</td><td class="num up">+50.79%</td>' in a and "上市以來" not in a
     assert "還原價（含股息）；指數不含股息，長區間的差距會偏向個股" in a and "今年以來從 2025-12-31 收盤起算；52 週從 2025-11-13 收盤起算" in a
     assert '<tr><td>120 日</td><td class="num flat">--</td><td class="num flat">--</td><td class="num flat">--</td></tr>' in b
-    assert "<td>上市以來<span>07/23 起</span></td>" in b and "不是承銷價" in b and "本站第一個成交日 2026-07-23" in b
-    assert "<th>櫃買指數</th>" in c and "至 11/13，本股最後成交 11/05</span>" in c and "上櫃以來<span>07/23 起</span>" in d
+    assert "<td>上市以來<span>07/23 收盤起</span></td>" in b and "不是承銷價" in b and "本站第一個成交日 2026-07-23" in b
+    assert "<th>櫃買指數</th>" in c and "至 11/13，本股最後成交 11/05</span>" in c and "上櫃以來<span>07/23 收盤起</span>" in d
     # 位置：走勢分頁 K 線卡之後、技術面訊號之前；不在頂端指標卡（test_iter13 的統計卡區段）；ETF 沒有 pf
     assert "${data.pf ? perfHTML(data.pf, data.market, noTrade ? P.d[lt] : null) : ''}" in STK
     assert STK.index('id="mC"') < STK.index("perfHTML(data.pf") < STK.index('id="sigTitle"')

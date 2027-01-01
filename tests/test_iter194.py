@@ -97,7 +97,7 @@ def check_text(app=APP):
 
 def check_day(app=APP):
     ln = line(app, "  const st = !S ?")
-    ln2 = next(x for x in app.splitlines() if x.startswith("    : `<span class=\"nw\">${md(S.d)}（週${wd}）結算</span><span"))
+    ln2 = next(x for x in app.splitlines() if x.startswith("    : `<span class=\"nw\">${md(S.d)}（週${wd}）結算</span>${F.d["))
     roll = app[app.index("`<i class=\"al al-r\">${dayOf("):]
     roll = roll[:roll.index("</i>`") + 5]
     o = _node("const md = d => d.slice(5).replace('-', '/'); let now; const dayOf = d => d === now ? '今天' : md(d), wd = '三', S = { n: 0, d: '2026-12-16' }, F = { d: ['2026-12-17'] }, k = 0; const f = n => { now = n;\n" + ln + "\n" + ln2 + f"\n return [st, {roll}].map(x => x.replace(/<[^>]+>/g, '')); }};\nconsole.log(JSON.stringify([...f('2026-12-16'), ...f('2026-12-17')]));")

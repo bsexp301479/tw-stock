@@ -19,13 +19,13 @@ def check_hold(app=APP):
 const D = (d, c, t = '息') => ({ d, c, t }), V = o => { App.stockCache = o; return { s: { rows: Object.keys(o).map(c => ({ c, h: [1000, 1], v: 100n, T: 100n, x: { n: c } })) }, e: { rows: [] }, all: {} }; };
 const F = { 甲: { dv: [], dvy: { y: [[2024, 1, 0, 1], [2025, 3, 0, 1]] } }, 乙: { dv: [D('2026-08-01', 0, '權')], dvy: { y: [[2024, 3, 0, 1], [2025, 0.4, 0, 1], [2026, 0, 50, 1]] } }, 丙: { dv: [], dvy: { y: [[2025, null, null, 1, 2]] } }, 丁: { dv: [], dvy: { y: [[2023, 2, 0, 1]] } },
   戊: { dv: [D('2025-12-31', 2), D('2026-06-01', 1.5)], dvy: { y: [[2025, 2, 0, 1], [2026, 1.5, 0, 1]] } }, 己: { dv: [] } };
-const run = d => { App.latest.date = d; const v = V(F), r = holdDv(v), h = holdDvHTML(v).replace(/<[^>]*>/g, ''); return [r.no, r.low.concat(r.low2), String(r.sum), String(r.cy), (h.match(/依除息日：.*?以後）/) || [''])[0], h.includes('也可能是今年比較晚除息（括號是最近一次的年度與每股合計）：甲（2025 年 3 元）')]; };
+const run = d => { App.latest.date = d; const v = V(F), r = holdDv(v), h = holdDvHTML(v).replace(/<[^>]*>/g, ''); return [r.no, r.low.concat(r.low2), String(r.sum), String(r.cy), (h.match(/依除息日：.*?(以後）|全年 [0-9,]+ 元)/) || [''])[0], h.includes('也可能是今年比較晚除息（括號是最近一次的年度與每股合計）：甲（2025 年 3 元）')]; };
 console.log(JSON.stringify([run('2026-12-24'), run('2027-01-04'), run('2026-12-31')]));""")
     if o is None:
         return True
     no = ["甲（2025 年 3 元）", "乙（2025 年 0.4 元）", "丙（2025 年）"]
     return o == [[no, ["戊 2 → 1.5"], "3500", "1500", "依除息日：2026 年 1,500 元（到 12/24）、2025 年 2,000 元（只含 12/25 以後）", True],
-                 [no, ["戊 2 → 1.5"], "1500", "0", "依除息日：2027 年 0 元（到 01/04）、2026 年 1,500 元（只含 01/05 以後）", True], [no, ["戊 2 → 1.5"], "1500", "1500", "", True]] or o
+                 [no, ["戊 2 → 1.5"], "1500", "0", "依除息日：2027 年 0 元（到 01/04）、2026 年全年 1,500 元", True], [no, ["戊 2 → 1.5"], "1500", "1500", "", True]] or o
 
 
 def check_stop(stk=STK):

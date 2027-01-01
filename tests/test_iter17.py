@@ -62,7 +62,7 @@ def test_openapi_failure_still_all_or_nothing():
 
 def test_summary_days_label():
     rows = [{"market": "TWSE", "alert_type": "notice"}, {"market": "TPEx", "alert_type": "notice"}]
-    assert "注意 上市 1（近 30 天）／上櫃 1 筆" in alerts.alert_summary(rows, days_label=True)[0]
+    assert "注意 上市 1（近 30 天）／上櫃 1（近 30 天） 筆" in alerts.alert_summary(rows, days_label=True)[0]
     assert "注意 上市 1／上櫃 1 筆" in alerts.alert_summary(rows)[0]                 # 預設不變（第 16 輪格式）
     buf = StringIO()
     with patched(fetch_alerts=lambda: rows, write_alerts=lambda r: None), redirect_stdout(buf):

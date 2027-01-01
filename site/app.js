@@ -366,6 +366,9 @@ function setupSearch() {
   // 第 152 輪 A148-6（R850）：一般說法 → 站內已有的內容；都接在最後，原有結果不變。第 6 項 = 族群的分組，只比對說法的開頭（打「衛星」「科技」時族群本來就會列）
   SYN.push(['mdd', '風險'], ['margin', '放空、做空'], ['eps', '財報、季報'], ['#/tools/cp', '定期定額', '複利']);
   PAGES.push(['#/etf', '槓桿／反向 ETF', '槓桿、反向', 'lr'], ['#/bubble', '太空衛星科技', '低軌衛星', , , 'chain']);
+  // 第 221 輪 B220-3（R1246）：站上自己寫出來的詞與一般說法；都接在最後
+  SYN.push(['cchg', '面額變更、股票分割'], ['alert', '預收款券、分盤交易'], ['bias', '乖離率'], ['#/tools/ac', '攤平', '平均成本']);
+  PAGES.push(['#/rank/screen?sr=20&ma=1&tv=0.5', '軋空觀察', '']);
   // 第 204 輪 B204-1（R1187）：第 8 項 = 產業鏈的區段；這一批要打完整個說法才列，打到一半時原有結果不變
   [['營建、建商', '建材營造', 'industry'], ['新藥', '製藥', 'chain'], ['水冷', '散熱', 'concept'], ['壽險', '金融保險', 'industry'], ['網通', '通信網路', 'industry'], ['電線電纜', '電器電纜', 'industry'], ['自行車', '運動休閒', 'industry'],
     ['航空', '交通運輸及航運', 'chain', '海陸空大眾運輸'], ['半導體設備', '半導體', 'chain', '生產製程及檢測設備'], ['abf、abf載板', '印刷電路板', 'chain', '硬板、軟板、IC載板製造'], ['光學鏡頭', '電腦週邊', 'chain', '光學鏡片、鏡頭']]
@@ -1135,7 +1138,7 @@ function spreadHTML(F, k, roll) {
     : `<span class="nw">價差 <b class="num ${cls(sp)}">${sgn(sp)}</b> 點</span><span class="nw">（${sp > 0 ? '正價差' : sp < 0 ? '逆價差' : '平價'}，${fmt(Math.abs(sp / (F.c[k] - sp) * 100), 2)}%${tag ? '，' + tag : ''}）</span>`;
   const wd = S ? '日一二三四五六'[new Date(S.d + 'T00:00:00').getDay()] : '';
   const st = !S ? '' : S.n === 0 ? `<span class="nw">${dayOf(S.d) === '今天' ? `今天結算（${md(S.d)}，週${wd}）` : `${md(S.d)}（週${wd}）結算`}</span>`
-    : `<span class="nw">${md(S.d)}（週${wd}）結算</span><span class="nw">，還有 ${S.n} 個交易日${wd !== '三' ? '（遇休市順延）' : ''}</span>`;
+    : `<span class="nw">${md(S.d)}（週${wd}）結算</span>${F.d[F.d.length - 1] < App.latest.date ? '' : `<span class="nw">，還有 ${S.n} 個交易日${wd !== '三' ? '（遇休市順延）' : ''}</span>`}`;   // 第 221 輪 A220-1（R1248）：台指期比資料日舊時不寫天數
   const n = Math.min(60, F.d.length), s60 = (F.sp || []).slice(-n), short = '期貨 13:45、加權指數 13:30 收盤，時間不同；結算日是本站推算，以期交所公告為準';
   return `<div class="fut-sp small"><div>${v}　${st}</div>
       ${spreadSpark(s60, F.m.slice(-n))}${s60.filter(x => x != null).length > 1 ? `<div class="muted">價差近 ${n} 個交易日（${md(F.d.at(-n))}～${md(F.d[k])}），虛線 = 換月</div>` : ''}
@@ -3195,13 +3198,13 @@ function holdEdit(sec, c) {
 // 比率的分母只含算得出股利的持股；讀不到、沒拆開現金、外幣、沒有收盤價的列出名稱，不當成 0。dvBad = 換頁次序＋代號，換頁或按「重新載入」才再讀一次
 const dvBad = new Set();
 function holdDv(V) {
-  const t = Date.parse(App.latest.date), y = +App.latest.date.slice(0, 4), o = { m: Array(12).fill(0n), sum: 0n, v: 0n, T: 0n, up: 0n, rows: [], wait: [], bad: [], un: [], nc: [], fx: [], chg: [], y1: [], hi: [], low: [], low2: [], no: [], cy: 0n };
+  const t = Date.parse(App.latest.date), y = +App.latest.date.slice(0, 4), o = { m: Array(12).fill(0n), sum: 0n, v: 0n, T: 0n, up: 0n, rows: [], wait: [], bad: [], un: [], nc: [], fx: [], chg: [], y1: [], hi: [], low: [], low2: [], no: [], cy: 0n, py: 0n, pyBad: 0 };
   V.s.rows.concat(V.e.rows).filter(x => x.h).forEach(x => {
     const n = esc(x.x.n), d = x.e && !x.x.dvc ? {} : App.stockCache[x.c];   // 近一年沒有配息的 ETF 不用讀檔
     if (x.fx || x.v == null) return o[x.fx ? 'fx' : 'nc'].push(n);
     if (!d) return dvBad.has(App.nav + x.c) ? o.bad.push(n) : o.wait.push(x);
     const r = dvYear(d.dv).y.filter(r => r.t !== '權'), q = BigInt(x.h[0]);
-    if (r.some(r => r.c == null)) return o.un.push(n);
+    if (r.some(r => r.c == null)) { o.pyBad = 1; return o.un.push(n); }   // QA221-2
     let s = 0n;
     r.forEach(r => { const a = q * BigInt(Math.round(r.c * 1e4 + 1e-6)) / 10000n; s += a; o.m[r.d.slice(5, 7) - 1] += a; if (+r.d.slice(0, 4) === y) o.cy += a; });
     o.sum += s; o.v += x.v; o.T += x.T;
@@ -3209,6 +3212,7 @@ function holdDv(V) {
     if (s) { o.rows.push([n, s]); if (chg) o.chg.push(n); if (x.x.dvm >= 1.5 && !x.x.y1) { o.hi.push(n); o.up += s; } }
     if (d.prices && t - Date.parse(d.prices.d[0]) < 31536e6) o.y1.push(n);
     // 第 184 輪 U184-B1（R1098）：比的是兩個年度，股本變動看檔案裡的全部；配股欄 null = 有配股、官方沒有股數，不列（ETF 沒有配股欄）
+    if (b && b[1] == null) o.pyBad = 1; else if (b) o.py += q * BigInt(Math.round(b[1] * 1e4 + 1e-6)) / 10000n;   // 第 221 輪 B220-1（R1244）：去年全年，每股現金合計 × 現在的股數
     const flat = r => x.e || r[2] === 0, cc = (d.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp);
     // 第 205 輪 A205-1（R1191）：近一年沒有現金股利、前兩個年度有的另列，不放進年度比較
     const z = !dvYear(d.dv).y.some(r => r.t !== '權') && d.dvy?.y.findLast(r => r[0] >= y - 2 && r[3] && r[1] !== 0);
@@ -3222,13 +3226,14 @@ function holdDv(V) {
 }
 function holdDvHTML(V) {
   const o = holdDv(V), L = App.latest, y = +L.date.slice(0, 4), max = o.m.reduce((a, b) => b > a ? b : a, 1n), pc = X => fmt(Number(o.sum) * 1e4 / Number(X), 2) + '%';
+  if (o.pyBad || o.wait.length || o.bad.length) o.py = 0n;      // 第 221 輪 B220-1：有一檔算不出去年全年，就照舊寫「只含…以後」
   const s0 = '依除息月份列出，入帳通常晚幾週；未扣稅與費用';     // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   if (!V.s.rows.concat(V.e.rows).some(x => x.h)) return '';
   const li = (a, f) => a.length ? `<div>${f(a.join('、'))}</div>` : '';
   return `<div class="sec-h"><h2>近一年股利</h2><span class="muted small">過去 365 天的除息紀錄 × 現在的股數，不是預估</span></div>` +
     (o.wait.length ? `<div class="muted small">讀取中，還有 ${o.wait.length} 檔</div>` : '') +
     (o.sum ? `<div class="h-all">${o.wait.length ? '已讀取的' : ''}合計 <b class="num">${fmt(Number(o.sum))}</b> 元　<span class="nw">÷ 市值 ${pc(o.v)}</span>　<span class="nw">÷ 成本 ${pc(o.T)}</span></div>` : o.v && !o.wait.length ? '<div>計入的持股近一年沒有現金股利</div>' : '') +
-    (o.sum > o.cy ? `<div class="small">依除息日：<span class="nw">${y} 年 ${fmt(Number(o.cy))} 元（到 ${md(L.date)}）</span>、<span class="nw">${y - 1} 年 ${fmt(Number(o.sum - o.cy))} 元（只含 ${md(new Date(Date.parse(L.date) - 364 * 864e5).toISOString().slice(0, 10))} 以後）</span></div>` : '') +   // 第 205 輪 A205-3（R1193）
+    (o.sum > o.cy ? `<div class="small">依除息日：<span class="nw">${y} 年 ${fmt(Number(o.cy))} 元（到 ${md(L.date)}）</span>、<span class="nw">${o.py ? `${y - 1} 年全年 ${fmt(Number(o.py))} 元` : `${y - 1} 年 ${fmt(Number(o.sum - o.cy))} 元（只含 ${md(new Date(Date.parse(L.date) - 364 * 864e5).toISOString().slice(0, 10))} 以後）`}</span></div>` : '') +   // 第 205 輪 A205-3（R1193）
     (o.sum || o.wait.length ? `<div class="dv-m">${o.m.map((a, i) => `<div><span>${i + 1} 月</span> <b class="num">${fmt(Number(a))}</b><i style="width:${Number(a * 100n / max)}%"></i></div>`).join('')}</div>` : '') +
     '<div class="small dv-l">' + li(o.no, t => `近一年沒有現金股利，可能是不發、也可能是今年比較晚除息（括號是最近一次的年度與每股合計）：${t}`) + li(o.low, t => `${y} 年每股現金比 ${y - 1} 年少（元）：${t}`) + li(o.low2, t => `${y} 年次數還不到 ${y - 1} 年，改看 ${y - 1} 年每股現金比 ${y - 2} 年少（元）：${t}`) +
     li(o.hi, t => `近一年配息是前三年平均的 1.5 倍以上：${t}（共 ${fmt(Number(o.up))} 元，占合計 ${fmt(Number(o.up) / Number(o.sum) * 100, 1)}%）`) +
@@ -3238,6 +3243,7 @@ function holdDvHTML(V) {
     li(o.bad, t => `沒有計入（暫時讀不到資料）：${t}　<button type="button" class="chip" data-retry>重新載入</button>`) + '</div>' +
     `<div class="muted small" style="margin-top:6px">${noteHTML(s0, [
       '算法和個股頁的「近一年現金股利合計」「近一年配息」相同：以資料日往前 365 天的除息紀錄、換成目前單位的每股金額，乘上現在的股數；每次元以下捨去。這段期間股數有變動、或除息後才買入的，和實際領到的不同。',
+      o.sum > o.cy && o.py && `「${y - 1} 年全年」= 那一年每股現金合計 × 現在的股數，和逐次計算的合計可能差幾元；依除息日歸年，年底除息、隔年才入帳的算在除息那一年；近一年沒有配息的 ETF 不含。`,
       '沒有扣所得稅、二代健保補充保費與匯費；配股不計。「÷ 市值」「÷ 成本」只用有計入的持股當分母，沒有配發的也算在內。',
       `「${y} 年比 ${y - 1} 年少」依除息年度，${y} 年算到 ${md(L.date)}，只列次數不少於 ${y - 1} 年、期間沒有股本變動的；次數還不到的改用 ${y - 1} 年比 ${y - 2} 年（有配股的不列）。2025/10/30 以前的減資等股本變動不在個股檔裡，沒有排除。「近一年沒有現金股利」只列前兩個年度有發的股票，不含 ETF。以後的股利由公司或發行人決定，可能和過去不同。`,
       o.rows.length && `各檔金額（元）：${o.rows.map(r => `${r[0]} ${fmt(Number(r[1]))}`).join('、')}`].filter(Boolean).map(t => `<div>${t}</div>`).join(''))}</div>`;

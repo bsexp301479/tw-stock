@@ -361,7 +361,7 @@ def check_web(stk=STK):
     if o is None:
         return True
     p1, p2, c1, c2, c3, yrs, links, c4 = o
-    assert "<tr><td>本站資料<span>02/25 起</span></td>" in p1 and p1.endswith(R_NOTE["TWSE"] + "</div></details></div></section>") and R_NOTE["TPEx"] in p2
+    assert "<tr><td>本站資料<span>02/25 收盤起</span></td>" in p1 and p1.endswith(R_NOTE["TWSE"] + "</div></details></div></section>") and R_NOTE["TPEx"] in p2
     assert "以來<span>" not in p1 + p2 and c1 == CARD
     assert '<span class="muted" style="flex:none;min-width:7.5em">上櫃日期</span><span>2026/12/01（未滿 1 年）</span>' in c2
     assert "<span>2025/12/03（未滿 1 年）</span>" in c2 and "&lt;b&gt;&quot;甲&quot;&lt;/b&gt;" in c2 and "<b>" not in c2
@@ -467,7 +467,7 @@ def test_contrast():
         ("拿掉 esc", check_web, STK, "const v = x => x == null ? '--' : esc(x)", "const v = x => x == null ? '--' : x"),
         ("發言人沒有職稱也加括號（QA59-01）", check_web, STK, "(co.st ? `（${esc(co.st)}）` : '')", "`（${esc(co.st)}）`"),
         ("滿 N 年以出表日計（QA59-01）", check_web, STK, "coYears(d, App.latest.date) >= 1 ? `滿 ${coYears(d, App.latest.date)} 年`", "coYears(d, co.d) >= 1 ? `滿 ${coYears(d, co.d)} 年`"),
-        ("沒有 r 列文字", check_web, STK, " : k === 'r' ? `本站資料<span>${md(b)} 起</span>`", ""),
+        ("沒有 r 列文字", check_web, STK, " : k === 'r' ? `本站資料<span>${md(b)} 收盤起</span>`", ""),
         ("co 不存在仍輸出卡片", check_page, STK, "${data.co ? coHTML(data.co, data.market, data.mn) : ''}", "${coHTML(data.co || {}, data.market)}"),
         ("?v= 沒更新", lambda h: check_page(STK, h), HTML, re.search(r"stock\.js\?v=\w+", HTML).group(0), "stock.js?v=c5d8e024"),
         ("README 少「地址只存不顯示」", lambda r: check_docs(r, DBL), README, "地址只存不顯示", "地址不顯示"),

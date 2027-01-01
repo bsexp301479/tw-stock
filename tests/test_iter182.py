@@ -53,7 +53,7 @@ def check_low(app=APP):
     """1 月初今年還沒有除息：改比去年和前年；今年次數補齊就比今年；有股本變動或前年次數較多的不列。"""
 
     i = app.index("const [a, b, b2]") if "const [a, b, b2]" in app else app.index("const chg = (d.ev")
-    o = _node("const dvYear = () => ({ y: [{ t: '息' }] }), dfmt = String, go = (y, d) => { const t = Date.parse(y + '-01-04'), n = '甲', s = 0n, x = { x: {} }, o = { low: [], low2: [], y1: [] };\n" + app[i:app.index("\n  });\n  o.rows.sort", i)] + "\nreturn [o.low, o.low2]; };\n" + f"""
+    o = _node("const dvYear = () => ({ y: [{ t: '息' }] }), dfmt = String, go = (y, d) => { const t = Date.parse(y + '-01-04'), n = '甲', s = 0n, q = 1n, x = { x: {} }, o = { py: 0n, low: [], low2: [], y1: [] };\n" + app[i:app.index("\n  });\n  o.rows.sort", i)] + "\nreturn [o.low, o.low2]; };\n" + f"""
 const R = (...y) => ({{ prices: {{ d: ['2025-01-02'] }}, dvy: {{ y }} }}), A = [2027, null, 0, 0];
 console.log(JSON.stringify([go(2027, R([2025, 10, 0, 1], [2026, 8, 0, 1])), go(2027, R([2025, 10, 0, 2], [2026, 8, 0, 2], [2027, 5, 0, 1])), go(2027, R([2025, 10, 0, 1], [2026, 8, 0, 1], [2027, 5, 0, 1])),
   go(2027, R([2025, 10, 0, 2], [2026, 8, 0, 1])), go(2027, R([2025, 8, 0, 1], [2026, 10, 0, 1])), go(2027, {{ ...R([2025, 10, 0, 1], [2026, 8, 0, 1]), ev: [{{ t: '權', k: 's', d: '2025-11-01' }}] }}), go(2027, R([2025, 10, 0, 1], [2026, 8, 50, 1])), go(2027, {{ prices: {{ d: ['2025-01-02'] }} }})]));""")

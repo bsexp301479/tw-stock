@@ -192,7 +192,7 @@ def test_files():
 def test_contrast():
     if not shutil.which("node"):
         return
-    rows = [("純配股當沒拆開", "calc", "app", ".y.filter(r => r.t !== '權')", ".y"), ("沒拆開當 0", "calc", "app", "if (r.some(r => r.c == null)) return o.un.push(n);", ""), ("沒有每次捨去", "calc", "app", "+ 1e-6)) / 10000n", "+ 1e-6)) / 9999n"),
+    rows = [("純配股當沒拆開", "calc", "app", ".y.filter(r => r.t !== '權')", ".y"), ("沒拆開當 0", "calc", "app", "if (r.some(r => r.c == null)) { o.pyBad = 1; return o.un.push(n); }", ""), ("沒有每次捨去", "calc", "app", "+ 1e-6)) / 10000n", "+ 1e-6)) / 9999n"),
             ("外幣併入", "calc", "app", "if (x.fx || x.v == null) return o[x.fx ? 'fx' : 'nc'].push(n);", "if (x.v == null) return o.nc.push(n);"), ("月份差一", "calc", "app", "r.d.slice(5, 7) - 1]", "r.d.slice(5, 7) % 12]"), ("沒配息的 ETF 也讀檔", "calc", "app", "x.e && !x.x.dvc ? {} : ", ""),
             ("股本變動沒寫", "calc", "app", "if (chg) o.chg.push(n);", ""), ("股本變動也比去年", "calc", "app", "if (!cc && a && b", "if (a && b"), ("次數沒比", "calc", "app", "&& a[3] >= b[3]", ""), ("成本當市值", "calc", "app", "÷ 市值 ${pc(o.v)}", "÷ 市值 ${pc(o.T)}"),
             ("未滿一年沒寫", "calc", "app", "o.y1.push(n)", "0"), ("一次全送", "load", "app", "Promise.all([1, 2, 3, 4]", "Promise.all([1, 2, 3, 4, 5]"), ("重複開始", "load", "app", "if (dvLoad.on === nav) return;", ""), ("失敗後一直讀", "load", "app", "dvBad.add(nav + x.c)", "0"),

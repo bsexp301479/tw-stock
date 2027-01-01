@@ -25,10 +25,10 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "8216cc49", "stock.js": "1ff50de5", "tools.js": "432f8ea2", "compare.js": "fac0295e", "help.js": "64d66fcc"}
+KEEP_V = {"app.css": "8216cc49", "stock.js": "a1c76517", "tools.js": "432f8ea2", "compare.js": "fac0295e", "help.js": "f58aa21d"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
-WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md") + "\n" + SRC("docs/iterations/188/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md
+WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md") + "\n" + SRC("docs/iterations/188/02-pm.md") + "\n" + SRC("docs/iterations/221/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md
 ROW = {k: f"    ['{k}', '{v[1]}', '{v[2]}']," for k, v in WANT.items()}
 SC_OLD = "  nxd: 'nx', mnd: 'mn', pb: 'pb', pbp: 'pos', xd: 'alert', xt: 'alert', tv: 'tv', a20: 'tv', mc: 'mc', p: 'lm', lyr: 'ld' };"
 SC_NEW = SC_OLD[:-3].replace("mc: 'mc', ", "mc: 'mc', mcl: 'mc', ") + ", xc: 'cchg', xm: 'mstop' };"   # 第 200 輪 A200-1 加 mcl
@@ -43,7 +43,7 @@ BIND = [("exp", 'CAP_TYPES = ("權", "權息", "減", "面", "調")', 1), ("exp"
         ("app", "const SCREEN_DEFAULT = { xd: 1, xn: 1, xc: 1, o: 'tv' };", 1), ("app", "const valGuard = (x, st) => !st.xc || x.cap !== 1;", 1),
         ("app", 'title="90 天內有除權、減資或面額變更', 1),
         ("stk", "const MARGIN_NOTE = { O: '停止融資', X: '停止融券', '@': '融資分配', '%': '融券分配', '!': '停止買賣' };", 1)]
-TERM = {"cchg": ("10% 以上", "90 天內（日曆天）", "除權（含除權息）、減資、面額變更", "反推", "只除息的不算", "本益比、殖利率排行不列", "選股的估值條件預設排除，可關閉"),
+TERM = {"cchg": ("10% 以上", "90 天內（日曆天）", "除權（含除權息）、減資、面額變更（股票分割）", "反推", "只除息的不算", "本益比、殖利率排行不列", "選股的估值條件預設排除，可關閉"),
         "mstop": ("O = 停止融資、X = 停止融券", "@ 融資分配、% 融券分配、! 停止買賣不排除", "上櫃的註記只解讀 O 與 X", "排除停資停券")}
 
 

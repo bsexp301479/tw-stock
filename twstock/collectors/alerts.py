@@ -1,5 +1,5 @@
 """
-處置股與注意股（證交所、櫃買 OpenAPI）。端點只提供最近的公告，每天收一次、保留歷史。
+處置股與注意股（證交所、櫃買 OpenAPI，加上兩邊網站可指定日期的注意股查詢）。OpenAPI 只提供最近的公告，每天收一次、保留歷史。
 """
 import re
 from datetime import date, timedelta
@@ -21,6 +21,8 @@ _SOURCES = (
 # 第 16 輪：上市注意股另查證交所網站「公布注意交易資訊」（上面的 OpenAPI notice 第 1～15 輪實測都只回傳空白佔位列）。
 # 可指定日期區間，每天查最近 NOTICE_DAYS 天，漏收的日子會自動補上
 TWSE_NOTICE = ("https://www.twse.com.tw/rwd/zh/announcement/notice", "notice", "證券代號", "日期", None, "注意交易資訊", None)
+# 第 220 輪 C220-1（R1243）：上櫃也加查櫃買中心網站（OpenAPI 只有最近一天，隔天才收會漏；2026-12-30 就整天沒收到）
+TPEX_NOTICE = ("https://www.tpex.org.tw/www/zh-tw/bulletin/attention", "notice", "證券代號", "公告日期", None, "注意交易資訊", None)
 NOTICE_DAYS = 30
 _TAG = re.compile(r"<[^>]+>")
 _REASON = re.compile(r"處置原因：(.+?)。")
@@ -90,8 +92,20 @@ def fetch_twse_notice(end: date, days: int = NOTICE_DAYS) -> list:
     return parse_twse_notice(data)
 
 
+def fetch_tpex_notice(end: date, days: int = NOTICE_DAYS) -> list:
+    data = request("GET", TPEX_NOTICE[0], params={
+        "startDate": f"{end - timedelta(days=days):%Y/%m/%d}", "endDate": f"{end:%Y/%m/%d}", "code": "", "type": "all", "response": "json"})
+    t = (data.get("tables") or [None])[0] if isinstance(data, dict) else None
+    if not isinstance(t, dict) or not isinstance(t.get("data"), list):
+        raise FetchError("上櫃注意股回應格式不符")
+    got = [a for a in (parse_alert(dict(zip(t.get("fields") or [], r)), *TPEX_NOTICE[1:]) for r in t["data"]) if a]
+    if not got:          # QA221-1：30 天內一定有；讀不出來多半是欄名或日期寫法改了
+        raise FetchError("上櫃注意股近 30 天沒有讀到任何一筆，官方欄位可能改過")
+    return got
+
+
 def fetch_alerts() -> list:
-    """5 個來源全部抓完才回傳；每筆加上 market 供輸出分市場。
+    """6 個來源全部抓完才回傳；每筆加上 market 供輸出分市場。
     上市注意（證交所網站）失敗只略過它並印警告，其他 4 個來源照常（第 17 輪 F17-1：每次查 30 天，下次收集會補上）；
     OpenAPI 4 個來源任一失敗仍整批不寫。"""
     try:
@@ -99,6 +113,10 @@ def fetch_alerts() -> list:
     except FetchError as e:
         print(f"  ⚠️ 上市注意股抓取失敗，本次略過（其他來源照常寫入；下次收集會補最近 {NOTICE_DAYS} 天）：{e}")
         rows = []
+    try:
+        rows += [dict(a, market="TPEx") for a in fetch_tpex_notice(date.today())]
+    except FetchError as e:
+        print(f"  ⚠️ 上櫃注意股（近 {NOTICE_DAYS} 天）抓取失敗，只寫入最新一天；下次收集會補：{e}")
     fetch_alerts.bad = []      # 第 209 輪 A209-2（R1210）：有資料、但欄名或日期寫法改了而讀不出來的處置股來源
     for url, kind, *fields in _SOURCES:
         data = request("GET", url)
@@ -116,11 +134,11 @@ def fetch_alerts() -> list:
 
 def alert_summary(rows, days_label=False) -> list:
     """收集輸出：分市場筆數；某個來源 0 筆時加一行提醒（只提醒，不算失敗）。
-    days_label：上市注意數字後加「（近 30 天）」（第 17 輪 F17-1；collect_alerts 用，預設關閉讓輸出格式相容）。"""
+    days_label：上市、上櫃注意數字後加「（近 30 天）」（第 17 輪 F17-1；collect_alerts 用，預設關閉讓輸出格式相容）。"""
     n = {(m, k): sum(a["market"] == m and a["alert_type"] == k for a in rows)
          for m in ("TWSE", "TPEx") for k in ("disposal", "notice")}
     out = [f"  🚨 處置 上市 {n['TWSE', 'disposal']}／上櫃 {n['TPEx', 'disposal']} 筆、"
-           f"注意 上市 {n['TWSE', 'notice']}{f'（近 {NOTICE_DAYS} 天）' if days_label else ''}／上櫃 {n['TPEx', 'notice']} 筆（未在股票清單的代號不寫入）"]
+           f"注意 上市 {n['TWSE', 'notice']}{f'（近 {NOTICE_DAYS} 天）' if days_label else ''}／上櫃 {n['TPEx', 'notice']}{f'（近 {NOTICE_DAYS} 天）' if days_label else ''} 筆（未在股票清單的代號不寫入）"]
     if n["TWSE", "notice"] == 0:
         out.append(f"  ⚠️ 上市注意股最近 {NOTICE_DAYS} 天 0 筆，來源可能異常，請檢查")
     if n["TPEx", "notice"] == 0:
@@ -156,7 +174,7 @@ def write_alerts(rows) -> None:
 
 
 def collect_alerts(day=None) -> int:
-    """5 個來源全部抓完才寫入。day（第 196 輪 B196-1，R1158）：這個交易日應該已有注意股；有市場是 0 筆 → 寫入收到的部分後丟 FetchError，不記成功，下次執行再抓。"""
+    """6 個來源全部抓完才寫入。day（第 196 輪 B196-1，R1158）：這個交易日應該已有注意股；有市場是 0 筆 → 寫入收到的部分後丟 FetchError，不記成功，下次執行再抓。"""
     rows = fetch_alerts()
     write_alerts(rows)
     print("\n".join(alert_summary(rows, days_label=True)))
