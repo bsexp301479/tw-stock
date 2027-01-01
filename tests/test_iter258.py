@@ -17,7 +17,8 @@ def check_move():
     d = [date(2027, 1, 4) + timedelta(days=i) for i in range(10)]
     c, ch = [500.0] * 3 + [50.0] * 5 + [25.0] * 2, [0.0] * 10
     f = lambda m, l=None: [(e["i"], e["t"], e["r"]) for e in export._price_events(d, c, ch, m, [], (), l)[0]]   # noqa: E731
-    return f("TPEx") == [(3, "調", 50.0), (8, "調", 25.0)] and f("TWSE") == [] and f("TWSE", d[6]) == [(3, "調", 50.0)] and f("TWSE", d[0]) == [] and f("TWSE", date(1999, 1, 1)) == []
+    return f("TPEx") == [(3, "調", 50.0), (8, "調", 25.0)] and f("TWSE") == [] and f("TWSE", d[6]) == [(3, "調", 50.0)] and f("TWSE", d[0]) == [] and f("TWSE", date(1999, 1, 1)) == [] \
+        and f("TPEx", d[6]) == [(8, "調", 25.0)] and f("TPEx", date(1999, 1, 1)) == f("TPEx") and f("TPEx", date(2028, 1, 1)) == []   # 第 259 輪 R1369：反過來，上市轉上櫃
 
 
 def _table(n, stk=STK):

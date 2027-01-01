@@ -294,10 +294,11 @@ def _price_events(d_, c, ch, market, official, iss=(), listed=None):
         i = bisect_left(d_, e["d"])
         if 0 < i < len(d_) and i not in at:
             add(i, e["t"], e["p"], e["r"], e.get("k"))
-    n = len(d_) if market == "TPEx" else bisect_left(d_, listed) if listed else 0
-    if n:
+    m = bisect_left(d_, listed) if listed else 0                  # 官方上市（櫃）日以前有幾列
+    lo, n = (m, len(d_)) if market == "TPEx" else (0, m)          # 第 259 輪 QA258-1（R1369）：上市轉上櫃的，上櫃日以前那一段不反推
+    if n > lo:
         j = None                                                # 最後一次成交的列
-        for i in range(n):
+        for i in range(lo, n):
             if c[i] is None:
                 continue
             j, b = i, j
