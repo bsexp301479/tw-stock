@@ -267,7 +267,7 @@ function renderBand(data, k) {
   const short = '倍數是用近一年的資料算的，不代表股價會回到某條線';                      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   box.innerHTML = `<div class="kleg" id="bandL"></div><div id="bandC" class="chart-box" style="height:220px"></div>
     <div class="kleg band-lg">${lg}<span class="lg"><i class="cl"></i>收盤（原始價）</span></div>
-    <div class="small">${md(P.d[li] || f.date)} 收盤 ${pfmt(close)} 元${P.d[li] && P.d[li] !== f.date ? `（${md(f.date)} 無成交）` : ''} ≈ ${base} ${fmt(E[E.length - 1] != null ? E[E.length - 1] : close / f[k], 2)} 元 × ${fmt(f[k], 2)} 倍${pos}</div>
+    <div class="small">${E[E.length - 1] != null && P.d[li] === f.date ? `${md(f.date)} 官方${nm} <b>${fmt(f[k], 2)}</b> 倍${pos}` : `${md(P.d[li] || f.date)} 收盤 ${pfmt(close)} 元${P.d[li] && P.d[li] !== f.date ? `（${md(f.date)} 無成交）` : ''} ≈ ${base} ${fmt(E[E.length - 1] != null ? E[E.length - 1] : close / f[k], 2)} 元 × ${fmt(f[k], 2)} 倍${pos}`}</div>
     ${ex.filter(Boolean).map(t => `<div class="muted small">${t}</div>`).join('')}<div class="muted small" style="margin-top:6px">${noteHTML(short, BAND_NOTE(k, B.n))}</div>`;
   if (!LC && T.length) return libWait('libLC', '#bandC', () => renderBand(data, k));
   if (!LC || !T.length) return;
@@ -1484,7 +1484,7 @@ function renderRevenueYoY(rows, amt, pc) {
   const mom = m => cur(m)?.[3] ?? null, mt = m => `<span class="rv-m">月增 ${mom(m) == null ? '--' : sgn(mom(m)) + '%'}</span></td>`;   // 第 87 輪 F87-2（R428）：月增是官方值，1024 一欄、手機在年增下方小字
   const yoy = m => pc(cur(m)?.[4] ?? null).replace('</td>', (off(m) ? '<span class="sub2">官方</span>' : '') + mt(m));
   const none = !both.length && !ofc, dif = ofc && (amt(sc) !== amt(sum(cur)) || amt(sp) !== amt(sum(prev)));
-  const offNote = (list.some(off) ? '<div class="muted small" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收。' +
+  const offNote = (list.some(off) ? `<div class="muted small${re || list.slice(0, 6).some(off) ? '' : ' rv-x" hidden="'}" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收。` +
     (!re ? '' : sp == null ? '累計的去年同期要用重編後的數字，本站沒有收錄，也有月份無法從官方年增反推，所以寫「--」。' : '累計的去年同期，這些月份用官方年增反推，所以和表上各月相加不同。') + '</div>' : '') +
     (dif ? '<div class="muted small" style="margin-top:6px">累計與去年同期是官方公布的累計營收，和表上各月相加不同：可能是公司重編過更早月份的營收，或本站缺少某些月份。</div>' : '');
   const rng = ofc || both.length === M ? (M > 1 ? `1～${M} 月` : '1 月') : `${both.length} 個同期月份`;
@@ -1493,9 +1493,10 @@ function renderRevenueYoY(rows, amt, pc) {
   $('#revBox').innerHTML = `<div class="s num" style="margin-bottom:4px">${none ? `${Y} 年沒有去年同期資料，不計算累計` : `${Y} 年 ${rng}累計 <b>${amt(sc)}</b> 億，${sp == null ? '去年營收經公司重編，不計算累計年增' : `去年同期 ${amt(sp)} 億，<span class="${cls(cy)}">${cy == null ? '--' : sgn(cy) + '%'}</span>`}`}</div>
     <div id="revC" style="height:220px"></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class="rv-c">月增</th><th>年增</th></tr></thead><tbody>` +
-    list.map(m => `<tr><td>${m > 0 ? Y : Y - 1}/${String(m > 0 ? m : m + 12).padStart(2, '0')}</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
-    `<tr><td><b>${Y} 年累計</b>${none ? '' : `<span class="sub2">${rng}</span>`}</td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}${re && sp != null ? '<span class="sub2">反推</span>' : ''}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${offNote}
-    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 ${list.length} 個月，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；${ofc ? '累計是官方公布的 1 月至該月累計營收。月增是' : '累計只算兩年都有資料的月份。月增是'}和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
+    list.map((m, i) => `<tr${i > 5 ? ' class="rv-x" hidden' : ''}><td>${m > 0 ? Y : Y - 1}/${String(m > 0 ? m : m + 12).padStart(2, '0')}</td><td class="num">${cur(m) ? amt(cur(m)[2]) : '--'}</td><td class="num">${prev(m) ? amt(prev(m)[2]) : '--'}</td>${pc(mom(m)).replace('<td class="', '<td class="rv-c ')}${yoy(m)}</tr>`).join('') +
+    `<tr><td><b>${Y} 年累計</b>${none ? '' : `<span class="sub2">${rng}</span>`}</td><td class="num"><b>${none ? '--' : amt(sc)}</b></td><td class="num">${none ? '--' : amt(sp)}${re && sp != null ? '<span class="sub2">反推</span>' : ''}</td><td class="rv-c"></td>${pc(cy)}</tr></tbody></table></div>${list.length > 6 ? `<button class="chip" type="button" id="revMore" style="margin-top:8px">顯示全部 ${list.length} 個月</button>` : ''}${offNote}
+    <div class="muted small note-dup" style="margin-top:6px">${noteHTML(`柱：${Y} 年（藍）、${Y - 1} 年（灰）同月營收`, `表格列最近 ${list.length} 個月${list.length > 6 ? '（先列 6 個月）' : ''}，各和去年同月比，最後一列是 ${Y} 年的累計。柱：${Y} 年（藍）與 ${Y - 1} 年（灰）同月營收；去年${yr}。年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；${ofc ? '累計是官方公布的 1 月至該月累計營收。月增是' : '累計只算兩年都有資料的月份。月增是'}和上個月比較的官方公布值，1、2 月常受農曆年假期影響。去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。`)}</div>`;
+  $('#revMore')?.addEventListener('click', e => { document.querySelectorAll('#revBox .rv-x').forEach(r => { r.hidden = false; }); e.currentTarget.remove(); });   // 第 228 輪 C227-3（R1267）
   if (!window.Plotly) return window.libWait?.('libPlotly', '#revC', () => renderRevenueYoY(rows, amt, pc));
   const x = Array.from({ length: 12 }, (_, i) => `${i + 1}月`), text2 = css('--text2'), grid = css('--border');
   const ys = y => x.map((_, i) => { const r = by.get(y * 12 + i + 1); return r ? r[2] / 1e5 : null; });

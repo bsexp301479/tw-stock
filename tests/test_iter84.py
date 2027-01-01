@@ -44,7 +44,7 @@ const R = rows => { renderRevenueYoY(rows, amt, pc); return box['#revBox'].inner
 
 def _tr(h):
     """表格各列 → {列名: [儲存格 HTML]}"""
-    return {re.sub("<.*?>", "", c[0]): c[1:] for c in (re.findall(r"<td[^>]*>(.*?)</td>", r) for r in re.findall(r"<tr>(<td.*?)</tr>", h))}
+    return {re.sub("<.*?>", "", c[0]): c[1:] for c in (re.findall(r"<td[^>]*>(.*?)</td>", r) for r in re.findall(r"<tr[^>]*>(<td.*?)</tr>", h))}
 
 
 def check_rev(stk=STK):
@@ -60,7 +60,7 @@ def check_rev(stk=STK):
         return False
     t = _tr(o[0])
     return ([m for m in range(1, 11) if TAG in t[f"2026/{m:02}"][-1]] == [2, 4, 6, 10] and t["2026/02"][-1] == "+20.00%" + TAG + '<span class="rv-m">月增 --</span>' and t["2026/01"][-1] == "+10.00%" + '<span class="rv-m">月增 --</span>' and t["2026/08"][-1] == "--" + '<span class="rv-m">月增 --</span>'
-            and "官方" not in t["2026 年累計9 個同期月份"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("</table></div>" + OFF_NOTE) > 0
+            and "官方" not in t["2026 年累計9 個同期月份"][-1] and o[0].count(OFF_NOTE) == 1 and o[0].index("顯示全部 12 個月</button>" + OFF_NOTE) > 0
             and TAG not in o[1] and "標「官方」的年增" not in o[1] and all("年增是官方公布值，一般等於該月 ÷ 去年同月 − 1；累計只算兩年都有資料的月份。" in h for h in o))
 
 
@@ -90,7 +90,7 @@ def test_data():
         print("  （沒有 site/data，略過實際資料）")
         return
     o = _rev(STK, f"const fs = require('fs'), D = {json.dumps(str(D))}, O = {{}};\n" + r"""for (const f of fs.readdirSync(D)) { const r = JSON.parse(fs.readFileSync(D + '/' + f, 'utf8')).revenue; if (!r || !r.length) continue;
-  const h = R(r); O[f] = [(h.match(/<tr><td>\d+\/\d+<\/td>.*?<\/tr>/g) || []).filter(x => x.includes('sub2')).map(x => x.slice(8, 15)), h.includes('年沒有去年同期資料'), h.includes('標「官方」的年增')]; }
+  const h = R(r); O[f] = [(h.match(/<tr[^>]*><td>\d+\/\d+<\/td>.*?<\/tr>/g) || []).filter(x => x.includes('sub2')).map(x => x.match(/<td>(.{7})/)[1]), h.includes('年沒有去年同期資料'), h.includes('標「官方」的年增')]; }
 console.log(JSON.stringify(O));""")
     if o is None:
         return
@@ -128,7 +128,7 @@ console.log(JSON.stringify([F(E, '2026-06-11'), F(E, null), F({{ ...E, c: null }
 def check_bubble(app=APP):
     v = [-0.0, -0.04, 0.04, -0.06, 0.06, -3]
     G = [{"name": f"G{i}", "quadrant": "漲潮", "frames": [[9 - i, x, 1, 10]], "codes": [], "net_5d": 1, "streak": 1} for i, x in enumerate(v)]
-    js = T52.AT + T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("pctCell", "gFlow5", "groupMeta", "groupRows", "noteHTML", "bubbleList")) + \
+    js = T52.AT + T28.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("pctCell", "gMain", "gFlow5", "groupMeta", "groupRows", "noteHTML", "bubbleList")) + \
         f"\nconst App = {{ group: 'industry', latest: {{ dates: ['2026-11-16'], flow_date: '2026-11-16', stocks: {{}} }} }};\nconsole.log(JSON.stringify(bubbleList({json.dumps(G)})));"
     o = _node(js)
     if o is None:
@@ -189,7 +189,7 @@ def test_contrast():
     rows = [
         ("門檻 5 改 4", check_rev, STK, "* 100) >= 5;", "* 100) >= 4;"), ("門檻 5 改 5.1", check_rev, STK, "* 100) >= 5;", "* 100) >= 5.1;"), ("不看絕對差", check_rev, STK, "&& Math.abs(cur(m)[4] -", "&& (cur(m)[4] -"),
         ("去年負數不用絕對值", check_rev, STK, "/ Math.abs(prev(m)[2]) * 100", "/ prev(m)[2] * 100"), ("去年負數不標", check_rev, STK, "prev(m)?.[2] && Math", "prev(m)?.[2] > 0 && Math"), ("去年 0 也標", check_rev, STK, "prev(m)?.[2] && Math", "prev(m) && Math"),
-        ("沒有年增也標", check_rev, STK, "cur(m)?.[4] != null && ", ""), ("一律標", check_rev, STK, "off(m) ? '<span", "true ? '<span"), ("說明一律寫", check_rev, STK, "list.some(off) ?", "true ?"), ("說明不寫", check_rev, STK, "</table></div>${offNote}", "</table></div>"),
+        ("沒有年增也標", check_rev, STK, "cur(m)?.[4] != null && ", ""), ("一律標", check_rev, STK, "off(m) ? '<span", "true ? '<span"), ("說明一律寫", check_rev, STK, "list.some(off) ?", "true ?"), ("說明不寫", check_rev, STK, "個月</button>` : ''}${offNote}", "個月</button>` : ''}"),
         ("說明改字", check_rev, STK, "可能是公司重編", "是公司重編"), ("算式說明改回", check_rev, STK, "年增是官方公布值，一般等於該月", "年增 = 該月"),
         ("沒有同期仍寫 0", check_none, STK, "none = !both.length", "none = false"), ("一律不計算", check_none, STK, "none = !both.length", "none = true"), ("累計列仍寫 0", check_none, STK, "<b>${none ? '--' : amt(sc)}</b>", "<b>${amt(sc)}</b>"), ("累計列去年仍寫 0", check_none, STK, "${none ? '--' : amt(sp)}", "${amt(sp)}"),
         ("滿一年也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && (hlFrom || 1))"), ("沒有配息也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && hlFrom)"), ("股票也寫", check_card, STK, "if (E && E.dvc && hlFrom)", "if (E && E.dvc && hlFrom || !E)"),

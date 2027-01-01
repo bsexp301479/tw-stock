@@ -81,7 +81,7 @@ const els = {}, $ = s => els[s] || (els[s] = { innerHTML: '', textContent: '', c
   querySelectorAll(q) { const h = els[s].innerHTML; return { length: (h.match(q === 'tr.z' ? /<tr [^>]*class="z"/g : q === 'tbody tr' ? /<tr data-code=/g : /<tr[ >]/g) || []).length }; } });   // 其他選擇器（例如 'tr'）連表頭一起算
 const txt = s => s.replace(/<[^>]+>/g, '');
 """
-FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "gFlow5", "groupMeta", "groupRows", "gCap", "showGroup", "gOld", "gzFoot", "noteHTML", "bubbleList"]
+FN = ["fmt", "pfmt", "esc", "cls", "sgn", "md", "yi", "pctCell", "segHTML", "gMain", "gFlow5", "groupMeta", "groupRows", "gCap", "showGroup", "gOld", "gzFoot", "noteHTML", "bubbleList"]
 
 
 def _latest():
@@ -259,7 +259,7 @@ def test_version_and_docs():
     for f in ("app.js", "stock.js", "app.css", "tools.js", "help.js", "compare.js"):
         v = hashlib.sha1((SITE / f).read_bytes()).hexdigest()[:8]
         assert f"{f}?v={v}" in HTML, f"index.html 要改成 {f}?v={v}"
-    for s in ("help.js?v=f58aa21d",):
+    for s in ("help.js?v=611618e5",):
         assert s in HTML, s
     assert HTML.count("https://") == 2
     assert "python3 tests/test_iter49.py" in README

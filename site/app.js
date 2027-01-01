@@ -381,7 +381,7 @@ function setupSearch() {
   SYN.push(['cchg', '面額變更、股票分割'], ['alert', '預收款券、分盤交易'], ['bias', '乖離率'], ['#/tools/ac', '攤平', '平均成本']);
   PAGES.push(['#/rank/screen?sr=20&ma=1&tv=0.5', '軋空觀察', '']);
   // 第 204 輪 B204-1（R1187）：第 8 項 = 產業鏈的區段；這一批要打完整個說法才列，打到一半時原有結果不變
-  [['營建、建商', '建材營造', 'industry'], ['新藥', '製藥', 'chain'], ['水冷', '散熱', 'concept'], ['壽險', '金融保險', 'industry'], ['網通', '通信網路', 'industry'], ['電線電纜', '電器電纜', 'industry'], ['自行車', '運動休閒', 'industry'],
+  [['營建、建商', '建材營造', 'industry'], ['新藥', '製藥', 'chain'], ['水冷、液冷', '散熱', 'concept'], ['mlcc', '被動元件', 'concept'], ['矽智財', '半導體', 'chain', 'IP設計/IC設計代工服務'], ['筆電', '電腦週邊', 'chain', '筆記型電腦'], ['壽險', '金融保險', 'industry'], ['網通', '通信網路', 'industry'], ['電線電纜', '電器電纜', 'industry'], ['自行車', '運動休閒', 'industry'],
     ['航空', '交通運輸及航運', 'chain', '海陸空大眾運輸'], ['半導體設備', '半導體', 'chain', '生產製程及檢測設備'], ['abf、abf載板', '印刷電路板', 'chain', '硬板、軟板、IC載板製造'], ['光學鏡頭', '電腦週邊', 'chain', '光學鏡片、鏡頭']]
     .forEach(([k, n, gk, seg]) => PAGES.push(['#/bubble', n, k, , , gk, , seg ?? '']));
   // 第 155 輪 E154-6（R896、R897）：第 7 項 = ETF 列表的篩選字
@@ -531,7 +531,8 @@ function renderToday(t) {
   const mk = (m, label) => { const o = L.breadth?.[m]?.o, x = L.market[m];
     return `<div class="card stat">
       <div class="l">${label}成交額</div>
-      <div class="v num">${fmt(x.turnover)}<span class="small muted"> 億</span></div>
+      <div class="v num">${fmt(x.turnover)}<span class="small muted"> 億</span></div>${L.breadth?.[m]?.vr == null ? '' : `
+      <div class="s num">前 20 日平均的 <b>${fmt(L.breadth[m].vr, 2)} 倍</b></div>`}
       ${o ? `<div class="s num"><span class="nw">漲 <span class="up">${fmt(o.up)}</span>（${lmLink(o.ul, m, 1)}）</span>　<span class="nw">跌 <span class="dn">${fmt(o.dn)}</span>（${lmLink(o.dl, m, -1)}）</span>　<span class="nw">平 <span class="flat">${fmt(o.fl)}</span></span>　<span class="nw">未成交 ${fmt(o.nt)}</span></div>`
       : `<div class="s num">漲 <span class="up">${x.up}</span>　跌 <span class="dn">${x.down}</span>　平 <span class="flat">${x.flat}</span> 家</div>
       <div class="s">一般股票，不含 ETF${L.breadth ? '；官方家數尚未取得，顯示自算' : ''}</div>`}
@@ -1016,10 +1017,9 @@ function breadthCard(L) {
   return `<div class="card stat idx margin">
       <div class="l">市場寬度 ${md(T?.d || B.TPEx?.d)}（自算，股票，不含 ETF）</div>
       ${mxTbl(['上市', '上櫃'], [['站上 MA20', ...c(x => `<b>${pct(x.ma20)}</b>${s2(`前日 ${pct(x.s20.at(-2))}`)}`)], ['站上 MA60', ...c(x => `<b>${pct(x.ma60)}</b>`)],
-        ['20 日新高', ...c((x, m) => go(x.hi, 'nh', m))], ['20 日新低', ...c((x, m) => go(x.lo, 'nl', m))],
-        ['量能', ...c(x => `<b>${x.vr == null ? '--' : fmt(x.vr, 2) + ' 倍'}</b>`)]])}
+        ['20 日新高', ...c((x, m) => go(x.hi, 'nh', m))], ['20 日新低', ...c((x, m) => go(x.lo, 'nl', m))]])}
       ${spark(s)}${s.length ? `<div class="s">上市站上 MA20 比例，近 ${s.length} 個交易日（${md(T.from)} 起）</div>` : ''}
-      <div class="s">分母 = 當天有收盤、且有 20（MA60 為 60）個以上收盤的股票（上市 ${fmt(T?.n20)}、上櫃 ${fmt(B.TPEx?.n20)} 檔）；新高／新低 = 收盤高於／低於前 20 個收盤；量能 = 成交額 ÷ 前 20 日平均</div>
+      <div class="s">分母 = 當天有收盤、且有 20（MA60 為 60）個以上收盤的股票（上市 ${fmt(T?.n20)}、上櫃 ${fmt(B.TPEx?.n20)} 檔）；新高／新低 = 收盤高於／低於前 20 個收盤</div>
     </div>`;
 }
 
@@ -1638,6 +1638,15 @@ function drawBubble(groups, dates) {
   });
 }
 
+// 第 227 輪 B227-1（R1262）：族群的法人 5 日其實是一家公司的（同方向、達合計 80% 以上，合計 1 億以上、2 檔以上才寫）
+function gMain(g) {
+  const S = App.latest.stocks, t = g.net_5d, v = c => S[c]?.n5 ?? 0;
+  if (g.key || !(Math.abs(t) >= 1)) return '';
+  const C = g.codes.filter(c => S[c]);
+  if (C.length < 2) return '';
+  const c = C.reduce((a, b) => v(b) * t > v(a) * t ? b : a);
+  return v(c) * t > 0 && Math.abs(v(c)) >= Math.abs(t) * 0.8 ? `　<span class="nw">其中${esc(S[c].n)} ${yi(v(c))}、其餘 ${yi(Math.round((t - v(c)) * 1e4) / 1e4)}</span>` : '';
+}
 // 第 225 輪 A225-2（R1257）：近 20 日每 5 日一段的法人合計；只看「最近 2 天連續賣超」容易以為整段都在賣。子類別（key）沒有這份資料
 function gFlow5(g) {
   const D = App.latest.dates, f = g.flows;
@@ -1645,7 +1654,7 @@ function gFlow5(g) {
   const w = [0, 5, 10, 15].map(i => [`${md(D[i])}～${md(D[i + 4])}`, Math.round((i === 15 && g.net_5d != null ? g.net_5d : f.slice(i, i + 5).reduce((a, b) => a + b, 0)) * 1e4) / 1e4]);   // QA225-2：最後一段和「法人5日」同一個數字；QA225-4：先四捨五入再看方向
   return `<div style="margin-top:4px">每 5 個交易日的法人合計：${w.map(([t, v]) => `<span class="nw">${t} <b class="${ycls(v)}">${yi(v)}</b></span>`).join('　')}${w.every(x => x[1] > 0) ? '（4 段都是買超）' : w.every(x => x[1] < 0) ? '（4 段都是賣超）' : ''}</div>`;
 }
-const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}　${g.streak ? `最近 ${Math.abs(g.streak)} 天${Math.abs(g.streak) > 1 ? '連續' : ''}${g.streak > 0 ? '買' : '賣'}超　` : ''}`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${gFlow5(g)}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
+const groupMeta = g => `${g.sub ? subSel(g) : ''}${g.key ? '<span class="nw">子類別檔數少，不合計資金與漲跌</span>　' : `${g.big ? `${esc(App.latest.stocks[g.big[0]]?.n || g.big[0])}占市值 ${g.big[1]}%${g.rest == null ? '' : `（族群當天 ${sgn(g.chg_1d)}%，扣掉它 ${sgn(g.rest)}%）`}　` : ''}<span class="pill">${g.quadrant}</span>　法人5日 <span class="${ycls(g.net_5d)}">${yi(g.net_5d)}</span>${g.ft ? `（外資 ${yi(g.ft[0])}、投信 ${yi(g.ft[1])}）` : ''}${gMain(g)}　${g.streak ? `最近 ${Math.abs(g.streak)} 天${Math.abs(g.streak) > 1 ? '連續' : ''}${g.streak > 0 ? '買' : '賣'}超　` : ''}`}法人 ${md(App.latest.flow_date)}　${g.key ? '' : `<a class="nw" href="#/rank/screen?gp=${esc(encodeURIComponent(App.group + ':' + g.name))}" style="color:var(--blue)">在選股篩這些股票 →</a>　`}${gFlow5(g)}${segHTML('gColSeg', [['flow', '資金'], ['perf', '表現'], ['chip', '籌碼'], ['fund', '基本面']], App.gCols || 'flow')}`;   // 第 157 輪 G157-6
 // 第 153 輪 A148-5（R861～R866）：產業鏈的子類別。g.sub = {區段: {子類別: [g.codes 的序號]}}，沒有子類別的公司放在 ''。選了哪一個和族群存在同一個 focus：「產業鏈⇥區段⇥子類別」，
 // 所以改點別的族群就回到整條產業鏈。key = 選到的那一個，codes 換成它的成分股；找不到（舊資料、名稱改了）就照整條產業鏈
 const subKey = (...a) => a.filter(Boolean).join('\t'), subPath = k => k.split('\t').join(' › ');
@@ -1724,15 +1733,25 @@ function gzFoot() {
 
 // 第 188 輪 A188-2（R1113）：當沖價差合計 = 賣方金額 − 買方金額（上市＋上櫃）。比例和「還沒扣稅費」要和金額寫在同一行
 function dtNet(L) {
-  const x = L.dtn, one = i => `${sgn(x.n[i], 1)} 億（買方金額的 ${sgn(x.p[i])}%）`;
-  return `<div class="muted small">當沖價差合計（賣方金額 − 買方金額，含自營商）：${md(x.d)} ${one(0)}${Object.values(L.dt || {}).some(t => t.fin === 0) ? '（參考值）' : ''}、近 ${x.m} 日 ${one(1)}，還沒扣證交稅（股票 0.15%）與手續費；價差比例低於自己的成本就是虧損。　<a class="muted" href="#/tools/dt">算自己的成本 →</a></div>`;
+  const x = L.dtn, one = i => `${sgn(x.n[i], 1)} 億（${sgn(x.p[i])}%）`, m = L.dt?.TWSE?.fin === 0 || L.dt?.TPEx?.fin === 0;
+  return `<div class="muted small">當沖價差合計：${md(x.d)}${m ? '（參考值）' : ''} ${one(0)}、近 ${x.m} 日 ${one(1)}；還沒扣證交稅與手續費　<a class="muted" href="#/tools/dt">算自己的成本 →</a></div>`;
+}
+// 第 228 輪 C227-2（R1266）：選股頁各項資料的日期。和行情同一天的合起來寫，不同天的才單獨列
+function scrDates(S, L, lag) {
+  const ms = o => Object.entries(o || {}).map(([m, d]) => [m, d]), f = d => d ? md(d) : '--';
+  const A = [['行情', [['', S.d]]], ['法人', [['', S.fd]]], ...lag, ['融資融券', [['TWSE', S.md.TWSE], ['TPEx', S.md.TPEx]]], ['外資持股', ms(S.fhd)], ['股權分散', S.shd ? [['', S.shd]] : []], ['重大訊息', L.mn ? [['', L.mn.d]] : []]].filter(x => x[1].length)
+    .map(([t, x]) => [t, x.length === 1 && x[0][0] ? ['TWSE', 'TPEx'].map(m => x[0][0] === m ? x[0] : [m, null]) : x]);   // 只有一個市場有日期時，另一個寫「--」
+  const one = ([t, x]) => `${t} ${x.every(y => y[1] === x[0][1]) ? (t === '重大訊息' ? '發言日到 ' : '') + f(x[0][1]) : x.map(([m, d]) => `${m === 'TWSE' ? '上市' : '上櫃'} ${f(d)}`).join('、')}`;
+  const no = A.filter(x => x[1].some(y => y[1] !== S.d)), n = A.length - no.length;
+  return n < 3 ? A.map(one).join('｜') : [no.length ? `行情等 ${n} 項 ${md(S.d)}` : `各項資料都到 ${md(S.d)}`, ...no.map(one)].join('｜');
 }
 // 第 55 輪 F55-7：今日頁的當沖占市場成交量（官方比重，含 ETF）
 function dtLine(L) {
   if (!L.dt) return '';
-  const one = (m, t) => `${t} ${L.dt[m] ? fmt(L.dt[m].vp, 2) + '%' + (L.dt[m].fin === 0 ? '（參考值）' : '') : '--'}`;
+  const ref = ['TWSE', 'TPEx'].filter(m => L.dt[m]).map(m => L.dt[m].fin === 0), all = ref.every(Boolean);   // 兩個市場都是參考值時只寫一次
+  const one = (m, t) => `${t} ${L.dt[m] ? fmt(L.dt[m].vp, 2) + '%' + (L.dt[m].fin === 0 && !all ? '（參考值）' : '') : '--'}`;
   const ds = [...new Set(['TWSE', 'TPEx'].filter(m => L.dt[m]).map(m => md(L.dt[m].d)))].join('、');
-  return `<div class="muted small">當沖占市場成交量：${one('TWSE', '上市')}、${one('TPEx', '上櫃')}（${ds}，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>${L.dtn ? dtNet(L) : ''}`;
+  return `<div class="muted small">當沖占市場成交量：${one('TWSE', '上市')}、${one('TPEx', '上櫃')}（${ds}${all ? ' 參考值' : ''}，含 ETF）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>${L.dtn ? dtNet(L) : ''}`;
 }
 // 第 55 輪 F55-6：當沖比率排行的頁尾
 function DT_RANK_NOTE(S) {
@@ -2329,7 +2348,7 @@ async function renderScreen(q) {
     const chip = ([id, name], ref) => `<button class="chip${ref ? ' ref' : ''}${st.ps === id ? ' on' : ''}" data-ps="${id}"${ref ? ' title="風險檢查，不是買賣訊號"' : ''}>${name}</button>`;
     $('#view').innerHTML = `<section class="sec">
       <div class="sec-h">${modeSeg('screen')}</div>
-      <div class="muted small">行情 ${md(S.d)}｜法人 ${md(S.fd)}${lag.map(([t, x]) => !x.length ? '' : `｜${t} ${x.every(y => y[1] === x[0][1]) ? md(x[0][1]) : x.map(([m, d]) => `${m === 'TWSE' ? '上市' : '上櫃'} ${md(d)}`).join('、')}`).join('')}｜融資融券 上市 ${mdx(S.md.TWSE)}、上櫃 ${mdx(S.md.TPEx)}${S.fhd ? `｜外資持股 ${[...new Set(Object.values(S.fhd))].map(md).join('、')}` : ''}${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}</div>
+      <div class="muted small">${scrDates(S, L, lag)}｜營收 ${Object.entries(S.rmd).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${mon(k)} ${fmt(n)} 檔`).join('、') || '--'}${revMixed(S) ? '（每月 1～10 日為公布期間，各股月份不同）' : ''}｜季報 ${Object.entries(S.fqd || {}).sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => `${k.slice(0, 4) === S.d.slice(0, 4) ? '' : k.slice(0, 4) + ' '}Q${Number(k.slice(4))} ${fmt(n)} 檔`).join('、') || '--'}${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}</div>
       <div style="margin-top:8px">${lost && !('gp' in st) ? '<div class="flow-note">找不到指定的族群，這次沒有用族群篩選</div>' : ''}${notes}</div>
       <div class="sec-h" style="margin:8px 0 0;gap:6px"><span class="muted small">預設：</span>${SCREEN_PRESETS.filter(p => p[0][0] !== 'r').map(p => chip(p)).join('')}
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
@@ -3428,7 +3447,8 @@ function freshLines(L, t) {
   const lines = [], exp = expectedDate(t, new Set(st.closed || []));
   if (L.date < exp) lines.push(`資料停在 ${md(L.date)}，最新交易日為 ${md(exp)}，可能尚未收集。請在收集資料的電腦執行 python3 -m twstock collect --catch-up`);
   const bad = (st.datasets || []).filter(x => x.s === 'abnormal' && x.m).map(x => x.m);
-  if (bad.length) lines.push(`部分資料異常：${bad.slice(0, 3).join('、')}${bad.length > 3 ? ` 等 ${bad.length} 項` : ''}`);
+  const stop = s => s?.match(/停在 \S+$/)?.[0], same = bad.slice(0, 3).map((s, i, a) => stop(s) && stop(s) === stop(a[i + 1]) ? s.slice(0, -stop(s).length) : s);   // 第 228 輪 C227-6（R1270）：停在同一天的只寫一次日期
+  if (bad.length) lines.push(`部分資料異常：${same.join('、')}${bad.length > 3 ? ` 等 ${bad.length} 項` : ''}`);
   return lines;
 }
 function renderStatus() {

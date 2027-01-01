@@ -494,7 +494,7 @@ console.log(JSON.stringify([pe, els['#bandBox'].innerHTML]));"""
         return
     s = '<div class="muted small">本卡的 EPS 由官方本益比反推（收盤 ÷ 本益比），和季報卡的近 4 季 EPS（財報累計相減）算法不同；多數股票差異很小，增資、減資，或有庫藏股、子公司持有母公司股票時，可能差很多。</div>'
     assert s in o[0] and "本卡的 EPS" not in o[1]
-    assert o[0].index("× 20.00 倍（近一年第 38 百分位）</div>") < o[0].index(s)                               # 緊接在「收盤 = …」說明列之後
+    assert o[0].index("<b>20.00</b> 倍（近一年第 38 百分位）</div>") < o[0].index(s)                               # 緊接在「收盤 = …」說明列之後
     assert "BAND_NM" in STK and "'近 4 季 EPS'" in STK and "本卡的 EPS" not in T32._grab(STK, "BAND_NOTE")
 
 

@@ -93,9 +93,7 @@ def _conds(app):
 def check_screen(app=APP):
     js = T37.HELPERS + "\n" + "\n".join(_grab(app, n) for n in ("isNum", "scrGe", "SCR_HELP")) + "\nconst SCREEN_CONDS = [\n" + _conds(app) + "\n];\n"
     cols = next(ln for ln in app.splitlines() if ln.startswith("  fh: ['外資持股'"))
-    line = next(ln for ln in app.splitlines() if "｜融資融券 上市" in ln)
-    i, j = line.index("${S.fhd ?"), line.index("｜股權分散 ${md(S.shd)}` : ''}") + len("｜股權分散 ${md(S.shd)}` : ''}")
-    js += "const COLS = {\n" + cols + "\n};\nconst dl = S => `" + line[i:j] + "`;\n" + r"""
+    js += "const COLS = {\n" + cols + "\n};\n" + _grab(app, "scrDates") + "\nconst D = '2026-12-16', dl = s => scrDates({ d: D, fd: D, md: { TWSE: D, TPEx: D }, ...s }, {}, []);\n" + r"""
 const X = [{ c: 50, fh: 30, kh: 70 }, { c: 49.99, fh: 29.99, kh: 69.99 }, { c: 100, fh: null, kh: null }, { c: 100.05 }, {}, { c: null }];
 const out = { c: SCREEN_CONDS.map(c => [c.id, c.g, c.label, c.opts, c.def, c.cols || null, c.title, X.map(x => c.f(x, c.id === 'cl' ? 100 : c.def === 10 ? 50 : c.def))]),
   help: ['cg', 'cl', 'fh', 'kh'].map(k => SCR_HELP[k] || null), cols: [COLS.fh[0], COLS.fh[2](35.2), COLS.kh[0], COLS.kh[2](79.384)],
@@ -116,10 +114,10 @@ console.log(JSON.stringify(out));"""
     ids = re.findall(r"^  \{ id: '(\w+)', g: '(.+?)'", conds, re.M)
     pv, inst = [k for k, g in ids if g == "價量"], [k for k, g in ids if g == "法人"]
     return (o["c"] == want and o["help"] == [None, None, "fh", "big"] and o["cols"] == ["外資持股", "35.20%", "超過千張", "79.38%"]
-            and o["dl"] == ["｜外資持股 12/16｜股權分散 12/11", "｜外資持股 12/16、12/15", ""]
+            and o["dl"] == ["行情等 4 項 12/16｜股權分散 12/11", "行情等 3 項 12/16｜外資持股 上市 12/16、上櫃 12/15", "各項資料都到 12/16"]
             and pv[:3] == ["cg", "cl", "p"] and inst[-4:] == ["n20", "fh", "kh", "kh4"]
             and "${k === 'dy' || ['fh', 'kh', 'dv5', 'u20'].includes(k) || ['s', 'fs', 'ts'," in tbl                                   # 兩欄不上漲跌色（D617）
-            and "、上櫃 ${mdx(S.md.TPEx)}${S.fhd ?" in line and "${S.shd ? `｜股權分散 ${md(S.shd)}` : ''}｜營收 " in line
+            and "${scrDates(S, L, lag)}｜營收 " in app
             and "['fh', '外資持股比率'," in HELP and "['big', '大戶、散戶'," in HELP)
 
 
@@ -205,12 +203,13 @@ def check_band(stk=STK):
     o = _node(T37.HELPERS + "\n" + band + T37.MOCK + r"""
 const box = d => { renderBand(d, d.k || 'pe'); return els['#bandBox'].innerHTML; };
 console.log(JSON.stringify([box(mk()), box(mk({ band: { d: '2026-11-19', pe: { s: [['2026-11-16', 5], ['2026-11-19', null]], k: [10, 12, 15, 18, 20], n: 242 } } })),
-  box(Object.assign(mk(), { k: 'pb' }))]));""")
+  box(Object.assign(mk(), { k: 'pb' })), (d => { d.fund = { ...d.fund, date: '2026-11-21' }; return box(d); })(mk())]));""")
     if o is None:
         return True
-    return (o != "ERR" and "11/20 收盤 100 元 ≈ 近 4 季 EPS 5.10 元 × 20.00 倍（近一年第 38 百分位）" in o[0]     # 和十字線讀數同一個 EPS
+    return (o != "ERR" and "11/20 官方本益比 <b>20.00</b> 倍（近一年第 38 百分位）" in o[0]     # 和十字線讀數同一個 EPS
             and "11/20 收盤 100 元 ≈ 近 4 季 EPS 5.00 元 × 20.00 倍" in o[1]                                # 最後一段沒有值 → 收盤 ÷ 本益比
-            and "11/20 收盤 100 元 ≈ 每股淨值 50.00 元 × 2.00 倍（近一年第 50 百分位）" in o[2])
+            and "11/20 官方淨值比 <b>2.00</b> 倍（近一年第 50 百分位）" in o[2]
+            and "11/20 收盤 100 元（11/21 無成交） ≈ 近 4 季 EPS 5.10 元 × 20.00 倍" in o[3])              # 第 228 輪：官方值那天沒有成交 → 整句
 
 
 def test_cards_band():
@@ -291,7 +290,7 @@ def test_contrast():
         ("收盤 ≤ 寫成 <", check_screen, (_mut(APP, "x.c <= v", "x.c < v"),)),
         ("兩欄上色", check_screen, (_mut(APP, "${k === 'dy' || ['fh', 'kh', 'dv5', 'u20'].includes(k) || ", "${"),)),
         ("名詞沒對應", check_screen, (_mut(APP, " fh: 'fh', kh: 'big',", ""),)),
-        ("兩市場同日寫兩次", check_screen, (_mut(APP, "[...new Set(Object.values(S.fhd))]", "Object.values(S.fhd)"),)),
+        ("兩市場同日寫兩次", check_screen, (_mut(APP, "x.every(y => y[1] === x[0][1]) ? (t ===", "false ? (t ==="),)),
         ("第 4 天就顯示", check_head, (_mut(STK, "(nDay && nDay < 5)", "(nDay && nDay < 4)"),)),
         ("今日無成交也顯示", check_head, (_mut(STK, "gone || noTrade || !ND", "gone || !ND"),)),
         ("不看除權息預告", check_head, (_mut(STK, "data.nx?.[0]?.d === ND ?", "false ?"),)),

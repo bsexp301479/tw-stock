@@ -243,16 +243,16 @@ console.log(JSON.stringify(out));"""
     assert b.index('id="bandL"') < b.index('id="bandC"') < b.index("band-lg")       # 十字線讀數在上、圖例在圖下方
     assert re.findall(r"第 (\d+) 百分位 ([\d.]+) 倍", b) == [("90", "20.00"), ("75", "18.00"), ("50", "15.00"), ("25", "12.00"), ("10", "10.00")]
     assert '<i class="dash"></i>第 90' in b and '<i class="mid"></i>第 50' in b and '<i class="cl"></i>收盤（原始價）' in b
-    assert "11/20 收盤 100 元 ≈ 近 4 季 EPS 5.10 元 × 20.00 倍（近一年第 38 百分位）" in b                # 倍數用 fund.pe、位置用 val.pe
+    assert "11/20 官方本益比 <b>20.00</b> 倍（近一年第 38 百分位）" in b                # 倍數用 fund.pe、位置用 val.pe
     assert "線斷開 = 當時近 4 季 EPS ≤ 0，官方不計算本益比" in b and "金融業" not in b and "間距很寬" not in b
     assert "<summary>倍數是用近一年的資料算的，不代表股價會回到某條線<i>說明</i></summary>" in b and "近 242 個有官方值的交易日" in b
     assert "<b>11/19</b>" in o["leg"] and "近 4 季 EPS <b>5.10 元</b>" in o["leg"] and "本益比約 <b>20.00 倍</b>" in o["leg"]
     assert "<b>11/16</b>" in o["leg0"] and "收 <b>100</b>" in o["leg0"] and "本益比約 <b>20.00 倍</b>" in o["leg0"] and o["legx"] == o["leg"]
     for w in ("不是股價的評價", "不代表股價會回到某條線", "不能用來回測", "不是投資建議"):
         assert w in b, w                                                           # QA37：免責句在卡片上（不只在 README）
-    assert "× 20.00 倍（近一年最低）" in o["lo"] and "× 20.00 倍（近一年最高）" in o["hi"]             # QA37：等於最低／最高時同頁首
+    assert "官方本益比 <b>20.00</b> 倍（近一年最低）" in o["lo"] and "官方本益比 <b>20.00</b> 倍（近一年最高）" in o["hi"]             # QA37：等於最低／最高時同頁首
     t, box, removed, n = o["pb"]
-    assert t == "淨值比河流圖（近一年）" and removed and n == 4 and "每股淨值 50.00 元 × 2.00 倍（近一年第 50 百分位）" in box and "線斷開" not in box
+    assert t == "淨值比河流圖（近一年）" and removed and n == 4 and "官方淨值比 <b>2.00</b> 倍（近一年第 50 百分位）" in box and "線斷開" not in box
     assert "金融業獲利受利率、匯率影響較大，常搭配淨值比觀察" in o["fin"] and "EPS 很小時本益比會很大，倍數線間距很寬" in o["fin"] and "（近一年最低）" not in o["fin"]
 
 

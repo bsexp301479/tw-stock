@@ -36,7 +36,7 @@ CAP_F = "營收、EPS 為各股最新一期，和欄名的月份、季別不同�
 FUND = f"    : `{CAP_F}；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 ${{md(S.d)}} 計算`}}${{wc === 'chip' ? '' : mn}}</div>` +\n"
 OLD_FUND = f"    : '{CAP_F}'}}</div>` +\n"
 FIN = "${finMixed(S) ? '（財報公布期間，各股季別不同）' : ''}"
-INS = "${L.mn ? `｜重大訊息 發言日到 ${md(L.mn.d)}` : ''}"
+INS = ", ['重大訊息', L.mn ? [['', L.mn.d]] : []]"   # 第 228 輪 C227-2：併進 scrDates
 CAP_P = "報酬、乖離為 12/04 收盤；距 52 週高 = (52 週高 − 收盤) ÷ 52 週高"
 CAP_MN = "；重大訊息 = 近 7 天（到 12/03 發言日為止）公開資訊觀測站的公告則數，日期是最近一則的發言日"
 CAP_LD = "；上市櫃日期 = 官方上市、上櫃日期（目前所在市場），滿幾年以 12/04 計算"
@@ -48,7 +48,7 @@ ITER_H = "- 第 64 輪（2026-12-05 自動多輪選自選頁小項：F60-延伸a
 
 def old_src(app=APP):
     """把本輪 3 處換回改前；任何一處找不到（或不只一處）就丟錯。"""
-    for new, old in ((WC, OLD_WC), (MN, ""), (FUND, OLD_FUND), (FIN + INS + "</div>\n", FIN + "</div>\n")):
+    for new, old in ((WC, OLD_WC), (MN, ""), (FUND, OLD_FUND), (INS, "")):
         assert app.count(new) == 1, new
         app = app.replace(new, old)
     return app
@@ -112,13 +112,13 @@ def check_cols(app=APP):
 def _line(app):
     ls = app.splitlines()
     pre = [l for l in ls if l.startswith("const mon = k =>") or l.startswith("  const mdx = d =>")]
-    return "\n".join(pre), next(l for l in ls if l.startswith('      <div class="muted small">行情 ${md(S.d)}｜法人')).strip()
+    return "\n".join(pre), next(l for l in ls if l.startswith('      <div class="muted small">${scrDates(S, L, lag)}｜營收')).strip()
 
 
 def _dataline(app, mn=True):
     pre, line = _line(app)
     L = {"date": "2026-12-04", **({"mn": {"d": "2026-12-03"}} if mn else {})}
-    js = "\n".join(_grab(app, n) for n in ("isNum", "fmt", "md", "revMixed", "finMixed")) + f"""
+    js = "\n".join(_grab(app, n) for n in ("isNum", "fmt", "md", "revMixed", "finMixed", "scrDates")) + f"""
 const S = {json.dumps(S)}, L = {json.dumps(L)}, App = {{ screen: S }}, lag = [];
 {pre}
 console.log(JSON.stringify(`{line}`));"""
@@ -129,7 +129,7 @@ def check_dataline(app=APP):
     a, b, o = _dataline(app), _dataline(app, mn=False), _dataline(old_src(APP))
     if a is None:
         return True
-    return "ERR" not in (a, b) and b == o and a == o[:-6] + "｜重大訊息 發言日到 12/03</div>" and o.endswith("（財報公布期間，各股季別不同）</div>")
+    return "ERR" not in (a, b) and b == o and a == o.replace("｜營收", "｜重大訊息 發言日到 12/03｜營收", 1) and o.endswith("（財報公布期間，各股季別不同）</div>")
 
 
 # ─── 其他不變（驗收 18～21、24）：函式雜湊；本輪的 app.js 另外檢查「3 處換回 = 改前整檔」─────────────
@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=a66acd62", "stock.js?v=b529e958", "tools.js?v=432f8ea2", "help.js?v=f58aa21d", "compare.js?v=3d5b68bc")))
+            and all(s in html for s in ("app.css?v=a66acd62", "stock.js?v=42145863", "tools.js?v=432f8ea2", "help.js?v=611618e5", "compare.js?v=3d5b68bc")))
 
 
 def check_words(app=APP, readme=README, it=ITER):
@@ -234,9 +234,9 @@ def test_contrast():
         ("列序不照自選", check_cols, APP, "screenTable(list.map(([c, s])", "screenTable(list.slice().reverse().map(([c, s])"),
         ("SCR_COLS.mn 改字", check_cols, APP, "mn: ['重大訊息', x => x.mna", "mn: ['重大訊息（7 天）', x => x.mna"),
         ("mn 欄上色", check_cols, APP, "'nx', 'mn', 'pbp'", "'nx', 'pbp'"),
-        ("F64-3 拿掉 L.mn 判斷", check_dataline, APP, "${L.mn ? `｜重大訊息", "${true ? `｜重大訊息"),
-        ("F64-3 日期用 L.date", check_dataline, APP, "發言日到 ${md(L.mn.d)}", "發言日到 ${md(L.date)}"),
-        ("F64-3 插在季報段之前", check_dataline, APP, "｜季報 ${Object.entries(S.fqd", INS + "｜季報 ${Object.entries(S.fqd"),
+        ("F64-3 拿掉 L.mn 判斷", check_dataline, APP, "L.mn ? [[", "true ? [["),
+        ("F64-3 日期用 L.date", check_dataline, APP, "['', L.mn.d]", "['', L.date]"),
+        ("F64-3 沒寫發言日", check_dataline, APP, "'發言日到 '", "''"),
         ("改了 renderWatch", check_src, APP, "if ($('#wcolSeg')) onSeg('wcolSeg', v => { App.watchCols = v; renderWatch(); });",
          "if ($('#wcolSeg')) onSeg('wcolSeg', v => { App.watchCols = v; renderWatch(); }); "),
         ("node 14 不支援 ??=", check_src, APP, "  const mn = App.latest?.mn ?", "  App.x ??= 1; const mn = App.latest?.mn ?"),

@@ -57,7 +57,7 @@ def test_net():
     assert export.dt_net(r) == {"d": "2026-12-24", "m": 20, "n": [4.0, 80.0], "p": [.2, .2]}
     assert export.dt_net(r + [(D(2026, 12, 25), "TWSE", 1, 9)])["d"] == "2026-12-24" and export.dt_net([]) is None and export.dt_net([(D(2026, 12, 25), m, 0, 0) for m in ("TWSE", "TPEx")]) is None
     o = subprocess.run(["node", "-"], input="\n".join(_grab(APP, n) for n in ("fmt", "sgn", "md", "dtNet")) + "\nconsole.log(dtNet({ dtn: { d: '2026-12-24', m: 20, n: [9.3, -4], p: [.24, -.01] }, dt: { TWSE: { fin: 0 } } }))", capture_output=True, text=True).stdout
-    assert "12/24 +9.3 億（買方金額的 +0.24%）（參考值）、近 20 日 -4.0 億（買方金額的 -0.01%），還沒扣證交稅" in o, o
+    assert "當沖價差合計：12/24（參考值） +9.3 億（+0.24%）、近 20 日 -4.0 億（-0.01%）；還沒扣證交稅與手續費" in o, o
 
 
 def test_otc_note():

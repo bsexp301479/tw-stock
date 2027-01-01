@@ -298,7 +298,7 @@ def check_card(stk=STK):
 
 def check_files(html=HTML, stk=STK):
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
-    return v == SHA(stk) != OLD_STK and "app.js?v=26704b82" in html and "help.js?v=f58aa21d" in html
+    return v == SHA(stk) != OLD_STK and "app.js?v=9c646080" in html and "help.js?v=611618e5" in html
 
 
 def check_docs(readme=README, main=MAIN):

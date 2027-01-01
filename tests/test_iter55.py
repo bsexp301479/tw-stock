@@ -469,8 +469,8 @@ console.log(JSON.stringify([dtLine(L), dtLine({}), dtLine({dt: {TWSE: {d: '2026-
     js = js.replace("const G = ", "const RANK_GROUPS = ")
     o = _node(js + "\nRANK_GROUPS[1][1].push('dtr');")
     if o is not None and o != [
-            '<div class="muted small">當沖占市場成交量：上市 29.76%（參考值）、上櫃 30.47%（12/01、11/28，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>',
-            "", '<div class="muted small">當沖占市場成交量：上市 29.76%、上櫃 --（12/01，官方合計：含 ETF；成交量含零股、盤後定價、鉅額）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>',
+            '<div class="muted small">當沖占市場成交量：上市 29.76%（參考值）、上櫃 30.47%（12/01、11/28，含 ETF）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>',
+            "", '<div class="muted small">當沖占市場成交量：上市 29.76%、上櫃 --（12/01，含 ETF）　<a class="muted" href="#/rank/dtr">當沖比率排行 →</a></div>',
             "當沖比率 = 當沖成交股數 ÷ 當日成交股數；只列當天成交量 1,000 張以上的股票，不含 ETF；不在當沖名單（例如處置期間）的股票不列入。當沖資料日：上市 12/01（參考值）、上櫃 --，官方 T+2 日更新為最終數字。比例只描述成交結構，不代表之後的走勢。",
             [False, True, False]]:
         bad.append(("node", o))
@@ -484,7 +484,7 @@ def test_screen_and_docs():
         assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
     assert all(s in HTML for s in ("app.css?v=a66acd62", "tools.js?v=432f8ea2", "compare.js?v=3d5b68bc")) and HTML.count("https://") == 2
     assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
-            "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
+            "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。今日總覽的占市場成交量是官方合計，含 ETF，成交量含零股、盤後定價、鉅額；當沖價差合計 = 賣方金額 − 買方金額，含自營商，括號是占買方金額的比例，低於自己的成本（證交稅加手續費）就是虧損。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
     line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))
     for s in ("TWTB4U", "intraday/stat", "day_trades", "etf_day_trades", "day_trade_market", "setup-db", "dt_fix", "T+2", "參考值", "history --only dt", "1,000 張", "dtr"):
         assert s in line, s
@@ -535,7 +535,7 @@ def test_contrast():
         ("📌 比例超過 100% 不列", check_export, EXP, "over = [c for _, c, r in seen if r > 100]", "over = []"),
         ("排行不設 1,000 張門檻", check_app, APP, "dtr: x => isNum(x.dtl) && x.dtl >= 1000 };", "dtr: x => true };"),
         ("排行欄位上色", check_app, APP, "'vr', 'dtr', 'dtr20', 'dtl', 'a20'", "'vr', 'a20'"),
-        ("今日頁 fin 1 也寫參考值", check_app, APP, "(L.dt[m].fin === 0 ? '（參考值）' : '')", "'（參考值）'"),
+        ("今日頁 fin 1 也寫參考值", check_app, APP, "(L.dt[m].fin === 0 && !all ? '（參考值）' : '')", "'（參考值）'"),
         ("卡片上漲跌色", check_stock, STK, "['當沖占成交量', dpc(DT.r), '',", "['當沖占成交量', dpc(DT.r), cls(DT.r),"),
         ("plan_for_date 加了 dt_fix", check_pfd, CAT, '"revenue": [], "financials": None}\n    month', '"revenue": [], "financials": None, "dt_fix": []}\n    month'),
         ("ETF 的 dt 寫進 etf_export", lambda e: '"dt"' not in _grab_py(e, "etf_export"), EXP, '            **({"dv": dv} if (dv := etf_dividends(', '            "dt": None, **({"dv": dv} if (dv := etf_dividends('),

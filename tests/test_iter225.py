@@ -43,7 +43,7 @@ def test_all():
     assert check_flow() is True, check_flow()
     assert "「--」= 那天以前還沒有成交" in APP and "if (k && !window[k]) return bad();" in APP
     assert "${gFlow5(g)}${segHTML('gColSeg'" in APP and "近 20 日影響最大" not in APP
-    for f, a, b in ((check_tbl, "m > 0 ? v[20] - m : null", "v[20] - (m || 0)"), (check_tbl, "+ '01').at(-1)", "+ '02').at(-1)"), (check_flow, "if (g.key || ", "if (")):
+    for f, a, b in ((check_tbl, "m > 0 ? v[20] - m : null", "v[20] - (m || 0)"), (check_tbl, "+ '01').at(-1)", "+ '02').at(-1)"), (check_flow, "if (g.key || f?.", "if (f?.")):
         assert APP.count(a) == 1, a
         assert T._node("console.log(1)") is None or f(APP.replace(a, b)) is not True, a
 

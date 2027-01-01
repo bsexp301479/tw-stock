@@ -66,7 +66,7 @@ def check_order(app=APP):
 def check_band(stk=STK):
     j = stk.index("  const li = P.d.reduce(")
     body = stk[j:stk.index(", V = (data", j)]
-    t = re.search(r"<div class=\"small\">(\$\{md\([^\n]*? 收盤 [^\n]*?) ≈ ", stk)[1]
+    t = re.search(r"`(\$\{md\(P\.d\[li\] \|\| f\.date\)[^}]*\} 收盤 [^\n]*?) ≈ ", stk)[1]
     o = _node("const md = d => d, pfmt = String, run = (P, f) => { " + body + "; return `" + t + "`; };\nconst P = { d: ['1', '2', '3'], c: [10, 20, 30] };\n"
               "console.log(JSON.stringify([run(P, { date: '3' }), run(P, { date: '2' }), run({ ...P, c: [10, 20, null] }, { date: '3' })]));")
     return o is None or o == ["3 收盤 30 元", "2 收盤 20 元", "2 收盤 20 元（3 無成交）"] or o
@@ -88,7 +88,7 @@ def test_all():
 def test_contrast():
     for f, s, a, b in [(check_sum, APP, "no: S.no, ", ""), (check_sum, APP, "x.h && x.v == null && !x.fx", "x.v == null"), (check_undo, APP, "App.undoMore = App.watchUndo ? [", "App.undoMore = false ? ["),
                        (check_undo, APP, "    if (r) App.undoPrev?.();\n", ""), (check_undo, APP, "if (!App.watchUndo) App.undoPrev?.();", ""), (check_text, APP, ", 'tw.fee']", ", 'tw.fee', 'tw.holdOk']"), (check_undo, APP, ".filter(p => p[0][0] !== c)", ""), (check_order, APP, "a.filter(x => evH[x[0]]), ...a.filter(x => !evH[x[0]])", "a"),
-                       (check_band, STK, "d <= f.date && P.c[i]", "P.c[i]"), (check_band, STK, "md(P.d[li] || f.date)", "md(f.date)"), (check_cmp, CMP, "v <= V[1] ? '一年最低'", "false ? '一年最低'")]:
+                       (check_band, STK, "d <= f.date && P.c[i]", "P.c[i]"), (check_band, STK, "`${md(P.d[li] || f.date)} 收盤", "`${md(P.d[li] || f.date) && md(f.date)} 收盤"), (check_cmp, CMP, "v <= V[1] ? '一年最低'", "false ? '一年最低'")]:
         assert s.count(a) == 1, (a, s.count(a))
         assert f(s.replace(a, b)) is not True, a
 

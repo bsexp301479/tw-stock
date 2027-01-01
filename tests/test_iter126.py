@@ -47,7 +47,7 @@ process.stdout.write(JSON.stringify(O));""", D)
 def charts(D, stk=STK):
     """{代號: rows} → {代號: [[圖例, 12 個月的值], …]}：傳給 Plotly 的資料（R602：圖是最新年度對照去年 1～12 月）。"""
     return _node("\n".join(_grab(APP, n) for n in ("fmt", "sgn", "cls", "noteHTML")) + "\n" + _grab(stk, "renderRevenueYoY") + r"""
-const D = JSON.parse(require('fs').readFileSync(0, 'utf8')), O = {}, $ = () => ({}), css = () => '', amt = String, pc = v => `<td>${v}</td>`; let k;
+const D = JSON.parse(require('fs').readFileSync(0, 'utf8')), O = {}, $ = () => ({ addEventListener() {} }), css = () => '', amt = String, pc = v => `<td>${v}</td>`; let k;
 const Plotly = { newPlot: (_, d) => { O[k] = d.map(t => [t.name, t.y]); } }, window = { Plotly };
 for (k in D) renderRevenueYoY(D[k], amt, pc);
 process.stdout.write(JSON.stringify(O));""", D)
@@ -59,7 +59,7 @@ def want_chart(rows):
 
 
 def table(h):
-    return [[re.sub("<.*?>", "", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r)] for r in re.findall(r"<tr>(<td.*?)</tr>", h)]
+    return [[re.sub("<.*?>", "", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r)] for r in re.findall(r"<tr[^>]*>(<td.*?)</tr>", h)]
 
 
 def want(rows):
@@ -100,7 +100,7 @@ def bad(D, stk=STK):
         fix = lambda L: [[*r[:4], r[4].replace("官方", "")] for r in L] if k in EDGE else L
         ok = fix(t[:-1]) == fix(body) and t[-1][:4] == tot and (t[-1][4] == "--" if cy is None else abs(float(t[-1][4]) - cy) < 1e-6)
         y = rows[-1][0]
-        ok = ok and "<th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class=\"rv-c\">月增</th><th>年增</th>" in O[k] and f"表格列最近 {len(body)} 個月，各和去年同月比，最後一列是 {y} 年的累計。" in O[k]
+        ok = ok and "<th>年月</th><th>營收（億）</th><th>去年同期（億）</th><th class=\"rv-c\">月增</th><th>年增</th>" in O[k] and f"表格列最近 {len(body)} 個月{'（先列 6 個月）' if len(body) > 6 else ''}，各和去年同月比，最後一列是 {y} 年的累計。" in O[k]
         ok = ok and ("標「官方」的年增是" in O[k]) == any("官方" in r[4] for r in t[:-1])
         if not ok:
             no.append(k)
