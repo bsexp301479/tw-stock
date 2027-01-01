@@ -49,7 +49,8 @@ def check_reason():
 
 def check_text():
     return ("const cx = $('#view .cmp-r')?.scrollLeft;" in CMP and "if (cx) $('#view .cmp-r')?.scrollTo(cx, 0);" in CMP
-            and "W: was?.W.includes(c) && was.nav === App.nav ? was.W : W }" in APP)
+            and "W: was?.W.includes(c) && was.nav === App.nav ? was.W : W }" in APP
+            and "'--' + (k === 'ry' && x.rvn ? revTag(1, x) : '')" in APP)
 
 
 def test_all():
