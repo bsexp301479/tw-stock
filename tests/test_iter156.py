@@ -118,9 +118,9 @@ console.log(JSON.stringify([{ ntc: 1 }, { dsp: ['2026-12-24', 'x'] }, { dsp: ['2
         return False
     e = T56._ev(h)
     code = lambda s: re.findall(r'<a class="al-row" href="#/stock/(\w+)">', s)
-    new, _, prev = e.partition("<details")
+    new, _, prev = e.partition('<div class="al-grp"><h3>11/30 有重大訊息')   # 第 233 輪 R1288：最新發言日有公告的自成一段
     sub = re.findall(r'<a href="#/stock/1437/mn"(?: title="([^"]*)")?>([^<]*)</a>', prev)
-    return (o == [True] * 4 + [False] * 4 and code(new) == ["2881"] and code(prev) == ["2330", "1437"] and "11/23 新出現　" in new and d == "2026-11-23"
+    return (o == [True] * 4 + [False] * 4 and code(new) == ["2881"] and code(prev) == ["1437", "2330"] and "11/23 新出現　" in new and d == "2026-11-23"
             and 'ev-box" open>' in e and 'ev-box">' in mob and 'ev-box" open>' in old and "11/23 沒有新出現的" in old and "w-ev" not in _watch(app, ["2454"]).replace("w-ev-l", "")
             and sub == [("主旨&lt;b&gt;0", "11/30　主旨&lt;b&gt;0"), ("主旨&lt;b&gt;1", "11/30　主旨&lt;b&gt;1"), ("", "11/30　另有 2 則")] and prev.count("只有一則</a>") == 1)
 
@@ -130,7 +130,7 @@ def check_today(app=APP):
     lat = {"date": T42.DATE, "flow_date": T42.DATE, "alerts": {}, "etfs": T42.LATEST["etfs"], "nx": {"1102": ["2026-12-01", "息", 1]},
            "stocks": {"1101": {**st, "n": "台泥", "ntc": 1, "xd": ["息", 1]}, "1102": {**st, "n": "亞泥", "mnr": ["2026-11-19", 1]}}}
     o = T42._run(T42.ROWS + "\n" + _grab(app, "nxKind") + "\nApp.watch = new Set(['1101', '1102']); console.log(JSON.stringify(watchToday(App.latest, rows)));", app, T42.TOOLS, latest=lat)
-    return o is None or ("處置／注意 1 檔、重大訊息 1 檔（11/20 新出現 1 檔） →" in o and "11/20 台泥 除息；12/01 亞泥 除息 →" in o)
+    return o is None or ("11/20 新出現：台泥；處置／注意 1 檔、重大訊息 1 檔 →" in o and "11/20 台泥 除息；12/01 亞泥 除息 →" in o)
 
 
 # ── R912：淨值比位置 ──
@@ -178,7 +178,7 @@ def test_contrast():
         ("當天的預告先刪", check_past, APP, "[0] < twParts(App.now()).date) delete", "[0] <= twParts(App.now()).date) delete"),
         ("重大訊息算新出現", check_ev, APP, "return !!s.ntc ||", "return !!s.mnr || !!s.ntc ||"), ("即將處置不算", check_ev, APP, "s.dsp?.[0] >= d", "s.dsp?.[0] === d"),
         ("手機沒收合", check_ev, APP, "!(evN.length && window", "!(0 && window"), ("主旨沒處理符號", check_ev, APP, "　${esc(x[3])}` : `>", "　${x[3]}` : `>"), ("主旨全列", check_ev, APP, "m.slice(0, 3)", "m"),
-        ("今日卡沒寫新出現", check_today, APP, "S.filter(evNew).length", "0"), ("沒清淨值比位置", check_pbp, APP, "if (x.cap === 1) x.pbp = null;", ""),
+        ("今日卡沒寫新出現", check_today, APP, "W.filter(c => L.stocks[c] && evNew(L.stocks[c]))", "[]"), ("沒清淨值比位置", check_pbp, APP, "if (x.cap === 1) x.pbp = null;", ""),
     ]
     miss = [n for n, f, s, a, b in rows if f(_mut(s, a, b))]
     assert not miss, miss

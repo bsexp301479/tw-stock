@@ -120,7 +120,7 @@ function cmpInfo(S, L) {
   const mo = k => ye(k) === ye(L.date) ? `${k % 100} 月` : `${ye(k)}/${String(k).slice(4)}`, M = [...new Set(st.map(s => rv(s.x)).filter(r => r.ry != null).map(r => r.rm))];
   const fd = st.map(s => (s.x.fund || {}).date).filter(Boolean).sort().pop(), td = (k, v, x, s = '', c = '') => `<td class="num ${c}">${v == null ? '--' : SCR_COLS[k][2](v, x)}${s}</td>`;
   // 第 210 輪 B210-3（R1220）：本益比、淨值比在這檔自己近一年的位置（個股檔的 val，和個股頁同一個數字）
-  const vp = (x, k) => { const V = (x.val || {})[k], v = (x.fund || {})[k]; return !V || v == null ? '' : s2(v <= V[1] ? '一年最低' : v >= V[2] ? '一年最高' : `位置 ${V[0]}%`, `近一年 ${fmt(V[1], 2)}～${fmt(V[2], 2)}`); };
+  const vp = (x, k) => { const V = (x.val || {})[k], v = (x.fund || {})[k]; return !V || v == null ? '' : s2(v <= V[1] ? '一年最低' : v >= V[2] ? '一年最高' : `位置 ${Math.min(V[0], 99)}%`, `近一年 ${fmt(V[1], 2)}～${fmt(V[2], 2)}`); };
   const row = ({ c, x }) => {
     if (!L.stocks[c]) { const e = R[c], z = e.sz;
       return (st.length ? '<td class="num">--</td>'.repeat(3) : '') + `<td class="num">${z == null ? '--' : fmt(z, z >= 100 ? 0 : z >= 10 ? 1 : 2) + '億'}${s2(z == null ? /[KC]$/.test(c) ? '外幣計價，不估計' : '等下一次集保資料' : e.szd ? md(e.szd) + ' 投信公布' : '估計')}</td>`; }

@@ -2,7 +2,7 @@
 
 - 資料庫：`TwStock`（Docker 容器 `MySqlServer`，Azure SQL Edge）
 - 依據：實際資料庫的 `sys.tables`／`sys.columns`／`sys.indexes`／`sys.foreign_keys`（唯讀查詢），欄位說明取自 `twstock/db.py` 的 DDL 註解
-- 產生日期：2026-11-21（第 40 輪之後）；筆數是當天的概數，只供參考。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數於 2026-12-01 setup-db、回補後依 sys.indexes 與當天筆數補上。第 59 輪的 company_profile 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後依 sys.indexes 與當天筆數補上。第 91 輪的 new_listing 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後補上
+- 產生日期：2026-11-21（第 40 輪之後）；總覽表的筆數是 2027-01-01（第 233 輪）的概數，只供參考，以後只更新總覽表；下面各節附期間的筆數是當時的紀錄。第 43 輪的 `share_distribution` 依 DDL 補寫；第 51～53 輪的 `twse_index`、`quarterly_balance`、`material_news` 於 2026-11-28 依 DDL 與 `sys.indexes` 補寫，筆數是當天的數字。第 55 輪的 day_trades、etf_day_trades、day_trade_market 依 DDL 補寫，PK 名稱與筆數於 2026-12-01 setup-db、回補後依 sys.indexes 與當天筆數補上。第 59 輪的 company_profile 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後依 sys.indexes 與當天筆數補上。第 91 輪的 new_listing 依 DDL 補寫，PK 名稱與筆數於 setup-db、第一次寫入後補上
 - 建表／遷移：`python3 -u -m twstock setup-db`（可重複執行）
 
 ## 共通慣例
@@ -17,44 +17,44 @@
 
 | 分類 | 資料表 | 說明 | 加入輪次 | 約略筆數 |
 |---|---|---|---|---:|
-| 基本資料 | [`stocks`](#stocks) | 股票基本資料 | 第 4 輪前 | 2,000 |
-| 基本資料 | [`etfs`](#etfs) | ETF 基本資料 | 4 | 370 |
-| 基本資料 | [`industry_chains`](#industry_chains) | 產業鏈族群 | 第 4 輪前 | 6,537 |
-| 基本資料 | [`market_holidays`](#market_holidays) | 休市日 | 第 4 輪前 | 24 |
-| 基本資料 | [`company_profile`](#company_profile) | 公司基本資料（上市、上櫃官方每日快照） | 59 | 1,998 |
-| 基本資料 | [`new_listing`](#new_listing) | 上市案承銷價與備註（證交所最近上市公司） | 91 | 399 |
-| 行情 | [`daily_prices`](#daily_prices) | 股票日成交 | 第 4 輪前 | 503,177 |
-| 行情 | [`etf_daily`](#etf_daily) | ETF 日成交 | 4 | 86,623 |
-| 行情 | [`market_index`](#market_index) | 大盤指數 | 第 4 輪前 | 532 |
-| 行情 | [`market_breadth`](#market_breadth) | 漲跌家數 | 5 | 28 |
-| 行情 | [`futures_daily_prices`](#futures_daily_prices) | 期貨每日行情 | 第 4 輪前 | 19,981 |
-| 行情 | [`twse_index`](#twse_index) | 證交所價格指數與報酬指數（含類股指數） | 51 | 26,986 |
-| 籌碼 | [`institutional_trades`](#institutional_trades) | 三大法人買賣超（股票，股） | 第 4 輪前 | 473,409 |
-| 籌碼 | [`insti_amount`](#insti_amount) | 三大法人買賣金額（市場合計，元） | 第 4 輪前（第 9 輪加 market） | 912 |
-| 籌碼 | [`futures_institutional`](#futures_institutional) | 期貨三大法人交易與未平倉 | 第 4 輪前 | 6,135 |
-| 籌碼 | [`margin_trades`](#margin_trades) | 融資融券（股票，張） | 4 | 470,093 |
-| 籌碼 | [`etf_margin`](#etf_margin) | 融資融券（ETF，張） | 4 | 85,108 |
-| 籌碼 | [`margin_market`](#margin_market) | 融資融券市場合計 | 4 | 514 |
-| 籌碼 | [`sbl_trades`](#sbl_trades) | 借券賣出（股票，股） | 11 | 474,753 |
-| 籌碼 | [`etf_sbl`](#etf_sbl) | 借券賣出（ETF，股） | 11 | 85,165 |
-| 籌碼 | [`day_trades`](#day_trades) | 當沖（股票，股、元） | 55 | 442,988 |
-| 籌碼 | [`etf_day_trades`](#etf_day_trades) | 當沖（ETF，股、元） | 55 | 87,426 |
-| 籌碼 | [`day_trade_market`](#day_trade_market) | 當沖市場合計（官方） | 55 | 528 |
-| 籌碼 | [`foreign_holdings`](#foreign_holdings) | 外資及陸資持股（股票） | 29 | 504,077 |
-| 籌碼 | [`share_distribution`](#share_distribution) | 集保股權分散（股票與 ETF，每週） | 43 | 0 |
-| 基本面 | [`monthly_revenue`](#monthly_revenue) | 月營收 | 第 4 輪前 | 89,641 |
-| 基本面 | [`stock_fundamentals`](#stock_fundamentals) | 本益比、淨值比、殖利率（每日） | 第 4 輪前 | 502,097 |
-| 基本面 | [`quarterly_financials`](#quarterly_financials) | 季報（年初至今累計） | 10 | 28,998 |
-| 基本面 | [`quarterly_balance`](#quarterly_balance) | 資產負債表（季底時點） | 52 | 30,939 |
-| 除權息與公司事件 | [`price_events`](#price_events) | 股票價格調整事件（除權息、減資、面額變更） | 第 4 輪前 | 1,707 |
-| 除權息與公司事件 | [`etf_events`](#etf_events) | ETF 除權息事件 | 24 | 1,224 |
-| 除權息與公司事件 | [`dividend_notices`](#dividend_notices) | 除權除息預告表快照 | 40 | 0 |
-| 除權息與公司事件 | [`stock_alerts`](#stock_alerts) | 處置／注意股 | 第 4 輪前 | 876 |
-| 除權息與公司事件 | [`material_news`](#material_news) | 重大訊息（上市、上櫃每日） | 53 | 154 |
-| ETF 持股 | [`etf_holdings`](#etf_holdings) | 主動型 ETF 持股明細 | 5 | 65,534 |
-| ETF 持股 | [`etf_holding_summary`](#etf_holding_summary) | 主動型 ETF 持股彙總 | 5 | 1,334 |
-| ETF 持股 | [`etf_holding_gaps`](#etf_holding_gaps) | ETF 確定沒有持股明細的日期 | 6 | 8 |
-| 系統 | [`collect_runs`](#collect_runs) | 收集執行紀錄 | 第 4 輪前 | 25 |
+| 基本資料 | [`stocks`](#stocks) | 股票基本資料 | 第 4 輪前 | 2,013 |
+| 基本資料 | [`etfs`](#etfs) | ETF 基本資料 | 4 | 380 |
+| 基本資料 | [`industry_chains`](#industry_chains) | 產業鏈族群 | 第 4 輪前 | 6,713 |
+| 基本資料 | [`market_holidays`](#market_holidays) | 休市日 | 第 4 輪前 | 50 |
+| 基本資料 | [`company_profile`](#company_profile) | 公司基本資料（上市、上櫃官方每日快照） | 59 | 2,009 |
+| 基本資料 | [`new_listing`](#new_listing) | 上市案承銷價與備註（證交所最近上市公司） | 91 | 404 |
+| 行情 | [`daily_prices`](#daily_prices) | 股票日成交 | 第 4 輪前 | 558,923 |
+| 行情 | [`etf_daily`](#etf_daily) | ETF 日成交 | 4 | 97,050 |
+| 行情 | [`market_index`](#market_index) | 大盤指數 | 第 4 輪前 | 588 |
+| 行情 | [`market_breadth`](#market_breadth) | 漲跌家數 | 5 | 84 |
+| 行情 | [`futures_daily_prices`](#futures_daily_prices) | 期貨每日行情 | 第 4 輪前 | 20,292 |
+| 行情 | [`twse_index`](#twse_index) | 證交所價格指數與報酬指數（含類股指數） | 51 | 29,355 |
+| 籌碼 | [`institutional_trades`](#institutional_trades) | 三大法人買賣超（股票，股） | 第 4 輪前 | 524,749 |
+| 籌碼 | [`insti_amount`](#insti_amount) | 三大法人買賣金額（市場合計，元） | 第 4 輪前（第 9 輪加 market） | 1,248 |
+| 籌碼 | [`futures_institutional`](#futures_institutional) | 期貨三大法人交易與未平倉 | 第 4 輪前 | 6,369 |
+| 籌碼 | [`margin_trades`](#margin_trades) | 融資融券（股票，張） | 4 | 522,568 |
+| 籌碼 | [`etf_margin`](#etf_margin) | 融資融券（ETF，張） | 4 | 95,371 |
+| 籌碼 | [`margin_market`](#margin_market) | 融資融券市場合計 | 4 | 570 |
+| 籌碼 | [`sbl_trades`](#sbl_trades) | 借券賣出（股票，股） | 11 | 527,579 |
+| 籌碼 | [`etf_sbl`](#etf_sbl) | 借券賣出（ETF，股） | 11 | 95,428 |
+| 籌碼 | [`day_trades`](#day_trades) | 當沖（股票，股、元） | 55 | 479,609 |
+| 籌碼 | [`etf_day_trades`](#etf_day_trades) | 當沖（ETF，股、元） | 55 | 95,152 |
+| 籌碼 | [`day_trade_market`](#day_trade_market) | 當沖市場合計（官方） | 55 | 570 |
+| 籌碼 | [`foreign_holdings`](#foreign_holdings) | 外資及陸資持股（股票） | 29 | 559,895 |
+| 籌碼 | [`share_distribution`](#share_distribution) | 集保股權分散（股票與 ETF，每週） | 43 | 16,593 |
+| 基本面 | [`monthly_revenue`](#monthly_revenue) | 月營收 | 第 4 輪前 | 91,741 |
+| 基本面 | [`stock_fundamentals`](#stock_fundamentals) | 本益比、淨值比、殖利率（每日） | 第 4 輪前 | 557,703 |
+| 基本面 | [`quarterly_financials`](#quarterly_financials) | 季報（年初至今累計） | 10 | 29,010 |
+| 基本面 | [`quarterly_balance`](#quarterly_balance) | 資產負債表（季底時點） | 52 | 30,950 |
+| 除權息與公司事件 | [`price_events`](#price_events) | 股票價格調整事件（除權息、減資、面額變更） | 第 4 輪前 | 9,609 |
+| 除權息與公司事件 | [`etf_events`](#etf_events) | ETF 除權息事件 | 24 | 3,871 |
+| 除權息與公司事件 | [`dividend_notices`](#dividend_notices) | 除權除息預告表快照 | 40 | 237 |
+| 除權息與公司事件 | [`stock_alerts`](#stock_alerts) | 處置／注意股 | 第 4 輪前 | 1,934 |
+| 除權息與公司事件 | [`material_news`](#material_news) | 重大訊息（上市、上櫃每日） | 53 | 12,696 |
+| ETF 持股 | [`etf_holdings`](#etf_holdings) | 主動型 ETF 持股明細 | 5 | 100,372 |
+| ETF 持股 | [`etf_holding_summary`](#etf_holding_summary) | 主動型 ETF 持股彙總 | 5 | 2,093 |
+| ETF 持股 | [`etf_holding_gaps`](#etf_holding_gaps) | ETF 確定沒有持股明細的日期 | 6 | 16 |
+| 系統 | [`collect_runs`](#collect_runs) | 收集執行紀錄 | 第 4 輪前 | 58 |
 | 非本專案管理 | [`futures_minute_prices`](#futures_minute_prices) | 期貨分鐘行情（非本專案建立） | — | 0 |
 
 ## 關聯（外鍵）
@@ -91,7 +91,7 @@ etfs.etf_id
 
 ### stocks
 
-股票基本資料。約 2,000 筆。
+股票基本資料。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -112,7 +112,7 @@ etfs.etf_id
 
 ### etfs
 
-ETF 基本資料。約 370 筆。
+ETF 基本資料。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -130,7 +130,7 @@ ETF 基本資料。約 370 筆。
 
 ### industry_chains
 
-產業鏈族群。約 6,537 筆。
+產業鏈族群。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -152,7 +152,7 @@ ETF 基本資料。約 370 筆。
 
 ### market_holidays
 
-休市日。約 24 筆。
+休市日。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -232,7 +232,7 @@ ETF 基本資料。約 370 筆。
 
 ### daily_prices
 
-股票日成交。約 503,177 筆。
+股票日成交。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -258,7 +258,7 @@ ETF 基本資料。約 370 筆。
 
 ### etf_daily
 
-ETF 日成交。約 86,623 筆。
+ETF 日成交。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -283,7 +283,7 @@ ETF 日成交。約 86,623 筆。
 
 ### market_index
 
-大盤指數。約 532 筆。
+大盤指數。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -304,7 +304,7 @@ ETF 日成交。約 86,623 筆。
 
 ### market_breadth
 
-漲跌家數。約 28 筆。
+漲跌家數。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -326,7 +326,7 @@ ETF 日成交。約 86,623 筆。
 
 ### futures_daily_prices
 
-期貨每日行情。約 19,981 筆。
+期貨每日行情。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -376,7 +376,7 @@ ETF 日成交。約 86,623 筆。
 
 ### institutional_trades
 
-三大法人買賣超（股票，股）。約 473,409 筆。
+三大法人買賣超（股票，股）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -397,7 +397,7 @@ ETF 日成交。約 86,623 筆。
 
 ### insti_amount
 
-三大法人買賣金額（市場合計，元）。約 912 筆。
+三大法人買賣金額（市場合計，元）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -417,7 +417,7 @@ ETF 日成交。約 86,623 筆。
 
 ### futures_institutional
 
-期貨三大法人交易與未平倉。約 6,135 筆。
+期貨三大法人交易與未平倉。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -441,7 +441,7 @@ ETF 日成交。約 86,623 筆。
 
 ### margin_trades
 
-融資融券（股票，張）。約 470,093 筆。
+融資融券（股票，張）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -472,7 +472,7 @@ ETF 日成交。約 86,623 筆。
 
 ### etf_margin
 
-融資融券（ETF，張）。約 85,108 筆。
+融資融券（ETF，張）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -502,7 +502,7 @@ ETF 日成交。約 86,623 筆。
 
 ### margin_market
 
-融資融券市場合計。約 514 筆。
+融資融券市場合計。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -524,7 +524,7 @@ ETF 日成交。約 86,623 筆。
 
 ### sbl_trades
 
-借券賣出（股票，股）。約 474,753 筆。
+借券賣出（股票，股）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -548,7 +548,7 @@ ETF 日成交。約 86,623 筆。
 
 ### etf_sbl
 
-借券賣出（ETF，股）。約 85,165 筆。
+借券賣出（ETF，股）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -641,7 +641,7 @@ ETF 日成交。約 86,623 筆。
 
 ### foreign_holdings
 
-外資及陸資持股（股票）。約 504,077 筆。
+外資及陸資持股（股票）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -663,7 +663,7 @@ ETF 日成交。約 86,623 筆。
 
 ### share_distribution
 
-集保股權分散（第 43 輪；股票與 ETF 同表，每週一次，一檔一週一列）。套用 `setup-db` 前資料庫還沒有這張表，欄位依 `db.py` 的 DDL 補寫。
+集保股權分散（第 43 輪；股票與 ETF 同表，每週一次，一檔一週一列）。欄位依 `db.py` 的 DDL 補寫。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -712,6 +712,7 @@ ETF 日成交。約 86,623 筆。
 
 **索引／條件約束**
 
+- PK `PK__share_di__3213E83FD3568A49`：(id)
 - UNIQUE `UQ_share_distribution`：(code,data_date)
 - INDEX `IX_share_distribution_date`：(data_date)
 
@@ -719,7 +720,7 @@ ETF 日成交。約 86,623 筆。
 
 ### monthly_revenue
 
-月營收。約 89,641 筆。
+月營收。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -742,7 +743,7 @@ ETF 日成交。約 86,623 筆。
 
 ### stock_fundamentals
 
-本益比、淨值比、殖利率（每日）。約 502,097 筆。
+本益比、淨值比、殖利率（每日）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -819,7 +820,7 @@ ETF 日成交。約 86,623 筆。
 
 ### price_events
 
-股票價格調整事件（除權息、減資、面額變更）。約 1,707 筆。
+股票價格調整事件（除權息、減資、面額變更）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -843,7 +844,7 @@ ETF 日成交。約 86,623 筆。
 
 ### etf_events
 
-ETF 除權息事件。約 1,224 筆。
+ETF 除權息事件。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -864,7 +865,7 @@ ETF 除權息事件。約 1,224 筆。
 
 ### dividend_notices
 
-除權除息預告表快照。約 0 筆。
+除權除息預告表快照。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -889,7 +890,7 @@ ETF 除權息事件。約 1,224 筆。
 
 ### stock_alerts
 
-處置／注意股。約 876 筆。
+處置／注意股。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -939,7 +940,7 @@ ETF 除權息事件。約 1,224 筆。
 
 ### etf_holdings
 
-主動型 ETF 持股明細。約 65,534 筆。
+主動型 ETF 持股明細。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -964,7 +965,7 @@ ETF 除權息事件。約 1,224 筆。
 
 ### etf_holding_summary
 
-主動型 ETF 持股彙總。約 1,334 筆。
+主動型 ETF 持股彙總。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -989,7 +990,7 @@ ETF 除權息事件。約 1,224 筆。
 
 ### etf_holding_gaps
 
-ETF 確定沒有持股明細的日期。約 8 筆。
+ETF 確定沒有持股明細的日期。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -1011,7 +1012,7 @@ ETF 確定沒有持股明細的日期。約 8 筆。
 
 ### collect_runs
 
-收集執行紀錄。約 25 筆。
+收集執行紀錄。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|
@@ -1033,7 +1034,7 @@ ETF 確定沒有持股明細的日期。約 8 筆。
 
 ### futures_minute_prices
 
-期貨分鐘行情（非本專案建立）。約 0 筆。
+期貨分鐘行情（非本專案建立）。
 
 | # | 欄位 | 型別 | NULL | 預設 | 說明 |
 |---:|---|---|:---:|---|---|

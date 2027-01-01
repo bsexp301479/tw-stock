@@ -381,7 +381,7 @@ console.log(JSON.stringify(out));""" % json.dumps({k: v for k, v in H.items() if
     a = re.search(r"今日損益 <span class=\"\w+\">(.*?)</span> 元　未實現損益 <span class=\"\w+\">(.*?)</span> 元（<span class=\"\w+\">(.*?)</span>）", o["all"])
     assert m and a and m.groups()[1:] == a.groups() and m.group(1) == "4", (m and m.groups(), a and a.groups())      # 和自選頁全部持股同一個數字
     assert "（今日損益不含無成交、除息 2 檔）" in c and "以 11/20 收盤全部出售試算，已扣出售手續費與證交稅" in c
-    assert '<a class="w-ev-l" href="#/watch/ev">近期新訊號 1 檔、處置／注意 2 檔（11/20 新出現 3 檔） →</a>' in c                              # 不只前 5 檔；不認得的訊號不算
+    assert '<a class="w-ev-l" href="#/watch/ev">11/20 新出現：' in c and ' 等' not in c.split("新出現：")[1].split("；")[0] and '；近期新訊號 1 檔、處置／注意 2 檔 →</a>' in c and c.index("w-ev-l") < c.index("<table")                              # 不只前 5 檔；不認得的訊號不算
     assert "共 8 檔，顯示前 5 檔（依自選順序）。法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。" in c
     s = o["small"]
     assert '<span class="muted small">11/20 收盤</span>' in s and "w-hold" not in s and "w-ev-l" not in s and "共 " not in s

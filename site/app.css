@@ -431,6 +431,7 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 @media (orientation:landscape){.top,.datebar,.wrap,.foot{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
   .fresh{margin-left:max(16px,env(safe-area-inset-left),calc((100% - 1088px)/2));margin-right:max(16px,env(safe-area-inset-right),calc((100% - 1088px)/2))}}
 @media (max-width:720px) and (orientation:landscape){.qlist{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right))}}   /* QA213-2 */
+.w-evs:not(:empty){margin:8px 0 10px}   /* 第 233 輪 B233-1 */
 /* 第 213 輪 B213-2（R1234）：觸控時選股條件的每一列至少 28px，不容易勾到隔壁 */
 @media (pointer:coarse){.scr-c{min-height:28px}}
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */

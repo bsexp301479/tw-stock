@@ -34,7 +34,7 @@ const fmt = (n, d) => n.toFixed(d), sgn = (n, d) => (n > 0 ? '+' : '') + n.toFix
         return True
     if o == "ERR" or any(o[k] for k in ("same", "ci", "miss", "old", "dir", "near", "one")):
         return o
-    return (len(o["ins"]) == 1 and o["ins"][0][0] == "eps" and "去年 1～11 月累計營收" in o["ins"][0][1] and "當時申報的" in o["ins"][0][1]
+    return (len(o["ins"]) == 1 and o["ins"][0][0] == "eps" and "2025 年 1～11 月累計營收" in o["ins"][0][1] and "當時申報的" in o["ins"][0][1]
             and len(o["opp"]) == 1 and o["opp"][0][0] == "y4" and "-10.0%" in o["opp"][0][1] and "+15.0%" in o["opp"][0][1]) or o
 
 

@@ -72,7 +72,7 @@ _N = " ".join("".join(p + i for i in "01234567") for p in "hb")
 WANT = {
     "mob": [f"{_M}|{_D}|{_N}|11"] * 2 + [f"{_D}|{_D}|{_N}|8"] * 2,
     "wire": [11, "edit8", 11, 8, 11, 8],
-    "today": [["#/watch/ev 處置／注意 1 檔、重大訊息 1 檔（12/22 新出現 1 檔） →", "#/watch/nx 01/04 元大台灣50 除息 →"], ["#/watch/ev 處置／注意 1 檔、重大訊息 1 檔（12/22 新出現 1 檔） →"], ["#/watch/nx 01/04 台積電 除息 →"]],
+    "today": [["#/watch/ev 12/22 新出現：鴻海；處置／注意 1 檔、重大訊息 1 檔 →", "#/watch/nx 01/04 元大台灣50 除息 →"], ["#/watch/ev 12/22 新出現：鴻海；處置／注意 1 檔、重大訊息 1 檔 →"], ["#/watch/nx 01/04 台積電 除息 →"]],
     "jump": ["#/watch", 0, 1, "to ev", "#/watch", 0, 1, "to nx", "#/watch", 0, 0, 0, 0],
     "from": [False, True, True, True, False, None, "#/stock/2317/mntrue", False, "#/stock/2317/mntrue", "#/stock/2330false", "#/stock/2317/chiptrue"],
     "fail": [True, False],

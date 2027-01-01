@@ -151,7 +151,7 @@ const onRowClick = () => {}, saveWatch = () => {}, loadScreen = () => { loads++;
 const App = { now: () => Date.parse('2026-11-24T10:00:00Z'), latest: %s, watch: new Set() }, LAT = JSON.parse(JSON.stringify(App.latest)), SCR = %s;
 function run(w, o, hold, lat) { App.latest = lat || LAT; App.watch = new Set(w); App.watchCols = undefined; App.screen = SCR; Object.assign(App, o || {});
   STORE = hold ? { hold: JSON.stringify(hold) } : {}; for (const k in els) delete els[k]; view.innerHTML = ''; renderWatch(); return view.innerHTML; }
-const card = h => { const i = h.indexOf('<div class="card w-nx">'); return i < 0 ? '' : h.slice(i, h.indexOf('</div></div>', h.lastIndexOf('<div class="muted small">來自')) + 12); };
+const card = h => { const i = h.indexOf('<div class="card w-nx">'); return i < 0 ? '' : h.slice(i, h.indexOf('</div></details></div>', h.lastIndexOf('<details class="note small"><summary>資料來源')) + 22); };
 """
 
 
@@ -161,8 +161,8 @@ def _watch(body, app=APP, stk=STK, tools=TOOLS):
 
 
 HEAD = '<div class="card w-nx"><div class="sec-h"><h2>即將除權息</h2><span class="muted small">預告，以公司或發行人公告為準</span></div>'
-FOOT = ('<div class="muted small">來自證交所、櫃買中心的除權除息預告表，只列資料日當天與之後的下一次，更早的看個股頁的股利卡；ETF 多在除息前 2～3 週才公告，沒有列出的不代表不配息。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；'
-        '未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>')
+FOOT = ('<details class="note small"><summary>資料來源與估計可領怎麼算<i>說明</i></summary><div>來自證交所、櫃買中心的除權除息預告表，只列資料日當天與之後的下一次，更早的看個股頁的股利卡；ETF 多在除息前 2～3 週才公告，沒有列出的不代表不配息。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；'
+        '未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></details></div>')
 R6523 = '<div class="al-row"><a href="#/stock/6523"><b>達爾膚</b></a>　<span class="nw">11/26 除息</span>　<span class="nw">現金股利 4 元</span>　<a class="small" href="#/tools/dv?c=6523">試算 →</a></div>'
 R2345 = '<div class="al-row"><a href="#/stock/2345"><b>智邦</b></a>　<span class="nw">12/04 除權</span>　<a class="small" href="#/tools/dv?c=2345">試算 →</a></div>'
 EST = {"6523": (1000, "4,000"), "1437": (2500, "1,561"), "4414": (1000, "9"), "00901": (1000, "7,000"), "00930": (1500, "1,125"), "00958B": (333, "13"),
@@ -276,7 +276,7 @@ delete App.latest.nx; App.watch = new Set(['1437']); out.none = watchToday(App.l
 console.log(JSON.stringify(out));""" % json.dumps(W7), app, tools, latest=json.loads(json.dumps(LATEST)))
     if o is None:
         return True
-    return ('<a class="w-ev-l" href="#/watch/ev">處置／注意 1 檔（11/23 新出現 1 檔） →</a><a class="w-ev-l" href="#/watch/nx">11/26 達爾膚 除息；12/03 勤益控 除息、群益優選非投等債 除息 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch/nx">12/03 勤益控 除息 →</a>' in o["one"]
+    return ('<a class="w-ev-l" href="#/watch/ev">11/23 新出現：富邦金；處置／注意 1 檔 →</a><a class="w-ev-l" href="#/watch/nx">11/26 達爾膚 除息；12/03 勤益控 除息、群益優選非投等債 除息 →</a>' in o["a"] and '<a class="w-ev-l" href="#/watch/nx">12/03 勤益控 除息 →</a>' in o["one"]
             and "11/26 達爾膚 除息；12/01 測甲 除息；12/08 如興 除息 →" in o["late"] and "w-ev-l" not in o["none"])
 
 
@@ -390,7 +390,7 @@ def test_pm_text():
     """畫面文字和 47/02-pm.md 二之一相同（PM 表格裡的字串出現在程式裡）。"""
     for s in ("即將除權息", "預告，以公司或發行人公告為準", "金額待公告", "估計可領", "試算 →", "自營 ", "含息報酬為 "):
         assert s in PM, s
-    assert FOOT[FOOT.index("未扣二代"):-len("</div></div>")].replace("（ETF 依配息組成計算）", "") in PM
+    assert FOOT[FOOT.index("未扣二代"):-len("</div></details></div>")].replace("（ETF 依配息組成計算）", "") in PM
 
 
 # ─── 反證：原始碼改壞，對應的檢查要失敗 ─────────────────────────

@@ -138,12 +138,12 @@ console.log(JSON.stringify(out));""" % (json.dumps(W), json.dumps(_lat(True), en
     a, b, c = _ev(o["a"]), _ev(o["b"]), _ev(o["c"])
     r = _rows(a)
     return (a.startswith('<div class="card w-ev"><div class="sec-h"><h2>近期新訊號、處置／注意、重大訊息</h2><span class="muted small">只描述發生了什麼，不代表之後的走勢</span></div>')
-            and list(r) == ["2881", "2330", "1437"]                                                         # 第 156 輪：當天新出現（注意股）在前，段內自選順序；2454 沒有事件不出現
+            and list(r) == ["2881", "1437", "2330"]                                                         # 第 156 輪：當天新出現（注意股）在前，段內自選順序；2454 沒有事件不出現
             and r["2330"].endswith('</b>　<span class="small nw">重大訊息 3 則（最近 11/26）</span>')             # 沒有 hl：不加第二個全形空白
             and r["1437"].endswith('</b>　　<span class="small nw">重大訊息 5 則（最近 11/30）</span>')          # 有 hl：前面一個全形空白
             and '<span class="small nw">重大訊息 1 則（最近 12/01）</span><div class="muted small al-why">注意：測試原因</div>' in r["2881"] and "處置" in r["2881"]
             and a.count("<div") == a.count("</div>")                                                          # QA56-01：說明在卡片內、標籤成對
-            and a.endswith(NOTE + "</div></div>\n      ") and a.count(NOTE) == 1 and "重大訊息 9 則" not in o["a"]
+            and a.endswith(NOTE + "</div></details></div>\n      ") and a.count(NOTE) == 1 and "重大訊息 9 則" not in o["a"]
             and NOTE not in b and o["b"] == p["b"].replace("<h2>近期新訊號、處置／注意</h2>", "<h2>近期新訊號、處置／注意、重大訊息</h2>")
             and c == "" and o["c"] == p["c"])
 
@@ -178,7 +178,7 @@ console.log(JSON.stringify(out));""", app, TOOLS, latest=lat)
         return False
     if o is None:
         return True
-    return ('<a class="w-ev-l" href="#/watch/ev">近期新訊號 1 檔、處置／注意 1 檔、重大訊息 3 檔（11/20 新出現 2 檔） →</a>' in o["all"]   # 第 6～8 檔也算；ETF 不算
+    return ('<a class="w-ev-l" href="#/watch/ev">11/20 新出現：台泥、亞泥；近期新訊號 1 檔、處置／注意 1 檔、重大訊息 3 檔 →</a>' in o["all"]   # 第 6～8 檔也算；ETF 不算
             and '<a class="w-ev-l" href="#/watch/ev">重大訊息 1 檔 →</a>' in o["one"] and "w-ev-l" not in o["none"])
 
 
@@ -258,8 +258,8 @@ def test_data():
 def check_files(app=APP, html=HTML):
     v = re.search(r'app\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(app.encode()).hexdigest()[:8] and html.count("https://") == 2
-            and all(f"{n}?v={h}" in html for n, h in (("app.css", "a66acd62"), ("stock.js", "1d8963c1"), ("tools.js", "432f8ea2"),
-                                                      ("help.js", "65e690da"), ("compare.js", "ec7d51da"))))
+            and all(f"{n}?v={h}" in html for n, h in (("app.css", "fe61a4df"), ("stock.js", "08623db3"), ("tools.js", "432f8ea2"),
+                                                      ("help.js", "65e690da"), ("compare.js", "db859ccd"))))
 
 
 def _new_lines(exp=EXP, app=APP):

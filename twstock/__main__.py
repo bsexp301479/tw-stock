@@ -248,7 +248,7 @@ def main(argv=None):
     s.add_argument("--only", nargs="+", choices=["prices", "pe", "insti", "dt", "index", "amount", "news", "tpex_index", "financials", "balance", "etf", "qfii", "margin", "holdings", "sbl"],
                    help="只抓指定資料集（pe = 本益比／淨值比／殖利率，index = 加權指數，tpex_index = 櫃買指數，"
                         "amount = 上市、上櫃三大法人買賣金額，etf = ETF 行情，margin = 融資融券，sbl = 借券賣出，qfii = 外資及陸資持股，dt = 當沖（上市、上櫃各 1 個請求／天），holdings = 主動型 ETF 持股，"
-                        "financials = 季報（季底日在 --start～--end 的季別），news = 重大訊息（依日期查公開資訊觀測站））；"
+                        "financials = 季報（季底日在 --start～--end 的季別），balance = 資產負債表，news = 重大訊息（依日期查公開資訊觀測站））；"
                         "預設 prices pe insti etf margin")
     s.add_argument("--force", action="store_true", help="已存在的日期也重抓覆寫")
     s.add_argument("--no-revenue", action="store_true")

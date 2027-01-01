@@ -54,7 +54,7 @@ console.log(JSON.stringify(out));""")
 
 
 def check_text(app=APP):
-    return "['tw.watch', 'tw.hold', 'tw.fee'].includes(e.key)) watchChanged();" in app and "evN = evS(ev.filter(x => evNew(x[1]))), evO = evS(" in app and app.count("evH[c] ? '<i class=\"pill\"") == 1
+    return "['tw.watch', 'tw.hold', 'tw.fee'].includes(e.key)) watchChanged();" in app and "evN = evS(ev.filter(x => evNew(x[1]))), mnD = " in app and "evM = evS(ev.filter(mnD)), evO = evS(" in app and app.count("evH[c] ? '<i class=\"pill\"") == 1
 
 
 def check_order(app=APP):
