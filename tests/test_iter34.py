@@ -39,7 +39,8 @@ def _node(js):
     if not node:
         print("  （沒有 node，略過執行）")
         return None
-    return json.loads(subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout)
+    # 第 260 輪 R1370：程式由標準輸入傳；用 -e 時長度有限制，重大訊息多的時候會超過
+    return json.loads(subprocess.run([node, "-"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 HELPERS = "\n".join(_grab(APP, n) for n in ("fmt", "pfmt", "esc", "cls", "md", "segHTML", "onSeg", "pageTabsHTML", "alertBadge", "dvmTxt"))

@@ -72,6 +72,7 @@ const S = {
     return (async () => { for (const [c, e] of Object.keys(L.stocks).map(c => [c, 0]).concat(Object.keys(L.etfs.rows).map(c => [c, 1]))) {
       const x = e ? L.etfs.rows[c] : L.stocks[c]; if (x.c == null || e && !x.dvc || e && /[KC]$/.test(c)) continue;
       const d = await T.run('loadStock')(c, e ? 'etfp' : 'stocks'), v = big(T.run(`holdDv(holdCalc(App.latest, ['${c}'], { '${c}': [10000, 100] }, null, '2026-12-23'))`)), h = e ? '' : T.run('(d => dvSumHTML(d.dv, d.ev, 1))')(d);
+      if (!e && T.run('(d => dvYear(d.dv).old.length)')(d)) continue;      // 第 260 輪 R1372：個股頁不含去年較早那次（第 257 輪），自選的卡片兩次都算，本來就不同
       const want = e ? x.dvc : h.includes('沒有拆開') ? null : h ? +/<b>([\d,.]+)<\/b>/.exec(h)[1].replace(/,/g, '') : 0; if (want === null ? v.un.length !== 1 : v.un.length || Math.abs(v.sum - want * 10000) > 1.01) o.bad.push([c, v.sum, want]);
       o.n++; o.un += want === null; o.sum += v.sum; v.m.forEach((a, i) => { o.m[i] += a; }); } return o; })(); },
 };

@@ -176,6 +176,8 @@ def test_contrast():
              ("實收沒扣稅", check_net, "(r.sf + r.tax) * 100", "r.sf * 100"), ("實收扣到買方手續費", check_net, "(r.sf + r.tax) * 100", "(r.bf + r.tax) * 100"), ("當沖也寫實收", check_net, "(dt ? '' : tlRow('賣方實收'", "(0 ? '' : tlRow('賣方實收'"),
              ("平均成本頁寫成出售金額", check_net, "tlY(Number(S.net))", "tlY(Number(S.sa))"), ("1 折不提醒", check_low, "c > 0 && c <= 100", "c > 0 && c < 100"), ("都提醒", check_low, "c > 0 && c <= 100", "c > 0"),
              ("平均成本頁沒提醒", check_low, "tlLow(st) + tlAcOut", "tlAcOut"), ("標籤照舊", check_label, "'除權息當天漲跌停'", "'下一交易日漲跌停'")]
+        if not any((json.loads(p.read_text(encoding="utf-8")).get("nx") or [{}])[0].get("d") == json.loads(SRC("site/data/latest.json"))["nd"] for p in (ROOT / "site/data/stocks").glob("*.json")):
+            L = [x for x in L if x[0] != "沒看除權息"]                        # 第 260 輪 R1371：下一交易日沒有股票除權息時，全市場看不出差別（固定例子另有反證）
     for name, f, a, b in L:
         assert TOOLS.count(a) == 1, (name, TOOLS.count(a))
         assert not f(TOOLS.replace(a, b)), name
