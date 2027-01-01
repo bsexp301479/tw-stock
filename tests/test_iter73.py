@@ -25,7 +25,7 @@ APP, STK, HLP, EXP, HTML, README, ITER, PM = (SRC(p) for p in ("site/app.js", "s
                                                                "README.md", "docs/iterations/README.md", "docs/iterations/73/02-pm.md"))
 _grab, _node, _mut, SHA, NODE14, WORDS, BL, DIV = T68._grab, T68._node, T68._mut, T68.SHA, T68.NODE14, T70.WORDS, T68.BL, T68.DIV
 OLD_A, OLD_H, NEW_A = "c657f579", "7f0b4499", "acb1e66a"              # 改前 app.js、help.js，本輪套用後 app.js 的 sha1 前 8 碼
-KEEP_V = {"app.css": "fe61a4df", "stock.js": "08623db3", "tools.js": "432f8ea2", "compare.js": "db859ccd", "help.js": "65e690da"}
+KEEP_V = {"app.css": "fe61a4df", "stock.js": "08623db3", "tools.js": "246221e2", "compare.js": "db859ccd", "help.js": "65e690da"}
 
 # ─── 逐字（02-pm.md 二之一 A、B、D、E）─────────────────────────────────────
 WANT = {k: [k, n, d] for k, n, d in re.findall(r"^\| (mstop|cchg) \| (.+?) \| (.+?) \| \|$", PM + "\n" + SRC("docs/iterations/177/02-pm.md") + "\n" + SRC("docs/iterations/188/02-pm.md") + "\n" + SRC("docs/iterations/221/02-pm.md"), re.M)}   # 第 177 輪 D1575：cchg 改用 177/02-pm.md
@@ -39,7 +39,7 @@ KEEP_R = {"- 第 68 輪前端小項：": "8d107a9b", "- 第 70 輪前端小項�
 BIND = [("exp", 'CAP_TYPES = ("權", "權息", "減", "面", "調")', 1), ("exp", "CAP_DAYS = 90\n", 1), ("exp", 'abs(e["r"] / e["p"] - 1) >= 0.1', 1),
         ("exp", '(today - date.fromisoformat(e["d"])).days <= CAP_DAYS', 1), ("exp", '"mnt": (r.get("nt") or None) if market == "TWSE" else re.sub("[^OX]", "", r.get("nt") or "") or None}', 1),
         ("app", "{ id: 'xc', g: '排除', label: '估值條件排除 90 天內股本變動', sw: true, f: null, n: x => x.cap === 1 }", 1),
-        ("app", "{ id: 'xm', g: '排除', label: '排除停資停券（註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) }", 1),
+        ("app", "{ id: 'xm', g: '排除', label: '排除停資停券（註記 O、X）', title: 'O = 停止融資、X = 停止融券；不在融資融券清單的股票（例如剛上市）沒有註記，不會排除', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) }", 1),
         ("app", "const SCREEN_DEFAULT = { xd: 1, xn: 1, xc: 1, o: 'tv' };", 1), ("app", "const valGuard = (x, st) => !st.xc || x.cap !== 1;", 1),
         ("app", 'title="90 天內有除權、減資或面額變更', 1),
         ("stk", "const MARGIN_NOTE = { O: '停止融資', X: '停止融券', '@': '融資分配', '%': '融券分配', '!': '停止買賣' };", 1)]

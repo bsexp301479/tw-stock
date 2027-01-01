@@ -2184,7 +2184,7 @@ const SCREEN_CONDS = [
   { id: 'roe', g: '基本面', label: 'ROE ≥ {v}%', opts: [10, 15, 20], def: 15, f: scrGe('roe'), cols: ['roe'], title: '最新一季的近 4 季 ROE（近 4 季淨利 ÷ 一年前同季底與本季底權益的平均）；含金融、保險等業別，這些業別的資本結構和一般業不同' },
   { id: 'dr', g: '基本面', label: '負債比 ≤ {v}%', opts: [30, 50, 70], def: 50, f: (x, v) => isNum(x.dr) && x.dr <= v, cols: ['dr'], title: '最新一季季底的負債總計 ÷ 資產總計；只計一般業，金融、保險等業別不列入' },
   { id: 'pe', g: '基本面', label: '0 < 本益比 ≤ {v}', opts: [10, 15, 20], def: 15, val: true, f: (x, v, st) => isNum(x.pe) && x.pe > 0 && x.pe <= v && valGuard(x, st), cols: ['pe'] },
-  { id: 'dy', g: '基本面', label: '殖利率 ≥ {v}%', opts: [3, 4, 5, 6], def: 5, val: true, f: (x, v, st) => isNum(x.dy) && x.dy >= v && valGuard(x, st) && (!st.xc || x.dyk !== 2), cols: ['dy', 'dv', 'dvg'] },
+  { id: 'dy', g: '基本面', label: '殖利率 ≥ {v}%', title: '官方殖利率；勾選排除股本變動時，殖利率看近 365 天：有除權、減資等使參考價變動 10% 以上的不列入', opts: [3, 4, 5, 6], def: 5, val: true, f: (x, v, st) => isNum(x.dy) && x.dy >= v && valGuard(x, st) && (!st.xc || x.dyk !== 2), cols: ['dy', 'dv', 'dvg'] },
   // 第 35 輪 F35-2：股利（近 365 天最近一次除息或除權息；null = 沒有 → 不符合）
   { id: 'dvk', g: '基本面', label: '近一年有現金配息', sw: true, f: x => x.dvk >= 1, cols: ['dv'], title: '近 365 天有除息或除權息；純配股不算' },
   { id: 'dvs', g: '基本面', label: '連續有現金股利 ≥ {v} 年', opts: [3, 5], def: 3, f: scrGe('dvs'), cols: ['dvs', 'dv'], title: DVS_TITLE },   // 第 92 輪 F92-1（R465～R467）
@@ -2203,7 +2203,7 @@ const SCREEN_CONDS = [
   { id: 'xn', g: '排除', label: '排除今日無成交', sw: true, f: x => !x.nt },
   { id: 'xt', g: '排除', label: '排除注意股', sw: true, f: x => !x.ntc },
   { id: 'xc', g: '排除', label: '估值條件排除 90 天內股本變動', sw: true, f: null, n: x => x.cap === 1 },   // 不單獨篩選
-  { id: 'xm', g: '排除', label: '排除停資停券（註記 O、X）', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) },
+  { id: 'xm', g: '排除', label: '排除停資停券（註記 O、X）', title: 'O = 停止融資、X = 停止融券；不在融資融券清單的股票（例如剛上市）沒有註記，不會排除', sw: true, f: x => !(x.mnt && /[OX]/.test(x.mnt)) },
 ];
 // 第 68 輪 F68-1：選股條件對應的名詞（#/help/代號）；結果上方列出已選條件的名詞
 const SCR_NOTE = '各條件的算法與限制（還原價、法人金額、營收、季報、ROE、信用、股利）';   // 第 158 輪 H158-6
@@ -3271,7 +3271,7 @@ function holdDvHTML(V) {
   const s0 = '依除息月份列出，入帳通常晚幾週；未扣稅與費用';     // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   if (!V.s.rows.concat(V.e.rows).some(x => x.h)) return '';
   const li = (a, f) => a.length ? `<div>${f(a.join('、'))}</div>` : '';
-  return `<div class="sec-h"><h2>近一年股利</h2><span class="muted small">過去 365 天的除息紀錄 × 現在的股數，不是預估</span></div>` +
+  return `<div class="sec-h"><h2>近一年股利</h2><span class="muted small">過去 365 天的除息紀錄 × 現在的股數，不是預估；這一年陸續買入的，實際領到的比較少</span></div>` +
     (o.wait.length ? `<div class="muted small">讀取中，還有 ${o.wait.length} 檔</div>` : '') +
     (o.sum ? `<div class="h-all">${o.wait.length ? '已讀取的' : ''}合計 <b class="num">${fmt(Number(o.sum))}</b> 元　<span class="nw">÷ 市值 ${pc(o.v)}</span>　<span class="nw">÷ 成本 ${pc(o.T)}</span></div>` : o.v && !o.wait.length ? '<div>計入的持股近一年沒有現金股利</div>' : '') +
     (o.sum > o.cy ? `<div class="small">依除息日：<span class="nw">${y} 年 ${fmt(Number(o.cy))} 元（到 ${md(L.date)}）</span>、<span class="nw">${o.py ? `${y - 1} 年全年 ${fmt(Number(o.py))} 元` : `${y - 1} 年 ${fmt(Number(o.sum - o.cy))} 元（只含 ${md(new Date(Date.parse(L.date) - 364 * 864e5).toISOString().slice(0, 10))} 以後）`}</span></div>` : '') +   // 第 205 輪 A205-3（R1193）

@@ -383,6 +383,7 @@ function tlAcOut(st, I, today) {
   let out = tlRow('總股數', `${fmt(B.N)} 股<br><span class="small">${lots}</span>`) + tlRow('成交金額合計', tlY(Number(B.A)) + ' 元') +
     tlRow('買入手續費合計', fmt(B.F) + ' 元') + tlRow('總成本（含手續費）', tlY(Number(B.T)) + ' 元') +
     tlRow('平均成交價', fmt(B.avg / 100, 2) + `<br><span class="small">${held ? '持股以平均成本計，其他筆' : ''}不含手續費</span>`) + tlRow('平均成本（含手續費）', `<b class="tl-big">${fmt(B.cost / 100, 2)}</b>`) +
+    (held && rows.length > 1 && I && I.code && tlAcOk(I.code) ? tlRow('持股', `<button type="button" class="chip" id="tlAcS" data-n="${B.N}" data-k="${B.cost}">改成 ${fmt(B.N)} 股、${fmt(B.cost / 100, 2)}</button>`) : '') +   // 第 235 輪 B235-1（R1295）：近期有股本變動的不出現，持股要先換算
     tlRow('損益兩平賣價（理論）', fmt(be.th / 100, 2));
   out += be.p == null ? tlRow('損益兩平賣價（可成交）', '2,000 檔內仍未打平') :
     tlRow('損益兩平賣價（可成交）', `<b class="tl-big">${tlPx(be.p, e)}</b><br><span class="small">平均成本進位到 ${tlPx(be.p0, e)}${be.k ? `，再上漲 ${be.k} 檔` : ' 即打平'}</span>`) +
@@ -481,6 +482,17 @@ function tlSp(I, n, p) {
   const h = I && holdLoad()[I.code], t = h && n === String(h[0]) && p === tlDec(BigInt(h[1]), 2) && holdSp(App.latest, I.code, h, I.e) + holdCut(App.latest, I.code, h);
   return t ? `<div class="flow-note">${t}${holdFix(t)}</div>` : '';
 }
+// 第 235 輪 B235-1（R1295）：平均成本算完直接存回持股，清空其他筆；存好寫出原本的數字。別的分頁改過持股時不存
+const tlAcOk = c => !App.latest.sp?.[c] && !App.latest.cr?.[c];
+function tlAcSave(b) {
+  const c = TL.info.code, H = holdLoad(), h = H[c], A = TL.ac, t = ([n, k]) => `${fmt(n)} 股、${fmt(k / 100, 2)}`;
+  if (!h || A.h !== tlDec(BigInt(h[1]), 2) + '|' + h[0]) return '持股已經在其他分頁改過，沒有存。請重新整理再算一次';
+  H[c] = [Number(b.dataset.n), Number(b.dataset.k)];
+  if (!holdSave(H)) return '這個瀏覽器無法儲存持股（可能是私密視窗或封鎖網站資料），沒有存';
+  for (let i = 1; i < 10; i++) A['p' + i] = A['n' + i] = '';
+  TL.hold = ''; tlHold();
+  return `持股已改成 ${t(H[c])}（原本 ${t(h)}）`;
+}
 function tlInfo(I) {
   if (!I) return '';
   if (I.miss) return `<span class="muted small">找不到 ${esc(I.miss)} 的資料，請自行輸入價格</span>`;
@@ -505,7 +517,10 @@ function tlDraw(tab) {
     const b = e.target.closest('button'), g = b && b.closest('[data-g]');
     if (g) { st[g.dataset.g] = b.dataset.v; tlDraw(tab); }
   });
-  $('#tlOut').addEventListener('click', e => { if (e.target.id === 'tlAll') { $('#tlYr').classList.add('all'); e.target.remove(); } });
+  $('#tlOut').addEventListener('click', e => {
+    if (e.target.id === 'tlAcS') { const m = tlAcSave(e.target); tlDraw(tab); $('#tlOut').insertAdjacentHTML('afterbegin', `<div class="flow-note" id="tlAcM" role="status" tabindex="-1">${m}</div>`); $('#tlAcM').focus(); }
+    if (e.target.id === 'tlAll') { $('#tlYr').classList.add('all'); e.target.remove(); }
+  });
 }
 window.renderTools = async function (arg) {
   const [t0, q = ''] = String(arg || '').split('?'), code = (q.match(/(?:^|&)c=([^&]*)/) || [])[1] || null;
