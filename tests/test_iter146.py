@@ -212,7 +212,7 @@ def test_edit():
 def check_cmp(cmp=CMP):
     P = {"d": ["2025-01-02", "2026-12-23"], "c": [10, 10]}
     X = [{"dyk": k, "prices": P, "dv": [1], "ev": [{"t": "權", "d": "2026-08-01"}]} for k in ("含配股", "股本變動", None)] + [{"dyk": "含配股", "prices": P, "dv": [1], "ev": []}]
-    o = node(f"const L = {{ date: '2026-12-23', stocks: {{ A: {{}} }} }}, dvYear = () => ({{ y: [{{ t: '息', c: 1, d: '2026-08-01' }}] }});\n" + _grab(cmp, "cmpDiv") + f"\nreturn {json.dumps(X, ensure_ascii=False)}.map(x => {{ const v = cmpDiv('A', x, L); return [v.r, v.s]; }});")
+    o = node(f"const L = {{ date: '2026-12-23', stocks: {{ A: {{}} }} }}, dvYear = () => ({{ c: [{{ t: '息', c: 1, d: '2026-08-01' }}] }});\n" + _grab(cmp, "cmpDiv") + f"\nreturn {json.dumps(X, ensure_ascii=False)}.map(x => {{ const v = cmpDiv('A', x, L); return [v.r, v.s]; }});")
     ln = re.search(r"^  const ixr = X && .*$", cmp, re.M)[0]
     p = node("let n = 0, now = 1e6, bad = 1; const Date = { now: () => now }, X = 1, App = {}, getJSON = async () => { n++; if (bad) throw 1; return 'ok'; }; const f = async () => {" + ln + "\n return [ixr, n]; };"
              "const r = [await f(), await f()]; now += 59000; r.push(await f()); now += 2000; bad = 0; r.push(await f(), await f()); return r;")

@@ -933,15 +933,24 @@ def run_check(n: int, now: datetime) -> int:
     return rc
 
 
+def export_partial(latest: Path) -> bool:
+    """第 257 輪 B257-1（R1363）：latest.json 是匯出最後寫的檔，有 JSON 比它新 = 上次匯出寫到一半就中斷（判斷和 deploy.command 相同）。"""
+    t = latest.stat().st_mtime_ns
+    return any(f.stat().st_mtime_ns > t for f in latest.parent.rglob("*.json"))
+
+
 def site_lines(db_date, now: datetime, latest=None, folder=None) -> list:
     """第 183 輪 U183-A6（R1091）：check 最後兩行，只提醒、不影響結果：網站檔案的資料日（比資料庫舊時請匯出）、最後備份（超過 7 天提醒）。只看檔名、時間與大小。"""
     from .backup import BACKUP_DIR
     from .config import SITE_DATA_DIR
     try:
-        L = json.loads(Path(latest or SITE_DATA_DIR / "latest.json").read_text(encoding="utf-8"))
+        p = Path(latest or SITE_DATA_DIR / "latest.json")
+        L = json.loads(p.read_text(encoding="utf-8"))
         a = f"🌐 網站檔案：資料日 {L['date']}（{L['status']['exported_at'][5:16].replace('-', '/').replace('T', ' ')} 匯出）"
         if db_date and L["date"] < str(db_date):
             a = f"⚠️  網站檔案停在 {L['date']}，資料庫已到 {db_date}：請執行 python3 -m twstock export"
+        elif export_partial(p):
+            a = "⚠️  上次匯出沒有完成，網站檔案新舊混在一起：請執行 python3 -m twstock export"
     except (OSError, ValueError, KeyError, TypeError):
         a = "⚠️  還沒有網站檔案，請執行 python3 -m twstock export"
     f = sorted(p for p in Path(folder or BACKUP_DIR).glob("TwStock_*.bak") if re.match(r"TwStock_\d{8}_", p.name))

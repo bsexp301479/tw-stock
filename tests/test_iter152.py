@@ -64,7 +64,7 @@ def test_real_nx():
     w = re.search(r"tlBig\(String\(x\), 8\)|BigInt\(H\[c\]\[0\]\) \* q / 10n \*\* 8n", APP)
     assert w
     o = tl("const F = " + J + ", N = " + json.dumps(N) + """, out = {};
-      for (const c in F) { const d = F[c], n = (d.nx || [])[0]; out[c] = { y1: tlDvLoad(d, false)[0].y1, c: tlDvLoad(d, false)[0].c, r: n && n.c > 0 && !n.sr && d.p ? N.map(q => { const r = dv(d, { p: String(d.p), n: String(q) }); return [r.ref, r.cash, fmt(Number(BigInt(q) * tlBig(String(n.c), 8) / 10n ** 8n)) + ' 元']; }) : null }; }
+      for (const c in F) { const d = F[c], n = (d.nx || [])[0]; out[c] = { y1: tlDvLoad(d, true)[0].y1, c: tlDvLoad(d, false)[0].c, r: n && n.c > 0 && !n.sr && d.p ? N.map(q => { const r = dv(d, { p: String(d.p), n: String(q) }); return [r.ref, r.cash, fmt(Number(BigInt(q) * tlBig(String(n.c), 8) / 10n ** 8n)) + ' 元']; }) : null }; }
       return out;""")
     if o is None:
         return

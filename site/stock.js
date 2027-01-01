@@ -151,18 +151,19 @@ function divHTML(dv, mkt, P, etf = false, ev = null) {
 }
 
 // 第 83 輪 F82-2、F82-9：近 365 天（以資料日計，去年同一天不算，季配才不會算成 5 次）的股利列
-const dvYear = dv => { const t = Date.parse(App.latest.date); return { y: (dv || []).filter(r => t - Date.parse(r.d) < 365 * 864e5) }; };
+// 第 257 輪 A257-1（R1364）：今年除息比去年早時，365 天內會有兩個年度的股利。今年的次數已達去年 → c（現金股利）只算今年，old = 沒算進去的去年那幾次；y 仍是 365 天全部
+const dvYear = dv => { const t = Date.parse(App.latest.date), Y = App.latest.date.slice(0, 4), y = (dv || []).filter(r => t - Date.parse(r.d) < 365 * 864e5), m = (dv || []).filter(r => r.t !== '權'), k = a => m.filter(r => r.d.slice(0, 4) === String(a)).length, c = y.filter(r => r.t !== '權'), old = k(Y) && k(Y) >= k(Y - 1) ? c.filter(r => r.d < Y) : []; return { y, c: c.filter(r => !old.includes(r)), old }; };
 function dvSumHTML(dv, ev, lc) {
-  const { y } = dvYear(dv), c = y.filter(r => r.t !== '權'), t = Date.parse(App.latest.date);
+  const { c, old } = dvYear(dv), t = Date.parse(App.latest.date);
   if (!c.length) return '';
   if (c.some(r => r.c == null)) return '<div class="small val-note">近一年有除權息的官方表沒有拆開現金與配股，不計算現金股利合計</div>';
   const chg = (ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < 365 * 864e5), sum = c.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0);
-  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（近 365 天現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
+  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}${old.length ? `，只算今年；${old.map(r => r.d.replace(/-/g, '/')).join('、')} 是去年的` : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（${old.length ? '今年' : '近 365 天'}現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
 }
 
 // 第 158 輪 H158-3（R937～R939）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS 時加一行；四季不齊、股本變動、EPS 有換算過時不寫
 function dvOver(dv, ev, F) {
-  const { y } = dvYear(dv), c = y.filter(r => r.t !== '權'), t = Date.parse(App.latest.date);
+  const { c } = dvYear(dv), t = Date.parse(App.latest.date);
   if (!c.length || !F || F.adj || c.some(r => r.c == null || r.o != null) || (ev || []).some(e => e.t !== '息' && e.k !== 'c' && t - Date.parse(e.d) < 365 * 864e5)) return '';
   const Y = c.at(-1).d.slice(0, 4) - 1, q = F.q.filter(r => Math.floor(r[0] / 100) === Y && r[1] != null), e = q.reduce((a, r) => a + r[1], 0), s = c.reduce((a, r) => a + r.c, 0);
   return q.length === 4 && F.e4 != null && s - Math.max(e, F.e4) >= 0.01 ? `<div class="small val-note">現金股利合計高於近 4 季 EPS ${fmt(F.e4, 2)} 元，也高於 ${Y} 全年 EPS ${fmt(e, 2)} 元；多出的部分可能來自更早的盈餘或公積</div>` : '';
@@ -396,8 +397,8 @@ window.renderStock = async function (code, sub) {
   const F = data.fin;
   const peTop = topTxt(data.top, '近 4 季 EPS ');   // 第 142 輪 F142-3
   const peNo = F && F.e4 != null && F.e4 <= 0 ? '近 4 季 EPS ≤ 0，官方不計算' : '';   // 第 192 輪 A192-2（R1127）
-  // 第 192 輪 A192-3（R1127）：近 365 天沒有除權息、官方仍有殖利率 → 說明用的是更早的股利
-  const dyMk = data.dyk || (!E && fund.dy > 0 && !dvYear(data.dv).y.length ? `${data.co?.l && Date.parse(App.latest.date) - Date.parse(data.co.l) < 365 * 864e5 ? '掛牌後' : '近一年'}沒有除權息；官方用更早的股利` : '');
+  // 第 192 輪 A192-3（R1127）：近 365 天沒有除權息、官方仍有殖利率 → 說明官方用的是哪一種股利（第 257 輪 A257-2：旺季多半是已公告、還沒除息的）
+  const dyMk = data.dyk || (!E && fund.dy > 0 && !dvYear(data.dv).y.length ? `${data.co?.l && Date.parse(App.latest.date) - Date.parse(data.co.l) < 365 * 864e5 ? '掛牌後' : '近一年'}沒有除權息；官方用最近一個所屬年度的股利，可能還沒除息` : '');
   const finUp = F && isNum(F.e4) && isNum(F.e4p) && F.e4 > 0 && (F.e4p <= 0 || F.e4 >= F.e4p * 1.5);
   // 第 195 輪 A195-2（R1148）：近 4 季 EPS 減到一年前的三分之二以下（和增加 1.5 倍對稱）
   const finDn = F && isNum(F.e4) && isNum(F.e4p) && F.e4 > 0 && F.e4 * 1.5 <= F.e4p;

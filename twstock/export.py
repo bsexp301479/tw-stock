@@ -2177,7 +2177,10 @@ def fin_core(cum: dict) -> dict:
 def div_over(dv, ev, fin, latest_date):
     """第 196 輪 A196-2（R1156）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS → 1（規則同 stock.js dvOver；兩邊由 test_iter196 逐檔比對）。"""
     near = lambda d: (latest_date - date.fromisoformat(d)).days < 365
-    c = [r for r in dv if near(r["d"]) and r["t"] != "權"]
+    m = [r for r in dv if r["t"] != "權"]
+    k = lambda y: sum(r["d"][:4] == str(y) for r in m)
+    only = 0 < k(latest_date.year) >= k(latest_date.year - 1)     # 第 257 輪 A257-1（R1364）：同 stock.js dvYear，今年的次數已達去年就只算今年
+    c = [r for r in m if near(r["d"]) and (not only or r["d"][:4] == str(latest_date.year))]
     if not c or not fin or fin.get("adj") or any(r.get("c") is None or r.get("o") is not None for r in c) \
             or any(near(e["d"]) and e["t"] != "息" and e.get("k") != "c" for e in ev):
         return None

@@ -244,9 +244,11 @@ def _revenue_counts(cur) -> dict:
 
 
 def status_changed(status_now: list, closed_now=None) -> bool:
-    """網站上的 status 與現況不同（尚未公布轉異常、登記臨時休市、官方休市表更新）時，沒有新資料也要匯出，橫幅才會更新。"""
+    """網站上的 status 與現況不同（尚未公布轉異常、登記臨時休市、官方休市表更新），或上次匯出寫到一半就中斷時，沒有新資料也要匯出。"""
     try:
         old = json.loads((SITE_DATA_DIR / "latest.json").read_text(encoding="utf-8")).get("status", {})
+        if health.export_partial(SITE_DATA_DIR / "latest.json"):
+            return True
     except (OSError, ValueError):
         return True
     pick = lambda rows: {x["k"]: (x["s"], x["d"]) for x in rows}

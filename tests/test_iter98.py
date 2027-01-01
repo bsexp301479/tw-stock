@@ -116,7 +116,7 @@ def test_data():
 
 def test_contrast():
     rows = [
-        ("股利卡括號改回舊字", check_sum, STK, YR + "）`", OLD + "）`"), ("股利卡括號拿掉", check_sum, STK, PAREN, ""),
+        ("股利卡括號改回舊字", check_sum, STK, YR + "）`", OLD + "）`"), ("股利卡括號拿掉", check_sum, STK, T97.PSRC, ""),
         ("dy 括號改回舊字", check_help, HLP, "（" + YR + "，配股", "（" + OLD + "，配股"),
         ("dy 少指向股利卡的一句", check_help, HLP, "。個股頁「股利與填息」卡的「以收盤計算」是近 365 天的現金股利 ÷ 最新收盤，算法不同，數字可能不一樣。'", "。'"),
         ("rev 少負數分母", check_help, HLP, "；去年同月是負數時，官方以去年的絕對值當分母", ""),

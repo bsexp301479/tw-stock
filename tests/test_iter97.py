@@ -29,6 +29,7 @@ SHA = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
 OLD_STK = "95635b7f"
 README_T = "python3 tests/test_iter97.py                     # 第 97 輪測試（股利卡殖利率口徑、歷年股利 4 位小數、月營收年增基期的說明）"
 PAREN = "（近 365 天現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）"
+PSRC = PAREN.replace("近 365 天", "${old.length ? '今年' : '近 365 天'}")      # 第 257 輪 R1364：原始碼裡的寫法
 DVY = {False: "現金股利照證交所、櫃買中心公告的每股金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。",
        True: "配息照證交所、櫃買中心公告的每單位金額，每次四捨五入到小數 4 位後相加；官方金額常有零頭（例如 6.000035 元），所以合計可能是 14.9993 這類數字。"}
 REV = "去年同月營收很小時，年增會非常大；去年同月是負數時，官方以去年的絕對值當分母，今年比去年多就是正值；去年同月是 0 時沒有年增，寫「--」。"
@@ -52,7 +53,7 @@ def check_sum(stk=STK):
     if o in (None, "ERR"):
         return o is None
     note = lambda t: f'<div class="small val-note">{t}</div>' if t else ""
-    return o == [note(t) for *_, t in SUMS] and stk.count(PAREN) == 1 and stk.count(SUM_LINE) == 1
+    return o == [note(t) for *_, t in SUMS] and stk.count(PSRC) == 1 and stk.count(SUM_LINE) == 1
 
 
 def test_sum():
@@ -124,8 +125,8 @@ def test_data():
 
 def test_contrast():
     rows = [
-        ("括號沒加", check_sum, STK, "%" + PAREN + "`", "%`"), ("不計算比率也加", check_sum, STK, "每股基準不同，不計算比率'", "每股基準不同，不計算比率" + PAREN + "'"),
-        ("沒有收盤也加", check_sum, STK, PAREN + "` : ''}", PAREN + "` : '" + PAREN + "'}"), ("括號改字", check_sum, STK, "上方「殖利率」是官方值", "上方殖利率是官方值"),
+        ("括號沒加", check_sum, STK, "%" + PSRC + "`", "%`"), ("不計算比率也加", check_sum, STK, "每股基準不同，不計算比率'", "每股基準不同，不計算比率" + PAREN + "'"),
+        ("沒有收盤也加", check_sum, STK, PSRC + "` : ''}", PSRC + "` : '" + PAREN + "'}"), ("括號改字", check_sum, STK, "上方「殖利率」是官方值", "上方殖利率是官方值"),
         ("ETF 也顯示", check_sum, STK, "if (dvh && !E && data.dv) dvh", "if (dvh && data.dv) dvh"),
         ("歷年股利少一句", check_dvy, STK, "所以合計可能是 14.9993 這類數字。` +", "` +"), ("ETF 也寫每股", check_dvy, STK, "每${etf ? '單位' : '股'}金額", "每股金額"),
         ("ETF 也寫現金股利", check_dvy, STK, "    `${k}照證交所", "    `現金股利照證交所"), ("寫成 2 位", check_dvy, STK, "四捨五入到小數 4 位後相加", "四捨五入到小數 2 位後相加"),
