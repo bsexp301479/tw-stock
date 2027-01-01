@@ -134,7 +134,7 @@ def test_render_hl():
     if not node:
         print("  （沒有 node，略過 renderHl 執行）"); return
     names = ["fmt", "pfmt", "sgn", "cls", "pctCell", "esc", "md", "alertBadge", "segHTML", "onSeg", "modeSeg", "onModeSeg",
-             "screenRow", "screenRows", "MARGIN_BASE", "HL_KINDS", "hlTag", "hlDims", "renderHl"]
+             "screenRow", "screenRows", "MARGIN_BASE", "HL_KINDS", "hlTag", "hlDims", "noteHTML", "renderHl"]
     st = lambda n, hl, **k: {"n": n, "i": "其他", "c": 10, "p": 1.0, "hl": hl, **k}
     ev = {"p": ["nh", "2026-11-10"], "f": ["s3", "2026-11-09"], "r": ["rv", "2026-11-06", 202610], "a": ["ae", "2026-11-10", "00981A"]}
     stocks = {"1101": st("甲", [ev["p"], ev["f"], ev["r"]]),                         # 3 面向

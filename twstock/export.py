@@ -3069,7 +3069,8 @@ def export_all() -> float:
             **({"sbl": sbl} if sbl else {}),                                     # 第 11 輪 B14：該股最新借券日沒有列 → 不輸出
             **({"mt": {"d": str(latest_date), "mc": mc, "to": to}} if mc is not None else {}),   # 第 12 輪 B11
             **({"mg": mg} if mg else {}),
-            **({"ck": ck} if (ck := [[x[0], x[1], x[3]] for x in hold_cut(ev, jumps.get(code, ()), date.min) or () if x[1]]) else {}),   # 第 184 輪 U184-A2（R1095）：減資的股數倍數 [恢復交易日, 倍數, 1 = 推測]，籌碼累計與均量用
+            # 第 222 輪 C220-3（R1249）：面額變更也放進來，第 4 格 1；融資的換算倍數會少一點（6870 是 3.9474，不是 4）
+            **({"ck": ck} if (ck := sorted([[x[0], x[1], x[3]] for x in hold_cut(ev, jumps.get(code, ()), date.min) or () if x[1]] + [[str(d), round(m, 6), g, 1] for d, m, g in stock_splits(ev, events.get(code, []))])) else {}),   # 第 184 輪 U184-A2（R1095）：減資的股數倍數 [恢復交易日, 倍數, 1 = 推測]，籌碼累計與均量用
             **({"fh": [fhr.get(x) for x in d_]} if (fhr := fh.get(code)) else {}),   # 第 29 輪 F29-4：外資持股比率 %，對齊 prices.d；沒有資料的股票不輸出
             **({"sh": sh_stock[code]} if code in sh_stock else {}),     # 第 43 輪 F43-2：集保股權分散（近 52 週）；沒有資料不輸出
             **({"act": act} if act else {}),

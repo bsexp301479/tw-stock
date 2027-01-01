@@ -1900,6 +1900,7 @@ async function renderHl() {
   const S = await loadScreen(), min = localStore('hlmin', '3');
   const base = S ? screenRows().filter(x => x.hl && !x.dsp && !x.nt && isNum(x.a20) && x.a20 >= 0.5).map(x => [x, hlDims(x)]) : [];
   const cnt = n => base.filter(r => r[1] >= n).length;
+  const hlS = '近 5 個交易日（營收、EPS 為近 20 個）新出現的事件；只描述發生了什麼，不代表之後的走勢';      // 第 223 輪 A223-3（R1253）
   const L = App.latest, isN = e => e[1] >= L.date, nw = base.filter(r => r[0].hl.some(isN));   // 第 191 輪 A191-2（R1122）：資料日當天新出現的，不管幾個面向
   const list = (min === 'n' ? nw : base.filter(r => r[1] >= Number(min))).sort((a, b) => b[1] - a[1] || b[0].a20 - a[0].a20);
   if (min === 'n') list.forEach(r => { r[0] = { ...r[0], hl: [...r[0].hl].sort((a, b) => isN(b) - isN(a)) }; });   // 當天的標籤排前面
@@ -1914,10 +1915,10 @@ async function renderHl() {
             <td class="num">${n}</td><td class="hl-tags">${x.hl.map(e => hlTag(e, x)).join('')}</td>
             <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}<td class="num">${fmt(x.a20, 1)}億</td></tr>
             <tr class="hl-sub" data-code="${x.code}"><td colspan="6">${x.hl.map(e => hlTag(e, x)).join('')}</td></tr>`).join('') + '</tbody></table></div>'}</div>
-      <div class="muted small" style="margin-top:6px">列出最近 5 個交易日（營收、EPS 為最近 20 個交易日）在價量、法人、基本面（營收、EPS）、主動 ETF 四個面向新出現的事件；同一面向有多個事件只算 1 個面向。
+      <div class="muted small" style="margin-top:6px">${noteHTML(hlS, `列出最近 5 個交易日（營收、EPS 為最近 20 個交易日）在價量、法人、基本面（營收、EPS）、主動 ETF 四個面向新出現的事件；同一面向有多個事件只算 1 個面向。
         「新出現」= 當天符合、前一個交易日不符合，口徑和選股條件相同；「已中斷」= 那次連買在法人資料日之前（含當天）已經停止；或投信最新 5 日合計已不是買超（或金額接近 0）；60 日新高帶量 = 創 60 日以上新高且量比 ≥ 1.5；營收創新高 = 單月營收創新高（和本站收錄的月份比，不是歷史新高；不到 25 個月的不計算）且年增 ≥ 30%；
         EPS 只看全市場最新一季的單季 EPS：轉盈 = 去年同季 ≤ 0、本季 > 0，年增 ≥ 50% 不含去年同季 < 0.1 元（基期低）。
-        營收、EPS 日期為本站首次收錄日（不一定是公司公布日，財報季會集中出現）；主動 ETF 只涵蓋有持股資料的 ${Object.keys(L.holdings || {}).length} 檔。只描述發生了什麼，不代表之後的走勢。</div></section>`;
+        營收、EPS 日期為本站首次收錄日（不一定是公司公布日，財報季會集中出現）；主動 ETF 只涵蓋有持股資料的 ${Object.keys(L.holdings || {}).length} 檔。只描述發生了什麼，不代表之後的走勢。`)}</div></section>`;
   onModeSeg();
   if (S) onSeg('hlSeg', v => { localStore('hlmin', null, v); renderHl(); });
   $('#view').addEventListener('click', onRowClick);

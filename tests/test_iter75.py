@@ -42,7 +42,7 @@ CMP_C = ("// 第 65 輪 F65-2：季線依季別對齊（不用位置）：有 bt
 CMP_F = ("function cmpQtr(xs, k) {\n  const qs = x => x.bt.q || x.fin.q.map(r => r[0]);\n"
          "  const Q = [...new Set([].concat(...xs.map(x => x.bt ? qs(x) : [])))].sort((a, b) => a - b).slice(-12);\n"
          "  return { Q, v: xs.map(x => Q.map(q => { const i = x.bt && x.bt[k] ? qs(x).indexOf(q) : -1; return i < 0 ? null : x.bt[k][i]; })) };\n}")
-CMP_H = '<div class="muted small">季線最多近 12 季，不跟上方期間切換；'
+CMP_H = "qS = '季線最多近 12 季，不跟上方期間切換';"
 README_T = "python3 tests/test_iter75.py                     # 第 75 輪測試（ROE、負債比、每股淨值走勢延長到近 12 季，bt 自帶季別 q）"
 README_R = ("- 第 75 輪 ROE、負債比走勢延長到 12 季：回補 2023 全年季報（python3 -u -m twstock history --start 2023-01-01 --end 2023-12-31 --only financials，16 個請求，"
             "含同季資產負債表）與 2022 年第 4 季資產負債表（python3 -u -m twstock history --start 2022-10-01 --end 2023-12-31 --only balance，2 個請求）。"

@@ -487,7 +487,9 @@ window.renderStock = async function (code, sub) {
   const dtChart = (DT && DT.ns ? '<div class="muted small">這天暫停先賣後買（例如停止過戶前 5 個營業日）</div>' : '') +
     (ra.some(v => v != null) ? chLeg('當沖占成交量（%，縱軸固定 0～100%）', 'dtC', 90) : '') +   // 第 61 輪 F61-2：跟圖表區間，buildChip 畫
     (ra.some((v, i) => v == null && data.prices.d[i] <= DT.d) ? '<div class="muted small">空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露</div>' : '');
-  const dtFoot = '<div class="muted small val-note">當沖比率 = 當沖成交股數 ÷ 當日成交股數（本站行情的成交股數，含零股）；近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。當沖是同一天內買賣相抵的成交，比例只描述成交結構，不代表之後的走勢。官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字。不在當沖名單（例如處置期間）的日子沒有數字。</div>';
+  // 第 223 輪 A223-1（R1251）：算法收進「說明」，防誤讀的話留在外面；短句用變數：test_iter13 數 noteHTML 字面呼叫
+  const dtS = '比例只描述成交結構，不代表之後的走勢', shS = E ? '大額持有人包含法人、壽險與其他基金；比例的變化只描述持有結構，不代表之後的走勢' : '大戶包含外資、法人、ETF 與公司大股東；比例的變化只描述持股結構，不代表之後的走勢';
+  const dtFoot = `<div class="muted small val-note">${noteHTML(dtS, '當沖比率 = 當沖成交股數 ÷ 當日成交股數（本站行情的成交股數，含零股）；近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。當沖是同一天內買賣相抵的成交，比例只描述成交結構，不代表之後的走勢。官方 T 日、T+1 日的數字是參考值，T+2 日更新為最終數字。不在當沖名單（例如處置期間）的日子沒有數字。')}</div>`;
 
   // E2-4：主動 ETF 持有（統一、群益、復華投信 12 檔；沒有任何一檔持有、也沒有 act 時不顯示）
   const AC = data.active, A = data.act;
@@ -557,7 +559,7 @@ window.renderStock = async function (code, sub) {
       (FH ? chLeg('外資及陸資持股比率（%，以當日發行股數為分母，增資、減資時會跳動）', 'fhC', 90) : ''))}
     ${SH ? chipSec('股權分散', `資料日 ${md(SH.d[shN - 1])}（每週一次，集保結算所）${SH.x ? `；${md(SH.x)} 官方資料異常，不列入` : ''}`, shCards(SH, E), (SH.nt || '') + (shN >= 2 ? chLeg('持股比例（%，每週）', 'shC', 110) +
       chLeg(`${E ? '受益' : '股東'}人數（人，每週）`, 'snC', 90) : `<div class="muted small">自 ${md(SH.d[0])} 起收錄，累積 2 週後顯示走勢。</div>`),
-      `<div class="muted small val-note">${SH_NOTE[E ? 1 : 0]}</div>`) : ''}
+      `<div class="muted small val-note">${noteHTML(shS, SH_NOTE[E ? 1 : 0])}</div>`) : ''}
     ${chipSec('信用交易', MG ? md(MG.d) : '', mgCards, data.mg ? chLeg(`<span>融資餘額（張${GK}<span id="cmG"></span>）</span>`, 'cmC', 110) : '')}
     ${chipSec('借券賣出', SL ? `${md(SL.d)}，晚上 8 點半以後更新` : '', slCards, data.mg?.lb ? chLeg(`<span>借券賣出餘額（張${GK}<span id="clG"></span>）</span>`, 'clC', 110) : '',
       `<div class="muted small val-note">借券賣出包含避險、套利（例如 ETF、權證、可轉債避險），不等於看空，只能當作空方部位的上限。${E ? '' : drT('占股本以目前發行股數計算。')}</div>`)}
@@ -720,11 +722,11 @@ function aggregate(data, mode, adj) {
   const gk = d => adj ? uk(d) : 1;
   const sc = (a, i) => a?.[i] == null ? null : Math.round(a[i] * gk(P.d[i]));
   const mgAt = i => ({ mb: sc(G?.mb, i), sb: sc(G?.sb, i), lb: sc(G?.lb, i) });   // 第 11 輪：借券（lb）同樣依官方換算
-  // 第 184 輪 U184-A2（R1095）：成交量、法人張數換算成現在張數的倍數。減資用官方發行股數對出的倍數（data.ck），其他用融資的官方換算（換股後不足 1 張的不再計入融資，減資時會偏小）
+  // 第 184 輪 U184-A2（R1095）：成交量、法人張數換算成現在張數的倍數。減資用官方發行股數對出的倍數（data.ck；面額變更用股價的倍數，R1249），其他用融資的官方換算（換股後不足 1 張的不再計入融資，減資時會偏小）
   // 第 193 輪 B193-1（R1139）：配股約 10% 以上也換算，1 股變（前收 − 現金股利）÷ 參考價 股；上市除權息沒有拆開現金、或含現金增資的算不出來，只說明（uq，均量照算）
   const sdCash = e => e.t === '權' ? 0 : (data.dv || []).find(r => r.d === e.d)?.c, big = data.ev ? ev.filter(e => /權/.test(e.t) && /s/.test(e.k || '') && e.r > 0) : [];
   const SD = big.filter(e => e.k === 's' && sdCash(e) != null).map(e => ({ d: e.d, k: (e.p - sdCash(e)) / e.r, t: '權' })).filter(x => x.k >= 1.095), uq = new Set(big.filter(e => (e.k !== 's' || sdCash(e) == null) && e.r / e.p < 0.91).map(e => e.d));
-  const CK = data.ck || [], lots = () => [...CK.map(([d, k, g]) => ({ d, k, t: '減', g })), ...(G?.k || []).filter(x => !CK.some(([d]) => d <= x.d && !ev.some(o => o.d > d && o.d <= x.d))), ...SD].sort((a, b) => a.d < b.d ? -1 : 1);
+  const CK = data.ck || [], lots = () => [...CK.map(([d, k, g, f]) => ({ d, k, t: f ? '面' : '減', g })), ...(G?.k || []).filter(x => !CK.some(([d]) => d <= x.d && !ev.some(o => o.d > d && o.d <= x.d))), ...SD].sort((a, b) => a.d < b.d ? -1 : 1);
   // 第 154 輪 D154-1（R871、R872）：u = 這一天的張數換算成現在的張數要乘的倍數（官方換算 k，和融資、借券同一份）；ub = 這一天起張數單位改變、官方沒有倍數（減資、面額變更、股本變動，ETF 推測的分割）
   const uk = d => (G?.k || []).reduce((a, x) => x.d > d ? a * x.k : a, 1), LK = lots(), vk = d => LK.reduce((a, x) => x.d > d ? a * x.k : a, 1), noK = d => { const e = evAt[d];
     return e && '減面調'.includes(e.t) ? !LK.some(x => x.d >= d && !ev.some(o => o.d > d && o.d <= x.d)) && EV_LABEL[e.t] : sp[d]; };

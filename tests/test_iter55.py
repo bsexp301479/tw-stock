@@ -445,7 +445,7 @@ def check_stock(stk=STK):
               "['近 5 日', dpc(DT.r5), '', DT.n5 < 5 ? `${DT.n5} 日有數字` : '5 日合計相除']", "['近 20 日', dpc(DT.r20), '', DT.n20 < 20 ? `${DT.n20} 日有數字` : '20 日合計相除']",
               "['買方／賣方金額', `${fmt(DT.b, 2)}／${fmt(DT.s, 2)} 億`, '', '當天當沖成交的金額']", "這天暫停先賣後買（例如停止過戶前 5 個營業日）",
               "空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露",
-              f'<div class="muted small val-note">{FOOT}</div>'):
+              f'<div class="muted small val-note">${{noteHTML(dtS, \'{FOOT}\')}}</div>'):
         if s not in stk:
             bad.append(s[:30])
     i, j, k = (stk.find(s) for s in ("${chipSec('借券賣出'", "${DT ? chipSec('當沖', dtNote, dtCards, dtChart, dtFoot) : ''}", "${acHTML}` : tab === 'fund'"))
@@ -482,7 +482,7 @@ def test_screen_and_docs():
     import hashlib
     for f in ("app.js", "stock.js", "help.js"):
         assert f'{f}?v={hashlib.sha1((ROOT / "site" / f).read_bytes()).hexdigest()[:8]}' in HTML, f
-    assert all(s in HTML for s in ("app.css?v=8216cc49", "tools.js?v=432f8ea2", "compare.js?v=fac0295e")) and HTML.count("https://") == 2
+    assert all(s in HTML for s in ("app.css?v=8216cc49", "tools.js?v=432f8ea2", "compare.js?v=412f823c")) and HTML.count("https://") == 2
     assert ("['dtr', '當沖比率', '當沖成交股數 ÷ 當日成交股數（%）。近 5 日、近 20 日 = 期間的當沖股數合計 ÷ 成交股數合計，只算有數字的日子。官方 T 日、T+1 日的數字是參考值，"
             "T+2 日更新為最終數字；不在當沖名單（例如處置期間）的股票沒有數字。比例只描述成交結構，不代表之後的走勢。', '看當沖比率排行', '#/rank/dtr'],") in HELP
     line = next(l for l in README.splitlines() if l.startswith("- 第 55 輪個股當沖比率："))

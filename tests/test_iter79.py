@@ -113,7 +113,7 @@ def check_cmp(cmp=CMP):
     o, p = T65._page(cmp), T65._page(cmp, data)
     if o is None:
         return True
-    return ("ERR" not in (o, p) and "。F1 不是一般業，不計算負債比。E1 是 ETF" in o["mix"]["h"] and "。F1、N1 不是一般業，不計算負債比。E1 是 ETF" in p["mix"]["h"]
+    return ("ERR" not in (o, p) and "</details>F1 不是一般業，不計算負債比。E1 是 ETF" in o["mix"]["h"] and "</details>F1、N1 不是一般業，不計算負債比。E1 是 ETF" in p["mix"]["h"]
             and all("不是一般業" not in o[k]["h"] for k in ("r20", "rw", "etf", "none", "gap", "empty")) and all("等業別" not in x["h"] for r in (o, p) for x in r.values()))
 
 

@@ -53,7 +53,7 @@ JS_BC = """  if (data.dt?.ra && $('#dtC')) {             // 第 61 輪 F61-2：�
   }
 """
 JS_CL_END = "借券賣出 <b class=\"num\">${fmt(LB[j])}</b></span>`; });\n  }\n"
-HASH_JS = "71e525808f49"                                                       # 改前 dtNote、dtCards、dtFoot、暫停先賣後買那行
+HASH_JS = "9a964217f332"                                                       # 改前 dtNote、dtCards、dtFoot、暫停先賣後買那行
 LEG = '<div class="ch-label">當沖占成交量（%，縱軸固定 0～100%）<span id="dtCL" style="display:contents"></span></div><div id="dtC" class="chart-box" style="height:90px"></div>'
 BLANK = '<div class="muted small">空白 = 不在當沖名單（例如處置期間）、沒有成交或官方未揭露</div>'
 
@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
-                    for n, h in (("app.js", "617147e5"), ("app.css", "8216cc49"), ("tools.js", "432f8ea2"), ("help.js", "f58aa21d"), ("compare.js", "fac0295e"))))
+                    for n, h in (("app.js", "456364a4"), ("app.css", "8216cc49"), ("tools.js", "432f8ea2"), ("help.js", "f58aa21d"), ("compare.js", "412f823c"))))
 
 
 README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"

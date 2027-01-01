@@ -28,11 +28,11 @@ FNS = ("cmpEvents", "cmpAdj", "cmpBase", "cmpAt", "cmpStats", "cmpLine", "cmpCal
 
 # ─── 逐字（02-pm.md 二之一 D、H）─────────────────────────────────────────
 DT_H = ('<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div>'
-        '<div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">期間 {}～{}，跟上方期間切換（從上方起點那天的下一個交易日開始）。'
-        '當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。</div>')
+        '<div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small"><details class="note"><summary>「--」= 當天不在當沖名單、沒有成交或官方尚未公布<i>說明</i></summary><div>期間 {}～{}，跟上方期間切換（從上方起點那天的下一個交易日開始）。'
+        '當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。</div></details></div>')
 Q_H = ('<div class="ch-label" style="margin-top:14px">{}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div>'
-       '<div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，'
-       '「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。{}</div>')
+       '<div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>\n    <div class="muted small"><details class="note"><summary>季線最多近 12 季，不跟上方期間切換<i>說明</i></summary><div>依季別對齊，圓點 = 有資料的季，'
+       '「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。</div></details>{}</div>')
 SEG = '<div class="seg" id="cmpQSeg"><button data-v="roe" class="{}">ROE</button><button data-v="dr" class="{}">負債比</button></div>'
 TITLE = {"roe": "近 {} 季 ROE（%，每一季都是往前 4 季的淨利）", "dr": "近 {} 季負債比（%，季底）"}
 README_T = "python3 tests/test_iter65.py                     # 第 65 輪測試（比較頁當沖占成交量日線、ROE／負債比季線）"
@@ -223,7 +223,7 @@ def check_same(cmp=CMP):
     new, old2, full, old = r
     keys = [n for n, *_ in CASES] + ["q1", "mix2"]
     for n in keys:                                                       # 第 167 輪：多了基本資料小表（一律顯示），拿掉再比
-        new[n]["h"] = re.sub(r'<div class="ch-label" style="margin-top:14px">基本資料.*?</table></div>\s*<div class="muted small">.*?</div>', "", new[n]["h"], flags=re.S)
+        new[n]["h"] = re.sub(r'<div class="ch-label" style="margin-top:14px">基本資料.*?</table></div>\s*<div class="muted small"><details.*?</details></div>', "", new[n]["h"], flags=re.S)
         new[n]["h"] = re.sub(r'<div class="small cmp-act".*?</div>', "", new[n]["h"], flags=re.S)     # 第 186 輪：多了主動 ETF 持有一行
     return (all(new[n]["h"] == old2[n]["h"] and new[n]["ch"] == old2[n]["ch"] and full[n]["ch"][:1] == old2[n]["ch"][:1] for n in keys)
             and all(full[n]["h"] == old[n]["h"] for n in ("noix", "empty")))
@@ -248,7 +248,7 @@ def test_pure_page():
 def check_files(html=HTML, cmp=CMP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.js", "app.css", "stock.js", "tools.js", "help.js")]
     return (f"compare.js?v={SHA(cmp)}" in html and f"compare.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.js?v=617147e5", "app.css?v=8216cc49", "stock.js?v=a1c76517", "tools.js?v=432f8ea2", "help.js?v=f58aa21d")))
+            and all(s in html for s in ("app.js?v=456364a4", "app.css?v=8216cc49", "stock.js?v=54eddf27", "tools.js?v=432f8ea2", "help.js?v=f58aa21d")))
 
 
 def check_words(cmp=CMP, readme=README, it=ITER):

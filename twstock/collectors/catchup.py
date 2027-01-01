@@ -369,6 +369,18 @@ def last_lines(result, items, days, n, undated, aux, gap, offline, export, data_
                 "off": "🌐 這次沒有匯出，網站檔案沒有變動", "failed": "🌐 匯出沒有完成，先不要部署；排除後請執行 python3 -m twstock export"}[export]]
 
 
+def old_gaps(snap, now, days, closed):
+    """第 222 輪 C220-2（R1250）：回溯範圍以前、近 20 個交易日內還缺的資料一行；只提示，不算異常。沒有回傳 None。"""
+    D = due_days(now, health.MEDIAN_DAYS, closed)
+    bad = [i for i in evaluate(D, snap, now) if i.status == health.ABNORMAL and i.date in D[:-days]] if len(D) > days else []
+    if not bad:
+        return None
+    names = {}
+    for i in bad:
+        names.setdefault(i.label, []).append(f"{i.date:%m/%d}")
+    return f"  ⚠️ 更早還有缺口：{'；'.join(f'{k} ' + '、'.join(v) for k, v in list(names.items())[:3])}{f' 等 {len(names)} 項' if len(names) > 3 else ''}。{health.gap_fix(min(i.date for i in bad), now.date())}"
+
+
 def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> int:
     t0, n0 = now, fetch.request_count()
     calendar_warning = update_calendar(now)
@@ -456,6 +468,8 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
     if gap_hint:
         result = health.ABNORMAL
         print(f"  ❌ 資料缺口超過 {days} 個交易日。{health.gap_fix(gap_hint, now.date())}")
+    elif not date_ and (old := old_gaps(after, now, days, closed)):
+        print(old)
 
     # 先寫紀錄再匯出：這次有新資料時，匯出的「更新於」才是這次的時間；沒有新資料（new_data=0）不會推進
     finished = tw_now()

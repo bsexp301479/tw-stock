@@ -433,11 +433,11 @@ def _inner(src, start):
 def check_cards(src=STK):
     tpl = _inner(src, "    ${SH ? chipSec('股權分散'")
     js = t28.HELPERS + "\n" + "\n".join([t28._grab(src, "cardsHTML"), t28._grab(src, "shCards"), t28._grab(src, "SH_NOTE"),
-                                         _inner(src, "  const chipSec"), _inner(src, "  const chLeg")]) + """
+                                         _inner(src, "  const chipSec"), _inner(src, "  const chLeg"), t28._grab((ROOT / "site" / "app.js").read_text(encoding="utf-8"), "noteHTML")]) + """
 const out = %s.map(([sh, E]) => { const data = sh ? { sh } : {};
 %s
   return [sh ? shCards(sh, E) : null, `%s`]; });
-console.log(JSON.stringify(out));""" % (json.dumps([[sh, e] for sh, e, _ in CARDS] + [[None, False], [{**SH1, "d": []}, False]]), _inner(src, "  const SH = "), tpl.strip())
+console.log(JSON.stringify(out));""" % (json.dumps([[sh, e] for sh, e, _ in CARDS] + [[None, False], [{**SH1, "d": []}, False]]), _inner(src, "  const SH = ") + "\n" + _inner(src, "  const dtS = "), tpl.strip())
     o = t28._node(js)
     if o is None:
         return []

@@ -129,7 +129,10 @@ function cmpInfo(S, L) {
       td('ry', r.ry, { ry: r.ry, rb: r.rb }, r.ry != null && M.length > 1 ? s2(`（${mo(r.rm).replace(' ', '')}）`) : '', cls(r.ry)) + td('mc', (x.mt || {}).mc, {}, x.mt && x.name.endsWith('-DR') ? s2('台灣掛牌股數', '收盤 × 在台灣掛牌的股數') : '');
   };
   const et = S.length > st.length;
-  return { head: st.length ? `<th>本益比</th><th>淨值比</th><th>營收年增${M.length === 1 ? s2(`（${mo(M[0])}）`) : ''}</th><th>市值${et ? '／規模' : ''}</th>` : '<th>規模</th>', rows: S.map(row),
+  // 第 223 輪 A223-2（R1252）：算法收進「說明」，外面留一句
+  const E = S.map(s => !L.stocks[s.c] && R[s.c]).filter(Boolean), est = E.some(e => !e.szd && e.sz != null) ? '標「估計」的規模不是投信公布的淨資產' : '';      // QA223-1、QA223-2
+  const ns = [st.some(s => s.x.val) ? '「位置」只和這檔自己比；獲利大增時本益比的位置也會偏低' : st.length ? '市值 = 收盤 × 目前發行股數' : est ? '' : E.some(e => e.szd) ? '規模是投信公布的淨資產' : '「--」= 外幣計價或還沒有集保資料，不估計規模', est].filter(Boolean).join('；');
+  return { ns, head: st.length ? `<th>本益比</th><th>淨值比</th><th>營收年增${M.length === 1 ? s2(`（${mo(M[0])}）`) : ''}</th><th>市值${et ? '／規模' : ''}</th>` : '<th>規模</th>', rows: S.map(row),
     note: (st.length ? `本益比、淨值比是${fd ? ' ' + md(fd) + ' ' : ''}官方值；營收年增是各股最新月份的官方值${M.length > 1 ? '，各檔月份不同，標在數字下方' : ''}；市值 = 收盤 × 目前發行股數（今天無成交時用最後成交的收盤），手機可向右滑看。${st.some(s => s.x.val) ? '「位置」= 近一年官方值小於或等於現在的天數比例，只和這檔自己比；獲利大增時本益比的位置也會偏低。' : ''}本益比「--」多半是近 4 季 EPS ≤ 0，官方不計算${st.some(s => !(s.x.fund || {}).date) ? '；本益比與淨值比都是「--」的，是官方沒有提供' : ''}。${st.some(s => s.x.top) ? '「占六成以上」「以外三季合計虧損」指近 4 季 EPS（本站季報）。' : ''}${st.some(s => s.x.nc && !s.x.top) ? CORE_NOTE : ''}` : '') +
       (et ? `標「估計」的 ETF 規模 = ${sd ? md(sd) + ' ' : ''}集保單位數 × 收盤，不是投信公布的淨資產。${st.length ? 'ETF 沒有本益比、淨值比與營收。' : ''}` : '') };
 }
@@ -163,6 +166,7 @@ window.renderCompare = async (arg, sub) => {
   // 第 179 輪 U179-B2（R1068）：最近看過（搜尋框同一份紀錄），扣掉比較中與上面兩行已列的；剛從選股點進去看的，不用加自選也能直接加進來比
   const SN = full ? [] : (App.recent?.() || []).filter(c => (L.stocks[c] || R[c]) && ![list, W, PE].some(x => x.includes(c)));
   const short = '股票用還原價（含股息）、ETF 含配息；加權指數不含股息';      // 短句用變數：test_iter13 數 noteHTML 字面呼叫
+  const dtS = '「--」= 當天不在當沖名單、沒有成交或官方尚未公布', qS = '季線最多近 12 季，不跟上方期間切換';      // 第 223 輪 A223-2
   const dvShort = '配息率 = 近一年配息 ÷ 收盤，不跟上方期間切換，和官方殖利率算法不同；用過去的配息，不代表未來，股價下跌時會變高';
   const note = X && `每條線 = 還原收盤 ÷ 起點的還原收盤 − 1。股票的還原價和個股頁 K 線、近期表現相同（除權息、減資、現金增資依官方參考價調整）；ETF 的含息報酬和 ETF 頁「近期表現（含息）」相同（配息在除息日以參考價再投入同一檔，上市 ETF 推測的分割、合併也一起調整）。不含手續費、稅與二代健保補充保費。` +
     'N 日 = 從往前第 N 個交易日的收盤起算（20 日約 1 個月、60 日約 3 個月、120 日約 6 個月）；' + CMP_KEYS[3][1] + '從前一年最後一個交易日起算；52 週從一年前那天（含）以前最後一個交易日起算。' +
@@ -200,11 +204,11 @@ window.renderCompare = async (arg, sub) => {
     <div class="muted small" style="margin-top:6px">${noteHTML(short, note)}</div>` +
     `<div class="ch-label" style="margin-top:14px">基本資料（各檔最新，不跟上方期間切換）</div>
     <div class="tbl-wrap"><table class="tbl oi-tbl cmp-bi"><thead><tr><th>名稱</th>${BI.head}</tr></thead><tbody>${S.map((s, j) => `<tr><td style="white-space:normal;min-width:6em"><i class="cmp-dot" style="background:${col(j)}"></i><a href="#/stock/${s.c}"><b>${esc(nm(s.c))}</b></a></td>${BI.rows[j]}</tr>`).join('')}</tbody></table></div>
-    <div class="muted small">${BI.note}</div>${cmpAct(S, L, nm)}` +
+    <div class="muted small">${noteHTML(BI.ns, BI.note)}</div>${cmpAct(S, L, nm)}` +
     (dtOn ? `<div class="ch-label" style="margin-top:14px">當沖占成交量（%，每個交易日；縱軸固定 0～100%）</div><div class="kleg" id="cmpDL"></div><div id="cmpD" class="chart-box" style="height:200px;cursor:crosshair"></div>
-    <div class="muted small">期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。</div>` : '') +
+    <div class="muted small">${noteHTML(dtS, `期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。`)}</div>` : '') +
     (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>
-    <div class="muted small">季線最多近 12 季，不跟上方期間切換；依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。${fq.length ? `${fq.join('、')} 不是一般業，不計算負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : '')}</section>`;
+    <div class="muted small">${noteHTML(qS, '依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。')}${fq.length ? `${fq.join('、')} 不是一般業，不計算負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : '')}</section>`;
   const sec = $('#view .cmp'), input = $('#cmpQ'), box = $('#cmpList');
   sec.addEventListener('click', e => { const a = e.target.closest('[data-add],[data-peer]'), x = e.target.closest('[data-x]');
     if (a) { e.preventDefault(); go(list.concat(a.dataset.add || a.dataset.peer), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });
