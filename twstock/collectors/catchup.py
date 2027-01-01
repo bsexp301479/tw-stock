@@ -444,7 +444,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
                 failed = any(k in errors or (k, d) in errors for k in ("prices.TWSE", "prices.TPEx", "futures"))
                 n = [after[k].get(d, Row()).n for k in ("prices.TWSE", "prices.TPEx", "futures")]
                 # 第 241 輪 R1316：期交所官方只給最新一天，更早的日子一定是 0；同一天有法人或融資融券就是有開盤
-                traded = any(after[k].get(d, Row()).n for k in ("insti.TWSE", "insti.TPEx", "margin.TWSE", "margin.TPEx"))
+                traded = any(after[k].get(d, Row()).n for k in ("insti.TWSE", "insti.TPEx", "margin.TWSE", "margin.TPEx", "futures_oi", "index.TPEX"))      # 第 246 輪 R1339：行情 0 筆時不會去問法人、融資融券，所以也看這兩項
                 if not traded and is_adhoc_closure(d, now.date(), *n, failed):
                     add_adhoc(cur, d, now)
                     day_list.remove(d)

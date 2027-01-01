@@ -29,7 +29,7 @@ def check_closure():
     ls = src[i:].split("\n")
     from twstock.collectors.catchup import Row
     f = lambda after: eval(ls[0].split("= ", 1)[1], {"after": after, "d": 1, "Row": Row})
-    empty = {k: {} for k in ("insti.TWSE", "insti.TPEx", "margin.TWSE", "margin.TPEx")}
+    empty = {k: {} for k in ("insti.TWSE", "insti.TPEx", "margin.TWSE", "margin.TPEx", "futures_oi", "index.TPEX")}
     return ls[1].strip().startswith("if not traded and is_adhoc_closure(") and f(empty) is False and f({**empty, "margin.TPEx": {1: Row(5)}}) is True
 
 
