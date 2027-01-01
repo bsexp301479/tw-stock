@@ -758,7 +758,7 @@ function aggregate(data, mode, adj) {
       // 第 172 輪（R1024）：漲跌不是和最後成交日比（多為上櫃）→ rp = 官方參考價
       const gap = i && P.c[i - 1] == null && lastD && ch != null && !gx.has(d) && !ev.some(x => x.d > lastD && x.d <= d), same = gap && Math.abs(P.c[i] - ch - lastP) < 0.005;
       const rel = gap && same && data.market === 'TWSE' ? lastD : null, rp = gap && !same ? (P.c[i] - ch) * k : null;
-      rows.push({ d, o: P.o[i] * k, h: P.h[i] * k, l: P.l[i] * k, c: P.c[i] * k, v: P.v[i],
+      rows.push({ d, o: P.o[i] * k, h: P.h[i] * k, l: P.l[i] * k, c: P.c[i] * k, v: P.v[i], rc: k === 1 ? null : P.c[i],   // 第 247 輪 A247-2（R1341）：換算前的當天收盤
         ch: ch == null ? null : ch * k,                                         // 還原後的漲跌（元）
         pc: ch == null || P.c[i] === ch ? null : ch / (P.c[i] - ch) * 100,       // 漲跌幅以原始價計算（不受係數影響）
         rel, rp, ev: e, gx: gx.has(d) && !e.length ? (ch == null ? '息?' : '調?') : '', ...sp[d] && !e.length && { gx: '調?', gn: sp[d] }, ...inst, ...mgAt(i), nt: false });   // 第 36 輪：官方除息日不標推測
@@ -1021,7 +1021,7 @@ function buildCharts(raw, mode, G, adj, osc = 'MACD', E = null) {
     const c = cls(chg);
     const ma = (label, v, color) => v == null ? '' : `<span class="lg"><i style="background:${color}"></i>${label} <b>${pfmt(v)}</b></span>`;   // D27-06：線色只放在色塊，數字用正文色（淺色 MA20 原本 2.17）
     legend.innerHTML = `<span><b>${mode === '月' ? T[i].slice(0, 7) + ' 月' : mode === '週' ? T[i] + ' 當週' : T[i]}</b></span><span>開 <b>${pfmt(O[i])}</b></span><span>高 <b class="up">${pfmt(H[i])}</b></span>` +
-      `<span>低 <b class="dn">${pfmt(L[i])}</b></span><span>收 <b class="${c}">${pfmt(C[i])}</b></span>` +
+      `<span>低 <b class="dn">${pfmt(L[i])}</b></span><span>收 <b class="${c}">${pfmt(C[i])}</b>${mode === '日' && raw[i].rc != null && pfmt(raw[i].rc) !== pfmt(C[i]) ? `（當天 ${pfmt(raw[i].rc)}）` : ''}</span>` +
       (NT[i] ? '<span class="flat">無成交</span>'
         : !i && mode !== '日' ? `<span class="flat">漲跌 --</span>${raw[0].d0 > T[0] ? `<span class="muted">只含 ${md(raw[0].d0)} 起的資料</span>` : ''}`
         : chg == null ? `<span class="flat" title="${gxBar ? '期間含推測的價格調整（除息、分割等），原始價相減會失真' : raw[i].ev.some(e => e.t === '息') ? '除息日官方未提供漲跌' : '官方未提供漲跌，且找不到對應的除權息、減資、面額變更事件'}">不比價</span>`

@@ -354,14 +354,15 @@ const tlAcN = st => { const r = tlNum(st.r, 0); return r > 10 ? 10 : r >= 1 ? r 
 const tlAcV = (st, k) => String(st[k] == null ? '' : st[k]);
 function tlAcOut(st, I, today) {
   const r = tlAcN(st), rows = [], msg = [];
-  let any = false;
+  let any = false, left = 0;   // 第 247 輪 A247-1（R1340）：left = 只賣一部分持股時剩下的股數；每股成本已含買入手續費，不再加計
   for (let i = 0; i < r; i++) {
     const ps = tlAcV(st, 'p' + i).trim(), ns = tlAcV(st, 'n' + i).trim(), p = tlC(ps), q = tlNum(ns, 0);
     if (!ps && !ns) continue;
     any = true;
     if (!ps) msg.push(`第 ${i + 1} 筆請填價格`); else if (!(p > 0)) msg.push(`第 ${i + 1} 筆價格請填大於 0 的數字，小數最多 2 位`);
     if (!ns) msg.push(`第 ${i + 1} 筆請填股數`); else if (!(q > 0)) msg.push(`第 ${i + 1} 筆股數請填正整數`);
-    if (p > 0 && q > 0) rows.push([i + 1, p, q, !i && !!st.h && st.h === tlDec(BigInt(p), 2) + '|' + q]);   // QA236-5：比數值，35.20 和 35.2 相同
+    if (!i && st.h && p > 0 && q > 0 && st.h.split('|')[0] === tlDec(BigInt(p), 2)) left = Math.max(0, st.h.split('|')[1] - q);
+    if (p > 0 && q > 0) rows.push([i + 1, p, q, !i && !!st.h && st.h === tlDec(BigInt(p), 2) + '|' + q || !i && left > 0]);   // QA236-5：比數值，35.20 和 35.2 相同
   }
   if (!any) msg.push('請至少填一筆價格與股數');
   const d = tlNum(st.d, 2), m = tlNum(st.m, 0), mo = tlNum(st.mo, 0), hc = tlAcV(st, 'cur').trim() !== '', cur = tlC(st.cur), okd = d > 0 && d <= 10;
@@ -369,10 +370,10 @@ function tlAcOut(st, I, today) {
   if (!(m >= 0)) msg.push('整股最低手續費請輸入 0 以上的整數');
   if (!(mo >= 0)) msg.push('零股最低手續費請輸入 0 以上的整數');
   if (hc && !(cur > 0)) msg.push('目前價格請填大於 0 的數字（小數最多 2 位），或留空');
-  const held = rows.some(x => x[3]), t = tlTax(st.k, false, today), note = tlNote([held ? '第 1 筆是帶入的持股，平均成本已含買入手續費，不再加計；改過第 1 筆就照一般買入計算。' : '',
+  const held = rows.some(x => x[3]), t = tlTax(st.k, false, today), note = tlNote([left ? `第 1 筆是持股的一部分，平均成本已含買入手續費，不再加計${rows.length > 1 ? '' : `；出售後還有 ${fmt(left)} 股，平均成本不變`}。` : held ? '第 1 筆是帶入的持股，平均成本已含買入手續費，不再加計；改過第 1 筆就照一般買入計算。' : '',
     `手續費：成交金額 × 0.1425% × ${okd ? pfmt(d) : '--'} 折${okd && d < 10 ? '（以退還後計）' : ''}，元以下捨去；整股每筆最低 ${m >= 0 ? fmt(m) : '--'} 元、零股每筆最低 ${mo >= 0 ? fmt(mo) : '--'} 元（各券商不同，零股多數 1 元、部分 20 元）。股數不是 1,000 的倍數時，拆成整股與零股兩筆計算。`,
     tlTaxTxt(st.k, false, t), '平均成本含買入手續費，不含出售成本；兩平賣價與未實現損益已扣出售手續費與證交稅。',
-    '本頁以全部持股一次出售計算，不含部分出售、當沖與融資；除權息後的現金股利與配股不調整成本，可到「除權息」分頁試算。',
+    (left ? '本頁以填入的股數一次出售計算，不含當沖與融資；' : '本頁以全部持股一次出售計算，不含部分出售、當沖與融資；') + '除權息後的現金股利與配股不調整成本，可到「除權息」分頁試算。',
     '各券商手續費計算方式不同（逐筆或合併計算），請以對帳單為準；交易成本分頁以一筆計算，和本頁拆成整股與零股的結果可能差幾元。',
     I && I.ex ? `${md(I.ex)} 除權息，參考價另計` : '']);
   if (msg.length) return tlMsg(msg) + note;
@@ -383,7 +384,7 @@ function tlAcOut(st, I, today) {
   let out = tlRow('總股數', `${fmt(B.N)} 股<br><span class="small">${lots}</span>`) + tlRow('成交金額合計', tlY(Number(B.A)) + ' 元') +
     tlRow('買入手續費合計', fmt(B.F) + ' 元') + tlRow('總成本（含手續費）', tlY(Number(B.T)) + ' 元') +
     tlRow('平均成交價', fmt(B.avg / 100, 2) + `<br><span class="small">${held ? '持股以平均成本計，其他筆' : ''}不含手續費</span>`) + tlRow('平均成本（含手續費）', `<b class="tl-big">${fmt(B.cost / 100, 2)}</b>`) +
-    (!(held && rows.length > 1 && I && I.code && B.N < 1e12) ? '' : !tlAcOk(I.code) ? tlRow('持股', '<span class="small">近一年有股本變動，請到自選頁的「持股」修改</span>') : tlRow('持股', `<button type="button" class="chip" id="tlAcS" data-n="${B.N}" data-k="${B.cost}">改成 ${fmt(B.N)} 股、${fmt(B.cost / 100, 2)}</button>`)) +   // 第 235 輪 B235-1（R1295）：近期有股本變動的不出現，持股要先換算
+    (!(!left && held && rows.length > 1 && I && I.code && B.N < 1e12) ? '' : !tlAcOk(I.code) ? tlRow('持股', '<span class="small">近一年有股本變動，請到自選頁的「持股」修改</span>') : tlRow('持股', `<button type="button" class="chip" id="tlAcS" data-n="${B.N}" data-k="${B.cost}">改成 ${fmt(B.N)} 股、${fmt(B.cost / 100, 2)}</button>`)) +   // 第 235 輪 B235-1（R1295）：近期有股本變動的不出現，持股要先換算
     tlRow('損益兩平賣價（理論）', fmt(be.th / 100, 2));
   out += be.p == null ? tlRow('損益兩平賣價（可成交）', '2,000 檔內仍未打平') :
     tlRow('損益兩平賣價（可成交）', `<b class="tl-big">${tlPx(be.p, e)}</b><br><span class="small">平均成本進位到 ${tlPx(be.p0, e)}${be.k ? `，再上漲 ${be.k} 檔` : ' 即打平'}</span>`) +
