@@ -1133,7 +1133,7 @@ function buildChip(data, E) {
   });
   const line = (c, vals, color, w = 2, f = lots) => { const s = c.addLineSeries({ color, lineWidth: w, priceFormat: f, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     s.setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v })); return s; };
-  const at = (a, i) => { let j = i; if (i === last) while (j > 0 && a[j] == null) j--; return j; };    // 最新一天還沒有資料時，圖例改顯示最近有資料的那天
+  const at = (a, i) => { let j = i; if (i === last) while (j > 0 && a[j] == null) j--; return a[j] == null ? i : j; };    // 最新一天還沒有資料時，圖例改顯示最近有資料的那天
   const md0 = (i, j) => (T[j].slice(0, 4) === T[i].slice(0, 4) && T[0].slice(0, 4) === T[last].slice(0, 4) && (data.pub || T[last]).slice(0, 4) === T[last].slice(0, 4) ? T[j].slice(5) : T[j]).replace(/-/g, '/');    // 第 137 輪 F136-2：最近一筆不是同一年時寫年份；第 145 輪 F145-19：圖停在去年的（6747）也寫；第 232 輪 C231-3：圖跨年時每天都寫（QA232-1：只寫去年的話，手機上圖例會多一行、圖往下跳）
   const day = (i, j) => `<span><b>${md0(i, j)}</b></span>`;
   const anchors = [], legs = [];

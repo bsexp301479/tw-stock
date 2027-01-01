@@ -245,7 +245,7 @@ def check_help(hlp=HLP):
         return True
     k, n, d, t, u = re.search(r"^\| (roe) \| (.+?) \| (.+?) \| (.+?) → `(#/[^`]+)` \|$", PM[PM.index("## 二之一"):PM.index("## 二之二")], re.M).groups()
     X = {x[0]: x for g in H for x in g[2]}
-    return X["roe"] == [k, n, d, t, u] and len(H) == 8 and len(X) == 60 and sum(len(x) == 5 for x in X.values()) == 36
+    return X["roe"] == [k, n, "ROE 是股東權益報酬率。" + d, t, u] and len(H) == 8 and len(X) == 60 and sum(len(x) == 5 for x in X.values()) == 36
 
 
 def check_src(**src):

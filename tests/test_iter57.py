@@ -136,7 +136,7 @@ def test_page():
 
 
 # ─── 檔案、node 14、用詞（驗收 13～16）──────────────────────────────
-OTHER_V = (("app.js", "5e5d703c"), ("app.css", "fe61a4df"), ("stock.js", "08623db3"), ("tools.js", "e6b38ae4"), ("compare.js", "db859ccd"))
+OTHER_V = (("app.js", "1a4b7cfb"), ("app.css", "fe61a4df"), ("stock.js", "4f9e7060"), ("tools.js", "e6b38ae4"), ("compare.js", "db859ccd"))
 KEEP = {"head": "74e794347094", "tail": "a970592fb13b"}   # help.js 的 HELP 之前與陣列之後（helpHTML、renderHelp），改前 sha1
 
 

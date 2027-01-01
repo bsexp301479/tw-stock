@@ -98,7 +98,7 @@ console.log(JSON.stringify({ same: unitHTML({ pe: [m], pb: [m] }), two: unitHTML
 
 def check_cum(stk=STK):
     """最後一筆之後：官方已公布的日子累計不變，還沒公布的留空；沒有公布日 → 照舊。"""
-    js = T134.cut(stk, "  const at = (a, i) =>", "return j; };") + T134.cut(stk, "    let a = null;", "cum[i] = a;")
+    js = T134.cut(stk, "  const at = (a, i) =>", "? i : j; };") + T134.cut(stk, "    let a = null;", "cum[i] = a;")
     f = lambda v, pub: f"((V, T, data) => {{ const last = V.length - 1; {js} return cum; }})({json.dumps(v)}, ['01', '02', '03', '04'], {json.dumps(pub)})"
     o = _node(f"console.log(JSON.stringify([{f([5, -2, None, None], {'pub': '04'})}, {f([5, -2, None, None], {'pub': '03'})}, {f([5, -2, None, None], {})}, {f([None] * 4, {'pub': '04'})}, {f([1, 2, 3, None], {'pub': '03'})}]));")
     return o is None or o == [[5, 3, 3, 3], [5, 3, 3, None], [5, 3, None, None], [None] * 4, [1, 3, 6, None]]

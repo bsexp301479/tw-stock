@@ -848,7 +848,7 @@ function marginCard(L) {
       ${T ? `${minibars(T.m20)}<div class="s">上市股票融資增減（張），近 ${T.m20.length} 日（${md(T.d20[0])}～${md(T.d20.at(-1))}）</div>` : ''}
       ${noteHTML('維持率為本站自算、非官方；140% 是經驗值，不是官方門檻', `<div>維持率 = Σ(融資張數 × 1,000 × 收盤) ÷ 官方融資金額，股票＋ETF，自算、非官方；涵蓋率不足 99% 時顯示「資料不足」</div>${X?.yr ? `
       <div>一年位置 = 近 ${X.yr.n} 個交易日（${X.yr.f.replaceAll('-', '/')} 起）中，小於或等於今天的天數比例；下面是這段期間的最低～最高。只是位置，不是買賣訊號。</div>` : ''}
-      <div>參考（經驗值，非官方門檻）：大盤融資維持率跌到 140% 左右時，常伴隨融資斷頭賣壓。投資人整戶擔保維持率低於 130% 會被追繳，這是官方規定。</div>`)}
+      <div>參考（經驗值，非官方門檻）：大盤融資維持率跌到 140% 左右時，常伴隨融資斷頭賣壓。投資人整戶擔保維持率低於 130% 會被追繳，這是官方規定。斷頭 = 沒有補足差額，券商賣掉擔保的股票。</div>`)}
     </div>`;
 }
 
@@ -1119,7 +1119,7 @@ function futuresHTML(F, ld) {                                            // ld =
   const old = N && N.date <= F.d[k];
   let night = '';
   if (N) {
-    const from = [...F.d].reverse().find(d => d < N.date);
+    const from = [...F.d, ...(App.latest?.dates || [])].filter(d => d < N.date).sort().pop();   // 第 237 輪 R1303：台指期漏收一天時，用本站的交易日
     const to = from ? new Date(Date.parse(from + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : N.date;   // 第 47 輪 F47-4（R61）：開始日的隔一個日曆日，週五夜盤到週六 05:00
     const np = N.ch != null && N.c !== N.ch ? N.ch / (N.c - N.ch) * 100 : null;
     night = `<span>${old ? '前一夜盤' : '最新夜盤'}（${from ? md(from) + ' 15:00～' : ''}${md(to)} 05:00）　收 <b class="num ${cls(N.ch)}">${fmt(N.c)}</b>
@@ -1258,9 +1258,10 @@ function oiHTML(O, FC, L) {
          ${factors}
          <details class="fc-more"><summary>模型回測（實驗性，未勝過基準）</summary>${head}${bt}</details>`;
   }
+  const gap = L && L.dates && O.prev ? L.dates.filter(d => d > O.prev && d < O.date) : [];   // 第 237 輪 R1303：中間漏收的日子，增減就不是一天的變化
   return `<section class="sec grid g2">
       <div class="card">
-        <div class="sec-h"><h2>期貨法人未平倉</h2><span class="muted small">${md(O.date)}${L && O.date < L.date ? '（尚未更新）' : ''}，口</span></div>
+        <div class="sec-h"><h2>期貨法人未平倉</h2><span class="muted small">${md(O.date)}${L && O.date < L.date ? '（尚未更新）' : ''}，口${gap.length ? `；${gap.map(md).join('、')} 沒有收到資料，增減是和 ${md(O.prev)} 比` : ''}</span></div>
         <div class="tbl-wrap"><table class="tbl oi-tbl"><thead><tr><th></th><th>大台多單</th><th>大台空單</th><th>淨額</th><th>增減</th><th>約當大台</th><th>增減</th></tr></thead>
           <tbody>${rows}</tbody></table></div>
         <div class="ch-label">約當大台淨未平倉（大台 + 小台/4 + 微台/20）
@@ -1404,10 +1405,10 @@ function renderBubble() {
         <div class="tbl-wrap panel-list"><table class="tbl" id="gTable"></table></div><div class="muted small g-z" id="gZ"></div></div>`}
       <div class="card"><div class="sec-h"><h2>象限說明</h2></div>
         <div class="small" style="line-height:1.9">
-          <div><b class="up">漲潮</b>：近 5 日淨流入，而且比 20 日平均更積極 → 資金正在加速進場</div>
+          <div><b class="up">漲潮</b>：近 5 日淨流入，而且比 20 日平均更積極 → 流入加速</div>
           <div><b style="color:var(--amber)">輪動</b>：仍是淨流入，但日均比 20 日平均少 → 流入放緩</div>
           <div><b style="color:var(--blue)">觀望</b>：仍是淨流出，但日均比 20 日平均少 → 流出放緩</div>
-          <div><b class="dn">退潮</b>：淨流出且賣壓加大 → 資金正在撤出</div>
+          <div><b class="dn">退潮</b>：近 5 日淨流出，而且日均比 20 日平均多 → 流出加速</div>
           ${list ? '' : `<div class="muted" style="margin-top:6px">按圖下方 ▶ 可回放近 ${L.dates.length} 個交易日的變化；軸為對稱對數刻度。</div>`}
         </div></div>
     </section>`;

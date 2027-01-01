@@ -71,6 +71,7 @@ MIN_INTERVAL = {
     "mopsov.twse.com.tw":  3.0,
     "mops.twse.com.tw":    3.0,   # 第 54 輪：公開資訊觀測站依日期查詢重大訊息
     "www.taifex.com.tw":   3.0,
+    "openapi.taifex.com.tw": 1.0,  # 第 237 輪：期交所官方 OpenAPI
     "ic.tpex.org.tw":      2.0,
     "www.ezmoney.com.tw":  3.0,   # 統一投信（主動型 ETF 持股）
     "www.capitalfund.com.tw": 3.0,  # 群益投信（主動型 ETF 持股，第 7 輪）

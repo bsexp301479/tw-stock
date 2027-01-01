@@ -423,7 +423,7 @@ class World:
             return Resp(CAL)
         for key, fn in (("MI_INDEX", self._mi), ("BWIBBU_d", self._bwi), ("fund/T86", self._t86), ("BFI82U", self._bfi),
                         ("dailyQuotes", self._quotes), ("peQryDate", self._pe), ("dailyTrade", self._tpex_insti),
-                        ("indexInfo/inx", self._inx), ("futDataDown", self._fut), ("futContractsDateDown", self._oi),
+                        ("indexInfo/inx", self._inx), ("DailyMarketReportFut", lambda _: self._tfx("futDataDown")), ("DetailsOfFuturesContractsBytheDate", lambda _: self._tfx("futContractsDateDown")), ("futDataDown", self._fut), ("futContractsDateDown", self._oi),
                         ("MI_MARGN", self._mgn), ("margin/balance", self._tpex_mgn), ("highlight", self._hl), ("GetPCF", self._pcf),
                         ("etf/buyback", self._cap), ("assetsExcel", lambda _: self._fuh(url)), ("insti/summary", self._tpex_amount), ("TWT93U", self._sbl), ("margin/sbl", self._sbl),
                         ("MI_QFIIS", self._qfii), ("insti/qfii", self._qfii), ("TWTB4U", self._dt), ("intraday/stat", self._dt)):
@@ -618,6 +618,15 @@ class World:
         days = sorted(d for d in self.published["MI_INDEX"] if d.year == y and d.month == m)
         rows = [[f"{d:%Y/%m/%d}", "384.20", "384.20", "365.70", "370.26", "-17.11"] for d in days]
         return Resp({"stat": "ok", "tables": [{"fields": INX_FIELDS, "data": rows}]})
+
+    def _tfx(self, ep):
+        """第 237 輪：期交所官方 OpenAPI，只給最新一天；還沒公布過就給很早的一天。"""
+        d = f"{max(self.published[ep], default=date(2026, 9, 1)):%Y%m%d}"
+        if ep == "futDataDown":
+            return Resp([{"Date": d, "Contract": "TX", "ContractMonth(Week)": m, "TradingSession": "一般", "Open": "1", "High": "2", "Low": "1", "Last": "2",
+                          "Change": "0", "Volume": "10", "SettlementPrice": "2", "OpenInterest": "100"} for m in ("202611", "202612", "202701", "202703", "202706", "202709")])
+        q = ("TradingVolume(Long)", "TradingVolume(Short)", "TradingVolume(Net)", "OpenInterest(Long)", "OpenInterest(Short)", "OpenInterest(Net)", "ContractValueofOpenInterest(Net)(Thousands)")
+        return Resp([{"Date": d, "ContractCode": c, "Item": who, **{k: "1" for k in q}} for c in ("臺股期貨", "小型臺指期貨", "微型臺指期貨") for who in ("自營商", "投信", "外資及陸資")])
 
     def _fut(self, form):
         s, e = self._date(form, "queryStartDate"), datetime.strptime(form["queryEndDate"], "%Y/%m/%d").date()
@@ -860,7 +869,7 @@ def test_s3_06_fetch_error():
     rc, out = run_world(w, T(11, 2, 18, 0))
     assert rc == 1 and len(_hit(w, "BWIBBU_d")) == 1            # 重試用盡（測試設為不重試）只打一次
     assert not _hit(w, "fund/T86", "BFI82U")                    # 同主機本次不再請求
-    assert _hit(w, "dailyTrade", "futDataDown")                 # 其他主機照常
+    assert _hit(w, "dailyTrade", "DailyMarketReportFut")        # 其他主機照常
     assert FIRST_DAY in w.rows["prices.TWSE"] and FIRST_DAY in w.rows["insti.TPEx"]
     assert w.exports == 1 and "上市本益比" in out               # 已寫入的資料有匯出
     assert w.notices and any("pe.TWSE" in k for k in w.notices[0])

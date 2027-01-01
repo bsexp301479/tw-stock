@@ -1963,7 +1963,7 @@ def highlights(d_, adj, tv, pct, net, trust, days, flow_days, idx):
             continue                                   # 只從窗口前一個資料列開始算
         st = price_stats(d_[:i + 1], adj[:i + 1], tv[:i + 1], days[:bisect_right(days, d_[i])], idx)
         vr, fl, i5 = st["vr"] or 0, d_[i] <= f_to, bisect_left(d_, flow_days[max(0, bisect_right(flow_days, d_[i]) - 5)])
-        t5, a5 = _f(sum(trust[i5:i + 1])), _f(sum(float(x or 0) for x in tv[i5:i + 1]) / YI)     # 第 145 輪 F145-9：最近 5 個交易日，停牌的日子不往前補
+        t5, a5 = float(sum(trust[i5:i + 1])), sum(float(x or 0) for x in tv[i5:i + 1]) / YI     # 第 145 輪 F145-9：最近 5 個交易日，停牌的日子不往前補；第 237 輪 A237-1：不先四捨五入
         now = {"nh": st["nh"] >= 60 and vr >= 1.5,
                "vu": vr >= 2 and pct[i] is not None and pct[i] >= 3,
                "s3": fl and streak(net[:i + 1][-30:]) >= 3,

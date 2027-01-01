@@ -315,7 +315,7 @@ def test_chip():
 
 def check_night(app=APP):
     js = "\n".join(_grab(app, n) for n in ("esc", "fmt", "sgn", "cls", "md", "futuresHTML")) + r"""
-const spreadHTML = () => '';
+const spreadHTML = () => '', App = { latest: {} };
 const F = (d, nd) => ({ name: '台指期', d, c: d.map(() => 34000), ch: d.map(() => 10), m: d.map(() => '202612'), v: d.map(() => 1), oi: d.map(() => 1),
   night: { date: nd, c: 33919, ch: -1881 } });
 const n = h => (h.match(/夜盤（[^）]*）/) || [''])[0];

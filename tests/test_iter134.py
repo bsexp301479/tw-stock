@@ -39,7 +39,7 @@ def cut(s, a, b):
 
 def check_cum(stk=STK):
     """中間沒有資料的日子 = 前一天的累計；第一筆之前、最後一筆之後（官方尚未公布）仍是空值。"""
-    js = cut(stk, "  const at = (a, i) =>", "return j; };") + cut(stk, "    let a = null;", "(a += v ?? 0));")
+    js = cut(stk, "  const at = (a, i) =>", "? i : j; };") + cut(stk, "    let a = null;", "(a += v ?? 0));")
     f = lambda v: f"((V) => {{ const last = V.length - 1; {js} return cum; }})({json.dumps(v)})"
     o = _node(f"console.log(JSON.stringify([{f([None, 5, None, None, -8, 0, None])}, {f([1, 2, 3])}, {f([None, None])}, {f([None, 4])}]));")
     return o is None or o == [[None, 5, 5, 5, -3, -3, None], [1, 3, 6], [None, None], [None, 4]]
