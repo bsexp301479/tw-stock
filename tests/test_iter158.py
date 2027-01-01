@@ -104,7 +104,7 @@ console.log(JSON.stringify([C.map(([F, T, ev]) => run(F, B, T, ev, !!F.adj)), ru
         return True
     tail = "每股淨值沒有換算，不能直接和現在比較"
     want = ["" if not w else "接；" + w + tail if f else f'afterend<div class="small val-note">{w}{"" if w.endswith("比較") else tail}</div>' for _, f, _, _, w in C]   # 第 170 輪 U169-A3：上一季淨值已反映時多一句
-    return o == [want, "", f'afterend<div class="small val-note">2026/01/20 減資，股數減少：2025 Q3 以前各季的 EPS 與每股淨值沒有換算；2025 Q4 的每股淨值已用減少後的股數，EPS 可能還是減少前的股數，不能直接和現在比較</div>'] and stk.index("renderAdj(F, data.bs);") < stk.index("renderCut(F, data.bs, data.bt, data.ev);") < stk.index("renderGap(F, data.revenue);")
+    return o == [want, "", f'afterend<div class="small val-note">2026/01/20 減資，股數減少：2025 Q3 以前各季的 EPS 與每股淨值沒有換算；2025 Q4 的每股淨值已用減少後的股數，EPS 可能還是減少前的股數，不能直接和現在比較</div>'] and stk.index("renderAdj(F, data.bs, pn);") < stk.index("renderCut(F, data.bs, data.bt, data.ev);") < stk.index("renderGap(F, data.revenue);")
 
 
 # ── R937～R939：股利高於 EPS ──

@@ -653,7 +653,9 @@ window.renderStock = async function (code, sub) {
   if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);                           // 第 52 輪 F52-5：季報卡加一排 3 格（資產負債表）
   if (tab === 'fund' && F && data.bs && data.bt) renderBt(data.bt, F, data.bs);       // 第 63 輪 F63-3：季報卡近 8 季走勢（ROE、負債比、每股淨值）
   if (tab === 'fund' && F?.y4) renderY4(F.y4);                                        // 第 195 輪 A195-3
-  if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1
+  const pn = tab === 'fund' && F ? parNote(F, data.bs, data.ev, data.fund, data.prices) : '';   // 第 219 輪 C218-1
+  if (pn) ($('#finBox > .bs') || $('#finBox > .metrics')).insertAdjacentHTML('afterend', `<div class="small val-note">${pn}</div>`);
+  if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs, pn);                            // 第 83 輪 F82-1
   if (tab === 'fund' && F) renderCut(F, data.bs, data.bt, data.ev);                   // 第 158 輪 H158-2
   if (tab === 'fund' && F) renderGap(F, data.revenue);                                // 第 145 輪 F145-26
   if (tab === 'fund' && F) renderBase(F, data.revenue);                               // 第 208 輪
@@ -1328,15 +1330,26 @@ function renderY4([a, b]) {
 }
 
 // ─── 第 83 輪 F82-1：季報卡 EPS 柱圖下加一行（F.adj = [[季別, 股數倍數；null = 無法確認], ...]，只寫圖上有的季別；renderFin 不改）───
-function renderAdj(F, B) {
+function renderAdj(F, B, pn) {
   const A = F.adj.filter(a => a[0] >= F.q[0][0]), m = A.filter(a => a[1] != null), x = A.find(a => a[1] == null);
-  const t = [m.length ? m.map(a => `${qName(a[0])} 起股數變為 ${fmt(a[1], 2)} 倍`).join('；') + '（配股、面額變更或減資）：之前各季 EPS 已換成最新股數，和公司當時公告的數字不同' : '',
+  const t = [m.length ? m.map(a => `${qName(a[0])} 起股數變為 ${fmt(a[1], 2)} 倍`).join('；') + `（配股、面額變更或減資）：之前各季 EPS 已換成${pn ? ` ${qName(F.q[F.q.length - 1][0])} 的` : '最新'}股數，和公司當時公告的數字不同` : '',
     x ? `${qName(x[0])} 的單季 EPS 和淨利正負相反（可能是股數變動），這一季與之前各季的 EPS 不顯示` : '',
     B && B.bvp != null && A.some(a => a[0] > B.q - 100) ? '每股淨值沒有換算，不能直接和去年同季比較' : ''].filter(Boolean).join('；');
   if (t) [...document.querySelectorAll('#finBox .fin-bars')].pop().insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`);
 }
 
 const kMode = () => ['日', '週', '月'].find(m => m === localStore('kmode')) || '日';   // QA158-4：存的值不認得就當作日
+
+// ─── 第 219 輪 C218-1（R1242）：季底之後股數才變多（面額變更、分割），季報卡的每股數字還是變更前的單位 ───
+// 用官方淨值比驗證：收盤 ÷ 淨值比 ≈ 每股淨值 ÷ 倍數才寫；財報已經追溯調整、官方還沒換算、沒有淨值比的都不寫
+const parNote = (F, B, ev, fund, P) => {
+  const y = Math.floor(F.q[F.q.length - 1][0] / 100), end = y + '-' + ['', '03-31', '06-30', '09-30', '12-31'][F.q[F.q.length - 1][0] % 100];
+  const e = (ev || []).find(e => e.t === '調' && e.d > end && e.p > e.r * 1.5), i = e && fund?.pb ? P.d.indexOf(fund.date) : -1;
+  if (!(i >= 0) || fund.date < e.d || P.c[i] == null || !(B?.bv > 0) || B.q !== F.q[F.q.length - 1][0]) return '';
+  const r = e.p / e.r, k = Math.abs(r / Math.round(r) - 1) < 0.02 ? Math.round(r) : +r.toFixed(2);
+  return Math.abs(P.c[i] / fund.pb * k / B.bv - 1) > 0.1 ? '' : `${e.d.replaceAll('-', '/')} 推測面額變更，1 股變 ${k} 股；本卡的 EPS、每股淨值還是變更前的每股，不能直接和現在的股價比。` +
+    `換成目前的每股：${F.e4 != null ? `近 4 季 EPS 約 ${fmt(F.e4 / k, 2)} 元、` : ''}每股淨值約 ${fmt(B.bv / k, 2)} 元`;
+};
 
 // ─── 第 158 輪 H158-2（R934～R936）：沒有換算 EPS 的減資（多半是現金減資）接在股本變動那一行後面；沒有那一行就自己一行 ───
 // 每股淨值從哪一季起變成減資後：事件那一季的上一季已經跳升（至少到股數倍數的一半）就是上一季（季底後才恢復交易），否則是事件那一季。落在去年同季之後、本季以前才寫

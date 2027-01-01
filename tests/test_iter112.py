@@ -113,7 +113,7 @@ def test_checks():
 
 
 def test_files():
-    assert "if (tab === 'fund' && F) renderMargin(F);" in STK and STK.index("F.adj) renderAdj(F, data.bs)") < STK.index("&& F) renderMargin(F);")
+    assert "if (tab === 'fund' && F) renderMargin(F);" in STK and STK.index("F.adj) renderAdj(F, data.bs, pn)") < STK.index("&& F) renderMargin(F);")
     assert f'stock.js?v={SHA(STK)}"' in HTML and README.count("python3 tests/test_iter112.py ") == 1 and README.count("- 第 112 輪獲利三率走勢：") == 1
 
 

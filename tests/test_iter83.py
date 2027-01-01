@@ -42,7 +42,7 @@ COL = """(v, x) => fmt(v, 2) + '%' + (x.dyk ? `<span class="sub2">${x.dyk === 2 
 R_APP = [(FOOT, ""), (COL, "spct],"), (" && x.cap !== 1 && x.dyk !== 2,", " && x.cap !== 1,"), (" && (!st.xc || x.dyk !== 2)", "")]
 CARD = "fund.dy > 0 && dyMk ? dyMk : valSub('dy', fund.dy)"
 SUM = "  if (dvh && !E && data.dv) dvh.parentElement.insertAdjacentHTML('afterend', dvSumHTML(data.dv, data.ev, P.c.filter(isNum).at(-1)));   // 第 83 輪 F82-9\n"
-CALL = "  if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs);                            // 第 83 輪 F82-1\n"
+CALL = "  if (tab === 'fund' && F && F.adj) renderAdj(F, data.bs, pn);                            // 第 83 輪 F82-1\n"
 
 
 def _cut(src, a, b):
@@ -259,9 +259,9 @@ ADJS = [   # adj、去年同季每股淨值、預期
 
 
 def check_adj(stk=STK):
-    call = "".join(l + "\n" for l in stk.splitlines() if "renderAdj(F, data.bs)" in l)
+    call = "".join(l + "\n" for l in stk.splitlines() if "renderAdj(F, data.bs, pn)" in l)
     o = _node(T52.AT + "\n".join(_grab(APP, n) for n in ("fmt", "isNum")) + "\n" + "\n".join(_grab(stk, n) for n in ("qName", "renderAdj")) + r"""
-let got; const mk = i => ({ insertAdjacentHTML: (w, h) => { got.push([i, w, h]); } }), document = { querySelectorAll: s => s === '#finBox .fin-bars' ? [mk(0), mk(1)] : [] };
+let got; const pn = ''; const mk = i => ({ insertAdjacentHTML: (w, h) => { got.push([i, w, h]); } }), document = { querySelectorAll: s => s === '#finBox .fin-bars' ? [mk(0), mk(1)] : [] };
 const q = [202404, 202501, 202502, 202503, 202504, 202601, 202602, 202603].map(k => [k, 1]), run = (tab, F, data) => { got = []; """ + call + r""" return got; };
 const R = """ + json.dumps([a[:2] for a in ADJS]) + r""".map(([adj, bvp]) => run('fund', { q, adj }, { bs: { q: 202603, bvp } }));
 console.log(JSON.stringify([R, run('fund', { q }, {}), run('chip', { q, adj: [[202603, 2]] }, {}), run('fund', null, {}), run('fund', { q, adj: [[202603, 2]] }, {}).length]));""")
@@ -427,7 +427,7 @@ def test_contrast():
         ("現金增資算含配股", check_mark, EXP, 'in ("s", "sc") for e in y)', 'in ("s", "sc", "c") for e in y)'), ("sc 不算配股", check_mark, EXP, 'in ("s", "sc") for e in y)', 'in ("s",) for e in y)'),
         ("寫出圖上沒有的季別", check_adj, STK, "F.adj.filter(a => a[0] >= F.q[0][0])", "F.adj"), ("null 寫成倍數", check_adj, STK, "A.filter(a => a[1] != null)", "A"), ("放在第一個柱圖", check_adj, STK, "].pop().insertAdj", "][0].insertAdj"), ("沒有 adj 也呼叫", check_adj, STK, "F && F.adj) renderAdj", "F) renderAdj"),
         ("每股淨值一律寫", check_adj, STK, "a[0] > B.q - 100", "true"), ("每股淨值含去年同季", check_adj, STK, "a[0] > B.q - 100", "a[0] >= B.q - 100"), ("沒有去年同季也寫", check_adj, STK, "B && B.bvp != null && A", "B && A"), ("倍數 1 位", check_adj, STK, "fmt(a[1], 2)} 倍", "fmt(a[1], 1)} 倍"),
-        *[(f"說明改字：{t[:6]}", check_adj, STK, t, t[:-1]) for t in (T_M, T_N, T_B)],
+        *[(f"說明改字：{t[:6]}", check_adj, STK, t, t[:-1]) for t in (T_M[:T_M.index("最新")], T_M[T_M.index("股數，和"):], T_N, T_B)],
         ("排行沒有排除 2", check_dy, APP, " && x.cap !== 1 && x.dyk !== 2,", " && x.cap !== 1,"), ("排行連 1 也排除", check_dy, APP, "x.dyk !== 2, pe:", "!x.dyk, pe:"), ("選股不看開關", check_dy, APP, "(!st.xc || x.dyk !== 2)", "x.dyk !== 2"), ("選股沒有排除", check_dy, APP, " && (!st.xc || x.dyk !== 2)", ""),
         ("小字對調", check_dy, APP, "x.dyk === 2 ? '股本變動' : '含配股'", "x.dyk === 1 ? '股本變動' : '含配股'"), ("小字一律有", check_dy, APP, "(x.dyk ? `", "(true ? `"), ("排行說明每頁都有", check_dy, APP, "(by === 'dy' ? '官方殖利率", "(by ? '官方殖利率"), ("排行說明改字", check_dy, APP, "不是同一個股數，不列入。", "不是同一個股數。"),
         ("殖利率 0 也寫", check_card, STK, "fund.dy > 0 && dyMk ? dyMk", "dyMk ? dyMk"), ("小卡一律含配股", check_card, STK, "dyMk ? dyMk", "dyMk ? '含配股'"), ("小卡不寫註記", check_card, STK, "dyMk ? dyMk :", "false ? dyMk :"),
