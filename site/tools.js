@@ -370,7 +370,7 @@ function tlAcOut(st, I, today) {
   if (!(m >= 0)) msg.push('整股最低手續費請輸入 0 以上的整數');
   if (!(mo >= 0)) msg.push('零股最低手續費請輸入 0 以上的整數');
   if (hc && !(cur > 0)) msg.push('目前價格請填大於 0 的數字（小數最多 2 位），或留空');
-  const held = rows.some(x => x[3]), t = tlTax(st.k, false, today), note = tlNote([left ? `第 1 筆是持股的一部分，平均成本已含買入手續費，不再加計${rows.length > 1 ? '' : `；出售後還有 ${fmt(left)} 股，平均成本不變`}。` : held ? '第 1 筆是帶入的持股，平均成本已含買入手續費，不再加計；改過第 1 筆就照一般買入計算。' : '',
+  const held = rows.some(x => x[3]), t = tlTax(st.k, false, today), note = tlNote([left ? `第 1 筆是持股的一部分，平均成本已含買入手續費，不再加計${I && I.code && !tlAcOk(I.code) ? '；近一年有股本變動，請先到自選頁的「持股」確認股數與成本' : rows.length > 1 ? '' : `；出售後還有 ${fmt(left)} 股，平均成本不變`}。` : held ? '第 1 筆是帶入的持股，平均成本已含買入手續費，不再加計；價格改過或股數改多，就照一般買入計算。' : '',
     `手續費：成交金額 × 0.1425% × ${okd ? pfmt(d) : '--'} 折${okd && d < 10 ? '（以退還後計）' : ''}，元以下捨去；整股每筆最低 ${m >= 0 ? fmt(m) : '--'} 元、零股每筆最低 ${mo >= 0 ? fmt(mo) : '--'} 元（各券商不同，零股多數 1 元、部分 20 元）。股數不是 1,000 的倍數時，拆成整股與零股兩筆計算。`,
     tlTaxTxt(st.k, false, t), '平均成本含買入手續費，不含出售成本；兩平賣價與未實現損益已扣出售手續費與證交稅。',
     (left ? '本頁以填入的股數一次出售計算，不含當沖與融資；' : '本頁以全部持股一次出售計算，不含部分出售、當沖與融資；') + '除權息後的現金股利與配股不調整成本，可到「除權息」分頁試算。',
@@ -477,6 +477,7 @@ function tlHold() {
   const n = h ? String(h[0]) : '', p = h ? tlDec(BigInt(h[1]), 2) : '', now = A.p0 + '|' + A.n0;
   Object.assign(TL.dv, { n: n || '1000', cost: p });
   if ((now === '|' || now === A.h) && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => !A['p' + i] && !A['n' + i]) || h && now === A.h && (App.latest.sp?.[c] || App.latest.cr?.[c])) Object.assign(A, { p0: p, n0: n, h: p + '|' + n });
+  else if (A.h) A.h = h ? p + '|' + n : '';   // QA248-1（R1343）：不動填好的數字，只更新比對用的持股
 }
 // 第 135 輪 F135-3（R682）：畫面上的股數、成本就是這檔的持股時，寫和個股頁首同一句換算提醒；改過的數字不提醒。交給 holdSp 的一律是存著的持股，不是輸入框的字
 function tlSp(I, n, p) {
@@ -491,7 +492,7 @@ function tlAcSave(b) {
   H[c] = [Number(b.dataset.n), Number(b.dataset.k)];
   if (!holdSave(H)) return '這個瀏覽器無法儲存持股（可能是私密視窗或封鎖網站資料），沒有存';
   for (let i = 1; i < 10; i++) A['p' + i] = A['n' + i] = '';
-  TL.hold = ''; tlHold();
+  A.p0 = A.n0 = TL.hold = ''; tlHold();
   return `持股已改成 ${t(H[c])}（原本 ${t(h)}）`;
 }
 function tlInfo(I) {

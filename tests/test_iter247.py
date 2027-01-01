@@ -25,8 +25,27 @@ def check_part(src=TL):
     return (r == want and left == [False, True, False, False, False, False]) or (r, left)
 
 
+HOLD_JS = r"""
+let H = { '2317': [3000, 20000] }; globalThis.holdLoad = () => JSON.parse(JSON.stringify(H)); globalThis.holdSave = h => !!(H = h); App.latest.sp = App.latest.cr = undefined;
+const I = { code: '2317' }, A = TL.ac, r = [], left = () => (tlAcOut({ ...A, d: '10', m: '20', mo: '1', cur: '' }, I, '2026-12-31').match(/出售後還有 [\d,]+ 股|近一年有股本變動/) || [''])[0];
+TL.info = I; A.k = 's'; A.r = '3'; tlHold(); r.push(A.p0 + '|' + A.n0); A.n0 = '1000'; r.push(left());
+H['2317'] = [2000, 20000]; tlHold(); r.push(A.n0, left()); A.n0 = '2000'; r.push(left());
+A.n0 = '1000'; App.latest.sp = { '2317': 1 }; r.push(left()); App.latest.sp = undefined;
+delete H['2317']; tlHold(); r.push(A.n0, left());
+Object.assign(A, { p0: '200.00', n0: '2000', h: '200|2000', p1: '210', n1: '1000' }); H['2317'] = [2000, 20000]; TL.hold = '2000,20000';
+tlAcSave({ dataset: { n: '3000', k: '20400' } }); r.push(A.p0 + '|' + A.n0 + '|' + A.h, A.p1); console.log(JSON.stringify(r));"""
+
+
+def check_hold(src=TL):
+    """QA248-1：第 1 筆改過以後持股變了（到自選頁改、刪除、存回），比對用的持股要跟著更新；QA248-2：有股本變動時不寫剩下幾股。"""
+    o = T41.T._node(T41._js(HOLD_JS, src))
+    return o is None or o == ["200|3000", "出售後還有 2,000 股", "1000", "出售後還有 1,000 股", "", "近一年有股本變動", "1000", "", "204|3000|204|3000", ""] or o
+
+
 def test_all():
     assert check_part() is True, check_part()
+    assert check_hold() is True, check_hold()
+    assert check_hold(re.sub(r"  else if \(A\.h\) A\.h = .*\n", "", TL)) is not True and check_hold(TL.replace("A.p0 = A.n0 = TL.hold = ''", "TL.hold = ''")) is not True
     assert check_part(TL.replace(" || !i && left > 0]", "]")) is not True and check_part(TL.replace("(!left && held && ", "(held && ")) is not True
     assert "rc: k === 1 ? null : P.c[i]," in STK and "mode === '日' && raw[i].rc != null && pfmt(raw[i].rc) !== pfmt(C[i]) ? `（當天 " in STK      # A247-2（數字在瀏覽器核對）
     assert "['#/tools/dt', '損益兩平、試算', '交易成本'], ['#/tools/ac', '賣掉、賣一部分', '平均成本']" in APP
