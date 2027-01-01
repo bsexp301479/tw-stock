@@ -174,7 +174,7 @@ def test_all():
 def test_files():
     assert all(f'{n}?v={hashlib.sha1(s.encode()).hexdigest()[:8]}"' in HTML for n, s in (("app.js", APP), ("stock.js", STK), ("app.css", CSS)))
     assert ".chip-g .stat .s{overflow-wrap:anywhere}" in CSS and README.count("python3 tests/test_iter145.py ") == 1 and README.count("- 第 145 輪待辦修正：") == 1
-    assert 'c for c in x if' not in EXP and "events.get(code, []), iss)" in EXP and "held.get(c)) for c, n in shares.items()}" in EXP and '**({"uw": uw} if not cap and' in EXP
+    assert 'c for c in x if' not in EXP and "events.get(code, []), iss, listed.get(code))" in EXP and "held.get(c)) for c, n in shares.items()}" in EXP and '**({"uw": uw} if not cap and' in EXP
     s = "\n".join([*(x for x in (README + EXP + APP + STK + CSS).splitlines() if "第 145 輪" in x), *(p.read_text(encoding="utf-8") for p in (ROOT / "docs/iterations/145").glob("0[2-3]*.md"))])
     assert not [w for w in WORDS if w in s], [w for w in WORDS if w in s]
 

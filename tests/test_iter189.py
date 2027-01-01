@@ -27,7 +27,7 @@ def test_kept():
         old = _old(f)
         if old:
             t = old[old.index(a):].replace('增減 = 今日餘額 − 前日餘額', '增減 = 最新一天餘額 − 前一日餘額')   # 第 194 輪 B194-2
-            assert t[:t.index(b) + len(b)] in src.replace('（今年和去年的除息都落在這 365 天、今年次數已達去年時，只算今年）', ''), a   # 第 257 輪 R1364 補的一句
+            assert t[:t.index(b) + len(b)] in src.replace('（今年和去年的除息都落在這 365 天、今年次數已達去年時，不含去年較早的那次）', ''), a   # 第 257 輪 R1364 補的一句
 
 
 if __name__ == "__main__":

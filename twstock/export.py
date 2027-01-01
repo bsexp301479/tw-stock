@@ -271,7 +271,7 @@ def rights_kind(t, p, r, dr):
     return "s" if abs(dr - r) < 0.005 else "c" if abs(dr - p) < 0.005 else "sc"
 
 
-def _price_events(d_, c, ch, market, official, iss=()):
+def _price_events(d_, c, ch, market, official, iss=(), listed=None):
     """
     個股的價格調整事件（舊到新）：[{i, d, t, p, r}]。i = 生效的資料列索引（事件日當天或之後第一列），
     d = 該列日期字串，t = 類型，p = 事件前收盤，r = 參考價，k = 除權類型（rights_kind，有值才有）。另回傳因係數不合理而略過的 [(日期, 係數)]。
@@ -279,6 +279,7 @@ def _price_events(d_, c, ch, market, official, iss=()):
     只在前一列有成交、漲跌有數值時計算，與官方事件同一列時以官方為準。
     第 145 輪 F145-29（R753、R754）：上櫃前一列沒有成交時，和最後一次成交比：官方每日發行股數 iss 變動 10% 以上，而且參考價 ÷ 前收和股數倒數相差 3% 以內才算
     （3085 減資恢復交易那天沒有成交）；沒有成交的隔天參考價本來就可能照買賣價調整，只看價格會誤判。
+    第 258 輪 B258-1（R1367）：上櫃轉上市的股票，官方上市日 listed 以前那一段照上櫃反推，否則以前的減資、面額變更會從還原價消失。
     """
     at, bad = {}, []
 
@@ -293,9 +294,10 @@ def _price_events(d_, c, ch, market, official, iss=()):
         i = bisect_left(d_, e["d"])
         if 0 < i < len(d_) and i not in at:
             add(i, e["t"], e["p"], e["r"], e.get("k"))
-    if market == "TPEx":
+    n = len(d_) if market == "TPEx" else bisect_left(d_, listed) if listed else 0
+    if n:
         j = None                                                # 最後一次成交的列
-        for i in range(len(d_)):
+        for i in range(n):
             if c[i] is None:
                 continue
             j, b = i, j
@@ -2179,8 +2181,9 @@ def div_over(dv, ev, fin, latest_date):
     near = lambda d: (latest_date - date.fromisoformat(d)).days < 365
     m = [r for r in dv if r["t"] != "權"]
     k = lambda y: sum(r["d"][:4] == str(y) for r in m)
-    only = 0 < k(latest_date.year) >= k(latest_date.year - 1)     # 第 257 輪 A257-1（R1364）：同 stock.js dvYear，今年的次數已達去年就只算今年
-    c = [r for r in m if near(r["d"]) and (not only or r["d"][:4] == str(latest_date.year))]
+    only = 0 < k(latest_date.year) >= k(latest_date.year - 1)     # 第 257 輪 A257-1（R1364）：同 stock.js dvYear，今年的次數已達去年，去年較早的不算
+    day = lambda r: date.fromisoformat(r["d"])
+    c = [r for r in m if near(r["d"]) and not (only and day(r).year < latest_date.year and (day(m[-1]) - day(r)).days >= 200)]   # 第 258 輪 QA257-1（R1366）：不到 200 天的照算
     if not c or not fin or fin.get("adj") or any(r.get("c") is None or r.get("o") is not None for r in c) \
             or any(near(e["d"]) and e["t"] != "息" and e.get("k") != "c" for e in ev):
         return None
@@ -3023,7 +3026,7 @@ def export_all() -> float:
         d_, o, h, l, c, v, tv, ch, fn, tn, dn, total, iss = zip(*rows)
 
         # 還原事件與係數（B1）；漲跌三分支（P14）
-        ev, bad = _price_events(d_, c, ch, info["market"], events.get(code, []), iss)
+        ev, bad = _price_events(d_, c, ch, info["market"], events.get(code, []), iss, listed.get(code))
         af = _adj_factors(len(d_), ev)
         chs, rel, miss = _changes(d_, c, ch, info["market"], ev)
         bad_all += [(code, *x) for x in bad]

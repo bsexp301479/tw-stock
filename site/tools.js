@@ -304,8 +304,9 @@ function tlDvLoad(d, e) {
   let from = new Date(Date.parse(D[D.length - 1]) - 365 * 864e5).toISOString().slice(0, 10);
   // 第 257 輪 A257-1（R1364）：同 stock.js dvYear，今年的次數已達去年、一年內還有去年的 → 只算今年（ETF 同 ETF 列表，不改）
   const Y = D[D.length - 1].slice(0, 4), W = V.filter(v => v.t === '息' || v.t === '權息'), cn = a => W.filter(v => v.d.slice(0, 4) === String(a)).length;
-  const ty = !e && cn(Y) > 0 && cn(Y) >= cn(Y - 1) && W.some(v => v.d > from && v.d < Y);
-  if (ty) from = `${Y - 1}-12-31`;
+  const f2 = W.length ? [`${Y - 1}-12-31`, new Date(Date.parse(W[W.length - 1].d) - 200 * 864e5).toISOString().slice(0, 10)].sort()[0] : from;   // 第 258 輪 QA257-1（R1366）：和最近一次相隔不到 200 天的照算
+  const ty = !e && cn(Y) > 0 && cn(Y) >= cn(Y - 1) && W.some(v => v.d > from && v.d <= f2);
+  if (ty) from = f2;
   let y = 0n, k = 0, miss = false;
   V.forEach(v => { if (v.d > from && (v.t === '息' || v.t === '權息')) { const c = v.c == null ? null : tlBig(String(v.c), 6); if (c === null) miss = true; else { y += c; k++; } } });
   if (k) o.y1 = tlDec(y, 6);
@@ -318,7 +319,7 @@ function tlDvLoad(d, e) {
   if (n && !N[0]) h.push(N[1]);
   const ev = (d.ev || []).filter(v => v.d === x.d && v.t === x.t)[0], R = x.r != null ? x.r : ev && ev.r;
   if (R != null && x.p != null) h.push(`上次官方參考價 ${pfmt(R)}（${md(x.d)}，前收 ${pfmt(x.p)}）；${x.o != null ? '這是變更前的價格，沒有換算' : `前收改成 ${pfmt(x.p)} 可對照`}`);
-  h.push(k ? `近一年現金股利 = ${from.replace(/-/g, '/')} 以後 ${k} 次合計${ty ? '（只算今年，去年的不算）' : ''}${miss ? '；部分缺值，請自行確認' : ''}` : miss ? `${from.replace(/-/g, '/')} 以後的現金股利官方表沒有分項，請自行確認` : `${from.replace(/-/g, '/')} 以後沒有現金股利`);
+  h.push(k ? `近一年現金股利 = ${from.replace(/-/g, '/')} 以後 ${k} 次合計${ty ? '（去年較早的不算）' : ''}${miss ? '；部分缺值，請自行確認' : ''}` : miss ? `${from.replace(/-/g, '/')} 以後的現金股利官方表沒有分項，請自行確認` : `${from.replace(/-/g, '/')} 以後沒有現金股利`);
   return [o, h];
 }
 // 第 41 輪 F41-1：平均成本（多筆合計）。金額 BigInt（分）、手續費與證交稅為元（Number），o = { dz 折扣千分之, m 整股最低, mo 零股最低, r 證交稅萬分之 }

@@ -135,8 +135,9 @@ function divHTML(dv, mkt, P, etf = false, ev = null) {
   const cash = r => r.c > 0 ? dfmt(r.c) : `<span${split(r)}>--</span>`;
   const stock = r => r.s ? fmt(r.s, 2) : mkt === 'TWSE' && (r.t === '權' || r.k === 's')
     ? `<span title="上市的官方表沒有配股數${r.t === '權' && r.a != null ? `；權值＋息值 ${dfmt(r.a, 6)} 元` : ''}">有</span>` : `<span${split(r)}>--</span>`;
-  const fill = r => r.t === '權' ? '<span title="純配股不計算填權">--</span>' : r.f ? `${r.n === 1 ? '當天' : md(r.f)}<span>第 ${r.n} 個交易日</span>`
-    : r.x ? `不再比較<span>${md(r.x[0])} ${r.x[1]}後</span>` : `尚未填息<span>還差 ${fmt(r.p - lc, 2)} 元，+${fmt((r.p - lc) / lc * 100, 2)}%${late}</span>`;
+  const dt = (r, d) => d.slice(0, 4) === r.d.slice(0, 4) ? md(d) : d.replaceAll('-', '/');      // 第 258 輪 B258-2（R1368）：和除息日不同年的寫年份
+  const fill = r => r.t === '權' ? '<span title="純配股不計算填權">--</span>' : r.f ? `${r.n === 1 ? '當天' : dt(r, r.f)}<span>第 ${r.n} 個交易日</span>`
+    : r.x ? `不再比較<span>${dt(r, r.x[0])} ${r.x[1]}後</span>` : `尚未填息<span>還差 ${fmt(r.p - lc, 2)} 元，+${fmt((r.p - lc) / lc * 100, 2)}%${late}</span>`;
   const short = `填息 = 收盤回到除息前收盤；天數含除息日當天。資料自 ${from} 起`;     // 短句用變數：test_iter13 數 noteHTML 字面呼叫
   const od = dv.filter(r => r.o != null).map(r => `${r.d.replaceAll('-', '/')} ${dfmt(r.o, 6)} 元`).join('、');
   const unit = od && `${etf ? '分割、合併前的配息已換成目前的單位' : '面額變更前的股利已換成目前的每股'}，原金額：${od}；標「變更前」的前收盤是當時的價格，沒有換算。`;   // 第 130 輪 D1154
@@ -145,20 +146,20 @@ function divHTML(dv, mkt, P, etf = false, ev = null) {
     '上市除權息的官方表只有權值＋息值合計，現金股利寫「--」（滑過可看合計）；上櫃的配股是每千股無償配股的股數。還差 = 除權息前收盤 − 最新收盤，% 以最新收盤計算。');
   return `${head}<div class="tbl-wrap"><table class="tbl dv-tbl"><thead><tr>${etf ? '<th>除息日</th><th>配息<br>（元）</th><th>除息<br>前收盤</th>'
     : '<th>除權息日</th><th>現金股利<br>（元）</th><th>配股<br>每千股</th><th>除權息<br>前收盤</th>'}<th>填息</th></tr></thead><tbody>` +
-    dv.slice().reverse().map(r => `<tr><td>${r.d.replaceAll('-', '/')}${r.t === '息' ? '' : `<span>${EV_LABEL[r.t]}</span>`}</td><td class="num"${r.o != null ? ` title="換算前的原金額 ${dfmt(r.o, 6)} 元"` : ''}>${cash(r)}</td>` +
+    dv.slice().reverse().map((r, i) => `<tr${i < 12 ? '' : ' class="dv-r" style="display:none"'}><td>${r.d.replaceAll('-', '/')}${r.t === '息' ? '' : `<span>${EV_LABEL[r.t]}</span>`}</td><td class="num"${r.o != null ? ` title="換算前的原金額 ${dfmt(r.o, 6)} 元"` : ''}>${cash(r)}</td>` +
       `${etf ? '' : `<td class="num">${stock(r)}</td>`}<td class="num">${pfmt(r.p)}${r.o != null ? '<span>變更前</span>' : ''}</td><td>${fill(r)}</td></tr>`).join('') +
-    `</tbody></table></div><div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
+    `</tbody></table></div>${dv.length > 12 ? `<button class="chip" id="dvMore" style="margin-top:8px">顯示全部 ${dv.length} 次</button>` : ''}<div class="muted small" style="margin-top:6px">${noteHTML(short, full)}</div></section>`;
 }
 
 // 第 83 輪 F82-2、F82-9：近 365 天（以資料日計，去年同一天不算，季配才不會算成 5 次）的股利列
-// 第 257 輪 A257-1（R1364）：今年除息比去年早時，365 天內會有兩個年度的股利。今年的次數已達去年 → c（現金股利）只算今年，old = 沒算進去的去年那幾次；y 仍是 365 天全部
-const dvYear = dv => { const t = Date.parse(App.latest.date), Y = App.latest.date.slice(0, 4), y = (dv || []).filter(r => t - Date.parse(r.d) < 365 * 864e5), m = (dv || []).filter(r => r.t !== '權'), k = a => m.filter(r => r.d.slice(0, 4) === String(a)).length, c = y.filter(r => r.t !== '權'), old = k(Y) && k(Y) >= k(Y - 1) ? c.filter(r => r.d < Y) : []; return { y, c: c.filter(r => !old.includes(r)), old }; };
+// 第 257 輪 A257-1（R1364）：今年除息比去年早時，365 天內會有兩個年度的股利。今年的次數已達去年 → c（現金股利）不含去年、而且和最近一次相隔 200 天以上的（old）；第 258 輪 QA257-1（R1366）：不到 200 天多半是改成一年多次，照算；y 仍是 365 天全部
+const dvYear = dv => { const t = Date.parse(App.latest.date), Y = App.latest.date.slice(0, 4), y = (dv || []).filter(r => t - Date.parse(r.d) < 365 * 864e5), m = (dv || []).filter(r => r.t !== '權'), k = a => m.filter(r => r.d.slice(0, 4) === String(a)).length, c = y.filter(r => r.t !== '權'), old = k(Y) && k(Y) >= k(Y - 1) ? c.filter(r => r.d < Y && Date.parse(c.at(-1).d) - Date.parse(r.d) >= 200 * 864e5) : []; return { y, c: c.filter(r => !old.includes(r)), old }; };
 function dvSumHTML(dv, ev, lc) {
   const { c, old } = dvYear(dv), t = Date.parse(App.latest.date);
   if (!c.length) return '';
   if (c.some(r => r.c == null)) return '<div class="small val-note">近一年有除權息的官方表沒有拆開現金與配股，不計算現金股利合計</div>';
   const chg = (ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < 365 * 864e5), sum = c.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0);
-  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}${old.length ? `，只算今年；${old.map(r => r.d.replace(/-/g, '/')).join('、')} 是去年的` : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（${old.length ? '今年' : '近 365 天'}現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
+  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}${old.length ? `，不含去年的 ${old.map(r => r.d.replace(/-/g, '/')).join('、')}` : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（${old.length ? '以上' : '近 365 天'}現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
 }
 
 // 第 158 輪 H158-3（R937～R939）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS 時加一行；四季不齊、股本變動、EPS 有換算過時不寫
@@ -636,6 +637,7 @@ window.renderStock = async function (code, sub) {
   const dvh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '配息與填息' : '股利與填息'))[0];   // 第 39 輪 F39-3：連結加在 divHTML 外，卡片字面不變
   if (dvh) dvh.insertAdjacentHTML('afterend', `<span class="sp"></span><a class="small dv-go" href="#/tools/dv?c=${code}">試算 →</a>`);
   if (dvh && !E && data.dv) dvh.parentElement.insertAdjacentHTML('afterend', dvSumHTML(data.dv, data.ev, P.c.filter(isNum).at(-1)));   // 第 83 輪 F82-9
+  $('#dvMore')?.addEventListener('click', ev => { document.querySelectorAll('#view .dv-r').forEach(tr => tr.removeAttribute('style')); ev.currentTarget.remove(); });   // 第 258 輪 B258-2（R1368）
   if (dvh && data.dvy) { dvh.closest('section').insertAdjacentHTML('afterend', dvyHTML(data.dvy, E)); $('#dvyMore')?.addEventListener('click', e => { document.querySelectorAll('#view .dvy-r').forEach(r => { r.style.display = ''; }); e.currentTarget.remove(); }); }   // 第 90 輪 F87-8
   if (dvh && data.nx) dvh.parentElement.insertAdjacentHTML('afterend', data.nx.map(n => `<div class="small dv-nx">${esc(nxText(n, E))}</div>`).join(''));   // 第 40 輪 F40-3：卡片標題列下一行
   const pfh = [...document.querySelectorAll('#view .sec-h h2')].filter(h => h.textContent === (E ? '近期表現（含息）' : '近期表現'))[0];   // 第 48 輪 F48-4：連結加在 perfHTML 外，卡片字面不變
