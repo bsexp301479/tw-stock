@@ -28,7 +28,7 @@ OLD_V = {"stock.js": "2790bb1c", "help.js": "304ff0a8"}
 README_T = "python3 tests/test_iter94.py                     # 第 94 輪測試（主動 ETF 個股頁淨值卡、名詞 2 條、月營收億的小數位）"
 F82 = "  if (E && E.dvc && hlFrom) { mtCards[0][3] = `每單位，${hlSub}，未滿一年`; if (E.c > 0) mtCards[1][3] = '未滿一年；' + mtCards[1][3]; }   // 第 84 輪 F82-6\n"
 NV = ("  // 第 94 輪 F92-4（R472、R473）：有持股資料的主動 ETF 在頁首加每單位淨值卡，讀持股頁同一個 etfs/{代號}.json；讀不到、淨值不是正數就不加卡\n"
-      "  const NV = E && App.latest.holdings?.[code] ? (await getJSON(`data/etfs/${code}.json`).catch(() => null))?.sum : null;\n"
+      "  const NF = E && App.latest.holdings?.[code] ? await getJSON(`data/etfs/${code}.json`).catch(() => null) : null, NV = NF?.sum;\n"
       "  if (NV?.nu > 0) mtCards.push(['每單位淨值', fmt(NV.nu, 2) + ' 元', '', !NV.d ? '' : NV.pm == null ? md(NV.d) + ' 淨值'\n"
       "    : `${md(NV.d)} 收盤 ${fmt(NV.pc, 2)}，${NV.pm > 0 ? '溢價' : NV.pm < 0 ? '折價' : '折溢價'} ${fmt(Math.abs(NV.pm), 2)}%`]);\n")
 AMT = "  const amt = v => v == null ? '--' : v < 0 ? (v > -500 ? '> -0.01' : '-' + amt(-v)) : v === 0 ? '0' : v < 500 ? '< 0.01'   // 第 95 輪 R476、R477：負數用絕對值決定小數位；0 寫「0」；0 < |值| < 500 千元寫「< 0.01」／「> -0.01」\n    : fmt(v / 1e5, v >= 9995e3 ? 0 : v >= 99500 ? 1 : 2);   // 千元 → 億；第 94 輪 R475：小數位依四捨五入後的值（≥ 100 億 0 位、≥ 1.0 億 1 位）\n"   # 第 95 輪 F95-1 改寫 amt
@@ -50,7 +50,7 @@ URLS = ["data/etfs/00981A.json"] * 10 + [None, None]
 
 def js_card(stk=STK):
     """stock.js 的淨值卡兩行（從 const NV 到 ]);）在 node 執行；回傳每組 [加的卡, 讀了哪個網址]。"""
-    s = stk.index("  const NV = ")
+    s = stk.index("  const NF = ")
     body = stk[s:stk.index("]);\n", s) + 4]
     js = "\n".join(_grab(APP, n) for n in ("fmt", "md")) + f"\nconst CASES = {json.dumps(CASES)};\n" + \
         "async function run([_, isE, inH, J]) {\n  let url = null; const code = '00981A', E = isE && { c: 20.7 }, App = { latest: { holdings: inH ? { '00981A': {} } : {} } };\n" + \
@@ -157,7 +157,7 @@ def test_contrast():
     IPL = next(ln for ln in HLP.splitlines(keepends=True) if ln.startswith("    ['ip', "))
     rows = [
         ("不看 holdings", check_card, STK, "E && App.latest.holdings?.[code] ?", "E ?"), ("股票頁也讀", check_card, STK, "E && App.latest.holdings?.[code] ?", "App.latest.holdings?.[code] ?"),
-        ("讀檔失敗沒接住", check_card, STK, ".catch(() => null))?.sum", ")?.sum"), ("淨值 0 也顯示", check_card, STK, "if (NV?.nu > 0)", "if (NV?.nu != null)"),
+        ("讀檔失敗沒接住", check_card, STK, "NV = NF?.sum", "NV = NF.sum"), ("淨值 0 也顯示", check_card, STK, "if (NV?.nu > 0)", "if (NV?.nu != null)"),
         ("折價溢價相反", check_card, STK, "NV.pm > 0 ? '溢價' : NV.pm < 0 ? '折價'", "NV.pm < 0 ? '溢價' : NV.pm > 0 ? '折價'"),
         ("用今日收盤", check_card, STK, "收盤 ${fmt(NV.pc, 2)}", "收盤 ${fmt(E.c, 2)}"), ("沒寫持股日", check_card, STK, "`${md(NV.d)} 收盤", "`收盤"),
         ("負號沒去掉", check_card, STK, "fmt(Math.abs(NV.pm), 2)", "fmt(NV.pm, 2)"), ("沒有持股日會出錯", check_card, STK, "!NV.d ? '' : NV.pm", "NV.pm"),

@@ -130,7 +130,7 @@ def request(method: str, url: str, expect_json: bool = True, isolated: bool = Fa
         _offline = int(unreachable)
     if isolated:            # 第 24 輪 F24-7c：附屬查詢不重試，失敗不代表被封鎖
         raise FetchError(f"{host} 附屬查詢失敗（不重試，收集繼續）：{last_err}")
-    why = "連不上（網路中斷或對方暫停服務），請確認網路後再跑" if unreachable else "可能已被封鎖，請稍後再跑"
+    why = "連不上（網路中斷或對方暫停服務），請確認網路後再跑" if unreachable else "可能已被封鎖，請隔 30 分鐘以上再跑"
     raise FetchError(f"{host} 連續失敗，{why}：{last_err}")
 
 

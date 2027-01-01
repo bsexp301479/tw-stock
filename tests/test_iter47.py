@@ -161,7 +161,7 @@ def _watch(body, app=APP, stk=STK, tools=TOOLS):
 
 
 HEAD = '<div class="card w-nx"><div class="sec-h"><h2>即將除權息</h2><span class="muted small">預告，以公司或發行人公告為準</span></div>'
-FOOT = ('<div class="muted small">來自證交所、櫃買中心的除權除息預告表，只列資料日當天與之後的下一次，更早的看個股頁的股利卡。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；'
+FOOT = ('<div class="muted small">來自證交所、櫃買中心的除權除息預告表，只列資料日當天與之後的下一次，更早的看個股頁的股利卡；ETF 多在除息前 2～3 週才公告，沒有列出的不代表不配息。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；'
         '未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>')
 R6523 = '<div class="al-row"><a href="#/stock/6523"><b>達爾膚</b></a>　<span class="nw">11/26 除息</span>　<span class="nw">現金股利 4 元</span>　<a class="small" href="#/tools/dv?c=6523">試算 →</a></div>'
 R2345 = '<div class="al-row"><a href="#/stock/2345"><b>智邦</b></a>　<span class="nw">12/04 除權</span>　<a class="small" href="#/tools/dv?c=2345">試算 →</a></div>'

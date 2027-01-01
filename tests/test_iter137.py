@@ -45,8 +45,8 @@ def check_val(src=EXP):
 
 def check_leg(stk=STK):
     js = T134.cut(stk, "  const md0 = (i, j) =>", "</b></span>`;")
-    o = _node(f"const T = ['2025-11-24', '2025-12-31', '2026-12-22', '2026-12-23'], last = 3, data = {{ pub: '2026-12-23' }}; {js} console.log(JSON.stringify([md0(3, 0), md0(3, 2), md0(3, 3), md0(0, 0), day(3, 1)]));")
-    return (o is None or o == ["2025/11/24", "12/22", "12/23", "11/24", "<span><b>2025/12/31</b></span>"]) and stk.count('`<span class="muted">${md0(i, j)}</span>`') == 2
+    o = _node(f"const T = ['2025-11-24', '2025-12-31', '2026-12-22', '2026-12-23'], last = 3, data = {{ pub: '2026-12-23' }}; {js} console.log(JSON.stringify([md0(3, 0), md0(3, 2), md0(3, 3), md0(0, 0), day(3, 1), (() => {{ const T = ['2026-12-22', '2026-12-23'], last = 1, data = {{}}; {js} return md0(1, 0); }})()]));")
+    return (o is None or o == ["2025/11/24", "2026/12/22", "2026/12/23", "2025/11/24", "<span><b>2025/12/31</b></span>", "12/22"]) and stk.count('`<span class="muted">${md0(i, j)}</span>`') == 2
 
 
 def check_real():

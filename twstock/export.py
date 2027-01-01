@@ -1287,14 +1287,14 @@ def etf_div_mult(ev, sp, today):
 def etf_div_less(ev, sp, today):
     """
     第 190 輪 B190-2（R1116）：最近一次配息明顯變少 → {"dvl": [上次, 這次]}（目前單位）。ev、sp 同 etf_div_mult。
-    這次 ≤ 上次 × 0.8，而且去年同一季（前後差 20 天內）沒有配息、或這次也比去年同一季少（0050 上下半年本來就不同，不算）；離資料日超過 385 天的不寫。
+    這次 ≤ 上次 × 0.8，而且離上次不到 45 天（月配，第 231 輪 B231-1）、或去年同一季（前後差 20 天內）沒有配息、或這次也比去年同一季少（0050 上下半年本來就不同，不算）；離資料日超過 385 天的不寫。
     """
     ev = [(d, x / prod(m for s, m, _ in sp if d < s)) for d, x in ev if d <= today]
     if len(ev) < 2 or (today - ev[-1][0]).days > 385:
         return {}
-    (_, a), (d, b) = ev[-2:]
+    (c, a), (d, b) = ev[-2:]
     y = [x for e, x in ev[:-1] if abs((d - e).days - 365) <= 20]
-    return {"dvl": [round(a, 4), round(b, 4)]} if b <= a * 0.8 and (not y or b < min(y)) else {}
+    return {"dvl": [round(a, 4), round(b, 4)]} if b <= a * 0.8 and ((d - c).days <= 45 or not y or b < min(y)) else {}
 
 
 def big_points(ix, prices, shares, twse, big="2330"):
@@ -1680,7 +1680,7 @@ def breadth_calc(series, days, turnover):
                 for n, a, k in ((20, "a20", "n20"), (60, "a60", "n60")):
                     if j >= n - 1:
                         cnt[k][i] += 1
-                        cnt[a][i] += px[j] > (acc[j + 1] - acc[j + 1 - n]) / n
+                        cnt[a][i] += px[j] > (acc[j + 1] - acc[j + 1 - n]) / n + 1e-6      # 第 231 輪 A231-2：收盤等於均線時，不讓小數誤差算成站上
                 if j >= 20:
                     window = px[j - 20:j]
                     cnt["hi"][i] += px[j] > max(window)

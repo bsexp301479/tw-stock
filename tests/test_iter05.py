@@ -405,6 +405,9 @@ def test_a3_calc():
     B = export.breadth_calc({"TWSE": [up, down, young]}, days, {"TWSE": tv})["TWSE"]
     assert (B["d"], B["from"]) == ("2026-11-03", str(days[60])) and len(B["s20"]) == 60
     assert (B["n20"], B["n60"], B["ma20"], B["ma60"], B["hi"], B["lo"], B["vr"]) == (3, 2, 33.3, 50.0, 1, 1, 0.5)
+    # 第 231 輪 R1276：收盤剛好等於均線，不算站上
+    same = [{d: c for d in days} for c in (10.6, 33.5, 31.5, 71.5, 12.75, 8.07)]
+    assert export.breadth_calc({"TWSE": same}, days, {"TWSE": tv})["TWSE"]["ma20"] == 0 == export.breadth_calc({"TWSE": same}, days, {"TWSE": tv})["TWSE"]["ma60"]
     tv[days[-5]] = None
     assert export.breadth_calc({"TWSE": [up]}, days, {"TWSE": tv})["TWSE"]["vr"] is None      # 前 20 日有缺：不算
 

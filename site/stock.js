@@ -276,7 +276,7 @@ function renderBand(data, k) {
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } },
     rightPriceScale: { borderVisible: false, minimumWidth: 76, entireTextOnly: true },
-    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true,
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true,
       tickMarkFormatter: (t, type) => { const [y, m, d] = dt(t).split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; } },
     localization: { locale: 'zh-TW', timeFormatter: t => dt(t).split('-').join('/') } });
   const px = { type: 'custom', minMove: 0.01, formatter: pfmt };
@@ -286,7 +286,7 @@ function renderBand(data, k) {
   add(C, css('--text'), 0, 2);
   charts = [c];
   c.timeScale().fitContent();
-  const show = i => { $('#bandL').innerHTML = `<span><b>${md(T[i])}</b></span><span>收 <b>${pfmt(C[i])}</b></span><span>${base} <b>${E[i] == null ? '--' : fmt(E[i], 2) + ' 元'}</b></span>` +
+  const show = i => { $('#bandL').innerHTML = `<span><b>${T[0].slice(0, 4) === T[T.length - 1].slice(0, 4) ? md(T[i]) : T[i].replace(/-/g, '/')}</b></span><span>收 <b>${pfmt(C[i])}</b></span><span>${base} <b>${E[i] == null ? '--' : fmt(E[i], 2) + ' 元'}</b></span>` +
     `<span>${nm}約 <b>${C[i] == null || E[i] == null ? '--' : fmt(C[i] / E[i], 2) + ' 倍'}</b></span>`; };
   c.subscribeCrosshairMove(p => { const i = p.logical == null ? -1 : Math.round(p.logical); show(p.time !== undefined && i >= 0 && i < T.length ? i : T.length - 1); });
   show(T.length - 1);
@@ -448,10 +448,11 @@ window.renderStock = async function (code, sub) {
     ['週轉率', MT?.to == null ? '--' : fmt(MT.to, 2) + '%', '', MT ? drT(`${MT.d !== P.d[last] ? md(MT.d) + '，' : ''}成交股數 ÷ 目前發行股數`) : '沒有發行股數資料']];
   if (E && E.dvc && hlFrom) { mtCards[0][3] = `每單位，${hlSub}，未滿一年`; if (E.c > 0) mtCards[1][3] = '未滿一年；' + mtCards[1][3]; }   // 第 84 輪 F82-6
   // 第 94 輪 F92-4（R472、R473）：有持股資料的主動 ETF 在頁首加每單位淨值卡，讀持股頁同一個 etfs/{代號}.json；讀不到、淨值不是正數就不加卡
-  const NV = E && App.latest.holdings?.[code] ? (await getJSON(`data/etfs/${code}.json`).catch(() => null))?.sum : null;
+  const NF = E && App.latest.holdings?.[code] ? await getJSON(`data/etfs/${code}.json`).catch(() => null) : null, NV = NF?.sum;
   if (NV?.nu > 0) mtCards.push(['每單位淨值', fmt(NV.nu, 2) + ' 元', '', !NV.d ? '' : NV.pm == null ? md(NV.d) + ' 淨值'
     : `${md(NV.d)} 收盤 ${fmt(NV.pc, 2)}，${NV.pm > 0 ? '溢價' : NV.pm < 0 ? '折價' : '折溢價'} ${fmt(Math.abs(NV.pm), 2)}%`]);
   if (NV?.p20) mtCards.at(-1)[3] += '<br>' + pm20(NV.p20);           // 第 155 輪 E154-4
+  if (NF?.delay && NV?.pm != null) mtCards.at(-1)[3] += '<br>淨值含較晚收盤的海外股價，差距會比較大';   // 第 231 輪 B231-4（R1281）
   if (E && L.etfs?.sd && !gone) mtCards.push(sizeCard(E, code, L.etfs.sd, mcTxt, NV));
   // 頁首關鍵數字列：寬螢幕每個分頁都併進頁首卡，切換分頁時頁首不變（手機只在走勢分頁、放 K 線卡下方）
   const kvCards = [
@@ -1101,7 +1102,7 @@ function shChart(sh, E, mk) {
     s.setData(vals.map((v, i) => ({ time: T[i], value: v }))); return s; };
   const a = mk('shC', true), b = mk('snC', true);
   line(a, sh.b, B, pct, 0); line(a, sh.r, R, pct, 2); line(b, sh.n, N, ppl, 0);
-  const show = i => { const d = `<span><b>${md(T[i])}</b></span>`;
+  const show = i => { const d = `<span><b>${T[0].slice(0, 4) === T[last].slice(0, 4) ? md(T[i]) : T[i].replace(/-/g, '/')}</b></span>`;
     $('#shCL').innerHTML = `${d}<span class="lg"><i style="background:${B}"></i>超過 400 張 <b class="num">${fmt(sh.b[i], 2)}%</b></span>` +
       `<span class="lg"><i style="background:none;height:0;border-top:2px dashed ${R}"></i>50 張以下 <b class="num">${fmt(sh.r[i], 2)}%</b></span><span>超過 50 至 400 張 <b class="num">${fmt(sh.m[i], 2)}%</b></span>`;
     $('#snCL').innerHTML = `${d}<span class="lg"><i style="background:${N}"></i>${E ? '受益人' : '股東'} <b class="num">${fmt(sh.n[i])} 人</b></span>`; };
@@ -1126,14 +1127,14 @@ function buildChip(data, E) {
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: text2, fontSize: 11, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: grid } },
     rightPriceScale: { borderVisible: false, minimumWidth: 76, scaleMargins: { top: 0.12, bottom: 0.08 }, entireTextOnly: true },   // 上下留邊；刻度文字放不下就不畫（不會只露半截）
-    timeScale: { borderVisible: false, visible: tv, fixLeftEdge: true, fixRightEdge: true,
+    timeScale: { borderVisible: false, visible: tv, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true,
       tickMarkFormatter: (t, type) => { const [y, m, d] = dt(t).split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; } },
     localization: { locale: 'zh-TW', timeFormatter: t => dt(t).split('-').join('/') },
   });
   const line = (c, vals, color, w = 2, f = lots) => { const s = c.addLineSeries({ color, lineWidth: w, priceFormat: f, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     s.setData(vals.map((v, i) => v == null ? { time: T[i] } : { time: T[i], value: v })); return s; };
   const at = (a, i) => { let j = i; if (i === last) while (j > 0 && a[j] == null) j--; return j; };    // 最新一天還沒有資料時，圖例改顯示最近有資料的那天
-  const md0 = (i, j) => (T[j].slice(0, 4) === T[i].slice(0, 4) && (data.pub || T[last]).slice(0, 4) === T[last].slice(0, 4) ? T[j].slice(5) : T[j]).replace(/-/g, '/');    // 第 137 輪 F136-2：最近一筆不是同一年時寫年份；第 145 輪 F145-19：圖停在去年的（6747）也寫
+  const md0 = (i, j) => (T[j].slice(0, 4) === T[i].slice(0, 4) && T[0].slice(0, 4) === T[last].slice(0, 4) && (data.pub || T[last]).slice(0, 4) === T[last].slice(0, 4) ? T[j].slice(5) : T[j]).replace(/-/g, '/');    // 第 137 輪 F136-2：最近一筆不是同一年時寫年份；第 145 輪 F145-19：圖停在去年的（6747）也寫；第 232 輪 C231-3：圖跨年時每天都寫（QA232-1：只寫去年的話，手機上圖例會多一行、圖往下跳）
   const day = (i, j) => `<span><b>${md0(i, j)}</b></span>`;
   const anchors = [], legs = [];
   if ($('#cpC')) {

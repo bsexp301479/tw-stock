@@ -62,7 +62,7 @@ out.b = Object.fromEntries(W.map(c => [c, nxRow(L, c)]));""")
 def check_head(app=APP):
     """R523：標題列檔數；今天以前的不列；沒有預告就沒有卡；只有股票時不出現切換。R525：預設收合。"""
     nx = lambda *k: {**LAT, "nx": {c: LAT["nx"][c] for c in k}}
-    head = lambda lat=LAT, now="2026-12-23T10:00:00+08:00", st="{}": _run(app, "const h = nxBoard(L); out.h = h && txt(h.split('</summary>')[0])[0]; out.seg = h.includes('nxSeg'); out.open = h.includes('nx-box\" open'); out.on = h.split('class=\"on\">').slice(1).map(x => x.split('<')[0]).join(); out.t = txt(h.replace(/<\\/button>/g, '</div>')).slice(1, 4).join(); out.x = h.includes('；除權的配股與現金增資條件見個股頁。'); out.n = h.split('al-row').length - 1;", lat, now, st)
+    head = lambda lat=LAT, now="2026-12-23T10:00:00+08:00", st="{}": _run(app, "const h = nxBoard(L); out.h = h && txt(h.split('</summary>')[0])[0]; out.seg = h.includes('nxSeg'); out.open = h.includes('nx-box\" open'); out.on = h.split('class=\"on\">').slice(1).map(x => x.split('<')[0]).join(); out.t = txt(h.replace(/<\\/button>/g, '</div>')).slice(1, 4).join(); out.x = h.includes('不代表不配息。除權的配股與現金增資條件見個股頁。'); out.n = h.split('al-row').length - 1;", lat, now, st)
     o = [head(), head(st="{ nxOpen: true, nxK: 'e' }"), head(now="2026-12-23T16:30:00Z"), head(now="2027-01-05T09:00:00+08:00"), head({**LAT, "nx": {}}), head({k: v for k, v in LAT.items() if k != "nx"}),
          head(nx("2454")), head(nx("6629"), st="{ nxK: 'e' }"), head(nx("00907"), st="{ nxK: 's' }")]
     if o[0] is None:
@@ -110,7 +110,7 @@ def test_contrast():
         ("用瀏覽器時區", check_head, "now = twParts(App.now()).date", "now = App.now().toISOString().slice(0, 10)"), ("7 天算成 6 天", check_head, "+ 7 * 864e5", "+ 6 * 864e5"), ("空卡", check_head, "return !W.length ? ''", "return !L.nx ? ''"),
         ("預設展開", check_head, "App.nxOpen ? ' open'", "1 ? ' open'"), ("處置卡的展開記錯", check_wire, "details.al-box:not(.nx-box)", "details.al-box:not(.x)"), ("切換後整頁重畫", check_wire, "$('#nxL').innerHTML = nxList(L);", "renderToday();"),
         ("只剩一類時留著篩選", check_head, "  if (!S || S === W.length) App.nxK = 'all';", ""), ("切換檔數寫反", check_head, "`股票 ${S}`", "`股票 ${W.length - S}`"), ("重畫後按鈕回到全部", check_head, "App.nxK || 'all')", "'all')"),
-        ("現金增資說明不見", check_head, "；除權的配股與現金增資條件見個股頁", ""), ("切換後按鈕樣式不變", check_wire, "b.classList.toggle('on', b.dataset.v === v)", "b"),
+        ("現金增資說明不見", check_head, "。除權的配股與現金增資條件見個股頁", ""), ("切換後按鈕樣式不變", check_wire, "b.classList.toggle('on', b.dataset.v === v)", "b"),
     ]
     miss = []
     for name, f, a, b in rows:

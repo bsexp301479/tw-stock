@@ -551,7 +551,7 @@ function renderToday(t) {
 
   // 分頁：指數卡永遠顯示，其餘依分頁只輸出該頁的區塊（圖表不會畫在隱藏的容器裡）
   const tab = pageTab('todayTab', TODAY_TABS);
-  const fut = `${futuresHTML(L.futures)}${oiHTML(L.futures_oi, L.forecast)}`;
+  const fut = `${futuresHTML(L.futures, L.date)}${oiHTML(L.futures_oi, L.forecast, L)}`;
   const body = {
     ov: `${tab === 'ov' ? watchToday(L, rows) : ''}${sumStrip(L)}<section class="sec grid g-stats g-mk">
       <div class="mk-pair"><div class="mk-cards">${mk('TWSE', '上市')}${mk('TPEx', '上櫃')}</div>
@@ -723,7 +723,7 @@ async function sxDraw() {
   const c = LC.createChart($('#sxC'), { autoSize: true, handleScroll: false, handleScale: false,
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } }, rightPriceScale: { borderVisible: false, entireTextOnly: true },
-    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: (t, type) => { const [y, m, d] = t.split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; } },
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true, tickMarkFormatter: (t, type) => { const [y, m, d] = t.split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; } },
     localization: { locale: 'zh-TW', timeFormatter: sl } });
   [[1, '--text2', 2, 1], [0, '--cmp1', 0, 2]].forEach(([j, color, st, w]) => c.addLineSeries({ color: css(color), lineStyle: st, lineWidth: w, priceFormat: { type: 'custom', minMove: 0.01, formatter: x => sgn(x) + '%' },
     priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(L[j].map(([d, x]) => ({ time: d, value: x }))));
@@ -791,7 +791,7 @@ async function ixDraw() {
   const c = LC.createChart($('#ixC'), { autoSize: true, handleScroll: false, handleScale: false,
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } }, rightPriceScale: { borderVisible: false, entireTextOnly: true },
-    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: dayTick }, localization: { locale: 'zh-TW', timeFormatter: sl } });
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true, tickMarkFormatter: dayTick }, localization: { locale: 'zh-TW', timeFormatter: sl } });
   L.forEach(([, v, color, w]) => c.addLineSeries({ color, lineWidth: w, priceFormat: { type: 'custom', minMove: 0.01, formatter: x => fmt(x) }, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
     .setData(v.map((x, i) => x == null ? { time: T[i] } : { time: T[i], value: x })));
   charts = [c];
@@ -894,7 +894,7 @@ function nxBoard(L) {
       <summary class="sec-h"><h2>即將除權息</h2><span class="muted small">${md(d0)} ${n(c => L.nx[c][0] === d0)} 檔${d0 < d7 ? `　${md(d7)} 以前 ${n(c => L.nx[c][0] <= d7)} 檔` : ''}　共 ${W.length} 檔</span><span class="sp"></span><i></i></summary>
       ${S && S < W.length ? segHTML('nxSeg', [['all', '全部'], ['s', `股票 ${S}`], ['e', `ETF ${W.length - S}`]], App.nxK || 'all') : ''}
       <div class="w-nx" id="nxL">${nxList(L)}</div>
-      <div class="muted small">預告，以公司或發行人公告為準。來自證交所、櫃買中心的除權除息預告表，每檔只列資料日之後的下一次；除權的配股與現金增資條件見個股頁。</div>
+      <div class="muted small">預告，以公司或發行人公告為準。來自證交所、櫃買中心的除權除息預告表，每檔只列資料日之後的下一次；ETF 多在除息前 2～3 週才公告，沒有列出的不代表不配息。除權的配股與現金增資條件見個股頁。</div>
     </details></section>`;
 }
 
@@ -1111,7 +1111,7 @@ function instiCard(L) {
     <div class="muted small span-all">官方金額含 ETF 與權證避險，外資不含外資自營商（已計入自營）；上市、上櫃同一天時可相加。下方法人買超／賣超表為張數 × 收盤估算、不含 ETF，口徑不同</div>`;
 }
 
-function futuresHTML(F) {
+function futuresHTML(F, ld) {                                            // ld = 行情資料日；期貨比它舊時寫「尚未更新」（第 231 輪 A231-1，R1275）
   if (!F || !F.d.length) return '';
   const k = F.d.length - 1, c = F.c[k], ch = F.ch[k], pct = ch != null && c !== ch ? ch / (c - ch) * 100 : null;
   const N = F.night;
@@ -1132,7 +1132,7 @@ function futuresHTML(F) {
       <div class="fut-head">
         <span class="s-price num ${cls(ch)}" style="font-size:26px">${fmt(c)}</span>
         <span class="s-chg num ${cls(ch)}">${ch > 0 ? '▲' : ch < 0 ? '▼' : ''} ${fmt(Math.abs(ch ?? 0))} (${sgn(pct)}%)</span>
-        <span class="muted small">${F.d[k]}</span>
+        <span class="muted small">${F.d[k]}${ld && F.d[k] < ld ? '（尚未更新）' : ''}</span>
       </div>
       <div class="fut-sub muted small">${old ? night : ''}<span>成交量 <b class="num">${fmt(F.v[k])}</b> 口</span>
         <span>近月未平倉 <b class="num">${fmt(F.oi[k])}</b> 口</span>${old ? '' : night}</div>
@@ -1224,7 +1224,7 @@ function drawFutures(F) {
 const OI_COLORS = { foreign: '#4C6EF5', trust: '#F08C00', dealer: '#AE3EC9' };
 const pctTxt = v => v == null ? '--' : (v * 100).toFixed(1) + '%';
 
-function oiHTML(O, FC) {
+function oiHTML(O, FC, L) {
   if (!O) return '';
   const lots = v => `<td class="num ${cls(v)}">${v == null ? '--' : sgn(v, 0)}</td>`;
   const rows = O.inv.map(r => `<tr><td><i class="dot" style="background:${OI_COLORS[r.k]}"></i>${r.n}</td>
@@ -1236,8 +1236,9 @@ function oiHTML(O, FC) {
     const B = FC.backtest;
     const maxE = Math.max(0.05, ...FC.factors.map(f => Math.abs(f.effect)));
     const vcls = FC.view === '偏多' ? 'up' : FC.view === '偏空' ? 'dn' : 'flat';
+    const nx = L?.dates?.[0] <= FC.date ? L.dates.find(d => d > FC.date) : null;                  // 第 231 輪 A231-3（R1277）：下一交易日已經過了，就寫出是哪一天
     const head = `<div class="fc-head"><span class="fc-view ${vcls}">${FC.view}</span>
-        <span>下一交易日上漲機率 <b class="num ${vcls}">${pctTxt(FC.p_up)}</b></span>
+        <span>${nx ? `${md(nx)}（${md(FC.date)} 的下一交易日）` : '下一交易日'}上漲機率 <b class="num ${vcls}">${pctTxt(FC.p_up)}</b></span>
         <span class="muted small">依 ${md(FC.date)} 收盤後未平倉</span></div>`;
     // 第 31 輪 D31-01：模型沒勝過基準時，長條改畫 z 分數本身（±3 截斷、中性藍色），只描述籌碼相對近 60 日的位置
     const bar = f => beat ? [f.effect / maxE, `var(--${f.effect >= 0 ? 'up' : 'dn'})`] : [Math.max(-3, Math.min(3, f.z)) / 3, 'var(--blue)'];
@@ -1259,7 +1260,7 @@ function oiHTML(O, FC) {
   }
   return `<section class="sec grid g2">
       <div class="card">
-        <div class="sec-h"><h2>期貨法人未平倉</h2><span class="muted small">${md(O.date)}，口</span></div>
+        <div class="sec-h"><h2>期貨法人未平倉</h2><span class="muted small">${md(O.date)}${L && O.date < L.date ? '（尚未更新）' : ''}，口</span></div>
         <div class="tbl-wrap"><table class="tbl oi-tbl"><thead><tr><th></th><th>大台多單</th><th>大台空單</th><th>淨額</th><th>增減</th><th>約當大台</th><th>增減</th></tr></thead>
           <tbody>${rows}</tbody></table></div>
         <div class="ch-label">約當大台淨未平倉（大台 + 小台/4 + 微台/20）
@@ -1282,7 +1283,7 @@ function drawOI(O) {
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 10, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: grid } },
     rightPriceScale: { borderVisible: false },
-    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: dayTick },
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true, tickMarkFormatter: dayTick },
     handleScroll: false, handleScale: false,
     localization: { locale: 'zh-TW', priceFormatter: v => fmt(v), timeFormatter: t => t.split('-').join('/') },
   });
@@ -2450,7 +2451,7 @@ const etfDiv = (r, d) => { r.dvr = r.dvc > 0 && r.c > 0 ? r.dvc / r.c * 100 : nu
 const EX_TIP = '除息日的開盤參考價扣掉配息，收盤減前一日收盤會含配息';
 const etfPct = (r, d) => r.c != null && !r.p && r.dvd === d ? `<td class="num flat" title="${EX_TIP}">除息</td>`
   : `<td class="num ${cls(r.ch)}${r.rel ? ` rel" title="相對 ${md(r.rel)} 收盤（前一交易日無成交）` : ''}">${r.c == null ? '無成交' : sgn(r.p) + '%'}</td>`;   // 第 172 輪 U169-B1：rel 同 pctCell
-const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷ 今日收盤，用過去的配息，不代表未來；股價下跌時配息率會變高。最近除息的第二行：填息 = 除息當天起原始收盤回到除息前收盤，只看最近一次；上市 ETF 填息前遇到推測的其他價格調整（多為分割）標「中斷」。第三行「1.45 → 0.3 元」= 每單位配息，上次 → 這次（分割前的已換算）；這次少 20% 以上，而且去年同一季沒有配息、或也比去年同一季少才寫。除息資料來自證交所、櫃買中心的除息表。' +
+const ETF_DIV_NOTE = '配息率 = 近一年（365 天）每單位配息合計 ÷ 今日收盤，用過去的配息，不代表未來；股價下跌時配息率會變高。最近除息的第二行：填息 = 除息當天起原始收盤回到除息前收盤，只看最近一次；上市 ETF 填息前遇到推測的其他價格調整（多為分割）標「中斷」。第三行「1.45 → 0.3 元」= 每單位配息，上次 → 這次（分割前的已換算）；這次少 20% 以上，而且去年同一季沒有配息、或也比去年同一季少才寫（月配的只和上次比）。除息資料來自證交所、櫃買中心的除息表。' +
   '「前三年平均的 N 倍」= 近一年配息 ÷ 再往前三年平均每年的配息，1.5 倍以上才寫；一年以 365 天計，從最近一次除息往回算，除息日前後差 20 天內算同一季，分割前的金額先換算；和「近一年配息」欄（資料日往前 365 天）的期間不完全相同，除息日前後幾天次數可能不同，相除會不一樣；第一年配息不滿一年的，倍數會偏大。「配息未滿三年」= 第一次配息到現在不到三年，不比較。';
 // 第 140 輪 F139-4（R706、R708）：配息率下面的小字，ETF 列表、比較、個股頁共用；舊 latest.json 沒有 dvm 就不寫
 const dvmTxt = r => r.y1 ? '' : r.dvm === null ? '配息未滿三年' : r.dvm >= 1.5 ? `前三年平均的 ${fmt(r.dvm, 1)} 倍` : '';
@@ -3013,7 +3014,7 @@ function watchNx() {
       (x == null ? `　<span class="nw">${day ? '現金股利見公司公告' : '金額待公告'}</span>` : x > 0 ? `　<span class="nw">${L.stocks[c] ? '現金股利' : '配息'} ${dfmt(x, 8)} 元</span>` : '') +
       (q == null ? '' : `　<span class="nw">估計可領 ${fmt(Number(BigInt(H[c][0]) * q / 10n ** 8n))} 元</span>`) + (day ? '' : `　<a class="small" href="#/tools/dv?c=${c}">試算 →</a>`) + '</div>'; }).join('') +
     (P.length ? `<details class="note small nx-past"${App.wOpen?.nx ? ' open' : ''}><summary>近 14 天已除權息 ${new Set(P.map(x => x[0])).size} 檔<i>說明</i></summary><div>${P.map(([c, s, d, t, x]) => `<div><a href="#/stock/${c}"><b>${esc(s.n)}</b></a>　<span class="nw">${md(d)} ${nxKind(t)}</span>${x == null ? '　現金股利見公司公告' : x > 0 ? `　<span class="nw">${c in L.stocks ? '現金股利' : '配息'} ${dfmt(x, 8)} 元</span>` : ''}</div>`).join('')}<div class="muted">除權息日前一個交易日收盤時持有才有這次股利；發放日看公司或發行人公告。</div></div></details>` : '') +
-    (T.length || W.length ? `<div class="muted small">來自證交所、櫃買中心的除權除息${T.length || P.length ? '表與' : ''}預告表，只列${P.length ? '近 14 天、' : ''}資料日當天與之後的下一次，更早的看個股頁的股利卡。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>` : '<div class="muted small">來自證交所、櫃買中心的除權除息表；更早的看個股頁的股利卡。</div></div>');
+    (T.length || W.length ? `<div class="muted small">來自證交所、櫃買中心的除權除息${T.length || P.length ? '表與' : ''}預告表，只列${P.length ? '近 14 天、' : ''}資料日當天與之後的下一次，更早的看個股頁的股利卡；ETF 多在除息前 2～3 週才公告，沒有列出的不代表不配息。估計可領 = 持股股數 × 每股現金，元以下捨去；除權息當天才買入的沒有這次股利；未扣二代健保補充保費（ETF 依配息組成計算）與匯費，配股不估算股數，以實際入帳為準。</div></div>` : '<div class="muted small">來自證交所、櫃買中心的除權除息表；更早的看個股頁的股利卡。</div></div>');
 }
 // 第 42 輪 F42-1：持股（tw.hold = {代號: [股數, 平均成本（分）]}）。只存在這個瀏覽器，不放進任何網址、不送出（R40）
 // 讀取時丟掉壞的筆；不在自選（也不在這次可復原的移除）裡的代號一併刪掉並寫回
@@ -3238,7 +3239,7 @@ function holdEdit(sec, c) {
 // 比率的分母只含算得出股利的持股；讀不到、沒拆開現金、外幣、沒有收盤價的列出名稱，不當成 0。dvBad = 換頁次序＋代號，換頁或按「重新載入」才再讀一次
 const dvBad = new Set();
 function holdDv(V) {
-  const t = Date.parse(App.latest.date), y = +App.latest.date.slice(0, 4), o = { m: Array(12).fill(0n), sum: 0n, v: 0n, T: 0n, up: 0n, rows: [], wait: [], bad: [], un: [], nc: [], fx: [], chg: [], y1: [], hi: [], low: [], low2: [], no: [], cy: 0n, py: 0n, pyBad: 0 };
+  const t = Date.parse(App.latest.date), y = +App.latest.date.slice(0, 4), o = { m: Array(12).fill(0n), sum: 0n, v: 0n, T: 0n, up: 0n, rows: [], wait: [], bad: [], un: [], nc: [], fx: [], chg: [], y1: [], hi: [], dl: [], low: [], low2: [], no: [], cy: 0n, py: 0n, pyBad: 0 };
   V.s.rows.concat(V.e.rows).filter(x => x.h).forEach(x => {
     const n = esc(x.x.n), d = x.e && !x.x.dvc ? {} : App.stockCache[x.c];   // 近一年沒有配息的 ETF 不用讀檔
     if (x.fx || x.v == null) return o[x.fx ? 'fx' : 'nc'].push(n);
@@ -3249,7 +3250,7 @@ function holdDv(V) {
     r.forEach(r => { const a = q * BigInt(Math.round(r.c * 1e4 + 1e-6)) / 10000n; s += a; o.m[r.d.slice(5, 7) - 1] += a; if (+r.d.slice(0, 4) === y) o.cy += a; });
     o.sum += s; o.v += x.v; o.T += x.T;
     const chg = (d.ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < 31536e6), [a, b, b2] = [y, y - 1, y - 2].map(k => d.dvy?.y.find(r => r[0] === k));
-    if (s) { o.rows.push([n, s]); if (chg) o.chg.push(n); if (x.x.dvm >= 1.5 && !x.x.y1) { o.hi.push(n); o.up += s; } }
+    if (s) { o.rows.push([n, s]); if (chg) o.chg.push(n); if (x.x.dvm >= 1.5 && !x.x.y1) { o.hi.push(n); o.up += s; } if (x.x.dvl) o.dl.push(`${n} ${x.x.dvl.join(' → ')}`); }
     if (d.prices && t - Date.parse(d.prices.d[0]) < 31536e6) o.y1.push(n);
     // 第 184 輪 U184-B1（R1098）：比的是兩個年度，股本變動看檔案裡的全部；配股欄 null = 有配股、官方沒有股數，不列（ETF 沒有配股欄）
     if (b && b[1] == null) o.pyBad = 1; else if (b) o.py += q * BigInt(Math.round(b[1] * 1e4 + 1e-6)) / 10000n;   // 第 221 輪 B220-1（R1244）：去年全年，每股現金合計 × 現在的股數
@@ -3277,6 +3278,7 @@ function holdDvHTML(V) {
     (o.sum || o.wait.length ? `<div class="dv-m">${o.m.map((a, i) => `<div><span>${i + 1} 月</span> <b class="num">${fmt(Number(a))}</b><i style="width:${Number(a * 100n / max)}%"></i></div>`).join('')}</div>` : '') +
     '<div class="small dv-l">' + li(o.no, t => `近一年沒有現金股利，可能是不發、也可能是今年比較晚除息（括號是最近一次的年度與每股合計）：${t}`) + li(o.low, t => `${y} 年每股現金比 ${y - 1} 年少（元）：${t}`) + li(o.low2, t => `${y} 年次數還不到 ${y - 1} 年，改看 ${y - 1} 年每股現金比 ${y - 2} 年少（元）：${t}`) +
     li(o.hi, t => `近一年配息是前三年平均的 1.5 倍以上：${t}（共 ${fmt(Number(o.up))} 元，占合計 ${fmt(Number(o.up) / Number(o.sum) * 100, 1)}%）`) +
+    li(o.dl, t => `最近一次配息比上次少 20% 以上（每單位，元；不是月配的，也比去年同一季少才列）：${t}`) +      // 第 231 輪 B231-3（R1280）
     li(o.chg, t => `近一年有配股、減資等股本變動，每股基準不同，金額可能有出入：${t}`) + li(o.y1, t => `資料未滿一年，只含掛牌以來的股利：${t}`) +
     li(o.un, t => `沒有計入（官方表沒有拆開現金與配股）：${t}`) + li(o.nc, t => `沒有計入（沒有收盤價）：${t}`) + li(o.fx, t => `沒有計入（外幣 ETF）：${t}`) +
     (V.x ? `<div>另有 ${V.x} 檔沒有最新行情，沒有計入</div>` : '') + (V.all.q ? '<div>有持股的股數可能還沒依分割、配股或減資換算，見上方提醒</div>' : '') +

@@ -258,7 +258,7 @@ window.renderCompare = async (arg, sub) => {
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } },
     rightPriceScale: { borderVisible: false, minimumWidth: 76, entireTextOnly: true },
-    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true,
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true,
       tickMarkFormatter: (t, type) => { const [y, m, d] = dt(t).split('-').map(Number); return type === 0 ? String(y) : type === 1 ? `${m}月` : `${m}/${d}`; } },
     localization: { locale: 'zh-TW', timeFormatter: t => dt(t).split('-').join('/') } });
   const px = { type: 'custom', minMove: 0.01, formatter: v => sgn(v) + '%' };
@@ -274,7 +274,7 @@ window.renderCompare = async (arg, sub) => {
   const mini = (el, fx, tick, A, times, leg, lab) => { const g = LC.createChart(el, { autoSize: true, handleScroll: false, handleScale: false,
       layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--text2'), fontSize: 11, attributionLogo: false },
       grid: { vertLines: { visible: false }, horzLines: { color: css('--border') } }, rightPriceScale: { borderVisible: false, minimumWidth: 76, entireTextOnly: true },
-      timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, tickMarkFormatter: tick }, localization: { locale: 'zh-TW', timeFormatter: lab } });
+      timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true, tickMarkFormatter: tick }, localization: { locale: 'zh-TW', timeFormatter: lab } });
     A.forEach((a, j) => { const s = g.addLineSeries({ color: css(`--cmp${j + 1}`), lineWidth: 2, priceFormat: { type: 'custom', minMove: 0.01, formatter: fx }, priceLineVisible: false, lastValueVisible: false, pointMarkersVisible: fx !== dfx, crosshairMarkerBackgroundColor: css(`--cmp${j + 1}`),   // 第 134 輪 QA134-1：缺日前一天的線是透明的，滑鼠圓點要另外給顏色
       autoscaleInfoProvider: fx === dfx ? () => ({ priceRange: { minValue: 0, maxValue: 100 } }) : undefined });
       s.setData(a.map((v, i) => v == null ? { time: times[i] } : { time: times[i], value: v, ...(fx === dfx && a[i + 1] === null ? { color: 'transparent' } : {}) }));   // 第 134 輪 D1198：當沖缺日斷開、單獨一天畫圓點（同 stock.js 籌碼圖）；季線有圓點，缺季照舊連接
