@@ -483,7 +483,7 @@ function setupSearch() {
       e.preventDefault(); e.stopPropagation();
       starAsk(w.dataset.w, a, () => {
         const c = w.dataset.w, W = [...App.watch], was = App.starWas;                         // 第 190 輪 A190-3（R1120）：加回時放回原位，同個股頁
-        if (App.watch.delete(c)) App.starWas = { nav: App.nav, W };
+        if (App.watch.delete(c)) App.starWas = { nav: App.nav, W: was?.W.includes(c) && was.nav === App.nav ? was.W : W };
         else if (was?.W.includes(c) && was.nav === App.nav) App.watch = new Set(starBack(W, was.W, c));
         else App.watch.add(c);
         saveWatch(); draw();

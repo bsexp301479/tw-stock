@@ -188,6 +188,7 @@ window.renderCompare = async (arg, sub) => {
     `<td class="num">${s.vol == null ? '--' : fmt(cmpR(s.vol), 2) + '%'}</td>`;
   const s2 = s => s ? `<span class="sub2">${s}</span>` : '';
   const tdv = (v, e) => `<td class="num">${v.r == null ? '--' : fmt(v.r, 2) + '%' + (e && !v.s ? dvmSub(e) : '')}${s2(v.s)}</td><td class="num">${v.d ? md(v.d) + s2(v.f) : '--'}</td>`, no2 = '<td class="num">--</td>'.repeat(2);
+  const cx = $('#view .cmp-r')?.scrollLeft;   // 第 244 輪 R1332：加、移除一檔後，第一行（自選）停在原本滑到的位置
   view.innerHTML = `<section class="sec card cmp"><div class="sec-h"><h2>報酬率比較</h2><span class="muted small">至 ${md(ix ? ix.d[ix.d.length - 1] : L.date)}</span></div>
     <div class="muted small">把最多 4 檔股票或 ETF 放在同一段期間比較，起點都是 0%。</div>
     <div class="cmp-pick">${list.map(c => `<span class="chip cmp-c">${bad[c] ? '' : `<i class="cmp-dot" style="background:${col(S.findIndex(s => s.c === c))}"></i>`}${c} ${esc(nm(c))}<button type="button" class="cmp-x" data-x="${c}" aria-label="移除 ${c}">×</button></span>`).join('')}
@@ -216,7 +217,7 @@ window.renderCompare = async (arg, sub) => {
     <div class="muted small">${noteHTML(dtS, `期間 ${DD_[0]}～${X.end}，跟上方期間切換（從上方起點那天的下一個交易日開始）。當沖占成交量 = 當日沖銷成交股數 ÷ 成交股數，同個股頁籌碼分頁；「--」= 當天不在當沖名單、沒有成交或官方尚未公布，中間沒有資料的日子線會斷開，前後都沒有資料的單獨一天畫成圓點。`)}</div>` : '') +
     (qk ? `<div class="ch-label" style="margin-top:14px">${QO.length > 1 ? segHTML('cmpQSeg', QO, qk) : ''}<span id="cmpQT"></span></div><div class="kleg" id="cmpQL"></div><div id="cmpQC" class="chart-box" style="height:200px;cursor:crosshair"></div>
     <div class="muted small">${noteHTML(qS, '依季別對齊，圓點 = 有資料的季，「--」= 該季沒有資料或無法計算，中間缺季時線直接連到下一個有資料的季。ROE（近 4 季）與負債比的算法同個股頁基本面分頁。')}${fq.length ? `${fq.join('、')} 不是一般業，不計算負債比。` : ''}${eq.length ? `${eq.join('、')} 是 ETF，沒有季報。` : ''}${nq.length ? `本站沒有 ${nq.join('、')} 的季報資料。` : ''}</div>` : '')}</section>`;
-  const sec = $('#view .cmp'), input = $('#cmpQ'), box = $('#cmpList');
+  const sec = $('#view .cmp'), input = $('#cmpQ'), box = $('#cmpList'); if (cx) $('#view .cmp-r')?.scrollTo(cx, 0);
   sec.addEventListener('click', e => { const a = e.target.closest('[data-add],[data-peer]'), x = e.target.closest('[data-x]');
     if (a) { e.preventDefault(); go(list.concat(a.dataset.add || a.dataset.peer), k); } else if (x) go(list.filter(c => c !== x.dataset.x), k); });
   let hits = [], on = -1;

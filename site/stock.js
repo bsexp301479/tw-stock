@@ -1394,9 +1394,9 @@ function renderGap(F, rows) {
 // B208-3（R1206）：近 4 季營收和同一段 12 個月的月營收，增減方向相反、相差 5 個百分點以上（季報前後計算範圍不同，累計相減會混在一起）
 function renderBase(F, rows) {
   const k = F.q.at(-1)[0], Y = Math.floor(k / 100), put = (el, t) => el.insertAdjacentHTML('afterend', `<div class="small val-note">${t}</div>`), sum = R => R.reduce((a, r) => a + r[2], 0);
-  const R = rows.filter(r => r[0] === Y).at(-1), P = R ? rows.filter(r => r[0] === Y - 1 && r[1] <= R[1] && r[2] != null) : [], s = sum(P);
-  if (F.t !== 'ci' && R?.[8] > 0 && s > 0 && P.length === R[1] && Math.abs(R[8] / s - 1) >= .01) put([...document.querySelectorAll('#finBox .fin-bars')].pop(),
-    `${Y - 1} 年的數字可能重編過：${Y - 1} 年 1～${R[1]} 月累計營收，官方現在公布 ${fmt(R[8] / 1e5, 1)} 億，當時各月合計 ${fmt(s / 1e5, 1)} 億。本站的 ${Y - 1} 年 EPS 是當時申報的，年增和「一年前」只能參考`);
+  const re = Y => { const R = rows.filter(r => r[0] === Y).at(-1), P = R ? rows.filter(r => r[0] === Y - 1 && r[1] <= R[1] && r[2] != null) : [], s = sum(P); return F.t !== 'ci' && R?.[8] > 0 && s > 0 && P.length === R[1] && Math.abs(R[8] / s - 1) >= .01 && [Y - 1, R[1], R[8], s]; };
+  const b0 = re(Y), h = b0 || k % 100 < 4 && re(Y - 1);   // 第 244 輪 R1333：今年和去年都是新的，但前 3 季時近 4 季的「一年前」還有前年的季
+  if (h) put([...document.querySelectorAll('#finBox .fin-bars')].pop(), `${h[0]} 年的數字可能重編過：${h[0]} 年 1～${h[1]} 月累計營收，官方現在公布 ${fmt(h[2] / 1e5, 1)} 億，當時各月合計 ${fmt(h[3] / 1e5, 1)} 億。本站的 ${h[0]} 年 EPS 是當時申報的，${b0 ? '年增和' : '近 4 季的'}「一年前」只能參考`);
   const T = $('#finBox .y4')?.closest('.tbl-wrap'), [a, b] = F.y4 || [], n = Y * 12 + k % 100 * 3, M = i => rows.filter(r => { const m = r[0] * 12 + r[1]; return r[2] != null && m > n - 12 * (i + 1) && m <= n - 12 * i; }), A = M(0), B = M(1), x = sum(A), y = sum(B);
   if (T && b && b[0] > 0 && y > 0 && A.length === 12 && B.length === 12 && (a[0] - b[0]) * (x - y) < 0 && Math.abs(a[0] / b[0] - x / y) >= .05)
     put(T, `近 4 季營收比前 4 季 ${sgn((a[0] / b[0] - 1) * 100, 1)}%，同一段時間的月營收合計卻是 ${sgn((x / y - 1) * 100, 1)}%：季報前後的計算範圍可能不同，這張表的增減只能參考`);

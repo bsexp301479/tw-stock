@@ -133,7 +133,7 @@ def fetch_alerts() -> list:
             fetch_alerts.bad.append("上市" if market == "TWSE" else "上櫃")
         rows += [dict(a, market=market) for a in got]
     # 同一檔同一天同類型只留一筆，避免 MERGE 同一列被更新兩次
-    return list({(a["stock_code"], a["alert_type"], a["announce_date"]): a for a in rows}.values())
+    return list({(a["stock_code"], a["alert_type"], a["announce_date"]): a for a in sorted(rows, key=lambda a: bool(a["reason"]))}.values())      # 第 244 輪 R1335：同一筆時留下有原因的
 
 
 def alert_summary(rows, days_label=False) -> list:

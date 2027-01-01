@@ -28,7 +28,7 @@ function open() {
   const c = vm.createContext({ document: { title: '', addEventListener() {}, querySelector: s => T.els[s] || (s === '#view' ? view : null), querySelectorAll: () => [], documentElement: { dataset: {} } }, localStorage: { getItem: k => k === 'tw.watch' ? '["0050","2330","9999","2317","00878"]' : null, setItem() {} },
     location, history, console, matchMedia: () => ({ matches: false }), addEventListener() {}, requestAnimationFrame: f => T.raf.push(f), setTimeout: () => 1, clearTimeout() {}, scrollTo: (x, y) => { T.y = y; }, scrollY: 0 });
   c.window = c; T.run = s => vm.runInContext(s, c); T.view = view; T.c = c; T.H = H;
-  T.run(SRC.app); T.run(SRC.tools);
+  T.run('{ let i = 0; Math.random = () => (i = (i + 1) % 1000) / 1000; }'); T.run(SRC.app); T.run(SRC.tools);   // 第 244 輪：同一毫秒換兩次頁時鍵不可相同
   T.run(`App.latest = { date: '2026-12-22', flow_date: '2026-12-22', nx: { '0050': ['2027-01-04', '息', null] }, stocks: { 2330: { n: '台積電', c: 100, ch: 1, mnr: ['2026-12-20', 2] }, 2317: { n: '鴻海', c: 200, ch: 1, dsp: ['a', 'b'] } }, etfs: { rows: { '0050': { n: '元大台灣50', c: 90, ch: 0 }, '00878': { n: '國泰永續高股息', c: 20, ch: 0 } } } }`);
   c.__d = s => T.draws.push(s);
   T.run("disposeFuturesChart = () => {}; renderWatch = () => __d('watch'); routes.today = routes.tools = () => {}; window.renderStock = code => { if (window.FAIL) throw Error('x'); App.stockCode = code; __d(code + App.wOn); };");

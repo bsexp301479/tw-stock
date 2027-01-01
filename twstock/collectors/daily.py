@@ -166,6 +166,9 @@ def fetch_twse_daily(d: date, data=None):
         idx = {f: i for i, f in enumerate(fields)}
         code = lambda row: str(row[idx["證券代號"]]).strip()
         rows = table.get("data", [])
+        odd = [r for r in rows if clean_number(r[idx["漲跌價差"]]) and _signed(r[idx["漲跌價差"]], r[idx["漲跌(+/-)"]]) is None]
+        if len(odd) * 20 > len(rows):          # 第 244 輪 R1334：只改寫一邊（+ 或 -）時
+            raise SchemaError("上市行情的漲跌符號超過 5% 不認得，官方寫法可能改過")
         results = _filled([_twse_quote(r, idx) for r in rows if is_valid_stock_code(code(r))], QUOTE_COLS, "上市行情")
         return results, taiex, (idx, [r for r in rows if is_etf_code(code(r))])
     raise SchemaError("MI_INDEX 找不到含「證券代號」的個股表")
