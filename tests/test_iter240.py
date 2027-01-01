@@ -26,10 +26,10 @@ def check_pb():
 
 
 def check_fin():
-    js = "const f = (L, F) => {" + _line("  const no1 = L[1] == null") + "\n return [no1, noM]; };\nconsole.log(JSON.stringify([f([1, null, 0, 0, 0, null], { c: { e: 4 } }), f([1, -0.1, 0, null, null, 0], { c: { e: 4 } }), f([1, 2, 0, 3, 3, 9], { c: { e: 4 } }), f([1, null, 0, 0, 0, null], { c: { e: null } })]));"
+    js = "const f = (L, F) => {" + _line("  const no1 = L[1] == null") + "\n return [no1, noM]; };\nconsole.log(JSON.stringify([f([1, null, 0, 0, 0, null], { c: { e: 4 } }), f([1, -0.1, 0, null, null, 0], { c: { e: 4 } }), f([1, 2, 0, 3, 3, 9], { c: { e: 4 } }), f([1, 2, 0, null, null, -9], { c: { e: 4 } }), f([1, null, 0, 0, 0, null], { c: { e: null } })]));"
     o = T28._node(js)
     a = "沒有上一季的累計，無法相減"
-    return o is None or o == [[a, a], ["", "當季營收為 0，無法計算"], ["", ""], ["", ""]] or o
+    return o is None or o == [[a, a], ["", "當季營收為 0，無法計算"], ["", ""], ["", "當季營收為負（累計相減），不計算"], ["", ""]] or o
 
 
 def test_all():

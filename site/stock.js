@@ -1285,7 +1285,7 @@ function renderFin(F) {
   const cy = F.c.ey != null ? (epsLow(F.c.ey, F.c.eb) ? `基期低（去年同期 ${fmt(F.c.eb, 2)} 元）` : sgn(F.c.ey, 1) + '%')
     : F.c.eb != null && F.c.eb <= 0 && F.c.e > 0 ? '轉盈' : '--';
   const pc1 = v => v == null ? '--' : fmt(v, 1) + '%';
-  const no1 = L[1] == null && F.c.e != null ? '沒有上一季的累計，無法相減' : '', noM = no1 || (L[5] === 0 ? '當季營收為 0，無法計算' : '');   // 第 240 輪 R1314
+  const no1 = L[1] == null && F.c.e != null ? '沒有上一季的累計，無法相減' : '', noM = no1 || (L[5] === 0 ? '當季營收為 0，無法計算' : L[5] < 0 ? '當季營收為負（累計相減），不計算' : '');   // 第 240 輪 R1314
   const stats = [['單季 EPS', fmt(L[1], 2), cls(L[2]), no1 || `年增 ${ey(L[2], L[1], base?.[1])}`],
     ['累計 EPS', fmt(F.c.e, 2), '', `${q === 4 ? '全年' : `1～${q * 3} 月`}，年增 ${cy}`],
     ...(F.t === 'ci' ? [['毛利率', pc1(L[3]), '', L[3] == null && noM || `去年同季 ${pc1(base?.[3])}`]] : []),

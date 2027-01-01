@@ -48,8 +48,8 @@ def checked(parse, ok, data, *a) -> list:
 
 
 def openapi_daily(data: list, commodity: str = "TX") -> list:
-    """夜盤與遠月沒有成交時是空的，只要求日盤至少有一列收盤價。"""
-    return checked(parse_daily, lambda rows: any(r["session"] == "DAY" and r["close_price"] is not None for r in rows), data, commodity)
+    """夜盤與遠月沒有成交時是空的；日盤固定 6 個月份（第 241 輪 R1315：2020 年起每天都是 6 列），少了就不寫入，也要有收盤價。"""
+    return checked(parse_daily, lambda rows: (day := [r["close_price"] for r in rows if r["session"] == "DAY"]) and len(day) == 6 and any(p is not None for p in day), data, commodity)
 
 
 def parse_daily(data: list, commodity: str = "TX") -> list:

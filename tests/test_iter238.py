@@ -42,10 +42,10 @@ def check_gone(h=H):
 def check_reject():
     oi9 = [{**T.OI, "ContractCode": c, "Item": w} for c in F.API_INSTI_NAME for w in F.INVESTOR]
     no = lambda d, *k: {x: v for x, v in d.items() if x not in k}
-    if len(F.openapi_institutional(oi9)) != 9 or len(F.openapi_daily([T.DAY, T.NIGHT])) != 2:
+    if len(F.openapi_institutional(oi9)) != 9 or len(F.openapi_daily(T.DAY6 + [T.NIGHT])) != 7:
         return False
-    for fn, bad in ((F.openapi_daily, []), (F.openapi_daily, [T.NIGHT]), (F.openapi_daily, [{**T.DAY, "Last": ""}]), (F.openapi_daily, [no(T.DAY, "Last")]),
-                    (F.openapi_daily, [{**T.DAY, "Contract": "TXX"}]), (F.openapi_institutional, oi9[:8]), (F.openapi_institutional, oi9[:8] + [{**oi9[8], "OpenInterest(Net)": ""}]),
+    for fn, bad in ((F.openapi_daily, []), (F.openapi_daily, [T.NIGHT]), (F.openapi_daily, [{**d, "Last": ""} for d in T.DAY6]), (F.openapi_daily, T.DAY6[1:]), (F.openapi_daily, [no(d, "Last") for d in T.DAY6]),
+                    (F.openapi_daily, [{**d, "Contract": "TXX"} for d in T.DAY6]), (F.openapi_institutional, oi9[:8]), (F.openapi_institutional, oi9[:8] + [{**oi9[8], "OpenInterest(Net)": ""}]),
                     (F.openapi_institutional, [no(x, "Item") for x in oi9])):
         try:
             fn(bad)
@@ -64,10 +64,10 @@ def check_reject():
 def check_nightly():
     """收集不問原網站；指令才問。"""
     asked = []
-    req = lambda m, url, **k: [T.DAY] if "openapi" in url else asked.append(url)
+    req = lambda m, url, **k: T.DAY6 if "openapi" in url else asked.append(url)
     with mock.patch.object(F, "request", req), mock.patch.object(F.db, "connect", mock.MagicMock()), mock.patch.object(F, "load_closed", lambda c: set()), \
             mock.patch.object(F, "merge_futures", lambda *a: None), contextlib.redirect_stdout(io.StringIO()):
-        return F.collect_futures(date(2026, 12, 28), date(2026, 12, 31)) == 1 and not asked
+        return F.collect_futures(date(2026, 12, 28), date(2026, 12, 31)) == 6 and not asked
 
 
 def check_cmd():
@@ -106,7 +106,7 @@ def check_gaps():
 def test_all():
     for f in (check_gone, check_reject, check_nightly, check_cmd, check_forecast, check_gaps):
         assert f(), f.__name__
-    for w in ("・沒有收到 ${lost.map(md).join('、')}", "（和 ${md(L.futures_oi.prev)} 比）", "1 日、5 日增減是和再前一天比", "rvs(rv.slice(0, 12))"):
+    for w in ("・沒有收到 ${lost.map(md).join('、')}", "（和 ${md(L.futures_oi.prev)} 比）", "增減是和再前一天比", "rvs(rv.slice(0, 12))"):
         assert w in APP, w
 
 

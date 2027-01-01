@@ -138,6 +138,7 @@ def warn_uncovered(closed, now) -> None:
 def is_adhoc_closure(d: date, today: date, n_twse: int, n_tpex: int, n_futures: int, failed: bool) -> bool:
     """
     臨時休市：日期已過、上市與上櫃都沒有行情、期交所也沒有日盤，而且這些查詢都沒有失敗。
+    呼叫端另外確認當天沒有法人、融資融券（第 241 輪）：期交所官方只給最新一天，更早的日子一定是 0。
     三個來源分屬不同主機；任一查詢失敗（failed）都不判定，官方端點短暫異常不會變成永久缺口。
     """
     return d < today and not failed and n_twse == 0 and n_tpex == 0 and n_futures == 0

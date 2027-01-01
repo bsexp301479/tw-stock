@@ -15,6 +15,7 @@ from twstock.fetch import FetchError  # noqa: E402
 STK, HELP, EXP, APP = ((ROOT / p).read_text(encoding="utf-8") for p in ("site/stock.js", "site/help.js", "twstock/export.py", "site/app.js"))
 DAY = {"Date": "20261231", "Contract": "TX", "ContractMonth(Week)": "202701", "Open": "38425", "High": "39205", "Low": "38424", "Last": "38870", "Change": "-320",
        "Volume": "38445", "SettlementPrice": "38875", "OpenInterest": "122518", "TradingSession": "一般"}
+DAY6 = [{**DAY, "ContractMonth(Week)": m} for m in ("202701", "202702", "202703", "202706", "202709", "202712")]   # 第 241 輪：日盤固定 6 個月份
 NIGHT = {**DAY, "TradingSession": "盤後", "SettlementPrice": "NULL", "OpenInterest": "-", "High": "-"}
 OI = {"Date": "20261231", "ContractCode": "小型臺指期貨", "Item": "外資及陸資", "TradingVolume(Long)": "98028", "TradingVolume(Short)": "97410", "TradingVolume(Net)": "618",
       "OpenInterest(Long)": "5", "OpenInterest(Short)": "83", "OpenInterest(Net)": "-78", "ContractValueofOpenInterest(Net)(Thousands)": "-160283"}
@@ -47,12 +48,12 @@ def _run(start, end, old=None):
 
     def req(method, url, **k):
         if "openapi" in url:
-            return [DAY]
+            return DAY6
         assert k["isolated"] is True
         asked.append((k["data"]["queryStartDate"], k["data"]["queryEndDate"]))
         raise FetchError("403")
     with mock.patch.object(F, "request", req), mock.patch.object(F.db, "connect", mock.MagicMock()), mock.patch.object(F, "load_closed", lambda c: {date(2027, 1, 1)}), \
-            mock.patch.object(F, "merge_futures", lambda c, rows: wrote.extend(r["trade_date"] for r in rows)), contextlib.redirect_stdout(io.StringIO()):
+            mock.patch.object(F, "merge_futures", lambda c, rows: wrote.extend(sorted({r["trade_date"] for r in rows}))), contextlib.redirect_stdout(io.StringIO()):
         try:
             F.collect_futures(start, end, older=True)
             return wrote, asked, False

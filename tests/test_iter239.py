@@ -22,7 +22,7 @@ def test_all():
     assert W not in line("futures", H.OK) and W not in line("margin.TWSE", H.ABNORMAL) and W not in line("futures", H.ABNORMAL, day=date(2026, 12, 31))
     assert W not in line("futures", H.PENDING, nxt=None)
     src = (ROOT / "twstock" / "collectors" / "catchup.py").read_text(encoding="utf-8")
-    assert "export, data_date, nxt)))" in src
+    assert "export, data_date, nxt,\n" in src
     from twstock.tradingcal import trading_days
     assert next(iter(trading_days(date(2027, 1, 30), date(2027, 2, 28), {date(2027, 2, 1)}))) == date(2027, 2, 2)
 

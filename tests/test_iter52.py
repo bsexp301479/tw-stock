@@ -442,7 +442,7 @@ def check_card(stk=STK):
 
 def test_card():
     assert check_card()
-    assert sha(_grab(STK, "renderFin")) == "680ddcc358be"
+    assert sha(_grab(STK, "renderFin")) == "3945c38e4613"
     assert "  if (tab === 'fund') { renderRevenue(data.revenue); if (F) renderFin(F); }\n  if (tab === 'fund' && F && data.bs) renderBs(data.bs, F);" in STK
     assert STK.index("function renderFin(") < STK.index("function renderBs(") < STK.index("function renderRevenue(")
     assert len(re.findall(r"noteHTML\((['`])(.+?)\1,", APP + STK)) == 8 and "<div id=\"finBox\"></div></div>` : ''}" in STK
