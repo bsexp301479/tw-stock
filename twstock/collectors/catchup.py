@@ -339,7 +339,7 @@ SPEC_KEYS = {s.key for s in health.SPECS}
 AGAIN = "python3 -m twstock collect --catch-up"
 
 
-def last_lines(result, items, days, n, undated, aux, gap, offline, export, data_date) -> list:
+def last_lines(result, items, days, n, undated, aux, gap, offline, export, data_date, nxt=None) -> list:
     """
     第 183 輪 U183-A2（R1089）：收集的最後兩行：這次收到了沒、要不要再跑；網站檔案更新了沒、能不能部署。
     n = 回溯的交易日數（collect --date 是 0）；undated = 沒有日期的資料失敗幾項；aux = 不算異常的附屬資料失敗；
@@ -361,6 +361,8 @@ def last_lines(result, items, days, n, undated, aux, gap, offline, export, data_
         a = f"⏳ {day}還有 {len(wait)} 項尚未公布，多半晚上 10 點後才齊，請到時再執行 {AGAIN}"
     else:
         a = f"✅ {day}收集齊全{f'（近 {n} 個交易日）' if n else ''}"
+    if nxt and any(k in health.LATEST_ONLY and d == days[-1] for k, d in bad | wait):     # 第 239 輪 R1312：nxt = 最新一天的下一個交易日
+        a += f"；期貨官方只給最新一天，最晚 {nxt:%m/%d} 中午前要收到，之後補不回來"
     if aux and not offline:
         a += f"；另有 {len(aux)} 項附屬資料失敗（見上方 ⚠️），下次執行會再試"
     d = f"{data_date:%m/%d}" if data_date else "最新資料日"
@@ -532,5 +534,6 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         health.notify_once(problems, now.date())
     aux = [k for k in errors if k not in undated_errors and k not in SPEC_KEYS and not isinstance(k, tuple)]
     export = "failed" if export_failed else "held" if held else "done" if need_export else "off" if no_export else "same"
-    print("\n" + "\n".join(last_lines(result, items, day_list, len(plan["days"]) if not date_ else 0, len(undated_errors), aux, gap_hint, fetch.offline() and not any(written.values()), export, data_date)))
+    nxt = next(iter(trading_days(day_list[-1] + timedelta(days=1), day_list[-1] + timedelta(days=30), closed)), None) if day_list else None
+    print("\n" + "\n".join(last_lines(result, items, day_list, len(plan["days"]) if not date_ else 0, len(undated_errors), aux, gap_hint, fetch.offline() and not any(written.values()), export, data_date, nxt)))
     return 1 if result == health.ABNORMAL else 0
