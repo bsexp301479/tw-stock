@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=fe61a4df", "stock.js?v=4f9e7060", "tools.js?v=e6b38ae4", "help.js?v=d4201b49", "compare.js?v=db859ccd")))
+            and all(s in html for s in ("app.css?v=fe61a4df", "stock.js?v=ebbdc783", "tools.js?v=e6b38ae4", "help.js?v=d4201b49", "compare.js?v=db859ccd")))
 
 
 def check_words(app=APP, readme=README, it=ITER):

@@ -230,7 +230,7 @@ const unitHTML = vu => { const g = {}; for (const k in vu) for (const c of [fals
   return Object.entries(g).map(([t, n]) => `<div class="muted small val-note">${t}的官方${n.join('、')}和股價不是同一個每股單位${t.includes('倍') ? '，由本站依官方發行股數增加的倍數換算後，列入一年位置與河流圖' : '（股本變動後還沒換算，或提早換算），不列入一年位置與河流圖'}</div>`).join(''); };
 function bandHTML(data, capSub) {
   const h = '<section class="sec card"><div class="sec-h"><h2 id="bandT">本益比河流圖（近一年）</h2>';
-  if (!data.band) return `${h}</div><div class="muted small">${capSub ? capSub + '；股本變動後 90 天內不畫河流圖' : data.vu ? '扣除官方值還沒換算的日子後天數不足，或今天的官方值還沒換算，不畫河流圖' : '近一年有官方本益比、淨值比的天數都不足 120 天，不畫河流圖'}</div></section>`;
+  if (!data.band) return `${h}</div><div class="muted small">${capSub ? capSub + '；股本變動後 90 天內不畫河流圖' : data.vu ? '扣除官方值還沒換算的日子後天數不足，或今天的官方值還沒換算，不畫河流圖' : data.bs && data.bs.bv <= 0 ? '每股淨值為負，不畫淨值比河流圖；近一年有官方本益比的天數不足 120 天，也不畫本益比河流圖' : '近一年有官方本益比、淨值比的天數都不足 120 天，不畫河流圖'}</div></section>`;
   return `${h}<span class="sp"></span>${segHTML('bandSeg', [['pe', '本益比'], ['pb', '淨值比']], bandView(data))}</div><div id="bandBox"></div></section>`;
 }
 function renderBand(data, k) {
@@ -378,12 +378,13 @@ window.renderStock = async function (code, sub) {
     change == null ? `昨收 ${pfmt(exLast.p)}，參考價 ${pfmt(exLast.r)}` : pfmt(close - change) === pfmt(exLast.p) ? `參考價 ${pfmt(exLast.p)}，和昨收相同` : `漲跌是和參考價 ${pfmt(close - change)} 比，不是和昨收 ${pfmt(exLast.p)} 比`}</span>`;
   const mode = kMode();
   const adjMode = localStore('kadj', '還原');
-  const fund = data.fund || {};
+  const fund = data.fund || {}, pbNo = data.bs && data.bs.bv <= 0 && fund.pb != null ? '每股淨值為負，不適用' : '';   // 第 240 輪 R1313：官方淨值比用絕對值算，淨值為負時不顯示
+  if (pbNo) { fund.pb = null; if (data.band) delete data.band.pb; if (data.band && !data.band.pe) data.band = null; }
   // P16：股本變動事件 90 天內，本益比與殖利率加註
   const cap = data.capchg, capSub = cap ? `${md(cap.d)} ${evName((data.ev || []).find(e => e.d === cap.d) || cap)}，官方值可能尚未調整` : '';
   // P9：本益比、殖利率卡的資料日（與 P16 註記並列）；值為空時說明是官方未提供
   // 第 10 輪 P24：淨值比卡也標資料日（cap = false：股本變動註記照舊只在本益比、殖利率卡）
-  const fundSub = (v, cap = true, no) => [v == null && fund.date ? no || '官方未提供' : '', fund.date ? '資料 ' + md(fund.date) : '', cap ? capSub : ''].filter(Boolean).join('；');
+  const fundSub = (v, cap = true, no) => [v == null ? no || '官方未提供' : '', fund.date ? '資料 ' + md(fund.date) : '', cap ? capSub : ''].filter(Boolean).join('；');
   // 第 9 輪 F9-4（B7）：估值一年位置；股本變動、虧損、無股利、新上市時匯出沒有該欄
   const uw = data.uw ? `官方本益比、淨值比還沒反映 ${md(data.uw)} 的配股` : '';   // 第 145 輪 F145-22：只加說明，不改數字
   const VAL = data.val;
@@ -434,7 +435,7 @@ window.renderStock = async function (code, sub) {
   // B2：融資融券指標卡。margin 不存在 = 尚無融資融券資料（不顯示）；null = 不在信用交易清單
   const MG = data.margin;
   const mgNote = MG?.nt ? [...data.market === 'TWSE' ? MG.nt : MG.nt.replace(/[^OX]/g, '')].map(ch => MARGIN_NOTE[ch]).filter(Boolean).join('、') : '';
-  const mgCards = MG === undefined ? [] : MG === null ? [['信用交易', '無信用交易', 'flat', '不在融資融券清單']]
+  const mgCards = MG === undefined ? [] : MG === null ? [gone ? ['信用交易', '--', 'flat', '沒有最新行情'] : ['信用交易', '無信用交易', 'flat', '不在融資融券清單']]
     : [['融資餘額', fmt(MG.mb) + ' 張', '', subs(`1日 ${sgn(MG.m1, 0)}　5日 ${MG.m5 == null ? '--' : sgn(MG.m5, 0)}`, !E && runTxt(balStreak(data.mg, P.d, 'mb', MG.d), '增', '減'))],
        ['融券餘額', fmt(MG.sb) + ' 張', '', `1日 ${sgn(MG.s1, 0)}`],
        ['券資比', MG.sr == null ? '--' : fmt(MG.sr, 2) + '%', '', ''],
@@ -551,7 +552,7 @@ window.renderStock = async function (code, sub) {
     ${pageTabsHTML('stockTabSeg', E ? ETF_TABS : STOCK_TABS, tab)}
     ${tab === 'chip' ? '' : `<section class="sec metrics${tab === 'k' ? ' kv' : ' m3'}">
       ${cardsHTML(tab === 'k' ? kvCards
-        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe, true, peNo), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false), valSub('pb', fund.pb))],
+        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe, true, peNo), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false, pbNo), valSub('pb', fund.pb))],
          ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), fund.dy > 0 && dyMk ? dyMk : valSub('dy', fund.dy))]])}
     </section>`}
     ${tab === 'chip' ? `<div class="sec chip-rng" style="flex-wrap:wrap"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}${tip}</div>
@@ -1284,11 +1285,12 @@ function renderFin(F) {
   const cy = F.c.ey != null ? (epsLow(F.c.ey, F.c.eb) ? `基期低（去年同期 ${fmt(F.c.eb, 2)} 元）` : sgn(F.c.ey, 1) + '%')
     : F.c.eb != null && F.c.eb <= 0 && F.c.e > 0 ? '轉盈' : '--';
   const pc1 = v => v == null ? '--' : fmt(v, 1) + '%';
-  const stats = [['單季 EPS', fmt(L[1], 2), cls(L[2]), `年增 ${ey(L[2], L[1], base?.[1])}`],
+  const no1 = L[1] == null && F.c.e != null ? '沒有上一季的累計，無法相減' : '', noM = no1 || (L[5] === 0 ? '當季營收為 0，無法計算' : '');   // 第 240 輪 R1314
+  const stats = [['單季 EPS', fmt(L[1], 2), cls(L[2]), no1 || `年增 ${ey(L[2], L[1], base?.[1])}`],
     ['累計 EPS', fmt(F.c.e, 2), '', `${q === 4 ? '全年' : `1～${q * 3} 月`}，年增 ${cy}`],
-    ...(F.t === 'ci' ? [['毛利率', pc1(L[3]), '', `去年同季 ${pc1(base?.[3])}`]] : []),
+    ...(F.t === 'ci' ? [['毛利率', pc1(L[3]), '', L[3] == null && noM || `去年同季 ${pc1(base?.[3])}`]] : []),
     ...(L[4] != null ? [['營益率', pc1(L[4]), '', `去年同季 ${pc1(base?.[4])}`]] : []),
-    ...(F.t === 'ci' && F.nm ? [['稅後淨利率', pc1(F.nm[F.nm.length - 1]), '', `去年同季 ${pc1(F.nm[Q.indexOf(base)])}`]] : []),   // 第 23 輪 F23-2：nm 和 q 逐季對齊；舊 JSON 沒有 nm 不顯示
+    ...(F.t === 'ci' && F.nm ? [['稅後淨利率', pc1(F.nm[F.nm.length - 1]), '', F.nm[F.nm.length - 1] == null && noM || `去年同季 ${pc1(F.nm[Q.indexOf(base)])}`]] : []),   // 第 23 輪 F23-2：nm 和 q 逐季對齊；舊 JSON 沒有 nm 不顯示
     ['近 4 季 EPS', fmt(F.e4, 2), '', `一年前 ${fmt(F.e4p, 2)}`]];
   const v = Q.map(r => r[1]).filter(isNum), mx = Math.max(0, ...v), mn = Math.min(0, ...v), span = mx - mn || 1, H = 110;
   const bar = r => { const e = r[1], c = e == null ? '' : r[2] == null ? 'flat' : r[2] >= 0 ? 'up' : 'dn';
@@ -1484,7 +1486,7 @@ function renderRevenueYoY(rows, amt, pc) {
   const cy = sp > 0 ? (sc / sp - 1) * 100 : null;
   const mom = m => cur(m)?.[3] ?? null, mt = m => `<span class="rv-m">月增 ${mom(m) == null ? '--' : sgn(mom(m)) + '%'}</span></td>`;   // 第 87 輪 F87-2（R428）：月增是官方值，1024 一欄、手機在年增下方小字
   const yoy = m => pc(cur(m)?.[4] ?? null).replace('</td>', (off(m) ? '<span class="sub2">官方</span>' : '') + mt(m));
-  const none = !both.length && !ofc, dif = ofc && (amt(sc) !== amt(sum(cur)) || amt(sp) !== amt(sum(prev)));
+  const none = !both.length && !ofc, dif = ofc && (amt(sc) !== amt(months.reduce((a, m) => a + (cur(m)?.[2] || 0), 0)) || amt(sp) !== amt(sum(prev)));
   const offNote = (list.some(off) ? `<div class="muted small${re || list.slice(0, 6).some(off) ? '' : ' rv-x" hidden="'}" style="margin-top:6px">標「官方」的年增是官方公布值，和用該月、去年同月營收算出的結果差 5 個百分點以上，可能是公司重編了去年的營收。` +
     (!re ? '' : sp == null ? '累計的去年同期要用重編後的數字，本站沒有收錄，也有月份無法從官方年增反推，所以寫「--」。' : '累計的去年同期，這些月份用官方年增反推，所以和表上各月相加不同。') + '</div>' : '') +
     (dif ? '<div class="muted small" style="margin-top:6px">累計與去年同期是官方公布的累計營收，和表上各月相加不同：可能是公司重編過更早月份的營收，或本站缺少某些月份。</div>' : '');
