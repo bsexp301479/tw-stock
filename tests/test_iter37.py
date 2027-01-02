@@ -203,7 +203,7 @@ console.log(JSON.stringify(out));"""
     o = _node(js)
     if o is None:
         return
-    assert o["cap"].endswith('<div class="muted small">09/29 減資，官方值可能尚未調整；股本變動後 90 天內不畫河流圖</div></section>') and "bandSeg" not in o["cap"]
+    assert o["cap"].endswith('<div class="muted small">09/29 減資，官方值可能尚未調整；股本變動後 90 天內（官方值還沒換算的到 180 天）不畫河流圖</div></section>') and "bandSeg" not in o["cap"]
     assert "近一年有官方本益比、淨值比的天數都不足 120 天，不畫河流圖" in o["none"] and "bandSeg" not in o["none"]
     assert '<div class="seg" id="bandSeg"><button data-v="pe" class="on">本益比</button><button data-v="pb" class="">淨值比</button></div>' in o["card"]
     assert o["card"].startswith('<section class="sec card"><div class="sec-h"><h2 id="bandT">本益比河流圖（近一年）</h2>') and '<div id="bandBox"></div>' in o["card"]

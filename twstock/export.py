@@ -3102,6 +3102,10 @@ def export_all() -> float:
         done = done and (not cap or cap_listed(cap, jumps.get(code, ())))
         cap = None if done else cap
         stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()), (bal or {}).get(code))   # 第 131 輪 F130-3；第 136 輪 F134-1；第 137 輪 F136-1
+        uw = None if cap or done else unit_wait(ev, jumps.get(code) or (), (bal or {}).get(code), next((x for x in reversed(iss) if x), None))   # 第 145 輪 F145-22：官方本益比、淨值比還沒反映的配股日
+        # 第 279 輪 A279-1（R1411）：滿 90 天但官方值到今天還沒換算（vu 最後一段到官方值的最後一天）、也沒有 uw 的說明 → 提醒與選股排除再延 90 天
+        if not (cap or done or uw) and code in fund and any(x[-1][1] == str(fund[code][3]) for x in vu.values()):
+            cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))
         rev_rows = _revenue_rows(revenue.get(code, []), rev_ytd.get(code))
         mrows = mper.get(code, {})
         conv = margin_conv(mrows, ev)
@@ -3156,7 +3160,7 @@ def export_all() -> float:
             # F9-4：估值一年位置；股本變動（cap）時官方值可能尚未調整，不輸出；只有窗口最後一天有官方值的股票才有
             **({"val": {"d": str(val_date), **stock_val[code]}} if stock_val.get(code) and not cap else {}),
             **({"band": {"d": str(val_date), **stock_band[code]}} if stock_band.get(code) and not cap else {}),   # 第 37 輪 F37-1：同 val 不輸出股本變動
-            **({"uw": uw} if not cap and not done and (uw := unit_wait(ev, jumps.get(code) or (), (bal or {}).get(code), next((x for x in reversed(iss) if x), None))) else {}),   # 第 145 輪 F145-22：官方本益比、淨值比還沒反映的配股日
+            **({"uw": uw} if uw else {}),
             **({"vu": vu} if vu and not cap else {}),             # 第 131 輪 F130-3：官方值還沒換算、不列入 val 與 band 的日期
             **({"alerts": alerts[code]} if code in alerts else {}),
             # 該市場有融資融券資料時才有 margin；null = 不在信用交易清單（無信用交易）

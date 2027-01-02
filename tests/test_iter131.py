@@ -135,7 +135,7 @@ console.log(JSON.stringify({ hid, year: unitTxt({ pb: [['2025-12-23', '2026-03-1
     u, z = "線斷開 = 11/18～11/18（1 天）官方值和股價不是同一個每股單位", "線斷開 = 當時近 4 季 EPS ≤ 0"
     return (o["hid"] == ["0100"] * 5 + ["0000"] and o["year"] == "2025/12/23～2026/03/13（49 天）" and o["two"] == line("07/27～07/29（3 天）的官方本益比") + line("08/10～10/22（51 天）的官方淨值比") and o["one"] == line("08/10～10/22（51 天）的官方本益比、淨值比")
             and u in o["gap"] and z not in o["gap"] and u not in o["loss"] and z in o["loss"] and u in o["both"] and z in o["both"]
-            and "或今天的官方值還沒換算" in o["none"] and "或今天的官方值還沒換算" in o["nob"] and "還沒換算" not in o["cap"]
+            and "或今天的官方值還沒換算" in o["none"] and "或今天的官方值還沒換算" in o["nob"] and "或今天的官方值" not in o["cap"]
             and stk.count("${data.vu ? unitHTML(data.vu) : ''}\n    ${finUp ?") == 1)
 
 

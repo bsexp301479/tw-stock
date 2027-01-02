@@ -1,5 +1,6 @@
 """第 268 輪測試：兩段處置的標籤、股本變動後核對官方值、ETF 的 KD 與 RSI。不連網、不連資料庫。執行：python3 tests/test_iter268.py"""
 import sys
+from datetime import date, timedelta
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -17,8 +18,15 @@ def check_cap(f=export.cap_done):
 
 
 def check_wire(app=APP, stk=STK, src=EXP):
-    return ("if x <= fund[code][3] and y), None), fund[code][1]," in src and "if not cap and not done and (uw :=" in src and src.index("cap = _cap_event(ev, latest_date)") < src.index("cap = None if done else cap") < src.index('{"capchg": cap}')
+    return ("if x <= fund[code][3] and y), None), fund[code][1]," in src and "uw = None if cap or done else unit_wait(" in src and src.index("cap = _cap_event(ev, latest_date)") < src.index("cap = None if done else cap") < src.index('{"capchg": cap}')
             and ": App.dspOver?.(e) ? `處置已結束" in app and "if (!E) onSeg('oscSeg'" not in stk and "E ? 'MACD'" not in stk)
+
+
+def check_late(src=EXP):
+    """第 279 輪 R1411：滿 90 天、官方值到今天還沒換算、沒有 uw 的說明 → 再延 90 天；第 181 天起不算。"""
+    ev, f = [{"d": "2026-10-06", "t": "權息", "p": 20.0, "r": 15.0}], lambda d: export._cap_event(ev, d - timedelta(days=export.CAP_DAYS))   # noqa: E731
+    return (export._cap_event(ev, date(2027, 1, 4)) and not export._cap_event(ev, date(2027, 1, 5)) and f(date(2027, 1, 5)) == f(date(2027, 4, 4)) == {"d": "2026-10-06", "t": "權息"} and f(date(2027, 4, 5)) is None
+            and "if not (cap or done or uw) and code in fund and any(x[-1][1] == str(fund[code][3]) for x in vu.values()):\n            cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))" in src)
 
 
 def check_listed(f=export.cap_listed):
@@ -29,6 +37,6 @@ def check_listed(f=export.cap_listed):
 
 
 if __name__ == "__main__":
-    assert check_cap() and check_wire() and check_listed() and not check_listed(lambda c, j: True)
+    assert check_cap() and check_wire() and check_late() and check_listed() and not check_listed(lambda c, j: True)
     assert not check_cap(lambda px, pb, n, e: True) and not check_wire(app=APP.replace(": App.dspOver?.(e) ?", ": e === end && App.dspOver?.(e) ?"))
     print("test_iter268 OK")

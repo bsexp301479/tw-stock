@@ -2078,7 +2078,7 @@ const SCR_COLS = {
   kh4: ['千張4週增減', x => x.kh4, v => sgn(v) + '點'],   // 第 150 輪 C148-4
   dtr: ['當沖比率', x => x.dtr, v => fmt(v, 2) + '%'], dtr20: ['20日當沖', x => x.dtr20, v => fmt(v, 2) + '%'], dtl: ['成交張數', x => x.dtl, v => fmt(v)],   // 第 55 輪
 };
-const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更，官方本益比、殖利率可能尚未調整，也不算淨值比位置">股本變動</i>';
+const CAP_TAG = '<i class="al al-c" title="90 天內有除權、減資或面額變更（官方值還沒換算的到 180 天），官方本益比、殖利率可能尚未調整，也不算淨值比位置">股本變動</i>';
 // 第 13 輪 F13-1：把第 i 欄（排序欄）移到第 2 欄（名稱之後），手機不用橫向捲動就看得到；整欄移動，th 的 data-k 跟著走
 function keyCol(i, t = $('#view table.tbl')) {
   if (t && i > 1) for (const tr of t.rows) if (tr.cells.length > i) tr.insertBefore(tr.cells[i], tr.cells[1]);

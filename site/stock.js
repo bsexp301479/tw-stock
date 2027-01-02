@@ -232,7 +232,7 @@ const unitHTML = vu => { const g = {}; for (const k in vu) for (const c of [fals
   return Object.entries(g).map(([t, n]) => `<div class="muted small val-note">${t}的官方${n.join('、')}和股價不是同一個每股單位${t.includes('倍') ? '，由本站依官方發行股數增加的倍數換算後，列入一年位置與河流圖' : '（股本變動後還沒換算，或提早換算），不列入一年位置與河流圖'}</div>`).join(''); };
 function bandHTML(data, capSub) {
   const h = '<section class="sec card"><div class="sec-h"><h2 id="bandT">本益比河流圖（近一年）</h2>';
-  if (!data.band) return `${h}</div><div class="muted small">${capSub ? capSub + '；股本變動後 90 天內不畫河流圖' : data.vu ? '扣除官方值還沒換算的日子後天數不足，或今天的官方值還沒換算，不畫河流圖' : data.bs && data.bs.bv <= 0 ? '每股淨值為負，不畫淨值比河流圖；近一年有官方本益比的天數不足 120 天，也不畫本益比河流圖' : '近一年有官方本益比、淨值比的天數都不足 120 天，不畫河流圖'}</div></section>`;
+  if (!data.band) return `${h}</div><div class="muted small">${capSub ? capSub + '；股本變動後 90 天內（官方值還沒換算的到 180 天）不畫河流圖' : data.vu ? '扣除官方值還沒換算的日子後天數不足，或今天的官方值還沒換算，不畫河流圖' : data.bs && data.bs.bv <= 0 ? '每股淨值為負，不畫淨值比河流圖；近一年有官方本益比的天數不足 120 天，也不畫本益比河流圖' : '近一年有官方本益比、淨值比的天數都不足 120 天，不畫河流圖'}</div></section>`;
   return `${h}<span class="sp"></span>${segHTML('bandSeg', [['pe', '本益比'], ['pb', '淨值比']], bandView(data))}</div><div id="bandBox"></div></section>`;
 }
 function renderBand(data, k) {
