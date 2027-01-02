@@ -58,7 +58,7 @@
 
 **有問題時**執行 `python3 -m twstock check`：列出缺什麼與下一步的指令，最後兩行是網站檔案的資料日與最後備份。
 
-**換電腦時**：安裝後先照「備份與還原」還原最近的備份，再執行收集；沒有備份時，照「沒有備份時補歷史」依序補抓。
+**換電腦時**：舊電腦清掉之前，先把 `_backups/` 最新的一份備份帶走，並在自選頁按「備份／匯入」複製文字另存（自選與持股只存在瀏覽器裡，不在資料庫備份中），到新電腦再貼回匯入。安裝後先照「備份與還原」還原最近的備份，再執行收集；沒有備份時，照「沒有備份時補歷史」依序補抓。
 
 ### 沒有備份時補歷史
 
@@ -399,7 +399,7 @@ python -m twstock backup --direct --out D:\backups   # SQL Server 不在 Docker 
 
 1. 在專案資料夾執行 `docker cp ../_backups/TwStock_….bak MySqlServer:/var/opt/mssql/data/restore.bak`（備份在專案的上一層；容器名稱不同時請換掉 `MySqlServer`）
 2. 用能連 SQL Server 的工具（例如 VS Code 的 SQL Server 擴充功能）連到 `master`，執行 `RESTORE DATABASE [TwStock] FROM DISK = N'/var/opt/mssql/data/restore.bak' WITH REPLACE`。若出現無法開啟備份檔（Access is denied），先執行 `docker exec -u 0 MySqlServer chown mssql /var/opt/mssql/data/restore.bak`
-3. 執行 `python -m twstock check` 確認資料
+3. 執行 `python -m twstock setup-db`（補上備份之後才新增的資料表，不會動到已有的資料），再執行 `python -m twstock check` 確認資料
 
 備份只能還原到相同或較新版本的資料庫：Mac 預設的 Azure SQL Edge 可以搬到 SQL Server 2022，反過來不行。
 
