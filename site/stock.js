@@ -1536,7 +1536,7 @@ function drawRevenue(rows, ym) {
       hovertemplate: '累計年增 %{customdata}<extra></extra>' },
   ], {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { size: 10, color: text2 },
-    margin: { l: 44, r: 48, t: 8, b: 28 }, showlegend: false, hovermode: 'x unified', dragmode: false,
+    margin: { l: 44, r: 48, t: 8, b: 28 }, showlegend: false, hovermode: 'x unified', hoverdistance: 1, dragmode: false,
     hoverlabel: { bgcolor: css('--card2'), bordercolor: css('--border2'), font: { color: css('--text') } },
     xaxis: { type: 'category', tickangle: 0, tickvals: jan[1] ? jan : x.filter((_, i) => i % 6 === 0), fixedrange: true },
     yaxis: { gridcolor: grid, fixedrange: true, rangemode: 'tozero' },

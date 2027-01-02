@@ -67,7 +67,7 @@ console.log(JSON.stringify(['#/rank/screen%3Fs%3D3%26pe%3D15', '#/rank/screen?s=
 
 def check_route(app=APP, hlp=HLP):
     return ("(page === 'etf' && k && !arg && App.redraw !== App.nav ? '?' : arg, page === 'help' ? scrollAt[k] != null : sub)" in app and "const k = fresh === true ? null : history.state?.k;" in app
-            and "location.hash === c) route(/^#\\/(etf|help)/.test(c));" in app and "if (id && back !== true) requestAnimationFrame(" in hlp)
+            and "location.hash === c) route(/^#\\/(etf|help|today\\/ov$)/.test(c));" in app and "if (id && back !== true) requestAnimationFrame(" in hlp)
 
 
 def test_all():

@@ -414,7 +414,7 @@ function setupSearch() {
     if (s?.so) { localStore('etfSort', null, s.so); App.etfCols = 'flow'; }
     list.hidden = true; input.value = ''; input.blur(); hits = []; active = -1;
     if (s?.gk) { setGroup(s.gk); localStore('focus', null, s.f || s.n); Object.assign(App, { blOpen: s.gn || s.n, blAll: false, blJump: 1 }); }
-    if (c[0] === '#' && location.hash === c) route(/^#\/(etf|help)/.test(c));                   // 已在同一頁：網址不變，直接重畫；第 242 輪：ETF、名詞重新搜尋不算返回
+    if (c[0] === '#' && location.hash === c) route(/^#\/(etf|help|today\/ov$)/.test(c));                   // 已在同一頁：網址不變，直接重畫；第 242 輪：ETF、名詞重新搜尋不算返回；第 290 輪：總覽也回到最上面
     else location.hash = c[0] === '#' ? c : '#/stock/' + c;
   };
   const draw = () => {
@@ -441,8 +441,8 @@ function setupSearch() {
     const pick = all => { const rest = all.filter(([c]) => !c.toLowerCase().startsWith(q));   // 代號轉小寫：00981A
       return all.filter(([c]) => c.toLowerCase().startsWith(q)).concat(rest.filter(([, s]) => nm(s).startsWith(q)).sort(byTv), rest.filter(([, s]) => !nm(s).startsWith(q) && nm(s).includes(q)).sort(byTv)); };
     hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {}))).filter(h => !h[1].e).slice(0, 12);   // 第 99 輪 F82-10
-    const ws = input.value.replace(/[()（）]/g, ' ').replace(/\d{4,}[A-Z]?/i, ' $& ').trim().split(/\s+/).map(norm);                // 第 146 輪 F145-16：連在一起找不到時，每個詞都有的也算（元大 50 → 元大台灣50）；第 289 輪 A289-3（R1428）：「台積電(2330)」拆成名稱與代號
-    if (!hits.length && ws[1]) hits = [App.latest.stocks, App.latest.etfs?.rows || {}].flatMap(o => Object.entries(o).filter(([c, s]) => ws.every(w => c.toLowerCase() === w || nm(s).includes(w))).sort(byTv)).slice(0, 12);
+    const ws = input.value.replace(/[()（）]/g, ' ').replace(/\d{4,}([A-Z](?![A-Z\d]))?/i, ' $& ').trim().split(/\s+/).map(norm);                // 第 146 輪 F145-16：連在一起找不到時，每個詞都有的也算（元大 50 → 元大台灣50）；第 289 輪 A289-3（R1428）：「台積電(2330)」拆成名稱與代號
+    if (!hits.length && (ws[1] || ws[0] && /[()（）]/.test(input.value))) hits = [App.latest.stocks, App.latest.etfs?.rows || {}].flatMap(o => Object.entries(o).filter(([c, s]) => ws.every(w => c.toLowerCase() === w || nm(s).includes(w))).sort(byTv)).slice(0, 12);
     // 第 104 輪 F104-3：後面接族群、名詞各最多 3 筆（只比對名稱；符合的位置越前、名稱越短越先）
     const like = all => all.filter(([, s]) => nm(s).includes(q)).sort(([, a], [, b]) => nm(a).indexOf(q) - nm(b).indexOf(q) || a.n.length - b.n.length), near = all => like(all).slice(0, 3);
     const GN = { industry: '類股', chain: '產業鏈', concept: '概念股' }, find = (gk, n) => App.latest.groups?.[gk]?.find(g => g.name === n);

@@ -8,8 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 import test_iter122 as T122  # noqa: E402
 
-APP, CMP, CSS = ((ROOT / "site" / p).read_text(encoding="utf-8") for p in ("app.js", "compare.js", "app.css"))
-WS = r"input.value.replace(/[()（）]/g, ' ').replace(/\d{4,}[A-Z]?/i, ' $& ').trim().split(/\s+/)"
+APP, CMP, CSS, STK = ((ROOT / "site" / p).read_text(encoding="utf-8") for p in ("app.js", "compare.js", "app.css", "stock.js"))
+WS = r"input.value.replace(/[()（）]/g, ' ').replace(/\d{4,}([A-Z](?![A-Z\d]))?/i, ' $& ').trim().split(/\s+/)"
 
 
 def check_bubble(app=APP):
@@ -23,7 +23,7 @@ console.log(JSON.stringify([l.t.join(''), !l.s, hit(l.b, q)]));"""
     return r.returncode == 0 and json.loads(r.stdout) == ["半導體+720億", True, False]
 
 
-WANT = {"台積電(2330)": ["2330"], "台積電（2330）": ["2330"], "台積電2330": ["2330"], "2330台積電": ["2330"], "台積電": ["2330"], "主動統一(00981A)": ["00981A"], "台積電(1101)": None,
+WANT = {"台積電(2330)": ["2330"], "台積電（2330）": ["2330"], "台積電2330": ["2330"], "2330台積電": ["2330"], "台積電": ["2330"], "主動統一(00981A)": ["00981A"], "(2330)": ["2330"], "（台積電）": ["2330"], "台積電(": ["2330"], "2330abc": None, "00981A主動": ["00981A"], "()": None, "台積電(1101)": None,
         "大盤": "#/today/ov", "加權指數": "#/today/ov", "櫃買指數": "#/today/ov", "MA20": "#/help/bias", "漲最多": "#/rank/p+", "跌最多": "#/rank/p-", "月配ETF": "#/etf"}
 
 
@@ -37,7 +37,7 @@ def check_search(app=APP):
 
 
 def check_rest(app=APP, cmp=CMP, css=CSS):
-    return (app.count(WS) == 1 and cmp.count(WS) == 1 and '<span class="scr-o">　加條件 ▾</span>' in app
+    return ("hovermode: 'x unified', hoverdistance: 1," in STK and app.count(WS) == 1 and cmp.count(WS) == 1 and '<span class="scr-o">　加條件 ▾</span>' in app
             and ".scr-o{color:var(--blue);font-weight:400}.scr-panel[open] .scr-o{display:none}" in css)
 
 
