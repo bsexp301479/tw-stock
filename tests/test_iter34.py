@@ -358,7 +358,7 @@ console.log(JSON.stringify([tlFeePref(localStore('fee', null)), localStore('fee'
     keys = re.findall(r"localStore\('(\w+)'", TOOLS)
     assert set(keys) == {"fee"} and "localStorage" not in TOOLS and "sessionStorage" not in TOOLS
     g = _grab(TOOLS, "tlDraw")
-    assert "if (tab === 'dt' && (k === 'd' || k === 'm') && d > 0 && d <= 10 && m >= 0) localStore('fee', null, JSON.stringify({ d, m }));" in g   # 質借頁不存
+    assert "if (tab === 'dt' && (k === 'd' || k === 'm') && d > 0 && d <= 10 && m >= 0) {\n      localStore('fee', null, JSON.stringify({ d, m }));" in g   # 質借頁不存
 
 
 def test_route():

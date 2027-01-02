@@ -477,6 +477,17 @@ def div_screen(dv, today):
     return {"dvd": r.get("d"), "dvp": r.get("p"), "dvn": r.get("n"), "dvx": (r.get("x") or [None, None])[1], "dvk": len(y)}
 
 
+def dv_cash(dv, today):
+    """近一年（365 天，不含去年同一天）的現金股利列，去年同一季不重複算；同 stock.js dvYear 的 c（第 257、258、273 輪；第 274 輪 QA273-1（R1404）：dy_year、div_over 共用）。"""
+    m = [r for r in dv if r["t"] != "權"]
+    day = lambda r: date.fromisoformat(r["d"])
+    k = lambda y: sum(day(r).year == y for r in m)
+    only = 0 < k(today.year) >= k(today.year - 1)                  # 今年的次數已達去年，去年較早的不算
+    gap = lambda r: (day(m[-1]) - day(r)).days
+    return [r for r in m if (today - day(r)).days < 365 and not (only and day(r).year < today.year and gap(r) >= 200
+                                                                 or day(r).year < day(m[-1]).year and gap(r) >= 345)]
+
+
 def dy_year(dv, official, ev, close, dy, listed, today):
     """
     第 152 輪 B148-4（R853、R854）：近 365 天現金股利 ÷ 收盤 %（同 stock.js dvSumHTML），和官方殖利率 dy 差 0.3 個百分點以上、而且差 15% 以上才輸出，其餘 None。
@@ -484,7 +495,7 @@ def dy_year(dv, official, ev, close, dy, listed, today):
     差距可能只是次數造成的也不輸出：比前一年多次而較高（剛改成一年多次，會加到兩個年度的股利）、比前一年少次而較低（可能還沒發完）。
     """
     n = lambda d: (today - (d if isinstance(d, date) else date.fromisoformat(d))).days
-    y = [r.get("c") for r in dv if r["t"] != "權" and n(r["d"]) < 365]
+    y = [r.get("c") for r in dv_cash(dv, today)]
     if not (y and close and dy is not None and listed) or None in y or n(listed) < 365 or any(e["t"] != "息" and n(e["d"]) <= 365 for e in ev):
         return None
     r = round(sum(round(c + 1e-9, 4) for c in y) / close * 100, 2)
@@ -2227,13 +2238,7 @@ def fin_core(cum: dict) -> dict:
 def div_over(dv, ev, fin, latest_date):
     """第 196 輪 A196-2（R1156）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS → 1（規則同 stock.js dvOver；兩邊由 test_iter196 逐檔比對）。"""
     near = lambda d: (latest_date - date.fromisoformat(d)).days < 365
-    m = [r for r in dv if r["t"] != "權"]
-    k = lambda y: sum(r["d"][:4] == str(y) for r in m)
-    only = 0 < k(latest_date.year) >= k(latest_date.year - 1)     # 第 257 輪 A257-1（R1364）：同 stock.js dvYear，今年的次數已達去年，去年較早的不算
-    day = lambda r: date.fromisoformat(r["d"])
-    gap = lambda r: (day(m[-1]) - day(r)).days
-    c = [r for r in m if near(r["d"]) and not (only and day(r).year < latest_date.year and gap(r) >= 200     # 第 258 輪 QA257-1（R1366）：不到 200 天的照算
-                                               or day(r).year < day(m[-1]).year and gap(r) >= 345)]          # 第 273 輪 A273-1（R1400）：同一季不重複算
+    c = dv_cash(dv, latest_date)
     if not c or not fin or any(a[1] is None or a[0] > fin["q"][-1][0] - 100 for a in fin.get("adj") or []) or any(r.get("c") is None or r.get("o") is not None for r in c) \
             or any(near(e["d"]) and e["t"] != "息" and e.get("k") != "c" for e in ev):
         return None

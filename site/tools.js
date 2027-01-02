@@ -486,6 +486,8 @@ async function tlLoad(code) {
   // 第 197 輪：槓桿、反向、期貨 ETF（代號 L、R、U 結尾）的漲跌幅不是 ±10%；近一年配息和平常差很多時，成本殖利率下面加一行（y1 = 帶入值，改過就不寫）
   TL.info.lr = E && /[LRU]$/.test(code) ? '槓桿、反向、期貨 ETF 的漲跌幅規定不同' : '';
   TL.info.dm = [o.y1, !E || !o.y1 ? '' : E.y1 ? '掛牌未滿一年' : E.dvm >= 1.5 ? `近一年配息是${dvmTxt(E)}` : ''];
+  // 第 274 輪 A274-1（R1402）：股利發放後又配股、減資，個股頁不計算比率（同 stock.js dvSumHTML 的 chg），這裡提醒
+  if (!E && o.y1 && (d.ev || []).some(v => v.t !== '息' && v.k !== 'c' && !v.sp && Date.parse(last) - Date.parse(v.d) < 365 * 864e5)) TL.info.dm[1] = '近一年股本有變動，可能不準';
   Object.assign(TL.dv, o, { p: c, k: E ? 'e' : 's' });
 }
 // 第 115 輪 F114-5（R549）：帶入這檔的持股（holdLoad，不進網址）。持股沒變就不動，保留使用者改過的數字；平均成本已填其他筆或改過第 1 筆時不動。QA135-1：有股本變動的代號，第 1 筆還是帶入的數字就跟著更新（照提醒改好持股再回來，不留變更前的那一筆）
@@ -532,7 +534,10 @@ function tlDraw(tab) {
     st[k] = e.target.value;
     $('#tlOut').innerHTML = draw();
     const d = tlNum(st.d, 2), m = tlNum(I && I.fx ? TL.keep[0] : st.m, 0);
-    if (tab === 'dt' && (k === 'd' || k === 'm') && d > 0 && d <= 10 && m >= 0) localStore('fee', null, JSON.stringify({ d, m }));
+    if (tab === 'dt' && (k === 'd' || k === 'm') && d > 0 && d <= 10 && m >= 0) {
+      localStore('fee', null, JSON.stringify({ d, m }));
+      if (TL.ac.d != null && (k === 'd' || !(I && I.fx))) TL.ac[k] = st[k];             // 第 274 輪 A274-2（R1403）：平均成本頁開過的也跟著改，和自選、個股頁首的損益一致
+    }
   });
   $('#tlForm').addEventListener('click', e => {
     const b = e.target.closest('button'), g = b && b.closest('[data-g]');
