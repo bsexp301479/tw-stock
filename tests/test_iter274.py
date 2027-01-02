@@ -16,9 +16,17 @@ def check_fee():
     o = T41._flow("""
   TL.dt.d = '10'; TL.dt.m = '20'; await window.renderTools('ac'); await window.renderTools('dt'); inp('d', '2.8'); r.d = [TL.ac.d, TL.ac.m];
   inp('m', '1'); r.m = [TL.ac.d, TL.ac.m]; inp('d', ''); r.bad = TL.ac.d;
+  inp('d', '6'); inp('m', ''); inp('d', '7'); inp('m', '20'); r.two = [TL.ac.d, TL.ac.m];
   await window.renderTools('ac'); inp('d', '5'); r.own = [TL.dt.d, TL.ac.d];
 """)
-    return o is None or [o["d"], o["m"], o["bad"]] == [["2.8", "20"], ["2.8", "1"], "2.8"] and o["own"][1] == "5" and o["own"][0] != "5"
+    return o is None or [o["d"], o["m"], o["bad"]] == [["2.8", "20"], ["2.8", "1"], "2.8"] and o["two"] == ["7", "20"] and o["own"][1] == "5" and o["own"][0] != "5"
+
+
+def check_cp():
+    """第 275 輪 R1406：每月投入一整年剛好長填的年率；每月月底投入的結果少於每年年初一次投入同樣的總額，多於年底才投入。"""
+    o = T41.T._node(T41.T._js("const f = (r, n) => tlCompound({ P: 0, M: 10000, r, n, y: 0 }).pop()[2]; console.log(JSON.stringify([f(8, 30), f(0, 3), f(-50, 1), f(-99, 2), f(100, 1)]));"))
+    b = lambda r, n: sum(120000 * (1 + r / 100) ** k for k in range(1, n + 1))   # noqa: E731
+    return o is None or abs(o[0] - 14085506) < 1 and b(8, 30) / 1.08 < o[0] < b(8, 30) and o[1] == 360000 and b(-50, 1) < o[2] < 120000 and o[3] > 0 and 120000 < o[4] < 240000
 
 
 def check_chg(tls=TLS):
@@ -35,7 +43,7 @@ def check_dy1():
 
 
 if __name__ == "__main__":
-    for t in (check_fee, check_chg, check_dy1):
+    for t in (check_fee, check_cp, check_chg, check_dy1):
         assert t(), t.__name__
     assert not check_chg(TLS.replace("!E && o.y1 &&", "o.y1 &&"))
     print("test_iter274 OK")

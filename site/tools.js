@@ -62,9 +62,9 @@ function tlBreak(o) {
   return { th, p: null };
 }
 
-// 複利：單筆 P 每年複利、每月 M 以 r ÷ 12 按月複利（期初投入多一個月）；y 殖利率：每年底市值 × y 為股利，re 再投入（併入單筆），否則累計為已領股利
+// 複利：單筆 P 每年複利、每月 M 按月複利、一整年剛好長 r（第 275 輪 A275-1（R1406）：原本 r ÷ 12，一年會長得比填的多；期初投入多一個月）；y 殖利率：每年底市值 × y 為股利，re 再投入（併入單筆），否則累計為已領股利
 function tlCompound(o) {
-  const i = o.r / 1200, rows = [];
+  const i = (1 + o.r / 100) ** (1 / 12) - 1, rows = [];
   let a = o.P, m = 0, paid = 0;
   for (let y = 1; y <= o.n; y++) {
     a *= 1 + o.r / 100;
@@ -536,7 +536,7 @@ function tlDraw(tab) {
     const d = tlNum(st.d, 2), m = tlNum(I && I.fx ? TL.keep[0] : st.m, 0);
     if (tab === 'dt' && (k === 'd' || k === 'm') && d > 0 && d <= 10 && m >= 0) {
       localStore('fee', null, JSON.stringify({ d, m }));
-      if (TL.ac.d != null && (k === 'd' || !(I && I.fx))) TL.ac[k] = st[k];             // 第 274 輪 A274-2（R1403）：平均成本頁開過的也跟著改，和自選、個股頁首的損益一致
+      if (TL.ac.d != null) Object.assign(TL.ac, { d: st.d }, I && I.fx ? null : { m: st.m });   // 第 274 輪 A274-2（R1403）：平均成本頁開過的也跟著改，和自選、個股頁首的損益一致；QA274-1：兩格一起
     }
   });
   $('#tlForm').addEventListener('click', e => {

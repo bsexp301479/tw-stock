@@ -192,7 +192,7 @@ console.log(JSON.stringify([v({ P: 100000, r: 6, n: 20 }), v({ M: 5000, r: 6, n:
     o = _node(_js(js))
     if o is None:
         return
-    want = [(320714, 0), (2310204, 0), (2321755, 0), (601000, 0), (162889, 0), (100000, 50000), (320714, 0)]
+    want = [(320714, 0), (2267193, 0), (2278229, 0), (601000, 0), (162889, 0), (100000, 50000), (320714, 0)]
     for (y, inv, v, paid), (wv, wp) in zip(o, want):
         assert abs(v - wv) <= 1 and abs(paid - wp) <= 1, o
     assert o[3][1] == 601000                                                     # r = 0：等於本金合計
@@ -209,7 +209,7 @@ console.log(JSON.stringify([f({}), f({ r: '6', n: '20' }), f({ P: '100000', M: '
         return
     empty, m20, out, noy, bad, zero, n51, neg, n3, fy, fn = o
     assert "請輸入年報酬率（自行假設" in empty and "<table" not in empty               # 年報酬率空白：不顯示結果
-    assert "2,310,204 元" in m20 and "1,200,000 元" in m20 and "+1,110,204 元" in m20 and m20.count('<tr class="tl-x">') == 16   # 手機只留 5、10、15、20 年
+    assert "2,267,193 元" in m20 and "1,200,000 元" in m20 and "+1,067,193 元" in m20 and m20.count('<tr class="tl-x">') == 16   # 手機只留 5、10、15、20 年
     assert "顯示每一年" in m20 and "顯示每一年" not in n3
     assert "<th>已領股利</th><td class=\"num \">50,000 元</td>" in out and "增加金額（含已領股利）" in out and "領出不再投入" in out
     assert "請輸入殖利率" in noy and "價格年變動率（%）" in fy and "本站最新殖利率 1.05%" in fy and 'value="1.05"' in fy
@@ -462,8 +462,8 @@ def test_qa_compound_monthly_dividend():
         a, m, paid = Fraction(P), Fraction(0), Fraction(0)
         for _ in range(n):
             a *= 1 + Fraction(r, 100)
-            for _ in range(12):
-                m = m * (1 + Fraction(r, 1200)) + M
+            i = 1.06 ** (1 / 12) - 1                                     # 第 275 輪 R1406：每月投入一整年剛好長 r（6%）
+            m = m * (1 + Fraction(r, 100)) + Fraction(M * 0.06 / i)
             dv = (a + m) * Fraction(y, 100)
             if re_:
                 a += dv
