@@ -359,7 +359,8 @@ function setupSearch() {
   const input = $('#q'), list = $('#qList');
   let hits = [], active = -1;
   // 第 104 輪 F104-1（R503）：比對前統一寫法——全形轉半形、小寫、臺＝台、去空白與結尾 .TW／.TWO；ETF 與重大訊息的篩選框共用
-  const norm = App.norm = s => s.normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/\s+|\.two?\s*$/g, ''), nm = s => norm(s.n);
+  // 第 305 輪 A305-1（R1448）：名稱的 * 與 - 也不比對，「矽力-KY」「世芯KY」找得到「矽力*-KY」「世芯-KY」
+  const norm = App.norm = s => s.normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/[\s*-]+|\.two?\s*$/g, ''), nm = s => norm(s.n);
   // 第 198 輪 B198-1（R1164）：公司全名（latest.fn）包含輸入的字，依成交額；去掉「股份有限公司」、控股簡寫的規則同匯出。比較頁共用
   App.fnPick = q => { const L = App.latest, w = q.replace(/(股份)?有限公司|\(股\)公司/, '').replace('金融控股', '金控').replace('投資控股', '投控');
     return w[1] ? Object.entries(L.fn || {}).filter(([c, n]) => L.stocks[c] && norm(n).includes(w)).map(([c]) => [c, L.stocks[c]]).sort((a, b) => (b[1].tv ?? 0) - (a[1].tv ?? 0)) : []; };

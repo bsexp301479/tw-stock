@@ -148,7 +148,7 @@ def test_contrast():
         ("進入後沒清掉", check_enter2, " hits = []; active = -1;\n    if (s?.gk)", "\n    if (s?.gk)"), ("代號只看清單", check_enter2, "|| all.filter(([c])", "|| hits.filter(([c])"),
         ("229 也送出", check_enter2, " || e.keyCode === 229", ""), ("名稱只看清單", check_enter2, "same = all.filter(", "same = hits.filter("),
         ("不統一臺台", check_norm, ".replace(/臺/g, '台')", ""), ("不轉半形", check_norm, "s.normalize('NFKC')", "s"), ("不轉小寫", check_norm, ".normalize('NFKC').toLowerCase()", ".normalize('NFKC')"),
-        ("不去空白", check_norm, "/\\s+|\\.two?\\s*$/g", "/\\.two?\\s*$/g"), ("不去 .TW", check_norm, "/\\s+|\\.two?\\s*$/g", "/\\s+/g"), ("不認 .TWO", check_norm, "\\.two?\\s*$", "\\.tw\\s*$"),
+        ("不去空白", check_norm, "/[\\s*-]+|\\.two?\\s*$/g", "/\\.two?\\s*$/g"), ("不去 .TW", check_norm, "/[\\s*-]+|\\.two?\\s*$/g", "/[\\s*-]+/g"), ("不認 .TWO", check_norm, "\\.two?\\s*$", "\\.tw\\s*$"),
         ("名稱 Enter 不進入", check_enter, " || (same.length === 1 && same[0])", ""), ("同名也進入", check_enter, "same.length === 1 && same[0]", "same[0]"), ("名稱開頭就進入", check_enter, "nm(s) === q)", "nm(s).startsWith(q))"),
         ("Enter 漏 ETF", check_enter, "...L?.etfs?.rows, ", ""), ("Enter 漏 gone", check_enter, ", ...L?.gone }", " }"), ("名稱排在方向鍵前", check_enter, "const h = hits[active] || ", "const h = (same.length === 1 && same[0]) || hits[active] || "),
         ("選字中也送出", check_enter, "if (e.isComposing || e.keyCode === 229) return;", ""), ("沒有資料會出錯", check_enter, "...L?.stocks", "...L.stocks"),

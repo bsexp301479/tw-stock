@@ -143,6 +143,7 @@ window.renderCompare = async (arg, sub) => {
   disposeKCharts();
   const L = App.latest, R = L.etfs?.rows || {}, view = $('#view'), nm = c => (L.stocks[c] || R[c]).n;
   let { list, k, msg } = cmpNorm(arg, sub, L);
+  const again = !!App.cmpMsg;                                            // 第 305 輪 A305-2（R1449）：線圖程式庫載完的重畫，正在打的搜尋字與焦點要留著
   if (App.cmpMsg) { msg = App.cmpMsg; App.cmpMsg = null; }                // 第 229 輪 A229-1（R1271）：線圖程式庫載完的重畫，網址已經整理過，沿用第一次的說明
   // 第 224 輪 B223-1（R1254）：下面會一個接一個等的檔案先同時下載；這裡失敗不處理，照原本的流程再讀一次
   if (list.length) {
@@ -190,6 +191,7 @@ window.renderCompare = async (arg, sub) => {
   const s2 = s => s ? `<span class="sub2">${s}</span>` : '';
   const tdv = (v, e) => `<td class="num">${v.r == null ? '--' : fmt(v.r, 2) + '%' + (e && !v.s ? dvmSub(e) : '')}${s2(v.s)}</td><td class="num">${v.d ? md(v.d) + s2(v.f) : '--'}</td>`, no2 = '<td class="num">--</td>'.repeat(2);
   const cx = $('#view .cmp-r')?.scrollLeft;   // 第 244 輪 R1332：加、移除一檔後，第一行（自選）停在原本滑到的位置
+  const oq = again && $('#cmpQ'), ov = oq?.value, of = oq && oq === document.activeElement;
   view.innerHTML = `<section class="sec card cmp"><div class="sec-h"><h2>報酬率比較</h2><span class="muted small">至 ${md(ix ? ix.d[ix.d.length - 1] : L.date)}</span></div>
     <div class="muted small">把最多 4 檔股票或 ETF 放在同一段期間比較，起點都是 0%。</div>
     <div class="cmp-pick">${list.map(c => `<span class="chip cmp-c">${bad[c] ? '' : `<i class="cmp-dot" style="background:${col(S.findIndex(s => s.c === c))}"></i>`}${c} ${esc(nm(c))}<button type="button" class="cmp-x" data-x="${c}" aria-label="移除 ${c}">×</button></span>`).join('')}
@@ -246,6 +248,7 @@ window.renderCompare = async (arg, sub) => {
   });
   box.addEventListener('mousedown', e => e.preventDefault());           // 點清單時輸入框不失焦，點其他地方才關閉
   input.addEventListener('blur', () => { box.hidden = true; });
+  if (ov) { input.value = ov; if (of) { input.focus({ preventScroll: true }); input.dispatchEvent(new Event('input')); } }
   if (!X) return;
   onSeg('cmpSeg', v => go(list, v));
   const show = i => { $('#cmpL').innerHTML = `<span><b>${X.ix.line[i][0].split('-').join('/')}</b></span>` +
