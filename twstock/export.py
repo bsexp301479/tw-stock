@@ -2502,7 +2502,8 @@ def news_note(news, base: dict, mn) -> str:
 
 def mn_method(rows, w: date) -> dict:
     """第 271 輪 A271-3（R1393）：w（含）以後主旨寫「變更交易方法」的最近一則 {代號: [發言日, 主旨]}；只引用原文，不判斷現在是否仍適用。rows = _load_news。"""
-    return {c: [str(d), t] for _, c, _, d, _, s in sorted(rows, key=lambda r: (r[3], r[4])) if d >= w and "變更交易方法" in (t := mn_line(s))}
+    o = {c: [str(d), t] for _, c, _, d, _, s in sorted(rows, key=lambda r: (r[3], r[4])) if d >= w and re.search("變更交易方法|普通交易方法|普通交割", t := mn_line(s))}
+    return {c: x for c, x in o.items() if not re.search("恢復|取消變更", x[1])}      # 第 272 輪 QA271-2（R1399）：最近一則是恢復的不引用
 
 
 def mn_recent(rows: dict, mn) -> dict:
@@ -3010,7 +3011,7 @@ def export_all() -> float:
     mn_r = mn_recent(mn_rows, mn_latest)                       # 第 56 輪 F56-1：latest 股票列的近 7 天重大訊息
     mn_yr = _load_news(cur, latest_date - timedelta(days=365)) if news[1] else []
     mn_gone = mn_ended(mn_yr, date.max)                         # 第 186 輪 U186-B1（R1103）：自選頁用，含近 30 天
-    mn_cm = mn_method(mn_yr, latest_date - timedelta(days=119))
+    mn_cm = mn_method(mn_yr, latest_date - timedelta(days=149))   # 第三季財報後到隔年 3 月底年報約 134 天
     mn_end = mn_ended(mn_yr, latest_date - timedelta(days=29))   # 第 173 輪 QA170-3：沒有最新行情的股票，30 天以前的終止上市（櫃）公告
     ir_rows = cur.execute("""
         SELECT code, speak_date, fact_date, subject, clause FROM material_news

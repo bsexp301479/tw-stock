@@ -18,7 +18,7 @@ APP, STK, HTML, README, ITER = (SRC(p) for p in ("site/app.js", "site/stock.js",
 _grab, _node, _mut, SHA, WORDS = T65._grab, T65._node, T65._mut, T65.SHA, T65.WORDS
 OLD = {"app.js": "34eb009e", "stock.js": "96757972"}          # 改前
 NEW = {"app.js": "acde7843", "stock.js": "049b4b33"}          # 本輪套用後
-KEEP_V = {"app.css": "fe61a4df", "tools.js": "9ef4b7b2", "help.js": "98bd69f4", "compare.js": "2c25fbfe"}
+KEEP_V = {"app.css": "fe61a4df", "tools.js": "087d838c", "help.js": "98bd69f4", "compare.js": "2c25fbfe"}
 
 # ─── 逐字（02-pm.md 二之一）──────────────────────────────────────────
 A_PAIRS = [   # (改前, 改後)，site/app.js
@@ -32,7 +32,7 @@ A_PAIRS = [   # (改前, 改後)，site/app.js
 ]
 S_PAIR = ("經理人會用申購資金加碼，", "經理人會用申購資金增持，")
 IND = "grpTag('industry', data.industry, esc(data.industry))}" + (   # 第 271 輪：暫停／恢復交易、停資停券標籤插在前面
-    r'''${halt ? `<a class="pill-nx pill" href="#/stock/${code}/mn">${md(ND)} 起${halt}交易</a>` : ''}${noMg ? `<a class="pill" href="#/stock/${code}/chip" title="次一營業日的官方註記">${noMg}</a>` : ''}''')
+    r'''${halt ? `<a class="pill-nx pill" href="#/stock/${code}/mn">${md(halt[1])} 起${halt[0]}交易</a>` : ''}${noMg ? `<a class="pill" href="#/stock/${code}/chip" title="次一營業日的官方註記">${noMg}</a>` : ''}''')
 TAG = ("${data.dt?.ns ? `<a class=\"pill\" href=\"#/stock/${code}/chip\" title=\"${md(data.dt.d)} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），"
        "當天只能先買後賣的當沖\">暫停先賣後買 ${md(data.dt.d)}</a>` : ''}")
 TITLE = "{} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），當天只能先買後賣的當沖"
@@ -110,7 +110,7 @@ PILL = re.compile(r'<(a|span) class="([^"]*)"([^>]*)>(.*?)</\1>', re.S)
 def _tags(stk):
     a = stk.index('<div class="tags">')
     seg = stk[a:stk.index("            ${tagFold(", a)]
-    js = "const IR = [], halt = '', noMg = '';\n" + "\n".join(_grab(APP, f) for f in ("esc", "md", "nxKind")) + "\n" + "\n".join(_grab(stk, f) for f in ("dfmt", "nxText", "nxTag", "GRP_NM", "grpTag"))
+    js = "const IR = [], halt = null, noMg = '';\n" + "\n".join(_grab(APP, f) for f in ("esc", "md", "nxKind")) + "\n" + "\n".join(_grab(stk, f) for f in ("dfmt", "nxText", "nxTag", "GRP_NM", "grpTag"))
     o = _node(js + HEAD_JS.replace("%s", seg))
     if o in (None, "ERR"):
         return o

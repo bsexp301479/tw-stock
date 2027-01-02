@@ -147,7 +147,7 @@ def check_head(stk=STK, tl=TL):
     tail = line[line.index("張</span>") + len("張</span>"):line.rindex("</div>")]
     js = T37.HELPERS + "\n" + tl + r"""
 const run = (o) => { const D = o.D || ['2026-12-15', '2026-12-16'], P = { d: D }, last = D.length - 1, close = o.c || 2020, prev = close * 0.95;
-  const data = o.data || { co: { l: '2000-01-01' } }, E = !!o.E, gone = !!o.gone, halt = '', noTrade = !!o.nt, App = { latest: { nd: 'nd' in o ? o.nd : '2026-12-17' } };
+  const data = o.data || { co: { l: '2000-01-01' } }, E = !!o.E, gone = !!o.gone, halt = null, noTrade = !!o.nt, App = { latest: { nd: 'nd' in o ? o.nd : '2026-12-17' } };
 """ + _inner(stk, "  const nDay = ") + "\n" + _inner(stk, "  const limTxt = ") + "\n  return `" + tail + r"""`; };
 const D5 = ['2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16'];
 const out = { cases: %s.map(c => run({ c })),

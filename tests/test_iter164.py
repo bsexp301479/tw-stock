@@ -30,7 +30,7 @@ def node(js, tools=TOOLS):
 # ── R956、R957：個股頁首與交易成本頁用同一個條件；全部個股逐檔比對，條件與價格另外用 Python 算一遍 ──
 PAGE = r"""
 globalThis.loadStock = async (c, dir) => FILES[c] || JSON.parse(require('fs').readFileSync(ROOT + '/site/data/' + dir + '/' + c + '.json', 'utf8'));
-const head = (data, E) => { const P = data.prices, last = P.d.length - 1, gone = false, halt = E ? '' : haltMn(data.mn, App.latest.nd), noTrade = P.c[last] == null, close = P.c[last];
+const head = (data, E) => { const P = data.prices, last = P.d.length - 1, gone = false, lt = P.c.map(c => c != null).lastIndexOf(true), halt = E ? null : haltMn(data.mn, App.latest.nd, P.d[lt]), noTrade = P.c[last] == null, close = P.c[last];
 %s
 %s
   return [nDay, limTxt.replace(/<[^>]+>/g, '')]; };
@@ -171,7 +171,7 @@ def test_contrast():
     L = []
     if T34._node("console.log(1)") is not None:
         L = [("照樣用收盤算", check_cases, "ref > 0 && !why && !(I && I.lr) ?", "ref > 0 ?"), ("全市場照樣用收盤算", check_market, "ref > 0 && !why && !(I && I.lr) ?", "ref > 0 ?"),
-             ("改過參考價也不算", check_cases, "why = rd && I.why || ''", "why = I && I.why || ''"), ("沒看成交", check_market, "暫停交易，恢復日看公告` : i < P.d.length - 1 ?", "暫停交易，恢復日看公告` : 0 ?"),
+             ("改過參考價也不算", check_cases, "why = rd && I.why || ''", "why = I && I.why || ''"), ("沒看成交", check_market, "不計算漲跌停' : i < P.d.length - 1 ?", "不計算漲跌停' : 0 ?"),
              ("現金增資也叫人看除權息分頁", check_cases, "tlNx(d.nx[0])[0] ?", "1 ?"), ("沒看新上市", check_cases, "nw && nw < 5 ?", "0 ?"), ("第 5 天還不寫", check_cases, "nw && nw < 5 ?", "nw && nw <= 5 ?"), ("沒看除權息", check_market, "d.nx && d.nx[0].d === L.nd ?", "0 ?"),
              ("不管哪天除權息", check_cases, "d.nx && d.nx[0].d === L.nd ?", "d.nx ?"), ("沒有公司資料當作舊股", check_cases, ": !e && D.length < 5)", ": false)"),
              ("ETF 也當作新上市", check_cases, ": !e && D.length < 5)", ": D.length < 5)"), ("除權息寫兩次", check_cases, " && !why.includes('除權息')", ""),

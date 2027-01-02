@@ -418,9 +418,9 @@ window.renderStock = async function (code, sub) {
   // 第 88 輪 F87-6、F87-7（R437～R440）：新上市（櫃）第幾個交易日 = 日線筆數（第一筆早於上市日、或晚於上市日 15 天以上 → 轉換市場、停止交易後恢復，不算；D623）；
   // 下一交易日漲跌停價 = 今日收盤 ±10% 依升降單位（tools.js tlLimit）
   const nDay = tlNewDay(P.d, data.co?.l, E), ND = App.latest.nd;
-  const halt = E || gone ? '' : haltMn(data.mn, ND);
+  const halt = E || gone ? null : haltMn(data.mn, ND, P.d[lt]);
   const noMg = gone ? '' : ['O', 'X'].filter(x => data.margin?.nt?.includes(x)).map(x => MARGIN_NOTE[x]).join('、');   // 第 271 輪 A271-2（R1392）：頁首標籤
-  const limTxt = halt === '暫停' ? `<span class="nw">下一交易日 ${md(ND)} 暫停交易，恢復日看公告</span>` : E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
+  const limTxt = halt?.[0] === '暫停' ? `<span>${haltTxt(halt, ND)}</span>` : E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
     : (L => `<span title="參考價 = ${md(P.d[last])} 收盤 ${pfmt(close)}；漲跌停 = 參考價 ±10%，依升降單位取到可成交價"><span class="nw">下一交易日 ${md(ND)} 漲停 <b class="up">${tlPx(L[0])}</b></span>　<span class="nw">跌停 <b class="dn">${tlPx(L[1])}</b></span></span>`)(tlLimit(Math.round(close * 100)));
   if (data.nx) data = { ...data, nx: data.nx.filter(n => n.d >= twParts(App.now()).date) };   // 第 156 輪 F156-3（R906）：過了除權息日（台灣日期）就不寫「即將」；上面的下一交易日照資料日
   // 第 15 輪：ETF 的 52 週高低在這裡算（和匯出端 h52 同樣取資料日往前 365 天）；第 124 輪 F124-1（R592、R593）：一律用還原價，事件與係數同比較頁
@@ -531,7 +531,7 @@ window.renderStock = async function (code, sub) {
             ${(data.alerts || []).map(a => a.t === 'disposal'
               ? `<span class="pill al-d" title="${esc(`處置期間 ${md(a.s)}～${md(a.e)}（${md(a.a)} 公告）\n原因：${a.r || '--'}\n措施：${a.m || '--'}`)}">${dspTxt(a.s, a.e, s?.dsp?.[1])}</span>`
               : `<span class="pill al-n" title="${esc(`${md(a.a)} 公布注意交易資訊\n${a.r || ''}`)}">注意</span>`).join('')}${nxTag(data.nx, code, E)}
-            <span class="pill">${data.market === 'TWSE' ? '上市' : '上櫃'}</span>${E ? '<span class="pill">ETF</span>' : grpTag('industry', data.industry, esc(data.industry))}${halt ? `<a class="pill-nx pill" href="#/stock/${code}/mn">${md(ND)} 起${halt}交易</a>` : ''}${noMg ? `<a class="pill" href="#/stock/${code}/chip" title="次一營業日的官方註記">${noMg}</a>` : ''}${data.dt?.ns ? `<a class="pill" href="#/stock/${code}/chip" title="${md(data.dt.d)} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），當天只能先買後賣的當沖">暫停先賣後買 ${md(data.dt.d)}</a>` : ''}
+            <span class="pill">${data.market === 'TWSE' ? '上市' : '上櫃'}</span>${E ? '<span class="pill">ETF</span>' : grpTag('industry', data.industry, esc(data.industry))}${halt ? `<a class="pill-nx pill" href="#/stock/${code}/mn">${md(halt[1])} 起${halt[0]}交易</a>` : ''}${noMg ? `<a class="pill" href="#/stock/${code}/chip" title="次一營業日的官方註記">${noMg}</a>` : ''}${data.dt?.ns ? `<a class="pill" href="#/stock/${code}/chip" title="${md(data.dt.d)} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），當天只能先買後賣的當沖">暫停先賣後買 ${md(data.dt.d)}</a>` : ''}
             ${E && App.latest.holdings?.[code] ? `<a class="pill hold" href="#/etf/${code}">持股 →</a>` : ''}${IR.length ? `<a class="pill-nx pill" href="#/stock/${code}/mn">法說會 ${md(IR[0][0])}</a>` : ''}${data.mn && s?.mnr ? `<a class="pill" href="#/stock/${code}/mn">近 7 天重大訊息 ${s.mnr[1]} 則（最近 ${md(s.mnr[0])}）→</a>` : ''}
             ${tagFold([...(data.concepts || []).slice(0, 1).map(c => grpTag('concept', c, esc(c))), ...(data.chains || []).map(([chain, seg, subs]) => grpTag('chain', chain, `${esc(chain)} › ${esc(subs.length ? subs.slice(0, 2).join('、') + (subs.length > 2 ? '…' : '') : seg)}`,
               `${esc(chain)} › ${esc(seg)}${subs.length ? '：' + esc(subs.join('、')) : ''}`, seg, subs.length === 1 ? subs[0] : '')),

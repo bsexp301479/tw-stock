@@ -1809,7 +1809,7 @@ function stockTable(list, span = '1', rm = false) {   // rm：自選頁（名稱
       <th>股票</th><th>收盤</th><th>漲跌</th>${rm ? `<th class="w-m">法人${lbl}</th>` : ''}<th>成交額</th><th>外資${lbl}</th><th>投信${lbl}</th><th>自營${lbl}</th><th${rm ? ' class="w-c"' : ''}>法人${lbl}</th>
       <th>外資連</th><th>投信連</th><th>法人連</th></tr></thead><tbody>` +
     list.map(([c, s]) => `<tr data-code="${c}">
-      <td class="nm">${rm ? wCtl(c) : ''}<b>${esc(s.n)}</b>${alertBadge(s)}<span>${c} ${esc(s.i)}</span></td>
+      <td class="nm">${rm ? wCtl(c) : ''}<b>${esc(s.n)}</b>${alertBadge(s)}${rm && App.haltTag?.(c) || ''}<span>${c} ${esc(s.i)}</span></td>
       <td class="num ${cls(s.p)}${s.lm ? ' lm' : ''}">${pfmt(s.c)}</td>${pctCell(s)}${rm ? amt(s['n' + k], ' w-m') : ''}
       <td class="num">${tvf(s.tv, s.v, 1)}</td>
       ${amt(s['f' + k])}${amt(s['t' + k])}${amt(s['d' + k])}${amt(s['n' + k], rm ? ' w-c' : '')}
@@ -2094,7 +2094,7 @@ function screenTable(list, cols, o = {}) {
     return k === 'ry' && M ? `營收年增（${mon(M)}）` : (k === 'eq' || k === 'ey') && Fq ? `${c[0]}（Q${Number(Fq.slice(4))}）` : c[0]; };
   const th = (k, t) => o.sort ? `<th class="sort" data-k="${k}"${k === o.sort ? ` aria-sort="${o.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${t}</th>` : `<th>${t}</th>`;
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>收盤</th>${th('p', '漲跌')}${o.rm ? '' : th('tv', '成交額')}${cols.map(k => th(k, head(k))).join('')}</tr></thead><tbody>` +
-    list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.cap && x.cap === 1 ? CAP_TAG : ''}${o.nw?.has(x.code) ? '<i class="al al-new" title="上次的名單裡沒有">新進</i>' : ''}<span>${x.code} ${esc(x.i)}</span></td>
+    list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.rm && App.haltTag?.(x.code) || ''}${o.cap && x.cap === 1 ? CAP_TAG : ''}${o.nw?.has(x.code) ? '<i class="al al-new" title="上次的名單裡沒有">新進</i>' : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${tvf(x.tv, x.v, 1)}</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
         return `<td class="num ${k === 'dy' || ['fh', 'kh', 'dv5', 'u20'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' + (k === 'ry' && x.rvn ? revTag(1, x) : '') : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
@@ -3157,7 +3157,7 @@ function holdCap(V, L) {
 }
 function holdTable(T, e, V) {
   return `<div class="tbl-wrap"><table class="tbl h-tbl" data-h="${e ? 'e' : 's'}"><thead><tr><th>${e ? 'ETF' : '股票'}</th><th>股數</th><th>平均成本</th><th>收盤</th><th>市值</th><th>今日損益</th><th>未實現損益</th><th>報酬率</th></tr></thead><tbody>` +
-    T.rows.map(x => `<tr data-${e ? 'etf' : 'code'}="${x.c}"><td class="nm h-nm">${wCtl(x.c)}<b>${esc(x.x.n)}</b>${e ? `<span>${x.c} ${x.x.m === 'TWSE' ? '上市' : '上櫃'}</span>${tlFx(x.c, e) ? `<i class="pill h-fx" style="font-style:normal${x.h ? '' : ';display:none'}">外幣</i>` : ''}` : `${alertBadge(x.x)}<span>${x.c} ${esc(x.x.i)}</span>`}</td>
+    T.rows.map(x => `<tr data-${e ? 'etf' : 'code'}="${x.c}"><td class="nm h-nm">${wCtl(x.c)}<b>${esc(x.x.n)}</b>${e ? `<span>${x.c} ${x.x.m === 'TWSE' ? '上市' : '上櫃'}</span>${tlFx(x.c, e) ? `<i class="pill h-fx" style="font-style:normal${x.h ? '' : ';display:none'}">外幣</i>` : ''}` : `${alertBadge(x.x)}${App.haltTag?.(x.c) || ''}<span>${x.c} ${esc(x.x.i)}</span>`}</td>
       <td class="num"><span class="h-v">${holdQ(x)}</span>${holdIn(x, 'q')}</td><td class="num"><span class="h-v">${holdK(x)}</span>${holdIn(x, 'c')}</td>
       <td class="num">${pfmt(x.x.c)}${!e && x.x.nt ? `<span class="sub2">最後成交 ${md(x.x.nt)}</span>` : ''}</td>${holdTds(x)}</tr>`).join('') +
     `</tbody><tfoot>${holdFoot(T.sum)}</tfoot></table></div><div class="h-msg" role="status"></div>`;
@@ -3395,13 +3395,16 @@ const holdLine = (V, L, top = '') => !V.n ? V.fx || V.no ? `<a class="w-hold" hr
   `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? holdEx(V) : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.no ? `　另有 ${V.no} 檔 ETF 當天無成交，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準</b>` : ''}</a>` +
   `<div class="muted small">以${V.old ? '最新' : ` ${md(L.date)} `}收盤全部出售試算，已扣出售手續費與證交稅</div>`;
 // 第 42 輪 F42-2：今日頁總覽「我的自選」小卡（只用 latest.json；股票列沿用 renderToday 的 rows；持股數字和自選頁同一個 holdCalc）
+// 第 272 輪 A272-1（R1397）：自選股下一個交易日暫停（恢復）交易。latest.mn.r 只有最新一天的公告：[代號, 市場, 時間, 主旨, 名稱]；過了那天（台灣日期）不寫
+App.haltUp = c => { const M = App.latest.mn, h = M && haltMn({ r: M.r.filter(x => x[0] === c).map(x => ['', '', x[3]]) }, App.latest.nd); return h && h[1] >= twParts(App.now()).date ? h : null; };
+App.haltTag = (c, h = App.haltUp(c)) => h ? `<i class="al al-c" title="公司公告 ${md(h[1])} 起${h[0]}交易">${md(h[1])} ${h[0]}</i>` : '';
 function watchToday(L, rows) {
   const R = (L.etfs && L.etfs.rows) || {}, W = [...App.watch].filter(c => L.stocks[c] || R[c]), g = App.watch.size - W.length;   // 第 85 輪 F82-4
   if (!W.length) return '';
   const S = W.filter(c => L.stocks[c]).map(c => L.stocks[c]), HV = holdView(), V = HV.all;
   const a = S.filter(s => s.hl && s.hl.some(e => HL_KINDS[e[0]])).length, b = S.filter(s => s.dsp || s.ntc).length;
-  // 第 162 輪 U162-1（R951）：接下來的除權息與法說會依日期寫出是哪一檔，最多 3 件，其餘寫件數；當天的除權息排最前
-  const X = W.flatMap(c => { const s = L.stocks[c] || R[c], n = L.nx?.[c]; return [s.xd && [L.date, s.n, nxKind(s.xd[0]), 1], n && [n[0], s.n, nxKind(n[1])], ...(L.ir && L.stocks[c] ? irUp(c).map(v => [v[0], s.n, '法說會']) : [])].filter(Boolean); })
+  // 第 162 輪 U162-1（R951）：接下來的除權息與法說會依日期寫出是哪一檔，最多 3 件，其餘寫件數；暫停交易、當天的除權息排最前
+  const X = W.flatMap(c => { const s = L.stocks[c] || R[c], n = L.nx?.[c]; const h = L.stocks[c] && App.haltUp?.(c); return [h && [h[1], s.n, h[0] + '交易', 2], s.xd && [L.date, s.n, nxKind(s.xd[0]), 1], n && [n[0], s.n, nxKind(n[1])], ...(L.ir && L.stocks[c] ? irUp(c).map(v => [v[0], s.n, '法說會']) : [])].filter(Boolean); })
     .sort((a, b) => (b[3] || 0) - (a[3] || 0) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));   // QA162-1：同一天有法說會時，當天除權息仍在最前
   const xt = X.slice(0, 3).map(([d, n, t], i, A) => `${!i ? '' : A[i - 1][0] === d ? '、' : '；'}${i && A[i - 1][0] === d ? '' : md(d) + ' '}${esc(n)} ${t}`).join('') + (X.length > 3 ? `，另有 ${X.length - 3} 件` : '');
   const Z = W.filter(c => L.stocks[c] && evNew(L.stocks[c])), zh = Z.length ? holdLoad() : {}, zn = [...Z.filter(c => zh[c]), ...Z.filter(c => !zh[c])].map(c => esc(L.stocks[c].n));   // 第 233 輪 B233-1（R1287）：當天新出現的寫名稱（有持股的在前，最多 3 檔）；   // 第 47 輪 F47-1d：自選全部（不只前 5 檔）；第 156 輪 F156-4：當天新出現
