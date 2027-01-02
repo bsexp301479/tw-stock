@@ -159,7 +159,7 @@ function dvSumHTML(dv, ev, lc) {
   if (!c.length) return '';
   if (c.some(r => r.c == null)) return '<div class="small val-note">近一年有除權息的官方表沒有拆開現金與配股，不計算現金股利合計</div>';
   const chg = (ev || []).some(e => e.t !== '息' && e.k !== 'c' && !e.sp && t - Date.parse(e.d) < 365 * 864e5), sum = c.reduce((a, r) => a + Math.round(r.c * 1e4 + 1e-6) / 1e4, 0);
-  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}${old.length ? `，不含去年的 ${old.map(r => r.d.replace(/-/g, '/')).join('、')}` : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（${old.length ? '以上' : '近 365 天'}現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利）` : ''}</div>`;
+  return `<div class="small val-note">近一年現金股利合計 <b>${dfmt(sum)}</b> 元（${c.length} 次${c.some(r => r.o != null) ? '，已換成目前的每股' : ''}${old.length ? `，不含去年的 ${old.map(r => r.d.replace(/-/g, '/')).join('、')}` : ''}）${chg ? '；期間有配股或其他股本變動，每股基準不同，不計算比率' : lc > 0 ? `，以收盤計算 ${fmt(sum / lc * 100, 2)}%（${old.length ? '以上' : '近 365 天'}現金股利 ÷ 最新收盤；上方「殖利率」是官方值，用最近一個股利所屬年度的股利，可能還沒除息）` : ''}</div>`;
 }
 
 // 第 158 輪 H158-3（R937～R939）：近一年現金股利高於近 4 季 EPS、也高於最近一次除息前一年的全年 EPS 時加一行；四季不齊、股本變動、EPS 有換算過時不寫
