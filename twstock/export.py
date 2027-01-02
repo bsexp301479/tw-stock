@@ -688,6 +688,11 @@ def unit_season(e, m, bal):
     return a > 0 and abs(b / a - m) < abs(b / a - 1)
 
 
+def unit_late(rows, ev):
+    """第 280 輪 QA279-1（R1412）：本益比或淨值比到最後一天還沒換算（參考價變動 10% 以上，同 _cap_event）。"""
+    return bool(rows) and any(b == date.max for g in unit_gaps(sorted(rows, key=lambda r: r[0]), ev, UNIT_LOW).values() for _, b in g)
+
+
 def unit_wait(ev, jumps, bal, issued):
     """第 145 輪 F145-22（R760）：官方本益比、淨值比還沒反映配股 → 除權日，其他 None。條件：最近一次純配股讓參考價少 10% 以上、發行股數已增加 10% 以上，
     而且目前發行股數 ÷ 最近一季的季底股數（權益 ÷ 每股淨值）仍等於那個倍數（季報沒有把新股算進去；2528）。只供網站加說明，不改數字。"""
@@ -3103,8 +3108,8 @@ def export_all() -> float:
         cap = None if done else cap
         stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()), (bal or {}).get(code))   # 第 131 輪 F130-3；第 136 輪 F134-1；第 137 輪 F136-1
         uw = None if cap or done else unit_wait(ev, jumps.get(code) or (), (bal or {}).get(code), next((x for x in reversed(iss) if x), None))   # 第 145 輪 F145-22：官方本益比、淨值比還沒反映的配股日
-        # 第 279 輪 A279-1（R1411）：滿 90 天但官方值到今天還沒換算（vu 最後一段到官方值的最後一天）、也沒有 uw 的說明 → 提醒與選股排除再延 90 天
-        if not (cap or done or uw) and code in fund and any(x[-1][1] == str(fund[code][3]) for x in vu.values()):
+        # 第 279 輪 A279-1（R1411）：滿 90 天但官方值到今天還沒換算、也沒有 uw 的說明 → 提醒與選股排除再延 90 天；第 280 輪 QA279-1（R1412）：變動 10%～15% 的也算，所以不看 vu
+        if not (cap or done or uw) and unit_late(val_rows.get(code, []), ev):
             cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))
         rev_rows = _revenue_rows(revenue.get(code, []), rev_ytd.get(code))
         mrows = mper.get(code, {})

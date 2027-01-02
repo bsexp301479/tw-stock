@@ -26,7 +26,17 @@ def check_late(src=EXP):
     """第 279 輪 R1411：滿 90 天、官方值到今天還沒換算、沒有 uw 的說明 → 再延 90 天；第 181 天起不算。"""
     ev, f = [{"d": "2026-10-06", "t": "權息", "p": 20.0, "r": 15.0}], lambda d: export._cap_event(ev, d - timedelta(days=export.CAP_DAYS))   # noqa: E731
     return (export._cap_event(ev, date(2027, 1, 4)) and not export._cap_event(ev, date(2027, 1, 5)) and f(date(2027, 1, 5)) == f(date(2027, 4, 4)) == {"d": "2026-10-06", "t": "權息"} and f(date(2027, 4, 5)) is None
-            and "if not (cap or done or uw) and code in fund and any(x[-1][1] == str(fund[code][3]) for x in vu.values()):\n            cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))" in src)
+            and "if not (cap or done or uw) and unit_late(val_rows.get(code, []), ev):\n            cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))" in src)
+
+
+def check_unit(f=export.unit_late):
+    """第 280 輪 R1412：配股 11%，官方每股數字沒有跳動 = 還沒換算；下一季跳動後 = 已換算；變動 9%、沒有資料 → 不算。"""
+    row = lambda d, c, e: (d, c, c / e, c / 20)   # noqa: E731
+    days = [date(2026, 7, 1) + timedelta(days=i) for i in range(0, 126, 7)]
+    ev = lambda r: [{"i": 4, "d": "2026-07-29", "t": "權", "p": 100.0, "r": r}]   # noqa: E731
+    old = [row(d, 100.0 if d < date(2026, 7, 29) else 89.0, 5.0) for d in days]
+    new = [(d, c, c / 4.45, c / 17.8) if d >= date(2026, 10, 14) else (d, c, p, b) for d, c, p, b in old]
+    return f(old, ev(89.0)) and not f(new, ev(89.0)) and not f(old, ev(91.0)) and not f([], ev(89.0)) and not f(old, [])
 
 
 def check_listed(f=export.cap_listed):
@@ -37,6 +47,7 @@ def check_listed(f=export.cap_listed):
 
 
 if __name__ == "__main__":
-    assert check_cap() and check_wire() and check_late() and check_listed() and not check_listed(lambda c, j: True)
+    assert check_cap() and check_wire() and check_late() and check_unit() and check_listed() and not check_listed(lambda c, j: True)
+    assert not check_unit(lambda r, e: True) and not check_unit(lambda r, e: False)
     assert not check_cap(lambda px, pb, n, e: True) and not check_wire(app=APP.replace(": App.dspOver?.(e) ?", ": e === end && App.dspOver?.(e) ?"))
     print("test_iter268 OK")
