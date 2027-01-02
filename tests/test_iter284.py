@@ -46,7 +46,7 @@ def check_fixed(f=catchup.status_changed):
 def check_wire(app=APP, hea=HEA, cat=CAT):
     return (".map(x => x.m).concat(st.late || []);" in app and "之後的處置與注意公告沒有收到，這裡會少列" in app and '**({"late": late} if late else {}),' in hea
             and "if ev_to and len(days) > 1 and ev_to < days[-2]:" in hea and "if old := old_gaps(snap, now, n, closed):" in hea
-            and "late = health.late_sources(load_state(cur), health.price_days(after))" in cat and "health.site_closed(closed, data_date), late)" in cat)
+            and "late = health.late_sources(load_state(cur), [d for d in days_ if d >= days_[-1] - timedelta(days=45)])" in cat and "health.site_closed(closed, data_date), late)" in cat)
 
 
 class Cur:

@@ -47,6 +47,7 @@ def _utf8_console():
             pass
 
 
+SITE_HINT = "🌐 網站還沒更新，請執行 python3 -m twstock export"
 EXPORT_HINT = "；若停在匯出，請先重跑 export，再部署網站"
 
 
@@ -121,25 +122,34 @@ def cmd_history(args):
     finally:
         release_lock(lock)
     if ok and args.only != ["news"]:        # 重大訊息那一行已經寫了
-        print("🌐 網站還沒更新，請執行 python3 -m twstock export")
+        print(SITE_HINT)
     return 0 if ok else 1
 
 
 def cmd_revenue(args):
     from .collectors.revenue import collect_monthly_revenue
+    t = tw_now().date()                     # 第 286 輪 A286-3（R1424）：打錯年月時不發請求，也不寫成「0 家」
+    if not 1 <= args.month <= 12 or not 1912 <= args.year or (args.year, args.month) >= (t.year, t.month):
+        print(f"❌ {args.year} 年 {args.month} 月不能收集：請用西元年與 1～12 月，而且要是上個月以前")
+        return 1
     collect_monthly_revenue(args.year, args.month, force=args.force)
+    print(SITE_HINT)
 
 
 def cmd_events(args):
     from .collectors.events import collect_events
     from .db import acquire_lock, release_lock
     from .fetch import FetchError, SchemaError
+    end = args.end or date.today()
+    if args.start > end:                    # 第 286 輪 A286-3（R1424）：同 history
+        print(f"❌ --start {args.start} 晚於 --end {end}，沒有日期可以補，請確認年份與日期")
+        return 1
     lock = acquire_lock()           # 第 24 輪 F24-7f：和每晚收集、history 用同一把鎖
     if lock is None:
         print("⏭️  另一個收集程序正在執行，請稍後再跑（同時跑會超過網站節流）")
         return 1
     try:
-        collect_events(args.start, args.end or date.today())
+        collect_events(args.start, end)
     except FetchError as e:
         print(f"\n❌ {e}\n   稍後用同樣的指令重跑即可（MERGE 覆寫，不會重複）")
         return 1
@@ -148,6 +158,7 @@ def cmd_events(args):
         return 1
     finally:
         release_lock(lock)
+    print(SITE_HINT)
     return 0
 
 
@@ -200,6 +211,12 @@ def cmd_futures(args):
     from .fetch import FetchError
     start = args.date or args.start or date.today()
     end = (args.end or date.today()) if args.start and not args.date else start
+    if args.end and not args.start:
+        print("❌ --end 要和 --start 一起用；只抓一天請用 --date")
+        return 1
+    if start > end or start > date.today():
+        print(f"❌ {start} 還沒到，或晚於 --end {end}，請確認年份與日期")
+        return 1
     err = None
     for fn, a in ((collect_futures, (start, end, args.commodity)), (collect_futures_institutional, (start, end))):
         try:
@@ -208,6 +225,7 @@ def cmd_futures(args):
             err = err or FetchError(f"{e}。官方 OpenAPI 只給最新一天，更早的要向原網站下載；原網站可能不讓程式存取，重跑不一定有用")
     if err:
         raise err
+    print(SITE_HINT)
 
 
 def cmd_chains(args):

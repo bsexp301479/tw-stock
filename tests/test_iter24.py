@@ -514,7 +514,7 @@ def test_events_lock():
         return rc, buf.getvalue()
     rc, out = run(False)
     assert rc == 1 and calls == [] and rel == [] and "另一個收集程序正在執行" in out
-    assert run(True) == (0, "") and calls == [(D(11, 7), D(11, 14))] and rel == ["L"]
+    assert run(True) == (0, "🌐 網站還沒更新，請執行 python3 -m twstock export\n") and calls == [(D(11, 7), D(11, 14))] and rel == ["L"]
     rc, out = run(True, FetchError("www.twse.com.tw 連續失敗"))
     assert rc == 1 and rel == ["L"] and "MERGE 覆寫" in out
     try:

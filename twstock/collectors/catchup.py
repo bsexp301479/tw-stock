@@ -90,7 +90,9 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     plan["alerts"] = state["alerts_at"] is None or state["alerts_at"].replace(tzinfo=None) < need_after
     if plan["alerts"] and need_after == settled:
         plan["alert_day"] = anchor                  # 第 196 輪 B196-1：19:00 後，這天兩個市場都應該有注意股
-    if state["events_to"] is None or state["events_to"] < anchor:
+    # 第 286 輪 A286-1（R1422）：先跑過 collect（只往回查 7 天，進度卻記到今天）時，更早的行情要補，那幾天的除權息也要查
+    older = any(d < anchor and {"prices.TWSE", "prices.TPEx"} & set(keys) for d, keys in plan["by_date"])
+    if state["events_to"] is None or state["events_to"] < anchor or older:
         oldest = plan["by_date"][0][0] if plan["by_date"] else anchor
         since = min(oldest, state["events_to"] or anchor)
         plan["events"] = (since - timedelta(days=LOOKBACK_DAYS), anchor)
@@ -486,7 +488,8 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         cur = conn.cursor()
         run_id = health.write_run(cur, "date" if date_ else "catch-up", t0, finished, result, changed, fetch.request_count() - n0, detail)
         conn.commit()
-        late = health.late_sources(load_state(cur), health.price_days(after))
+        days_ = health.price_days(after)
+        late = health.late_sources(load_state(cur), [d for d in days_ if d >= days_[-1] - timedelta(days=45)])      # 第 286 輪 QA285-1（R1423）：和 build_status 同一段日期
     finally:
         conn.close()
 
