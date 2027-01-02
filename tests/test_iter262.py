@@ -46,7 +46,8 @@ def check_rights(f=None):
     ev = lambda m, sd=None: [{"d": "2024-10-22", "t": "權息", "p": 100 * m, "r": 100.0, "k": "s", "sd": sd}]   # noqa: E731
     cash = lambda sd: f(*_mk({(2024, 2): (5, 1, 1, 20), (2024, 3): (7.5, 1.04, 1.06, 25.3)}), ev(1.063, sd))[1]   # noqa: E731
     late = _mk({(2024, 2): (5, 1, 1, 20), (2024, 3): (7.5, 1.07, 1, 22.5), (2024, 4): (10, 1.4, 1.27, 25)})
-    return (cash(None) == [] and cash(40.0) == [[202403, 1.04]] and f(*late, ev(1.274))[1] == [[202404, 1.27]]
+    full = _mk({(2023, 2): (5, 1, 1, 20), (2023, 3): (7.5, 1.051, 1.05, 24.4)})     # 第 265 輪 R1380（碩天）：權益也多，但加權股數一次就到季底股數 → 配股
+    return (f(*full, [{**ev(1.06)[0], "d": "2023-08-16"}])[1] == [[202303, 1.05]] and cash(None) == [] and cash(40.0) == [[202403, 1.04]] and f(*late, ev(1.274))[1] == [[202404, 1.27]]
             and f(*_mk({(2025, 2): (5, 1, 1, 20), (2025, 3): (7.5, 1.0999, 1.0997, 22.5)}), [])[1] == [[202503, 1.1]])
 
 
@@ -71,7 +72,7 @@ def test_all():
         assert f(), f.__name__
     assert not check_cash(_mutate("eps_jump", "return m > 1 and n is not None", "return 0 and n is not None"))
     assert not check_cash(_mutate("eps_jump", " - n) > EPS_CASH", ") > EPS_CASH"))
-    for a, b in (('not e.get("sd") and sh(a)', "sh(a)"), ('not e.get("sd") and sh(a)', "0 and sh(a)"), (" or sh(b) and 2 * (r - 1) < sh(c)", " or 0 and 2 * (r - 1) < sh(c)"),
+    for a, b in (('not e.get("sd") and sh(a)', "sh(a)"), ('not e.get("sd") and sh(a)', "0 and sh(a)"), (" and abs(r - sh(b) / sh(a)) > 0.1 * (r - 1) + er", ""), (" or sh(b) and 2 * (r - 1) < sh(c)", " or 0 and 2 * (r - 1) < sh(c)"),
                  (" or x == a and 1 + EPS_ADJ_MIN <= m <= top)", ")"), ("0.095 if", "0.1 if")):
         assert not check_rights(_mutate("eps_jump", a, b)), a
     assert not check_old(_mutate("eps_old", 'e["d"] < first and ', ""))

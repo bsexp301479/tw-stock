@@ -323,6 +323,7 @@ python3 tests/test_iter255.py                    # 第 255 輪測試（淨值比
 python3 tests/test_iter257.py                    # 第 257 輪測試（匯出中斷的提醒、跨年度的近一年股利）
 python3 tests/test_iter258.py                    # 第 258 輪測試（轉上市股票的還原價、配息表的收合）
 python3 tests/test_iter262.py                    # 第 262 輪測試（現金增資不當成配股、更早的配股也換算 EPS）
+python3 tests/test_iter265.py                    # 第 265 輪測試（搜尋轉盈）
 python3 tests/test_iter156.py                    # 第 156 輪測試（除權息當天的漲跌與昨收、自選的除權息標記、過期預告、事件卡分新出現與前幾天、重大訊息主旨、淨值比位置）
 python3 tests/test_iter150.py                    # 第 150 輪測試（選股千張比率 4 週增加、和上次的名單比新進、處置最後一天）
 python3 tests/test_iter148.py                    # 第 148 輪測試（每晚收集的季報、資產負債表改用 OpenAPI）

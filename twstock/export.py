@@ -2089,8 +2089,8 @@ def eps_jump(cum: dict, bal: dict, ev, a, b):
                 return m
         elif er < (r - 1) / 2:
             if r <= m + 0.1 * (m - 1) + er:
-                if not e.get("sd") and sh(a) and sh(b) and cash(a, b, r) or sh(b) and 2 * (r - 1) < sh(c) / sh(b) - 1 <= m - 1 + 0.02:
-                    continue                                    # 第 263 輪 QA262-1（R1377）：增資（官方有每千股配股數的不用看）；或下一季才換股數
+                if not e.get("sd") and sh(a) and sh(b) and abs(r - sh(b) / sh(a)) > 0.1 * (r - 1) + er and cash(a, b, r) or sh(b) and 2 * (r - 1) < sh(c) / sh(b) - 1 <= m - 1 + 0.02:
+                    continue                                    # 第 263 輪 QA262-1（R1377）：增資（官方有每千股配股數，或加權股數一次就到季底股數的是配股，不用看；後者第 265 輪 R1380）；或下一季才換股數
                 return r
             top = m if e.get("k") == "s" else top
     nc, ec = cum.get(c, (None,) * 5)[3:]
