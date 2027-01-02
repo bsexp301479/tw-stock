@@ -146,8 +146,8 @@ def test_load_valuation_same_query():
             self.sql.append(sql)
             if "DISTINCT TOP" in sql:
                 return iter([(d,) for d in reversed(days)])
-            rows = [(d, "TWSE", "1111", Decimal("20.00"), Decimal("2.00"), Decimal("3.00"), Decimal("100.00")) for d in days]
-            rows += [(d, "TPEx", "2222", None, Decimal("1.50"), None, None if i % 9 == 0 else Decimal("30.00")) for i, d in enumerate(days)]
+            rows = [(d, "TWSE", "1111", Decimal("20.00"), Decimal("2.00"), Decimal("3.00"), Decimal("100.00"), None) for d in days]
+            rows += [(d, "TPEx", "2222", None, Decimal("1.50"), None, None if i % 9 == 0 else Decimal("30.00"), 500) for i, d in enumerate(days)]
             return iter(rows)
     cur = Cur()
     mv, sv, last, band, _ = export._load_valuation(cur, {"1111": 1000})

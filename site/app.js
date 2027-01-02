@@ -1054,12 +1054,12 @@ function valCard(L) {
     </div>`;
 }
 
-// 第 12 輪 A10-延伸：市值加權本益比（本站以目前股數計算）；和上面的中位數並列
+// 第 12 輪 A10-延伸：市值加權本益比（本站以當時的發行股數計算，第 300 輪 R1445）；和上面的中位數並列
 function wpeLine(V) {
   const T = V.TWSE?.wpe, O = V.TPEx?.wpe;
   if (!T && !O) return '';
   const big = T?.t ? `最大的 ${esc(App.latest.stocks?.[T.t[0]]?.n || T.t[0])} 占上市 ${fmt(T.t[1], 1)}%` : '';
-  return `<div class="note-dup">${noteHTML(`大型股影響大${big ? `（${big}）` : ''}；本站計算，不是證交所公布的數字`, `加權本益比 = 市值合計 ÷ Σ（市值 ÷ 本益比），大型股影響大${big ? `（${big}）` : ''}；中位數反映一般股票。本站以目前股數計算、不含虧損公司，不是證交所公布的數字`)}</div>`;
+  return `<div class="note-dup">${noteHTML(`大型股影響大${big ? `（${big}）` : ''}；本站計算，不是證交所公布的數字`, `加權本益比 = 市值合計 ÷ Σ（市值 ÷ 本益比），大型股影響大${big ? `（${big}）` : ''}；中位數反映一般股票。本站以當時的發行股數計算、不含虧損公司，不是證交所公布的數字`)}</div>`;
 }
 function wpeRow(V) {   // 第 30 輪 D30-03：加權本益比改成估值小表的一列
   const T = V.TWSE?.wpe, O = V.TPEx?.wpe;

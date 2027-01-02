@@ -570,7 +570,7 @@ def market_valuation(rows, days):
 
 def market_wpe(rows, days):
     """
-    第 12 輪 A10-延伸：市值加權本益比 = Σ 市值 ÷ Σ（市值 ÷ 本益比），只計本益比 > 0、有市值（收盤 × 目前股數）的股票。
+    第 12 輪 A10-延伸：市值加權本益比 = Σ 市值 ÷ Σ（市值 ÷ 本益比），只計本益比 > 0、有市值（收盤 × 當天股數）的股票。
     rows = [(日期, 市場, 代號, 本益比, 市值)]（float 或 None）；days = 窗口日期（舊到新，同 market_valuation）。
     回傳 {市場: {v, p 位置 %（1 位）, lo, hi, cov 計入市值占比 %（1 位）, t: [最大市值代號, 占計入市值 %（1 位）]}}；某市場沒有資料 → 不輸出。
     """
@@ -739,23 +739,28 @@ def _load_valuation(cur, shares=None):
     讀窗口內的 stock_fundamentals（約 47 萬列）→ (市場估值, {代號: 個股估值}, 窗口最後一天, {代號: 河流圖}, {代號: 每天的收盤與官方值})。
     第 12 輪：同一個查詢多讀當天收盤，乘 shares（{代號: 目前股數}）得市值，市場估值加 wpe（市值加權本益比）。
     第 37 輪：同一個查詢的收盤、本益比、淨值比 → band_series。
+    第 300 輪 A300-1（R1445）：市值改用當天的股數 = 目前股數 × 當天發行股數 ÷ 最近一天發行股數，面額變更、配股前的市值才不會放大；沒有發行股數的照舊。
     """
     days = [r[0] for r in cur.execute(f"SELECT DISTINCT TOP {VAL_DAYS} trade_date FROM stock_fundamentals ORDER BY trade_date DESC")][::-1]
     if not days:
         return None, {}, None, {}, {}
     f = lambda x: None if x is None else float(x)
     mrows, wrows, series, today = [], [], defaultdict(lambda: {"pe": [], "pb": [], "dy": []}), {}
+    last = {}                                             # {代號: (最近有發行股數的日期, 發行股數)}
     brows = defaultdict(list)
     shares = shares or {}
-    for d, m, code, pe, pb, dy, close in cur.execute("""
-        SELECT f.trade_date, s.market_type, s.stock_code, f.pe_ratio, f.pb_ratio, f.dividend_yield, p.close_price
+    for d, m, code, pe, pb, dy, close, issued in cur.execute("""
+        SELECT f.trade_date, s.market_type, s.stock_code, f.pe_ratio, f.pb_ratio, f.dividend_yield, p.close_price, h.issued
         FROM stock_fundamentals f JOIN stocks s ON s.stock_id = f.stock_id
         LEFT JOIN daily_prices p ON p.stock_id = f.stock_id AND p.trade_date = f.trade_date
+        LEFT JOIN foreign_holdings h ON h.stock_id = f.stock_id AND h.trade_date = f.trade_date
         WHERE f.trade_date BETWEEN ? AND ?""", days[0], days[-1]):
         pe, pb, dy = f(pe), f(pb), f(dy)
         mrows.append((d, m, pe, pb, dy))
         if close is not None and shares.get(code):
-            wrows.append((d, m, code, pe, float(close) * shares[code]))
+            wrows.append((d, m, code, pe, float(close) * shares[code], issued))
+        if issued and (code not in last or d > last[code][0]):
+            last[code] = (d, issued)
         for k, v in (("pe", pe), ("pb", pb), ("dy", dy)):
             if v is not None and v > 0:
                 series[code][k].append(v)
@@ -763,6 +768,7 @@ def _load_valuation(cur, shares=None):
             today[code] = {"pe": pe, "pb": pb, "dy": dy}
         brows[code].append((d, f(close), pe, pb))
     mv = market_valuation(mrows, days)
+    wrows = [(*r, cap * n / last[r[2]][1] if n else cap) for *r, cap, n in wrows]
     for m, w in market_wpe(wrows, days).items():          # 第 12 輪
         if m in mv:
             mv[m]["wpe"] = w
