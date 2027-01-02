@@ -168,7 +168,7 @@ def check_day(app=APP, stk=STK):
 
 
 def check_year(app=APP, stk=STK, cmp=CMP):
-    js = "const App = {};\n" + "\n".join([_grab(app, "twParts"), _grab(app, "ETF_SORT"), _grab(app, "EPF_COLS"), _grab(app, "yearNames"), _grab(stk, "PF_NAME"), next(x for x in cmp.splitlines() if x.startswith("const CMP_MAX"))])
+    js = "const App = {}, window = { renderStock: 1, renderCompare: 1 };\n" + "\n".join([_grab(app, "twParts"), _grab(app, "ETF_SORT"), _grab(app, "EPF_COLS"), _grab(app, "yearNames"), _grab(stk, "PF_NAME"), next(x for x in cmp.splitlines() if x.startswith("const CMP_MAX"))])
     o = _node(js + "\nconst N = () => [PF_NAME.y, EPF_COLS[2][2], CMP_KEYS[3][1], ETF_SORT.find(x => x[0] === 'ry')[1], PF_NAME.w, CMP_KEYS.length]; App.now = () => new Date('2026-12-31T23:00:00+08:00'); yearNames('2026-12-31'); const a = N();"
               " App.now = () => new Date('2027-01-04T10:00:00+08:00'); yearNames('2026-12-31'); console.log(JSON.stringify([a, N()]));")
     return ("  yearNames(App.latest.date);\n" in _grab(app, "init") and stk.count("${PF_NAME.y}從 ${at('y')} 收盤起算") == 2 and "今年以來從" not in stk + cmp
@@ -196,7 +196,7 @@ def test_contrast():
               ("輸入過仍載入", check_new, APP, "!App.typed && ", ""), ("頁內讀取也載入", check_new, APP, "App.slow && App.redraw", "App.redraw"), ("重畫也載入", check_new, APP, "App.redraw !== nav && ", ""), ("搜尋中也載入", check_new, APP, "!$('#q').value && ", ""),
               ("一直重新載入", check_new, APP, "Date.now() - App.reAt > 600000 && ", ""), ("換頁後還載入", check_new, APP, "nav === App.nav && App.slow", "App.slow"), ("存不進去也載入", check_new, APP, "catch (e) { if (at) return false; }", "catch (e) { /* 略 */ }"), ("捲動沒帶", check_new, APP, "JSON.stringify([App.reAt, scrollAt, App.watchCols])", "JSON.stringify([App.reAt])"),
               ("捲動沒放回", check_back, APP, "  Object.assign(scrollAt, r?.[1]);", ""), ("沒接上", check_wire, APP, "    await checkNew(url, d, r.headers, nav);\n", ""), ("公開網站寫指令", check_wire, APP, "${atHome() ? '。如果沒有在匯出", "${1 ? '。如果沒有在匯出"),
-              ("永遠寫今天", check_day, APP, "d === twParts(App.now()).date ? '今天' : md(d)", "'今天'"), ("個股頁沒換", check_day, STK, 'id="sDay">${dayOf(L.date)}　', 'id="sDay">今天　'), ("年份沒換", check_year, APP, "  PF_NAME.y = EPF_COLS", "  EPF_COLS"), ("平常也換", check_year, APP, "  if (d.slice(0, 4) === twParts(App.now()).date.slice(0, 4)) return;\n", "")]
+              ("永遠寫今天", check_day, APP, "d === twParts(App.now()).date ? '今天' : md(d)", "'今天'"), ("個股頁沒換", check_day, STK, 'id="sDay">${dayOf(L.date)}　', 'id="sDay">今天　'), ("年份沒換", check_year, APP, "if (window.renderStock) PF_NAME.y = y;", ""), ("平常也換", check_year, APP, "  if (d.slice(0, 4) === twParts(App.now()).date.slice(0, 4)) return;\n", "")]
     for name, f, s, a, b in L:
         assert s.count(a) == 1, (name, s.count(a))
         t = s.replace(a, b)

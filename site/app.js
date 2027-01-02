@@ -270,6 +270,9 @@ function listNow() {
 }
 const cardKey = h => h.id === 'bandT' ? '河流圖' : h.textContent;
 async function route(fresh) {
+  // 第 291 輪 A291-2（R1435）：連結最後多了標點（貼在句子裡）就去掉；右括號不去，有子類別名稱以「)」結尾
+  const hx = location.hash.replace(/([，。、；：！？」』,.;]|%E3%80%8[12DF]|%EF%BC%(8C|9[ABF]|81))+$/i, '');
+  if (hx !== location.hash) history.replaceState(history.state, '', hx);
   const share = location.hash.match(/^#\/watch\?add=([^&#]*)/);   // 第 32 輪 F32-2：分享連結先記下代號、網址換回 #/watch（重新整理不會再問）
   if (share) { App.watchAdd = share[1].split(','); history.replaceState(history.state, '', '#/watch'); }
   const tl = location.hash.match(/^#\/tools(?:\/([^?]*))?(\?.*)?$/);   // 第 34 輪：#/tools、#/tools?c=、不認得的分頁補成 #/tools/dt（保留 ?c=）
@@ -3458,7 +3461,9 @@ const dayOf = d => d === twParts(App.now()).date ? '今天' : md(d);
 function yearNames(d) {
   if (d.slice(0, 4) === twParts(App.now()).date.slice(0, 4)) return;
   const y = d.slice(0, 4) + ' 年';
-  PF_NAME.y = EPF_COLS.find(c => c[1] === 'y')[2] = CMP_KEYS.find(c => c[0] === 'y')[1] = y;
+  EPF_COLS.find(c => c[1] === 'y')[2] = y;
+  if (window.renderStock) PF_NAME.y = y;                              // 第 291 輪 A291-1（R1434）：stock.js、compare.js 沒下載到時不能在這裡出錯，整站會停在「載入中…」
+  if (window.renderCompare) CMP_KEYS.find(c => c[0] === 'y')[1] = y;
   ETF_SORT.find(c => c[0] === 'ry')[1] = '含息 ' + y;
 }
 function freshLines(L, t) {
@@ -3671,6 +3676,7 @@ async function init(again) {
     return;
   }
   yearNames(App.latest.date);
+  if ($('#q').value) $('#q').dispatchEvent(new Event('input'));     // 第 291 輪 A291-3（R1436）：資料讀完前先打的字，讀完就列出結果
   renderStatus();
   // 第 27 輪：頂欄高度給固定表頭、選股條件列（--top-h）；畫面重畫、捲動、改變大小時重算表頭位置（D27-01）
   const topH = () => { document.documentElement.style.setProperty('--top-h', $('.top').offsetHeight + 'px'); stickHeads(); };
