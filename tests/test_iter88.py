@@ -172,7 +172,7 @@ console.log(JSON.stringify(out));""" % json.dumps([v[0] for v in CASES.values()]
             and TAGS(o["nx"]) == "　下一交易日 12/17 除權息，參考價另計" and TAGS(o["nx2"]) == lim("2,220", "1,820")
             and TAGS(o["d4"]) == new(4) and TAGS(o["d5"]) == new(5) + lim("2,220", "1,820") and TAGS(o["d5nx"]) == new(5) + "　下一交易日 12/17 除權息，參考價另計"
             and TAGS(o["conv"]) == TAGS(o["back"]) == TAGS(o["old"]) == TAGS(o["noco"]) == lim("2,220", "1,820") and TAGS(o["sun"]) == new(3) and TAGS(o["noco4"]) == new(4)
-            and o["etf"] == o["gone"] == o["nt"] == o["nond"] == "" and TAGS(o["d4etf"]) == new(4))
+            and o["etf"] == o["gone"] == o["nond"] == "" and TAGS(o["nt"]) == "　下一交易日 12/17：12/16 沒有成交，不計算漲跌停" and TAGS(o["d4etf"]) == new(4))
 
 
 def check_limit_ref():
@@ -292,7 +292,7 @@ def test_contrast():
         ("名詞沒對應", check_screen, (_mut(APP, " fh: 'fh', kh: 'big',", ""),)),
         ("兩市場同日寫兩次", check_screen, (_mut(APP, "x.every(y => y[1] === x[0][1]) ? (t ===", "false ? (t ==="),)),
         ("第 4 天就顯示", check_head, (_mut(STK, "(nDay && nDay < 5)", "(nDay && nDay < 4)"),)),
-        ("今日無成交也顯示", check_head, (_mut(STK, "gone || noTrade || !ND", "gone || !ND"),)),
+        ("今日無成交也顯示", check_head, (_mut(STK, "'' : noTrade ? `<span>下一交易日", "'' : 0 ? `<span>下一交易日"),)),
         ("不看除權息預告", check_head, (_mut(STK, "data.nx?.[0]?.d === ND ?", "false ?"),)),
         ("參考價用昨收", check_head, (_mut(STK, "tlLimit(Math.round(close * 100))", "tlLimit(Math.round(prev * 100))"),)),
         ("轉換市場算新上市", check_head, (STK, _mut(TL, "D[0] >= l &&", ""))),

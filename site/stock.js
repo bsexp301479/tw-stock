@@ -420,7 +420,7 @@ window.renderStock = async function (code, sub) {
   const nDay = tlNewDay(P.d, data.co?.l, E), ND = App.latest.nd;
   const halt = E || gone ? null : haltMn(data.mn, ND, P.d[lt]);
   const noMg = gone ? '' : ['O', 'X'].filter(x => data.margin?.nt?.includes(x)).map(x => MARGIN_NOTE[x]).join('、');   // 第 271 輪 A271-2（R1392）：頁首標籤
-  const limTxt = halt?.[0] === '暫停' ? `<span>${haltTxt(halt, ND)}</span>` : E || gone || noTrade || !ND || (nDay && nDay < 5) ? '' : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
+  const limTxt = halt?.[0] === '暫停' ? `<span>${haltTxt(halt, ND)}</span>` : E || gone || !ND || (nDay && nDay < 5) ? '' : noTrade ? `<span>下一交易日 ${md(ND)}：${md(P.d[last])} 沒有成交，不計算漲跌停</span>` : data.nx?.[0]?.d === ND ? `<span class="nw">下一交易日 ${md(ND)} 除權息，參考價另計</span>`
     : (L => `<span title="參考價 = ${md(P.d[last])} 收盤 ${pfmt(close)}；漲跌停 = 參考價 ±10%，依升降單位取到可成交價"><span class="nw">下一交易日 ${md(ND)} 漲停 <b class="up">${tlPx(L[0])}</b></span>　<span class="nw">跌停 <b class="dn">${tlPx(L[1])}</b></span></span>`)(tlLimit(Math.round(close * 100)));
   if (data.nx) data = { ...data, nx: data.nx.filter(n => n.d >= twParts(App.now()).date) };   // 第 156 輪 F156-3（R906）：過了除權息日（台灣日期）就不寫「即將」；上面的下一交易日照資料日
   // 第 15 輪：ETF 的 52 週高低在這裡算（和匯出端 h52 同樣取資料日往前 365 天）；第 124 輪 F124-1（R592、R593）：一律用還原價，事件與係數同比較頁
@@ -557,7 +557,7 @@ window.renderStock = async function (code, sub) {
     ${pageTabsHTML('stockTabSeg', E ? ETF_TABS : STOCK_TABS, tab)}
     ${tab === 'chip' ? '' : `<section class="sec metrics${tab === 'k' ? ' kv' : ' m3'}">
       ${cardsHTML(tab === 'k' ? kvCards
-        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe, true, peNo), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, false, pbNo), valSub('pb', fund.pb))],
+        : [['本益比', fmt(fund.pe, 2), '', subs(fundSub(fund.pe, true, peNo), peTop, uw, valSub('pe', fund.pe))], ['股價淨值比', fmt(fund.pb, 2), '', subs(fundSub(fund.pb, !pbNo, pbNo), valSub('pb', fund.pb))],
          ['殖利率', fund.dy != null ? fmt(fund.dy, 2) + '%' : '--', '', subs(fundSub(fund.dy), fund.dy > 0 && dyMk ? dyMk : valSub('dy', fund.dy))]])}
     </section>`}
     ${tab === 'chip' ? `<div class="sec chip-rng" style="flex-wrap:wrap"><span class="muted small">圖表區間</span>${segHTML('chipSeg', CHIP_N, chipN)}${tip}</div>

@@ -66,7 +66,7 @@ console.log(JSON.stringify([f(['A', 'E1', 'B', 'E3K']), f(['C', 'D', 'E4']), f([
     no = ["--"] * 3
     return (a[0] == "|本益比|淨值比|營收年增|市值／規模|" and a[1] == [["10.00|2026Q1 |占六成以上", "1.50", "+20.00%|（2026/12）", "10,367億"], no + ["7,162億|估計"], ["--|資料 01/07", "1.50|資料 01/07", "-5.50%|基期低|（2026/11）", "45.4億"], no + ["--|外幣計價，不估計"]]
             and "是 01/08 官方值" in a[2] and "各檔月份不同，標在數字下方" in a[2] and "01/02 集保單位數" in a[2] and "ETF 沒有本益比" in a[2]
-            and c[0] == "|本益比|淨值比|營收年增|（2026/11）|市值／規模|" and c[1] == [["10.00|股本變動|未反映配股", "1.50|未反映配股", "+3.00%", "8.0億|台灣掛牌股數"], ["--"] * 4, no + ["--|等下一次集保資料"]] and 'title="12/01 減資，官方值可能尚未調整"' in c[3] and "2026/11" not in c[1][0][2]
+            and c[0] == "|本益比|淨值比|營收年增|（2026/11）|市值／規模|" and c[1] == [["10.00|股本變動|未反映配股", "1.50|股本變動|未反映配股", "+3.00%", "8.0億|台灣掛牌股數"], ["--"] * 4, no + ["--|等下一次集保資料"]] and 'title="12/01 減資，官方值可能尚未調整"' in c[3] and "2026/11" not in c[1][0][2]
             and "「占六成以上」" in a[2] and "官方沒有提供" not in a[2] and "官方沒有提供" in c[2] and "「占六成以上」" not in c[2] and "標「估計」的 ETF 規模 = " in e[2] and "規模是估計" not in e[2]   # QA167-1、3、5
             and e[0] == "|規模|" and e[1] == [["7,162億|估計"], ["45.3億|01/07 投信公布"], ["1.23億|估計"]] and "本益比" not in e[2]
             and one[0] == "|本益比|淨值比|營收年增|（2026/12）|市值|" and "月份不同" not in one[2] and "ETF" not in one[2] and "資料 01/07" not in one[3] and same[0] == "|本益比|淨值比|營收年增|（2026/11）|市值|")
@@ -93,7 +93,7 @@ def test_contrast():
     assert not check_files(readme="") and not check_files(HTML.replace("compare.js?v=", "compare.js?v=0"))
     L = [("只取讀得到的檔", check_page, "${S.map((s, j) => `<tr><td style", "${list.map((s, j) => `<tr><td style"), ("多載 screen.json", check_page, "const BI = X && cmpInfo(S, L);", "await loadScreen(); const BI = X && cmpInfo(S, L);")]
     if _node("console.log(1)") is not None:
-        L += [("少了 EPS 註記", check_mix, "{ top: x.top, nc: x.nc }", "{}"), ("少了股本變動", check_mix, "cap ? s2(", "0 ? s2("), ("少了配股註記", check_mix, "'') + (x.uw ? s2(", "'') + (0 ? s2("), ("淨值比沒標配股", check_mix, "old + (x.uw ? s2(", "old + (0 ? s2("), ("沒說近 4 季", check_mix, "st.some(s => s.x.top) ?", "0 ?"), ("沒說官方沒有提供", check_mix, "st.some(s => !(s.x.fund || {}).date) ?", "0 ?"), ("少了基期低", check_mix, "rb: r.rb", "rb: null"),
+        L += [("少了 EPS 註記", check_mix, "{ top: x.top, nc: x.nc }", "{}"), ("少了股本變動", check_mix, "cap ? s2(", "0 ? s2("), ("少了配股註記", check_mix, "old + cs + (x.uw ? s2('未反映配股', `官方本益比、淨值比還沒反映 ${md(x.uw)} 的配股`) : '')) + td('pb'", "old + cs + '') + td('pb'"), ("淨值比沒標配股", check_mix, "td('pb', f.pb, {}, vp(x, 'pb') + old + cs + (x.uw ?", "td('pb', f.pb, {}, vp(x, 'pb') + old + cs + (0 ?"), ("沒說近 4 季", check_mix, "st.some(s => s.x.top) ?", "0 ?"), ("沒說官方沒有提供", check_mix, "st.some(s => !(s.x.fund || {}).date) ?", "0 ?"), ("少了基期低", check_mix, "rb: r.rb", "rb: null"),
               ("月份不同沒標", check_mix, "M.length > 1 ? s2(", "0 ? s2("), ("月份只看第一檔", check_mix, "M.length === 1 ? s2(", "M.length ? s2("), ("沒寫外幣計價", check_mix, "/[KC]$/.test(c) ?", "0 ?"), ("沒寫投信公布", check_mix, "e.szd ?", "0 ?"),
               ("資料日不同沒標", check_mix, "f.date && f.date !== fd ?", "0 ?"), ("DR 沒註明", check_mix, "x.mt && x.name.endsWith('-DR') ?", "0 ?"), ("ETF 少三格", check_mix, ".repeat(3)", ".repeat(2)"), ("月份沒寫年", check_mix, "ye(k) === ye(L.date) ?", "1 ?")]
         if (DATA / "screen.json").exists():

@@ -124,8 +124,9 @@ function cmpInfo(S, L) {
   const row = ({ c, x }) => {
     if (!L.stocks[c]) { const e = R[c], z = e.sz;
       return (st.length ? '<td class="num">--</td>'.repeat(3) : '') + `<td class="num">${z == null ? '--' : fmt(z, z >= 100 ? 0 : z >= 10 ? 1 : 2) + '億'}${s2(z == null ? /[KC]$/.test(c) ? '外幣計價，不估計' : '等下一次集保資料' : e.szd ? md(e.szd) + ' 投信公布' : '估計')}</td>`; }
-    const f = x.fund || {}, r = rv(x), cap = x.capchg, old = f.date && f.date !== fd ? s2('資料 ' + md(f.date)) : '';
-    return td('pe', f.pe, { top: x.top, nc: x.nc }, vp(x, 'pe') + old + (cap ? s2('股本變動', `${md(cap.d)} ${evName((x.ev || []).find(e => e.d === cap.d) || cap)}，官方值可能尚未調整`) : '') + (x.uw ? s2('未反映配股', `官方本益比、淨值比還沒反映 ${md(x.uw)} 的配股`) : '')) + td('pb', f.pb, {}, vp(x, 'pb') + old + (x.uw ? s2('未反映配股', `官方本益比、淨值比還沒反映 ${md(x.uw)} 的配股`) : '')) +
+    const f = x.fund || {}, r = rv(x), cap = x.capchg, old = f.date && f.date !== fd ? s2('資料 ' + md(f.date)) : '',
+      cs = cap ? s2('股本變動', `${md(cap.d)} ${evName((x.ev || []).find(e => e.d === cap.d) || cap)}，官方值可能尚未調整`) : '';   // 第 278 輪 A278-1（R1409）：淨值比也寫
+    return td('pe', f.pe, { top: x.top, nc: x.nc }, vp(x, 'pe') + old + cs + (x.uw ? s2('未反映配股', `官方本益比、淨值比還沒反映 ${md(x.uw)} 的配股`) : '')) + td('pb', f.pb, {}, vp(x, 'pb') + old + cs + (x.uw ? s2('未反映配股', `官方本益比、淨值比還沒反映 ${md(x.uw)} 的配股`) : '')) +
       td('ry', r.ry, { ry: r.ry, rb: r.rb }, r.ry != null && M.length > 1 ? s2(`（${mo(r.rm).replace(' ', '')}）`) : '', cls(r.ry)) + td('mc', (x.mt || {}).mc, {}, x.mt && x.name.endsWith('-DR') ? s2('台灣掛牌股數', '收盤 × 在台灣掛牌的股數') : '');
   };
   const et = S.length > st.length;

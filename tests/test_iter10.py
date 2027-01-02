@@ -360,7 +360,7 @@ def test_f103_twse_amount_waits_for_prices():
 def test_f103_site_text():
     js = (ROOT / "site" / "stock.js").read_text(encoding="utf-8")
     assert "請一併看淨值比" not in js and "獲利大增時本益比（淨值比也可能）會落到一年低點" in js and "不代表股價便宜" in js
-    assert "subs(fundSub(fund.pb, false, pbNo), valSub('pb', fund.pb))" in js
+    assert "subs(fundSub(fund.pb, !pbNo, pbNo), valSub('pb', fund.pb))" in js
 
 
 if __name__ == "__main__":
