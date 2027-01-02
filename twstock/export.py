@@ -416,6 +416,11 @@ def cap_done(px, pb, n, equity):
     return abs(float(px) / float(pb) / (float(equity) * 1000 / n) - 1) <= UNIT_TOL
 
 
+def cap_listed(cap, jumps):
+    """第 269 輪 QA268-1（R1386）：除權、除權息的新股上市後（事件日起發行股數增加 5% 以上）才可能已調整；上市前官方值與股數都是舊的，cap_done 一定相符。減資、面額變更 → True。"""
+    return cap["t"] not in ("權", "權息") or any(str(d) >= cap["d"] and x >= 1 + UNIT_TOL for d, x in jumps)
+
+
 def dy_mark(ev, today):
     """第 83 輪 F82-2：官方殖利率把配股用面額折成股利、且每股基準是變動前。近 365 天有股本變動（參考價變動 ≥ 10%）→ 2；只有較小的配股 → 1；都沒有 → None。"""
     y = [e for e in ev if e["t"] in CAP_TYPES and (today - date.fromisoformat(e["d"])).days <= 365]
@@ -3062,6 +3067,7 @@ def export_all() -> float:
         # 第 268 輪 A268-1：官方值和最近一季權益 ÷ 目前股數相符 = 已調整，估值照常顯示（收盤取官方值當天，沒成交用前一個收盤）
         done = code in fund and bool(b_ := (bal or {}).get(code)) and cap_done(
             next((y for x, y in zip(reversed(d_), reversed(c)) if x <= fund[code][3] and y), None), fund[code][1], next((x for x in reversed(iss) if x), None), bs_equity(b_[max(b_)]))
+        done = done and (not cap or cap_listed(cap, jumps.get(code, ())))
         cap = None if done else cap
         stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()), (bal or {}).get(code))   # 第 131 輪 F130-3；第 136 輪 F134-1；第 137 輪 F136-1
         rev_rows = _revenue_rows(revenue.get(code, []), rev_ytd.get(code))

@@ -21,7 +21,14 @@ def check_wire(app=APP, stk=STK, src=EXP):
             and ": App.dspOver?.(e) ? `處置已結束" in app and "if (!E) onSeg('oscSeg'" not in stk and "E ? 'MACD'" not in stk)
 
 
+def check_listed(f=export.cap_listed):
+    """配股：新股上市前（沒有股數增加、或增加在事件以前）不算；減資、面額變更不看。"""
+    g, k = {"d": "2026-09-01", "t": "權"}, {"d": "2026-09-01", "t": "權息"}
+    return (not f(g, ()) and not f(k, [("2026-07-01", 1.5)]) and not f(g, [("2026-10-01", 1.02)]) and f(k, [("2026-10-01", 1.1)]) and f(g, [("2026-09-01", 1.1)])
+            and f({"d": "2026-09-01", "t": "減"}, ()) and f({"d": "2026-09-01", "t": "調"}, ()) and "cap_listed(cap, jumps.get(code, ()))" in EXP)
+
+
 if __name__ == "__main__":
-    assert check_cap() and check_wire()
+    assert check_cap() and check_wire() and check_listed() and not check_listed(lambda c, j: True)
     assert not check_cap(lambda px, pb, n, e: True) and not check_wire(app=APP.replace(": App.dspOver?.(e) ?", ": e === end && App.dspOver?.(e) ?"))
     print("test_iter268 OK")
