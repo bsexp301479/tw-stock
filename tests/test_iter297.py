@@ -40,6 +40,7 @@ def test_wire():
     assert "    holdings = _load_holdings(cur)\n    hold_adjust(holdings, events)\n" in exp
     assert app.count("配股除權前的張數已換成配股後的") == 4 and stk.count("配股除權前的張數已換成配股後的") == 1
     assert "配股會讓張數跳增" not in app + stk and "張數變化不全是買賣" not in stk          # 第 298 輪 R1443
+    assert app.count("${by === 's-' ? '股東會、除權息等日子之前會停止融券") == 1                        # 第 299 輪 R1444：只有「融券減少」排行寫
 
 
 if __name__ == "__main__":
