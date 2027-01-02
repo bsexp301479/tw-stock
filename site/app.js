@@ -387,6 +387,7 @@ function setupSearch() {
   // 第 221 輪 B220-3（R1246）：站上自己寫出來的詞與一般說法；都接在最後
   SYN.push(['cchg', '面額變更、股票分割'], ['alert', '預收款券、分盤交易'], ['bias', '乖離率'], ['#/tools/ac', '攤平', '平均成本']);
   SYN.push(['mstop', '停止融資、停止融券'], ['dt', '暫停先賣後買'], ['alert', '變更交易方法、全額交割']);   // 第 302 輪 A302-2（R1447）：個股頁標籤的原文
+  SYN.push(['pm', '折價'], ['issuer', '收益平準金']);                         // 第 307 輪 A307-2（R1451）
   PAGES.push(['#/rank/screen?sr=20&ma=1&tv=0.5', '軋空觀察', '']);
   // 第 204 輪 B204-1（R1187）：第 8 項 = 產業鏈的區段；這一批要打完整個說法才列，打到一半時原有結果不變
   [['營建、建商', '建材營造', 'industry'], ['新藥', '製藥', 'chain'], ['水冷、液冷', '散熱', 'concept'], ['mlcc', '被動元件', 'concept'], ['矽智財', '半導體', 'chain', 'IP設計/IC設計代工服務'], ['筆電', '電腦週邊', 'chain', '筆記型電腦'], ['壽險', '金融保險', 'industry'], ['網通', '通信網路', 'industry'], ['電線電纜', '電器電纜', 'industry'], ['自行車', '運動休閒', 'industry'],
@@ -3151,7 +3152,7 @@ const holdAll = V => (!V.all.n ? '' : `${V.s.sum.n && V.e.sum.n ? '全部持股�
   (V.all.no ? `${V.all.n || V.x || V.all.fx ? '<br>' : ''}另有 ${V.all.no} 檔 ETF 當天無成交、沒有收盤價，不在合計內` : '');   // 第 85 輪 F82-7：移到表格上方，只有一種也顯示
 function holdCap(V, L) {
   const x = V.s.rows.concat(V.e.rows).filter(r => r.h), b = tlTax('b', false, V.today);
-  const ha = holdAll(V), s0 = `以${V.all.old ? '最新' : ` ${md(L.date)} `}收盤全部出售試算，已扣出售手續費與證交稅；金額單位：元`;   // 第 85 輪 F82-7：合計在最上面，說明只露第一句
+  const ha = holdAll(V), s0 = `以${V.all.old ? '最新' : ` ${md(L.date)} `}收盤全部出售試算，已扣出售手續費與證交稅，不含已領的股利；金額單位：元`;   // 第 85 輪 F82-7：合計在最上面，說明只露第一句
   const sp = x.filter(r => r.sp);
   return '<div class="muted small tbl-cap h-cap">' + (ha ? `<div class="h-all" style="color:var(--text);font-size:14px;margin:0 0 4px">${ha}</div>` : '') +
     (sp.length ? `<div class="flow-note"><b>${V.all.q ? '合計可能不準：' : ''}下列持股的股數與成本可能還沒換算</b>。本站不會自動改，請按「編輯」自行修改。${sp.map(r => `<div><b>${esc(r.x.n)} ${r.c}</b>　${r.sp}${/減資|除權/.test(r.sp) ? ` <button class="chip" data-hcut="${r.c}" aria-label="${esc(r.x.n)} 的股數與成本已確認，不再提醒">已確認，不再提醒</button>` : ''}</div>`).join('')}</div>` : '') + [!x.length && '還沒有填持股。按「編輯」或各列的「填入」，輸入股數（1 張 = 1,000 股）與平均成本。',
@@ -3392,7 +3393,7 @@ function holdHead(c) {
   if (!h) return '';
   const V = holdCalc(L, [c], H, localStore('fee', null), tlToday()), x = V.s.rows[0] || V.e.rows[0] || {};
   return `<div style="overflow-x:auto">我的持股 ${fmt(h[0])} 股　<span class="nw">平均成本 ${fmt(h[1] / 100, 2)}</span>　<span class="nw">未實現損益 ` + (x.u == null ? `--</span>${x.fx ? '　<span class="muted">平均成本是外幣，不是新台幣</span>' : ''}` :
-    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || x.old || L.date)} 收盤，已扣出售手續費與稅${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}${holdFix(x.sp)}</div>` : '') + (x.u == null ? '' : tlLow(V.f, 1));   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
+    `<b class="${cls(Number(x.u))}">${holdY(x.u)}${x.fx ? '' : ' 元'}（${holdP(x.u, x.T)}）</b></span>　<span class="muted">${md(x.x.nt || x.old || L.date)} 收盤，已扣出售手續費與稅，不含已領的股利${x.fx ? '；金額是外幣，不是新台幣' : ''}${tlTax(x.kd, false, V.today).over ? '；證交稅停徵期限已過，仍以 0 試算' : ''}</span>`) + '</div>' + (x.sp ? `<div class="flow-note">${x.sp}${holdFix(x.sp)}</div>` : '') + (x.u == null ? '' : tlLow(V.f, 1));   // QA115-1：金額太長時只在這一行內捲動，手機頁面不撐寬
 }
 // 第 179 輪 U179-B1（R1067）：今天的損益主要是誰造成的，正、負各最多一檔（金額相同取自選順序在前的）；只看合計裡的持股，2 檔以上才寫
 function holdTop(H) {
@@ -3402,7 +3403,7 @@ function holdTop(H) {
 }
 const holdLine = (V, L, top = '') => !V.n ? V.fx || V.no ? `<a class="w-hold" href="#/watch">${[V.fx && `外幣 ETF 持股 ${V.fx} 檔，不列合計`, V.no && `ETF 持股 ${V.no} 檔當天無成交、沒有收盤價，不列合計`].filter(Boolean).join('；')}</a>` : '' : `<a class="w-hold" href="#/watch">持股 ${V.n} 檔　今日損益 <b class="${cls(Number(V.d))}">${holdY(V.d)}</b> 元${top}　` +
   `未實現損益 <b class="${cls(Number(V.u))}">${holdY(V.u)}</b> 元（<b class="${cls(Number(V.u))}">${holdP(V.u, V.t)}</b>）${V.k ? holdEx(V) : ''}${V.fx ? `　另有外幣 ETF ${V.fx} 檔，不在合計內` : ''}${V.no ? `　另有 ${V.no} 檔 ETF 當天無成交，不在合計內` : ''}${V.q ? `　<b>${V.q} 檔的股數與成本可能還沒依分割、配股或減資換算，合計可能不準</b>` : ''}</a>` +
-  `<div class="muted small">以${V.old ? '最新' : ` ${md(L.date)} `}收盤全部出售試算，已扣出售手續費與證交稅</div>`;
+  `<div class="muted small">以${V.old ? '最新' : ` ${md(L.date)} `}收盤全部出售試算，已扣出售手續費與證交稅，不含已領的股利</div>`;
 // 第 42 輪 F42-2：今日頁總覽「我的自選」小卡（只用 latest.json；股票列沿用 renderToday 的 rows；持股數字和自選頁同一個 holdCalc）
 // 第 272 輪 A272-1（R1397）：自選股下一個交易日暫停（恢復）交易。latest.mn.r 只有最新一天的公告：[代號, 市場, 時間, 主旨, 名稱]；過了那天（台灣日期）不寫
 // QA272-1（R1401）：資料日無成交時連同當天起暫停的公告一起找（暫停當晚才收得到），這時不看有沒有過

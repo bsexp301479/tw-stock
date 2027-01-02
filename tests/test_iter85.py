@@ -91,7 +91,7 @@ console.log(JSON.stringify(out));""", app=app, latest=lat)
         return False
     head = lambda t: re.sub("<[^>]+>", "", t).split("　")[0]
     cap = o["cap"]
-    s0 = "以 11/20 收盤全部出售試算，已扣出售手續費與證交稅；金額單位：元"
+    s0 = "以 11/20 收盤全部出售試算，已扣出售手續費與證交稅，不含已領的股利；金額單位：元"
     full = ("<div>手續費 10 折、整股最低 20 元、零股最低 1 元；折扣與整股最低值取自「工具 › 交易成本」。今日損益 = 股數 × 今日漲跌，不含手續費與稅。股票除權息當天的漲跌是和扣掉股利後的參考價比，已經排除股利造成的下跌，所以不再加上股利（股利還沒入帳，市值會先減少）。</div>"
             "<div>持股只存在這個瀏覽器，不放進分享連結；換裝置不會同步，清除網站資料會一起清除；Safari 可能自動清掉久未點過的網站資料，請不時按「備份／匯入」備份。平均成本請填含買入手續費的每股成本，"
             "可先用「<a href=\"#/tools/ac\">工具 › 平均成本</a>」計算。</div><div>證交稅：股票 0.3%、存託憑證 0.1%、ETF 0.1%、債券 ETF 停徵（至 ")
@@ -228,7 +228,7 @@ def test_contrast():
         ("只剩停止買賣仍顯示空白", check_watch, APP, "!etfs.length && !gone.length;", "!etfs.length;"), ("標題寫自選 ETF", check_watch, APP, "${stk || !etfs.length ? '<h2>自選</h2>'", "${stk ? '<h2>自選</h2>'"),
         ("x 不算", check_watch, APP, "x: codes.filter(c => H[c] && !L.stocks[c] && !R[c]).length", "x: 0"), ("合計不在上方", check_watch, APP, "(ha ? `<div class=\"h-all\"", "(0 ? `<div class=\"h-all\""),
         ("只有一種不顯示", check_hold, APP, "(!V.all.n ? '' :", "(!V.s.sum.n || !V.e.sum.n ? '' :"), ("不寫不含檔數", check_hold, APP, "${V.all.k ? holdEx(V.all)", "${0 ? holdEx(V.all)"),
-        ("沒有合計也換行", check_hold, APP, "${V.all.n ? '<br>' : ''}", "<br>"), ("說明不收合", check_hold, APP, "noteHTML(s0, [", "(t => t)(["), ("短句改字", check_hold, APP, "已扣出售手續費與證交稅；金額單位：元`", "已扣出售手續費與證交稅`"),
+        ("沒有合計也換行", check_hold, APP, "${V.all.n ? '<br>' : ''}", "<br>"), ("說明不收合", check_hold, APP, "noteHTML(s0, [", "(t => t)(["), ("短句改字", check_hold, APP, "已扣出售手續費與證交稅，不含已領的股利；金額單位：元`", "已扣出售手續費與證交稅，不含已領的股利`"),
         ("今日小卡不提示", check_hold, APP, "${g ? `另有 ${g} 檔", "${0 ? `另有 ${g} 檔"), ("表格下方仍有合計", check_src, APP, "<div class=\"h-msg\" role=\"status\"></div>`;", "<div class=\"h-msg\" role=\"status\"></div><div class=\"h-all\"></div>`;"),
         ("展開狀態不保留", check_src, APP, "  if (op) sec.querySelector('.h-cap details').open = true;\n", ""),
         ("搜尋不說明", check_search, APP, "；本站沒有留存資料的代號不在清單內", ""),

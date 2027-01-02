@@ -87,7 +87,7 @@ console.log(JSON.stringify({ rows: rows.map(r => [r.c, r.f, r.tx, holdTds(r)]), 
     assert o["all"] == ('全部持股（股票＋ETF）　市值 2,861,215.50 元　今日損益 <span class="dn">-143,362.50</span> 元　'
                         '未實現損益 <span class="up">+665,503.50</span> 元（<span class="up">+30.46%</span>）（今日損益不含無成交、除息 2 檔）'), o["all"]
     txt = re.sub(r"<[^>]+>", "", o["line"])
-    assert txt == "持股 5 檔　今日損益 -143,362.50 元　未實現損益 +665,503.50 元（+30.46%）（今日損益不含無成交、除息 2 檔）以 11/20 收盤全部出售試算，已扣出售手續費與證交稅", txt
+    assert txt == "持股 5 檔　今日損益 -143,362.50 元　未實現損益 +665,503.50 元（+30.46%）（今日損益不含無成交、除息 2 檔）以 11/20 收盤全部出售試算，已扣出售手續費與證交稅，不含已領的股利", txt
     assert not BAD.search(json.dumps(o, ensure_ascii=False))
     return True
 
@@ -380,7 +380,7 @@ console.log(JSON.stringify(out));""" % json.dumps({k: v for k, v in H.items() if
     m = re.search(r'<a class="w-hold" href="#/watch">持股 (\d+) 檔　今日損益 <b class="\w+">(.*?)</b> 元(?:（影響最大：.*?）)?　未實現損益 <b class="\w+">(.*?)</b> 元（<b class="\w+">(.*?)</b>）', c)
     a = re.search(r"今日損益 <span class=\"\w+\">(.*?)</span> 元　未實現損益 <span class=\"\w+\">(.*?)</span> 元（<span class=\"\w+\">(.*?)</span>）", o["all"])
     assert m and a and m.groups()[1:] == a.groups() and m.group(1) == "4", (m and m.groups(), a and a.groups())      # 和自選頁全部持股同一個數字
-    assert "（今日損益不含無成交、除息 2 檔）" in c and "以 11/20 收盤全部出售試算，已扣出售手續費與證交稅" in c
+    assert "（今日損益不含無成交、除息 2 檔）" in c and "以 11/20 收盤全部出售試算，已扣出售手續費與證交稅，不含已領的股利" in c
     assert '<a class="w-ev-l" href="#/watch/ev">11/20 新出現：' in c and ' 等' not in c.split("新出現：")[1].split("；")[0] and '；近期新訊號 1 檔、處置／注意 2 檔 →</a>' in c and c.index("w-ev-l") < c.index("<table")                              # 不只前 5 檔；不認得的訊號不算
     assert "共 8 檔，顯示前 5 檔（依自選順序）。法人1日 = 三大法人當日買賣超（億，估算），ETF 不計。" in c
     s = o["small"]
