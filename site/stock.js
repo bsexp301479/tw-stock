@@ -513,7 +513,7 @@ window.renderStock = async function (code, sub) {
         <td class="num">${fmt(a.l)}</td><td class="num">${fmt(a.w, 2)}%</td>
         <td class="num ${cls(a.d1)}">${a.d1 == null ? '--' : sgn(a.d1, 0)}</td><td class="num ${cls(a.d5)}">${a.d5 == null ? '--' : sgn(a.d5, 0)}</td>
         <td class="num">${md(a.d)}</td></tr>`).join('') +
-      '</tbody></table></div><div class="muted small note-dup" style="margin-top:6px">' + noteHTML('張數增減包含申購贖回的影響，不一定代表看好', '標「清」= 前一個或往前第 5 個持股日有持有，最新持股日已經沒有。張數增減包含申購贖回的影響：申購多的日子，經理人會用申購資金增持，不一定代表看好（可對照持股頁的「單位數 1 日」）。權重為占該 ETF 淨資產 %，含股價漲跌影響。') + '<div>股票分割、配股會讓張數跳增，這裡沒有還原</div>' + '</div></section>');
+      '</tbody></table></div><div class="muted small note-dup" style="margin-top:6px">' + noteHTML('張數增減包含申購贖回的影響，不一定代表看好', '標「清」= 前一個或往前第 5 個持股日有持有，最新持股日已經沒有。張數增減包含申購贖回的影響：申購多的日子，經理人會用申購資金增持，不一定代表看好（可對照持股頁的「單位數 1 日」）。權重為占該 ETF 淨資產 %，含股價漲跌影響。') + '<div>配股除權前的張數已換成配股後的，增減不含配股；股票分割、減資與不能確定倍數的配股沒有換算</div>' + '</div></section>');
 
   const IR = irUp(code);                                      // 第 143 輪 F142-4：近期法說會
   $('#view').innerHTML = `

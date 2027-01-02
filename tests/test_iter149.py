@@ -100,7 +100,7 @@ def check_page(app=APP):
             and d1.count("1 日估算金額（億）") == d1.count("參與 ETF（1 日張數增減）") == d5.count("5 日估算金額（億）") == d5.count("參與 ETF（5 日張數增減）") == 2 and "估算金額（億）" in d1
             and "增 2 檔：00415A" in TXT(sec(d1, "合計增持")) and "無" in TXT(sec(d5, "合計增持")) and "-5.50+70-550增 1 檔、減 1 檔：00981A 統一&lt;b&gt; -700清、00982A +150新" in TXT(sec(d5, "合計減持"))
             and "檔：00981A" not in TXT(sec(d1, "合計減持")) and sec(d1, "最多檔持有") == sec(d5, "最多檔持有") and d1.count("其中") == 1 and '<td class="num">2<div class="muted small nw">其中 2 檔不到 0.05%</div></td>' in d1
-            and "這裡沒有還原" in d1 and len(old) == 1 and "actSeg" not in old[0] and TXT(sec(old[0], "合計增持")) == TXT(sec(d1, "合計增持")))
+            and "增減不含配股" in d1 and len(old) == 1 and "actSeg" not in old[0] and TXT(sec(old[0], "合計增持")) == TXT(sec(d1, "合計增持")))
 
 
 def card(active, act=None, stk=STK):

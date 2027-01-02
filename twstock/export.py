@@ -1562,6 +1562,20 @@ def _load_holdings(cur):
     return {code: (sorted(v)[-HOLD_DAYS:], v, held[code]) for code, v in summary.items() if code in HOLDINGS}
 
 
+def hold_adjust(holdings, events):
+    """第 297 輪 A297-1（R1442）：主動 ETF 持有的股票配股除權時，把除權日以前的股數換成配股後的股數（直接改 holdings），增減才不會把配股算成增持。
+    倍數 = 1 + 官方每千股配股 ÷ 1,000；上市純配股的除權用前收 ÷（前收 − 權值）；不能確定的（沒有拆開的除權息）不換算。"""
+    for dates, _, held in holdings.values():
+        for c in {c for d in dates for kind, c in held[d] if kind == "ST"}:
+            for e in events.get(c, ()):
+                a, _, s = e["a"]
+                k = 1 + s / 1000 if s else e["p"] / (e["p"] - a) if e["t"] == "權" and e["k"] == "s" and a else 1
+                for d in dates if k > 1 and e["d"] <= dates[-1] else ():
+                    if d < e["d"] and ("ST", c) in held[d]:
+                        n, q, w = held[d][("ST", c)]
+                        held[d][("ST", c)] = (n, round(float(q) * k), w)
+
+
 def holding_table(dates, held, tw):
     """
     ETF 持股頁的列（最新持股日）。dates：持股日（舊到新）；held：{持股日: {(類別, 代號): (名稱, 股數, 權重)}}；
@@ -2999,6 +3013,7 @@ def export_all() -> float:
     first_m = min((ds[0] for ds in mdates.values()), default=latest_date)
     etf_px, etf_latest = _load_etfs(cur, first_m - timedelta(days=60))
     holdings = _load_holdings(cur)
+    hold_adjust(holdings, events)
     etf_names = {code: (name, m) for code, name, m in cur.execute("SELECT etf_code, etf_name, market_type FROM etfs")}
     official_breadth = _load_breadth(cur, latest_date)
     # 寬度輸出 BREADTH_DAYS 天，前面多 60 天給 MA60

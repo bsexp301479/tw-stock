@@ -124,7 +124,7 @@ def check_view(app=APP, css=CSS):
     a = _case(26, [_row("1111", [5] * 26)])
     o = _run([[a, "pw"], [a, "w1"]], app)
     ok = o is None or o != "ERR" and [len(re.findall(r'class="w-c[ "]', x[0])) for x in o] == [2, 0] and 'stroke="var(--blue)"' in o[0][0] and all(s in o[0][0] for s in (
-        "1 日、5 日、20 日與小圖都數持股日（投信有公布持股清單的日子）；基準日沒有持有以 0 計", "小圖由 0 畫起。股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。", "申購多的日子增持會偏多"))
+        "1 日、5 日、20 日與小圖都數持股日（投信有公布持股清單的日子）；基準日沒有持有以 0 計", "小圖由 0 畫起。配股除權前的張數已換成配股後的，增減不含配股；股票分割、減資與不能確定倍數的配股沒有換算，數量會跳動而權重幾乎不變。", "申購多的日子增持會偏多"))
     return (ok and "@media (max-width:720px){.h-sp{float:none;display:block;" in css and "@media (min-width:721px) and (max-width:1020px){.tbl:has(.h-sp) td.nm{white-space:normal}}" in css
             and ".tbl tr[data-code].q-hit>td:first-child{box-shadow:inset 3px 0 0 var(--blue)}" in css)
 
@@ -185,7 +185,7 @@ def test_contrast():
         ("沒標示", check_hit, " : r.c === hit ? ' class=\"q-hit\"' : ''", " : ''"), ("低權重沒展開", check_hit, "if (go && rows.some(r => r.c === hit && tiny(r))) App.holdAll = true;", ""), ("沒捲", check_hit, "  if (go) requestAnimationFrame", "  if (0) requestAnimationFrame"),
         ("換排序又捲", check_hit, "renderHoldings(code, hit); });", "renderHoldings(code, hit, hit); });"), ("換排序標示不見", check_hit, "renderHoldings(code, hit); });", "renderHoldings(code); });"),
         ("網址沒換回", check_hit, "if (go) history.replaceState(history.state, '', '#/etf/' + code);", ""), ("讀檔前就換網址", check_hit, "  // 不在支援清單就不請求", "  if (go) history.replaceState(history.state, '', '#/etf/' + code); go = go;  // 不在支援清單就不請求"), ("路由沒傳代號", check_route, "renderHoldings(code, hit, hit)", "renderHoldings(code)"),
-        ("手機沒隱藏", check_view, "by === 'w1' ? '' : 'w-c '", "''"), ("依它排序也隱藏", check_view, "by === 'w1' ? '' : 'w-c '", "'w-c '"), ("沒寫分割", check_view, "股票分割、配股會讓數量跳增而權重幾乎不變，這裡沒有還原。", ""),
+        ("手機沒隱藏", check_view, "by === 'w1' ? '' : 'w-c '", "''"), ("依它排序也隱藏", check_view, "by === 'w1' ? '' : 'w-c '", "'w-c '"), ("沒寫分割", check_view, "配股除權前的張數已換成配股後的，增減不含配股；股票分割、減資與不能確定倍數的配股沒有換算，數量會跳動而權重幾乎不變。", ""),
     ]
     miss = [n for n, f, a, b in rows if f(_mut(APP, a, b))]
     miss += [n for n, ok in (("連結沒帶代號", check_route(stk=_mut(STK, "#/etf/${a.e}/${code}", "#/etf/${a.e}"))), ("手機小圖沒換行", check_view(css=_mut(CSS, ".h-sp{float:none;display:block;", ".h-sp{"))),

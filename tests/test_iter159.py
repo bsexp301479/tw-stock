@@ -83,7 +83,7 @@ def check_act(stk=STK, app=APP):
 const A = { d: '2026-09-02', t: -62, e: 7887, p: null }, e = (t, k, d = '2026-09-02') => [{ d, t, k }];
 console.log(JSON.stringify([[], undefined, e('息'), e('權', 'c'), e('權', 's', '2026-09-01'), e('權', 's'), e('減'), e('面')].map(v => run(A, v).includes('其中已收主動 ETF')).concat(run(null, []) === '')));"""
     o = _node(js)
-    return (o is None or o == [True] * 5 + [False] * 3 + [True]) and "張數跳增，這裡沒有還原</div>' + '</div></section>');" in stk and "股票分割、配股會讓張數跳增，這裡沒有還原</div></section>`;" in _grab(app, "activeCard")
+    return (o is None or o == [True] * 5 + [False] * 3 + [True]) and "不能確定倍數的配股沒有換算</div>' + '</div></section>');" in stk and "配股除權前的張數已換成配股後的，增減不含配股；股票分割、減資與不能確定倍數的配股沒有換算</div></section>`;" in _grab(app, "activeCard")
 
 
 def check_files(html=HTML, readme=README):
@@ -104,7 +104,7 @@ def test_contrast():
     if _node("console.log(1)") is not None:
         L += [("相等仍算偏空", check_sig, STK, "<= Math.abs(b) * 1e-9 && flat", "< -1 && flat"), ("沒有容差", check_sig, STK, "Math.abs(a - b) <= Math.abs(b) * 1e-9", "a === b"), ("沒列相等", check_sig, STK, "${flat.map(t =>", "${[].map(t =>"),
               ("週線仍寫今日", check_sig, STK, "tags = tags.replace('今日', when);", ""), ("沒行情仍寫今日", check_sig, STK, "const when = gone || n", "const when = n"), ("無成交仍寫今日", check_sig, STK, "gone || n < rows.length ? ''", "gone ? ''"),
-              ("配股日仍相比", check_act, STK, "e.d === A.d && e.t !== '息'", "0"), ("除息日也不比", check_act, STK, " && e.t !== '息'", ""), ("別天也不比", check_act, STK, "e.d === A.d && e.t", "e.t"), ("今日頁沒說明", check_act, APP, "跳增，這裡沒有還原</div></section>`;", "跳增</div></section>`;")]
+              ("配股日仍相比", check_act, STK, "e.d === A.d && e.t !== '息'", "0"), ("除息日也不比", check_act, STK, " && e.t !== '息'", ""), ("別天也不比", check_act, STK, "e.d === A.d && e.t", "e.t"), ("今日頁沒說明", check_act, APP, "的配股沒有換算</div></section>`;", "的配股</div></section>`;")]
     for name, f, src, a, b in L:
         assert src.count(a) == 1, (name, src.count(a))
         try:
