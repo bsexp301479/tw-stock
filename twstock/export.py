@@ -1183,7 +1183,7 @@ def div_years(official):
     """
     out = {}
     for e in official:
-        t, (total, cash, stock), twse_s = e["t"], e["a"], e["src"] == "TWT49U" and e.get("k") in ("s", "sc")
+        t, (total, cash, stock), twse_s = e["t"], e["a"], e["src"] == "TWT49U" and e.get("k") in ("s", "sc") and e["a"][2] is None
         if not (t in ("息", "權息") or t == "權" and ((stock or 0) > 0 or twse_s)):
             continue
         r = out.setdefault(e["d"].year, [e["d"].year, 0, 0, 0, 0])
@@ -1436,6 +1436,19 @@ def _num(v):
     """DECIMAL → JSON 數字，去掉尾端 0（2.60000000 → 2.6、7.00000000 → 7）。"""
     x = float(v)
     return int(x) if x.is_integer() else x
+
+
+def notice_fill(events, rows):
+    """第 295 輪 A295-1（R1440）：上市權、權息的官方表沒有現金與每千股配股，用同一天的除權息預告補；用預告算出的參考價和官方差 0.01 元以內才補。
+    rows = (code, ex_date, cash_div, stock_ratio, sub_ratio, sub_price)。"""
+    nt = {(r[0], r[1]): [float(x or 0) for x in r[2:]] for r in rows if r[2] is not None and not (r[4] and r[5] is None)}
+    for code, x in events.items():
+        for e in x:
+            n = nt.get((code, e["d"]))
+            if n and e["src"] == "TWT49U" and "s" in (e["k"] or "") and e["a"][1] is None:
+                cash, ratio, sub, price = n
+                if abs((e["p"] - cash + sub * price) / (1 + ratio + sub) - e["r"]) <= 0.01 + 1e-6:
+                    e["a"] = (e["a"][0], cash, ratio * 1000)
 
 
 def notice_export(rows, on, today) -> tuple:
@@ -2974,6 +2987,9 @@ def export_all() -> float:
         events[code].append({"d": d, "t": t, "p": float(p), "r": float(r), "src": src,
                              "k": rights_kind(t, float(p), float(r), dr and float(dr)), "dr": dr and float(dr),
                              "a": tuple(None if x is None else float(x) for x in amt)})     # 第 24 輪 F24-6：股利金額
+    notice_fill(events, cur.execute("""
+        SELECT code, ex_date, cash_div, stock_ratio, sub_ratio, sub_price
+        FROM dividend_notices WHERE market = 'TWSE' AND is_etf = 0 AND ex_date <= ?""", latest_date).fetchall())
     ev_from = min((e["d"] for x in events.values() for e in x), default=latest_date)   # 第 90 輪：歷年表的資料起日（回補起點）
     mdates, mofficial, mstocks, metfs, mper = _load_margin(cur)
     m_year = defaultdict(dict)                                  # 第 194 輪 A194-3（R1142）：近一年的官方融資張數、金額
