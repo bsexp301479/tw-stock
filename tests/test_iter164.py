@@ -30,7 +30,7 @@ def node(js, tools=TOOLS):
 # ── R956、R957：個股頁首與交易成本頁用同一個條件；全部個股逐檔比對，條件與價格另外用 Python 算一遍 ──
 PAGE = r"""
 globalThis.loadStock = async (c, dir) => FILES[c] || JSON.parse(require('fs').readFileSync(ROOT + '/site/data/' + dir + '/' + c + '.json', 'utf8'));
-const head = (data, E) => { const P = data.prices, last = P.d.length - 1, gone = false, noTrade = P.c[last] == null, close = P.c[last];
+const head = (data, E) => { const P = data.prices, last = P.d.length - 1, gone = false, halt = '', noTrade = P.c[last] == null, close = P.c[last];
 %s
 %s
   return [nDay, limTxt.replace(/<[^>]+>/g, '')]; };

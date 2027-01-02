@@ -31,7 +31,8 @@ A_PAIRS = [   # (改前, 改後)，site/app.js
     ("多半是跟著申購買進；", "多半是跟著申購增持；"),
 ]
 S_PAIR = ("經理人會用申購資金加碼，", "經理人會用申購資金增持，")
-IND = "grpTag('industry', data.industry, esc(data.industry))}"
+IND = "grpTag('industry', data.industry, esc(data.industry))}" + (   # 第 271 輪：暫停／恢復交易、停資停券標籤插在前面
+    r'''${halt ? `<a class="pill-nx pill" href="#/stock/${code}/mn">${md(ND)} 起${halt}交易</a>` : ''}${noMg ? `<a class="pill" href="#/stock/${code}/chip" title="次一營業日的官方註記">${noMg}</a>` : ''}''')
 TAG = ("${data.dt?.ns ? `<a class=\"pill\" href=\"#/stock/${code}/chip\" title=\"${md(data.dt.d)} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），"
        "當天只能先買後賣的當沖\">暫停先賣後買 ${md(data.dt.d)}</a>` : ''}")
 TITLE = "{} 當沖名單註記暫停先賣後買（例如停止過戶前 5 個營業日），當天只能先買後賣的當沖"
@@ -109,7 +110,7 @@ PILL = re.compile(r'<(a|span) class="([^"]*)"([^>]*)>(.*?)</\1>', re.S)
 def _tags(stk):
     a = stk.index('<div class="tags">')
     seg = stk[a:stk.index("            ${tagFold(", a)]
-    js = "const IR = [];\n" + "\n".join(_grab(APP, f) for f in ("esc", "md", "nxKind")) + "\n" + "\n".join(_grab(stk, f) for f in ("dfmt", "nxText", "nxTag", "GRP_NM", "grpTag"))
+    js = "const IR = [], halt = '', noMg = '';\n" + "\n".join(_grab(APP, f) for f in ("esc", "md", "nxKind")) + "\n" + "\n".join(_grab(stk, f) for f in ("dfmt", "nxText", "nxTag", "GRP_NM", "grpTag"))
     o = _node(js + HEAD_JS.replace("%s", seg))
     if o in (None, "ERR"):
         return o

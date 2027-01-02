@@ -893,12 +893,12 @@ def cap_turnover(close, volume, shares):
 def bonus_wait(d_, iss, bonus):
     """
     第 270 輪 A270-1（R1389）：除權後、新股還沒上市的期間 [(除權日, 倍數（0 = 不能確定）, 迄日（不含）)]。股價在除權日就降下來，官方發行股數要等新股上市才增加。
-    bonus = hold_bonus；上市 = 發行股數增加到配股的一半以上（不能確定的看 1%）；超過 CAP_DAYS 天還沒增加就不再算，避免一直留著。
+    bonus = hold_bonus；上市 = 發行股數增加到配股的一半以上（不能確定的看 0.5%，配股 1% 的捨去後會差一點）；超過 CAP_DAYS 天還沒增加就不再算，避免一直留著。
     """
     k, out = [(str(d), x) for d, x in zip(d_, iss) if x], []
     for d, m, *_ in bonus:
         if pre := next((x for y, x in reversed(k) if y < d), None):
-            need, last = pre * (1 + (m - 1) / 2 if m else 1.01), str(date.fromisoformat(d) + timedelta(days=CAP_DAYS + 1))
+            need, last = pre * (1 + (m - 1) / 2 if m else 1.005), str(date.fromisoformat(d) + timedelta(days=CAP_DAYS + 1))
             out.append((d, m, min(next((y for y, x in k if y >= d and x >= need), last), last)))
     return out
 
@@ -2500,6 +2500,11 @@ def news_note(news, base: dict, mn) -> str:
             f"近 30 天漏收 {gap('TWSE', '上市')}、{gap('TPEx', '上櫃')}")
 
 
+def mn_method(rows, w: date) -> dict:
+    """第 271 輪 A271-3（R1393）：w（含）以後主旨寫「變更交易方法」的最近一則 {代號: [發言日, 主旨]}；只引用原文，不判斷現在是否仍適用。rows = _load_news。"""
+    return {c: [str(d), t] for _, c, _, d, _, s in sorted(rows, key=lambda r: (r[3], r[4])) if d >= w and "變更交易方法" in (t := mn_line(s))}
+
+
 def mn_recent(rows: dict, mn) -> dict:
     """第 56 輪 F56-1（R127～R129）：{代號: [最近發言日, 近 7 天則數]}。rows = mn_export 的第二項（新到舊）；近 7 天 = 發言日 ≥ latest.mn.d − 6 日（晚於 latest.mn.d 的週末公告也算）；0 則不列；mn 為 None → {}。"""
     if not mn:
@@ -3005,6 +3010,7 @@ def export_all() -> float:
     mn_r = mn_recent(mn_rows, mn_latest)                       # 第 56 輪 F56-1：latest 股票列的近 7 天重大訊息
     mn_yr = _load_news(cur, latest_date - timedelta(days=365)) if news[1] else []
     mn_gone = mn_ended(mn_yr, date.max)                         # 第 186 輪 U186-B1（R1103）：自選頁用，含近 30 天
+    mn_cm = mn_method(mn_yr, latest_date - timedelta(days=119))
     mn_end = mn_ended(mn_yr, latest_date - timedelta(days=29))   # 第 173 輪 QA170-3：沒有最新行情的股票，30 天以前的終止上市（櫃）公告
     ir_rows = cur.execute("""
         SELECT code, speak_date, fact_date, subject, clause FROM material_news
@@ -3164,6 +3170,7 @@ def export_all() -> float:
             **({"dvy": {"f": str(ev_from), "y": dvy, **div_unit(events.get(code, []), [*(s for s in STOCK_SPLITS.get(code, ()) if s[0] < d_[0]), *stock_splits(ev, events.get(code, []))])}} if (dvy := div_years(events.get(code, []))) else {}),   # 第 90 輪 F87-8：歷年股利（含日線起點之前）
             **({"nx": nx_stock[code]} if code in nx_stock else {}),     # 第 40 輪 F40-2：下一次除權除息預告
             **({"mn": {**mn_base[mk_], "r": mn_rows.get(code, [])}} if mk_ in mn_base else {}),   # 第 53 輪 F53-4：該市場有資料就輸出（0 則是 []）
+            **({"cm": mn_cm[code]} if code in mn_cm else {}),       # 第 271 輪 A271-3
             **({"mne": mn_end[code]} if code in mn_end and d_[-1] != latest_date else {}),   # 第 173 輪 QA170-3
             **({"dt": dts} if (dts := dt_stock(d_, v, dtr.get(code, {}), dtm[mk_], p_days) if mk_ in dtm else None) else {}),   # 第 55 輪 F55-4
             **({"co": co_all[code]} if code in co_all else {}),         # 第 59 輪 F59-3：公司基本資料（沒有該代號不輸出）
