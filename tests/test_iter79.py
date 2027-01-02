@@ -39,8 +39,8 @@ R_STK = [(GO, ""), (TAB, "  if (STOCK_TABS.some(t => t[0] === sub)) localStore('
 ROW, ROW_OLD = 'href="#/stock/${esc(c)}/mn" data-c="${esc(c)}">${inner}</a>`', 'href="#/stock/${esc(c)}" data-c="${esc(c)}">${inner}</a>`'
 CLK = ("  const m = e.target.closest('.w-ev .nw');\n  if (m && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.hash = m.closest('a').hash + '/mn'; return; }"
        "   // 第 79 輪 F79-3：自選事件卡「重大訊息 N 則」→ 個股頁重大訊息卡\n")
-CAP = '90 天內<a href="#/help/cchg" style="color:var(--blue)">股本變動</a>（已確認官方值調整過的除外）的股票'
-R_APP = [(ROW, ROW_OLD), (CLK, ""), (CAP, "90 天內股本變動（已確認官方值調整過的除外）的股票")]   # 第 269 輪 QA268-2
+CAP = '90 天內<a href="#/help/cchg" style="color:var(--blue)">股本變動</a>（已確認官方值調整過的除外，還沒換算的到 180 天）的股票'
+R_APP = [(ROW, ROW_OLD), (CLK, ""), (CAP, "90 天內股本變動（已確認官方值調整過的除外，還沒換算的到 180 天）的股票")]   # 第 269 輪 QA268-2
 R_CMP = [("${fq.join('、')} 不是一般業，不計算負債比。` : ''}", "${fq.join('、')} 是金融、保險等業別，不計算負債比。` : ''}")]
 CSS1 = "@media (max-width:344px){.fin-bars{gap:2px}.fb{font-size:10px}}   /* 第 79 輪 F79-1：320 寬 8 根柱的數字與季別不截斷 */\n"
 CSS2 = "#view .card.mn{scroll-margin-top:calc(var(--top-h,56px) + 60px)}.w-ev .nw{color:var(--blue)}   /* 第 79 輪 F79-3：讓出固定的分頁列 */\n"
@@ -298,7 +298,7 @@ def test_contrast():
         ("mstop 代號寫錯", check_links, STK, "helpA('mstop')", "helpA('mstp')"),
         ("少全形空格", check_links, STK, "'　' + helpA('mstop')", "helpA('mstop')"),
         ("cchg 代號寫錯", lambda s: check_links(STK, s), APP, "#/help/cchg", "#/help/cap"),
-        ("排行頁少字", lambda s: check_links(STK, s), APP, "股本變動</a>（已確認官方值調整過的除外）的股票", "股本變動</a>股票"),
+        ("排行頁少字", lambda s: check_links(STK, s), APP, "股本變動</a>（已確認官方值調整過的除外，還沒換算的到 180 天）的股票", "股本變動</a>股票"),
         ("CSS 344 改 360", check_css, CSS, "(max-width:344px)", "(max-width:360px)"),
         ("CSS 只改字級", check_css, CSS, "344px){.fin-bars{gap:2px}", "344px){"),
         ("CSS 少 60 px", check_css, CSS, " + 60px)}.w-ev", ")}.w-ev"),
