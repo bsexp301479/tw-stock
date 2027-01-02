@@ -235,7 +235,7 @@ def watch_counts(notes, days):
 
 
 def alert_watch(notes, days, skip):
-    """[[代號, 1 = 已達條件／0 = 差一次, 條件文字]]：已達條件在前、同級依代號；skip（處置中、即將處置）不列。"""
+    """[[代號, 1 = 已達條件／0 = 差一次, 條件文字]]：已達條件在前、同級依代號；skip 的代號不列。"""
     out = []
     for code, n in notes.items():
         if code in skip:
@@ -3401,12 +3401,11 @@ def export_all() -> float:
         latest["gone"] = gone                                   # 第 99 輪 F82-10：搜尋找得到沒有最新行情、但有個股頁的股票；第 155 輪加 ETF（e = 1）
     if nx := nx_latest(nx_stock, nx_etf):
         latest["nx"] = nx                                       # 第 47 輪 F47-1a：自選頁、今日卡的即將除權息（空的時候不輸出）
-    # 第 17 輪 F17-2：注意累計預警（推算）；處置中、即將處置不列
-    latest["alerts"]["w"] = alert_watch(watch_notes, watch_days,
-                                        {c for c, v in alerts.items() if any(a["t"] == "disposal" for a in v)})
+    # 第 17 輪 F17-2：注意累計預警（推算）；第 267 輪 A267-1（R1382）：處置中、即將處置的也列（次數已從處置公告後重新起算，期間再達條件常會再次處置）
+    latest["alerts"]["w"] = alert_watch(watch_notes, watch_days, ())
     if late := alert_late(Counter(stocks[x[0]]["market"] for x in latest["alerts"]["n"]), ("TWSE", "TPEx"), state["alerts_at"], watch_days):
         latest["alerts"]["late"] = late                         # 第 194 輪 B194-1：這些市場的接近處置改算到前一個交易日
-        old = alert_watch(watch_notes, watch_days[:-1], {c for c, v in alerts.items() if any(a["t"] == "disposal" for a in v)})
+        old = alert_watch(watch_notes, watch_days[:-1], ())
         latest["alerts"]["w"] = sorted([x for x in latest["alerts"]["w"] if stocks[x[0]]["market"] not in late["m"]] +
                                        [x for x in old if stocks[x[0]]["market"] in late["m"]], key=lambda x: (-x[1], x[0]))
     sx, sx_off, sx_site = sx_export(sxp, p_days, latest_date, {v["industry"] for v in stocks.values() if v["market"] == "TWSE"})

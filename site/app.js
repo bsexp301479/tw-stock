@@ -953,14 +953,14 @@ function watchGrp(W, S) {
   if (!W) return '';
   const hit = W.filter(x => x[1]), near = W.filter(x => !x[1]);
   const nm = c => esc(S[c]?.n || c), why = t => esc(t.replace('第一款', '第 1 款'));   // 第 30 輪 D30-07：款別寫法統一
-  const mk = c => S[c]?.m === 'TWSE' ? '上市' : '上櫃';
+  const mk = c => S[c]?.m === 'TWSE' ? '上市' : '上櫃', dp = c => S[c]?.dsp ? `・處置至 ${md(S[c].dsp[1])}` : '';   // 第 267 輪 R1382
   return `<div class="al-grp"><h3>接近處置（推算）　<span class="muted small">已達條件 ${hit.length} 檔、差一次 ${near.length} 檔</span></h3>
-      ${hit.map(x => `<a class="al-row" href="#/stock/${x[0]}"><div class="al-l"><b>${nm(x[0])}</b><span class="muted small">${x[0]}・${mk(x[0])}</span><span class="sp"></span><span class="small">已達條件</span></div>
+      ${hit.map(x => `<a class="al-row" href="#/stock/${x[0]}"><div class="al-l"><b>${nm(x[0])}</b><span class="muted small">${x[0]}・${mk(x[0])}${dp(x[0])}</span><span class="sp"></span><span class="small">已達條件</span></div>
         <div class="muted small al-why">${why(x[2])}</div></a>`).join('')}
-      ${near.length ? `<div class="al-near small muted">差一次：</div>${near.map(x => `<a class="al-row" href="#/stock/${x[0]}"><div class="al-l"><b>${nm(x[0])}</b><span class="muted small">${x[0]}・${mk(x[0])}</span><span class="sp"></span><span class="small">差 1 次</span></div>
+      ${near.length ? `<div class="al-near small muted">差一次：</div>${near.map(x => `<a class="al-row" href="#/stock/${x[0]}"><div class="al-l"><b>${nm(x[0])}</b><span class="muted small">${x[0]}・${mk(x[0])}${dp(x[0])}</span><span class="sp"></span><span class="small">差 1 次</span></div>
         <div class="muted small al-why">目前 ${why(x[2])}</div></a>`).join('')}` : ''}
       ${W.length ? '' : '<div class="muted small">無</div>'}
-      <div class="muted small">依注意款別推算（第 1 款連 3 日，或第 1～8 款連 5 日、10 日內 6 次、30 日內 12 次）；是否處置以官方公告為準。處置過的股票，次數從上一次處置公告後重新起算</div></div>`;
+      <div class="muted small">依注意款別推算（第 1 款連 3 日，或第 1～8 款連 5 日、10 日內 6 次、30 日內 12 次）；是否處置以官方公告為準。處置過的股票，次數從上一次處置公告後重新起算；寫「處置至」的是還在處置，再達條件常會再次處置、延後結束</div></div>`;
 }
 
 // 市場寬度卡（A3＋A8）：全部為網站自算（還原收盤、股票、不含 ETF）；官方家數在成交額卡
