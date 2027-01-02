@@ -276,7 +276,7 @@ def check_files(stk=STK, html=HTML):
     v = re.search(r'stock\.js\?v=(\w+)"', html).group(1)
     return (v == hashlib.sha1(stk.encode()).hexdigest()[:8] and html.count("https://") == 2
             and all(f"{n}?v={h}" in html and hashlib.sha1((ROOT / "site" / n).read_bytes()).hexdigest()[:8] == h
-                    for n, h in (("app.js", "05d7ddd7"), ("app.css", "fe61a4df"), ("tools.js", "ce86a72b"), ("help.js", "8a292183"), ("compare.js", "88c5b859"))))
+                    for n, h in (("app.js", "db39c212"), ("app.css", "fe61a4df"), ("tools.js", "ce86a72b"), ("help.js", "8a292183"), ("compare.js", "88c5b859"))))
 
 
 README_CMD = "python3 tests/test_iter61.py                     # 第 61 輪測試（當沖比率 ra、籌碼分頁當沖圖跟圖表區間）"

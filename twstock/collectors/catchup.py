@@ -14,7 +14,7 @@ import pyodbc
 from .. import db, fetch, health
 from ..config import DB_CONFIG, SITE_DATA_DIR, tw_now
 from ..fetch import FetchError
-from ..health import (REVENUE_DONE_RATIO, Row, due_days, evaluate, fin_done, fin_quarter_for, financial_counts, load_snapshot, load_state,
+from ..health import (REVENUE_DONE_RATIO, Row, due_days, evaluate, fin_done, fin_quarter_for, financial_counts, load_snapshot, load_state, old_gaps,
                       medians, missing_keys, news_covered, share_state)
 from ..tradingcal import (add_adhoc, is_adhoc_closure, is_trading_day, last_full_week, load_closed, remove_adhoc, trading_days,
                           update_calendar, warn_uncovered, week_of)
@@ -243,13 +243,15 @@ def _revenue_counts(cur) -> dict:
         "SELECT revenue_year, revenue_month, COUNT(*) FROM monthly_revenue GROUP BY revenue_year, revenue_month").fetchall()}
 
 
-def status_changed(status_now: list, closed_now=None) -> bool:
+def status_changed(status_now: list, closed_now=None, fixed=False) -> bool:
     """網站上的 status 與現況不同（尚未公布轉異常、登記臨時休市、官方休市表更新），或上次匯出寫到一半就中斷時，沒有新資料也要匯出。"""
     try:
         old = json.loads((SITE_DATA_DIR / "latest.json").read_text(encoding="utf-8")).get("status", {})
         if health.export_partial(SITE_DATA_DIR / "latest.json"):
             return True
     except (OSError, ValueError):
+        return True
+    if fixed and old.get("late"):                              # 第 284 輪 R1416：處置／注意股或除權息事件補到了，拿掉網站的提醒
         return True
     pick = lambda rows: {x["k"]: (x["s"], x["d"]) for x in rows}
     return pick(old.get("datasets", [])) != pick(status_now) or (closed_now is not None and old.get("closed") != closed_now)
@@ -376,18 +378,6 @@ def last_lines(result, items, days, n, undated, aux, gap, offline, export, data_
                 "off": "🌐 這次沒有匯出，網站檔案沒有變動", "failed": "🌐 匯出沒有完成，先不要部署；排除後請執行 python3 -m twstock export"}[export]]
 
 
-def old_gaps(snap, now, days, closed):
-    """第 222 輪 C220-2（R1250）：回溯範圍以前、近 20 個交易日內還缺的資料一行；只提示，不算異常。沒有回傳 None。"""
-    D = due_days(now, health.MEDIAN_DAYS, closed)
-    bad = [i for i in evaluate(D, snap, now) if i.status == health.ABNORMAL and i.date in D[:-days]] if len(D) > days else []
-    if not bad:
-        return None
-    names = {}
-    for i in bad:
-        names.setdefault(i.label, []).append(f"{i.date:%m/%d}")
-    return f"  ⚠️ 更早還有缺口：{'；'.join(f'{k} ' + '、'.join(v) for k, v in list(names.items())[:3])}{f' 等 {len(names)} 項' if len(names) > 3 else ''}。{health.gap_fix(min(i.date for i in bad), now.date())}"
-
-
 def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> int:
     t0, n0 = now, fetch.request_count()
     calendar_warning = update_calendar(now)
@@ -505,7 +495,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
     # 第 24 輪 F24-7e（QA-09）：上一次有新資料或有匯出的紀錄是匯出失敗 → 這次補匯出（--no-export 除外）
     need_export = not no_export and (date_ is not None or changed or state.get("export_failed") or
                                      (data_date is not None and status_changed(health.dataset_status(after, data_date, now, closed),
-                                                                               health.site_closed(closed, data_date))))
+                                                                               health.site_closed(closed, data_date), bool(undated.get("alerts") or undated.get("events_to")))))
     if held:
         d, has, no = f"{held[0]:%m/%d}", *({"TWSE": "上市", "TPEx": "上櫃"}[mk] for mk in held[1:])
         part = after[f"prices.{held[2]}"].get(held[0])

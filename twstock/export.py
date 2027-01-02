@@ -252,13 +252,14 @@ def alert_late(boards, markets, at, days):
     """
     第 194 輪 B194-1（R1141）：資料日沒有任何注意股、而且最後一次收集處置／注意股早於當天 19:00 的市場 = 還沒公告（傍晚收集時），不是 0 檔。
     boards = {市場: 資料日的注意股檔數}；at = load_state 的 alerts_at；days = 交易日（舊到新，最後一天 = 資料日）。
-    回傳 {"m": [市場], "d": 前一個交易日}（接近處置改算到這天）；都公告了 → None。
+    回傳 {"m": [市場], "d": 收得到的最後一個交易日}（接近處置改算到這天），少 2 天以上再加 "n": 1（第 284 輪 R1416：不是還沒公告，是沒有收到）；都公告了 → None。
     """
     settled = datetime.combine(days[-1], ALERTS_SETTLED)
     if len(days) < 2 or at and at.replace(tzinfo=None) >= settled:
         return None
     late = [m for m in markets if not boards.get(m)]
-    return {"m": late, "d": str(days[-2])} if late else None
+    done = [d for d in days if at.replace(tzinfo=None) >= datetime.combine(d, ALERTS_SETTLED)] if at else days[:-1]
+    return {"m": late, "d": str((done or days[:1])[-1]), **({"n": 1} if len(days) - len(done) > 1 else {})} if late else None
 
 
 def rights_kind(t, p, r, dr):
@@ -3469,7 +3470,7 @@ def export_all() -> float:
     latest["alerts"]["w"] = alert_watch(watch_notes, watch_days, ())
     if late := alert_late(Counter(stocks[x[0]]["market"] for x in latest["alerts"]["n"]), ("TWSE", "TPEx"), state["alerts_at"], watch_days):
         latest["alerts"]["late"] = late                         # 第 194 輪 B194-1：這些市場的接近處置改算到前一個交易日
-        old = alert_watch(watch_notes, watch_days[:-1], ())
+        old = alert_watch(watch_notes, [x for x in watch_days if str(x) <= late["d"]], ())
         latest["alerts"]["w"] = sorted([x for x in latest["alerts"]["w"] if stocks[x[0]]["market"] not in late["m"]] +
                                        [x for x in old if stocks[x[0]]["market"] in late["m"]], key=lambda x: (-x[1], x[0]))
     sx, sx_off, sx_site = sx_export(sxp, p_days, latest_date, {v["industry"] for v in stocks.values() if v["market"] == "TWSE"})

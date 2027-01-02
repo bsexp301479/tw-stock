@@ -19,7 +19,7 @@ def check_card(app=APP):
 
 
 def check_wire(src=EXP):
-    return 'latest["alerts"]["w"] = alert_watch(watch_notes, watch_days, ())' in src and "old = alert_watch(watch_notes, watch_days[:-1], ())" in src
+    return 'latest["alerts"]["w"] = alert_watch(watch_notes, watch_days, ())' in src and 'old = alert_watch(watch_notes, [x for x in watch_days if str(x) <= late["d"]], ())' in src
 
 
 if __name__ == "__main__":

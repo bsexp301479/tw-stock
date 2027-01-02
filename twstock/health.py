@@ -575,6 +575,8 @@ def check_report(days, snap, now, state, closed, adhoc=(), schedule=None, revenu
     out.append(f"除權息事件最後成功：至 {ev_to}" + (f"（{ev_at:%Y-%m-%d %H:%M}）" if ev_at else "") +
                (f"，股票 {ev_n.get('stocks', 0):,} 筆、ETF {ev_n.get('etfs', 0):,} 筆（含往回 7 天重查）" if ev_n else "")
                if ev_to else "除權息事件最後成功：尚無執行紀錄")
+    if ev_to and len(days) > 1 and ev_to < days[-2]:                         # 第 284 輪 A284-2（R1417）：只提醒，不算異常（F24-7b）
+        out[-1] += "；⚠️  已落後，這段期間除權息的股票漲跌與報酬會少算，請再執行 python3 -m twstock collect --catch-up"
     out += [f"⚠️  最後一次收集的警告：{w}" for w in state.get("warnings") or []]
     out.append(notices_line(state.get("notices"), days[-1], closed))         # 第 40 輪 F40-1：放在警告之後，事件與警告兩行相鄰不變
     if share is not None:
@@ -904,6 +906,18 @@ def financial_counts(cur) -> dict:
         "FROM quarterly_financials GROUP BY fin_year, fin_quarter").fetchall()}
 
 
+def old_gaps(snap, now, days, closed):
+    """第 222 輪 C220-2（R1250）：回溯範圍以前、近 20 個交易日內還缺的資料一行；只提示，不算異常。沒有回傳 None。"""
+    D = due_days(now, MEDIAN_DAYS, closed)
+    bad = [i for i in evaluate(D, snap, now) if i.status == ABNORMAL and i.date in D[:-days]] if len(D) > days else []
+    if not bad:
+        return None
+    names = {}
+    for i in bad:
+        names.setdefault(i.label, []).append(f"{i.date:%m/%d}")
+    return f"  ⚠️ 更早還有缺口：{'；'.join(f'{k} ' + '、'.join(v) for k, v in list(names.items())[:3])}{f' 等 {len(names)} 項' if len(names) > 3 else ''}。{gap_fix(min(i.date for i in bad), now.date())}"
+
+
 def run_check(n: int, now: datetime) -> int:
     from . import db
     conn = db.connect()
@@ -929,6 +943,8 @@ def run_check(n: int, now: datetime) -> int:
         conn.close()
     text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt, tidx=tidx, balance=balance, profile=profile)
     print(text)
+    if old := old_gaps(snap, now, max(n, CATCHUP_DAYS), closed):          # 第 284 輪 A284-3（R1418）：收集時的提示，check 也寫
+        print(old.strip())
     print("\n".join(site_lines(max({d for d, r in snap["prices.TWSE"].items() if r.n} & {d for d, r in snap["prices.TPEx"].items() if r.n}, default=None), now)))
     return rc
 
@@ -1003,11 +1019,21 @@ def site_closed(closed, data_date: date) -> list:
     return sorted(str(d) for d in closed if d.weekday() < 5 and d >= data_date - timedelta(days=45))
 
 
+def late_sources(state: dict, days: list) -> list:
+    """第 284 輪 A284-1、A284-2（R1416）：不在 datasets 的兩個來源停在哪一天；days = 交易日（舊到新，最後一天 = 資料日）。
+    處置／注意股以 19:00 後收過的最後一天算，少 2 天以上才列（只少當天是還沒公告，另有說明）；除權息事件白天就有，少 1 天就列。沒有紀錄 → 不列。"""
+    at, ev = state.get("alerts_at"), state.get("events_to")
+    done = [d for d in days if at and at.replace(tzinfo=None) >= datetime.combine(d, ALERTS_SETTLED)]
+    out = [f"處置／注意股停在 {done[-1]:%m/%d}"] if done and len(days) - len(done) > 1 else []
+    return out + ([f"除權息事件停在 {ev:%m/%d}"] if ev and days and ev < days[-1] else [])
+
+
 def build_status(cur, data_date: date, now: datetime, state=None) -> dict:
     """state：呼叫端已讀的 load_state（第 40 輪匯出共用，不再查一次）；None = 這裡讀。"""
     closed, state = load_closed(cur), state or load_state(cur)
     at, src = collected_at(cur, state)
     snap = load_snapshot(cur, data_date - timedelta(days=45), data_date)
-    return {"collected_at": at, "collected_src": src, "exported_at": now.isoformat(timespec="seconds"),
+    late = late_sources(state, sorted({d for k in ("prices.TWSE", "prices.TPEx") for d, r in snap[k].items() if r.n}))
+    return {"collected_at": at, "collected_src": src, "exported_at": now.isoformat(timespec="seconds"), **({"late": late} if late else {}),
             "datasets": dataset_status(snap, data_date, now, closed),
             "closed": site_closed(closed, data_date)}

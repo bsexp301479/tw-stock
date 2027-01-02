@@ -943,7 +943,7 @@ function alertBoard(L) {
   return `<section class="sec card"><details class="al-box"${App.alOpen ? ' open' : ''}>
       <summary class="sec-h"><h2>處置／注意股</h2><span class="muted small">${md(L.date)}　即將處置 ${up.length}（上市隔天才收到）　處置中 ${on.length}${nEnd ? `（${nEnd} 檔最後一天）` : ''}　接近處置（推算）${(A.w || []).length}　今日注意 ${lt?.m.length > 1 ? lm : A.n.length + (lt ? `（${lm}）` : '')}</span><span class="sp"></span><i></i></summary>
       ${A.n.length > 10 ? `<button class="chip" id="alMore">${App.alertAll ? '注意只顯示 10 檔' : '注意顯示全部'}</button>` : ''}
-      ${grp('即將處置', up.map(dsp))}${sm('上市的處置公告隔天才收得到，這裡通常只有上櫃；上市請看下面「接近處置」的已達條件')}${grp('處置中', on.map(dsp))}${watchGrp(A.w, S)}${hitT ? sm('上市已達條件的，近期多半下一個交易日就開始處置') : ''}${lt ? sm(`今日注意${lm}（通常晚上才公告），接近處置${lt.m.length > 1 ? '' : `的${lm.slice(0, 2)}部分`}先算到 ${md(lt.d)}`) : ''}${lt?.m.length > 1 ? `<div class="al-grp"><h3>今日注意　<span class="muted small">${lm}</span></h3></div>` : grp('今日注意' + (lt ? `（${lm}）` : ''), A.n.slice(0, nShow).map(x => row(x[0], '', x[1])), A.n.length)}
+      ${grp('即將處置', up.map(dsp))}${sm('上市的處置公告隔天才收得到，這裡通常只有上櫃；上市請看下面「接近處置」的已達條件')}${grp('處置中', on.map(dsp))}${watchGrp(A.w, S)}${hitT ? sm('上市已達條件的，近期多半下一個交易日就開始處置') : ''}${lt ? sm(`${lt.n ? `${md(lt.d)} 之後的處置與注意公告沒有收到，這裡會少列` : `今日注意${lm}（通常晚上才公告）`}，接近處置${lt.m.length > 1 ? '' : `的${lm.slice(0, 2)}部分`}先算到 ${md(lt.d)}`) : ''}${lt?.m.length > 1 ? `<div class="al-grp"><h3>今日注意　<span class="muted small">${lm}</span></h3></div>` : grp('今日注意' + (lt ? `（${lm}）` : ''), A.n.slice(0, nShow).map(x => row(x[0], '', x[1])), A.n.length)}
       <div class="muted small">依證交所、櫃買中心公告；處置期間撮合間隔較長，買賣可能需預收款券。點股票看完整原因</div>
     </details></section>`;
 }
@@ -3463,7 +3463,7 @@ function freshLines(L, t) {
   if (!st) return [];               // 舊版 latest.json：維持原本的日期列
   const lines = [], exp = expectedDate(t, new Set(st.closed || []));
   if (L.date < exp) lines.push(`資料停在 ${md(L.date)}，最新交易日為 ${md(exp)}，可能尚未收集。請在收集資料的電腦執行 python3 -m twstock collect --catch-up`);
-  const bad = (st.datasets || []).filter(x => x.s === 'abnormal' && x.m).map(x => x.m);
+  const bad = (st.datasets || []).filter(x => x.s === 'abnormal' && x.m).map(x => x.m).concat(st.late || []);   // 第 284 輪 R1416：處置／注意股、除權息事件
   const stop = s => s?.match(/停在 \S+$/)?.[0], same = bad.slice(0, 3).map((s, i, a) => stop(s) && stop(s) === stop(a[i + 1]) ? s.slice(0, -stop(s).length) : s);   // 第 228 輪 C227-6（R1270）：停在同一天的只寫一次日期
   if (bad.length) lines.push(`部分資料異常：${same.join('、')}${bad.length > 3 ? ` 等 ${bad.length} 項` : ''}`);
   return lines;

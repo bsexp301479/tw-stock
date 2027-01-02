@@ -127,7 +127,7 @@ def test_all():
 
 def test_contrast():
     for name, f, src, a, b in [("不看收集時間", check_late, EXP, "if len(days) < 2 or at and at.replace(tzinfo=None) >= settled:", "if len(days) < 2:"), ("不看有沒有公告", check_late, EXP, "if not boards.get(m)]", "]"),
-                               ("沒有退一天", check_late_wire, EXP, "alert_watch(watch_notes, watch_days[:-1],", "alert_watch(watch_notes, watch_days,"), ("沒往前補", check_year, EXP, "last, i = ser[i][1] if ser[i][1] is not None else last, i + 1", "last, i = ser[i][1], i + 1"),
+                               ("沒有退一天", check_late_wire, EXP, "[x for x in watch_days if str(x) <= late[\"d\"]]", "watch_days"), ("沒往前補", check_year, EXP, "last, i = ser[i][1] if ser[i][1] is not None else last, i + 1", "last, i = ser[i][1], i + 1"),
                                ("寫 0", check_board, APP, "今日注意 ${lt?.m.length > 1 ? lm : ", "今日注意 ${"), ("上櫃也寫", check_board, APP, "x[1] && S[x[0]]?.m === 'TWSE'", "x[1]"), ("沒有位置", check_margin, APP, "${yr(x.yr?.mr)}", ""),
                                ("結算照寫今天", check_day, APP, "dayOf(S.d) === '今天' ?", "true ?"), ("換月照寫今天", check_day, APP, "dayOf(F.d[k]) === '今天' ?", "true ?"),
                                ("選股沒提示", check_scr, APP, "filter(d => d < S.d))].map(d => { const m", "filter(d => false))].map(d => { const m"), ("ETF 沒寫", check_etf, APP, "x?.[m]?.d < d", "false")]:
