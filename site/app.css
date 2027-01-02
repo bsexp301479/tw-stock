@@ -440,6 +440,7 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 @media (forced-colors:active){
   .tabs a.on,.seg button.on,.chip.on{forced-color-adjust:none;background:Highlight;color:HighlightText}
   .bottom a.on{outline:2px solid Highlight;outline-offset:-3px}
-  .cmp-dot,.lg i{forced-color-adjust:none}
+  .qlist a.on{outline:2px solid Highlight;outline-offset:-2px}   /* 第 310 輪 QA309-1（R1456） */
+  .cmp-dot,.lg i,.dot,.fc-bar,.bar-track,.fb-a i{forced-color-adjust:none}
 }
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */

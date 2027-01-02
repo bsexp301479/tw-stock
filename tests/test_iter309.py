@@ -31,7 +31,7 @@ def test_today():
 def test_forced_colors():
     b = CSS[CSS.index("@media (forced-colors:active){"):]
     b = b[:b.index("\n}")]
-    assert all(x in b for x in (".tabs a.on,.seg button.on,.chip.on{", ".bottom a.on{outline:", ".cmp-dot,.lg i{forced-color-adjust:none}"))
+    assert all(x in b for x in (".tabs a.on,.seg button.on,.chip.on{", ".bottom a.on{outline:", ".qlist a.on{outline:", ".cmp-dot,.lg i,.dot,.fc-bar,.bar-track,.fb-a i{forced-color-adjust:none}"))
 
 
 if __name__ == "__main__":
