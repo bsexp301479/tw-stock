@@ -3108,9 +3108,10 @@ def export_all() -> float:
         cap = None if done else cap
         stock_val[code], stock_band[code], vu = unit_valuation(val_rows.get(code, []), ev, stock_val.get(code), stock_band.get(code), jumps.get(code, ()), (bal or {}).get(code))   # 第 131 輪 F130-3；第 136 輪 F134-1；第 137 輪 F136-1
         uw = None if cap or done else unit_wait(ev, jumps.get(code) or (), (bal or {}).get(code), next((x for x in reversed(iss) if x), None))   # 第 145 輪 F145-22：官方本益比、淨值比還沒反映的配股日
-        # 第 279 輪 A279-1（R1411）：滿 90 天但官方值到今天還沒換算、也沒有 uw 的說明 → 提醒與選股排除再延 90 天；第 280 輪 QA279-1（R1412）：變動 10%～15% 的也算，所以不看 vu
-        if not (cap or done or uw) and unit_late(val_rows.get(code, []), ev):
+        # 第 279 輪 A279-1（R1411）：滿 90 天但官方值到今天還沒換算 → 提醒與選股排除再延 90 天；第 280 輪 QA279-1（R1412）：變動 10%～15% 的也算，所以不看 vu；第 281 輪 QA280-1（R1413）：有 uw 的也延長，說明換成同一種
+        if not (cap or done) and unit_late(val_rows.get(code, []), ev):
             cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))
+            uw = None if cap else uw
         rev_rows = _revenue_rows(revenue.get(code, []), rev_ytd.get(code))
         mrows = mper.get(code, {})
         conv = margin_conv(mrows, ev)

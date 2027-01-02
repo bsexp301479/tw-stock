@@ -23,10 +23,10 @@ def check_wire(app=APP, stk=STK, src=EXP):
 
 
 def check_late(src=EXP):
-    """第 279 輪 R1411：滿 90 天、官方值到今天還沒換算、沒有 uw 的說明 → 再延 90 天；第 181 天起不算。"""
+    """第 279 輪 R1411：滿 90 天、官方值到今天還沒換算 → 再延 90 天；第 181 天起不算。"""
     ev, f = [{"d": "2026-10-06", "t": "權息", "p": 20.0, "r": 15.0}], lambda d: export._cap_event(ev, d - timedelta(days=export.CAP_DAYS))   # noqa: E731
     return (export._cap_event(ev, date(2027, 1, 4)) and not export._cap_event(ev, date(2027, 1, 5)) and f(date(2027, 1, 5)) == f(date(2027, 4, 4)) == {"d": "2026-10-06", "t": "權息"} and f(date(2027, 4, 5)) is None
-            and "if not (cap or done or uw) and unit_late(val_rows.get(code, []), ev):\n            cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))" in src)
+            and "if not (cap or done) and unit_late(val_rows.get(code, []), ev):\n            cap = _cap_event(ev, latest_date - timedelta(days=CAP_DAYS))\n            uw = None if cap else uw\n" in src)
 
 
 def check_unit(f=export.unit_late):
