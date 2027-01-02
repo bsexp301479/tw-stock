@@ -1439,7 +1439,7 @@ def _num(v):
 
 
 def notice_fill(events, rows):
-    """第 295 輪 A295-1（R1440）：上市權、權息的官方表沒有現金與每千股配股，用同一天的除權息預告補；用預告算出的參考價和官方差 0.01 元以內才補。
+    """第 295 輪 A295-1（R1440）：上市權、權息的官方表沒有現金與每千股配股，用同一天的除權息預告補；用預告算出的權值＋息值和官方相同（差 0.00005 元以內）才補（第 296 輪 R1441）。
     rows = (code, ex_date, cash_div, stock_ratio, sub_ratio, sub_price)。"""
     nt = {(r[0], r[1]): [float(x or 0) for x in r[2:]] for r in rows if r[2] is not None and not (r[4] and r[5] is None)}
     for code, x in events.items():
@@ -1447,8 +1447,8 @@ def notice_fill(events, rows):
             n = nt.get((code, e["d"]))
             if n and e["src"] == "TWT49U" and "s" in (e["k"] or "") and e["a"][1] is None:
                 cash, ratio, sub, price = n
-                if abs((e["p"] - cash + sub * price) / (1 + ratio + sub) - e["r"]) <= 0.01 + 1e-6:
-                    e["a"] = (e["a"][0], cash, ratio * 1000)
+                if abs(e["p"] - (e["p"] - cash + sub * price) / (1 + ratio + sub) - (e["a"][0] or 0)) <= 5e-5:
+                    e["a"] = (e["a"][0], round(cash, 6), round(ratio * 1000, 5))       # 去掉浮點尾數：試算頁帶入時有小數位數上限
 
 
 def notice_export(rows, on, today) -> tuple:
