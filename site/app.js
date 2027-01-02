@@ -3396,7 +3396,8 @@ const holdLine = (V, L, top = '') => !V.n ? V.fx || V.no ? `<a class="w-hold" hr
   `<div class="muted small">以${V.old ? '最新' : ` ${md(L.date)} `}收盤全部出售試算，已扣出售手續費與證交稅</div>`;
 // 第 42 輪 F42-2：今日頁總覽「我的自選」小卡（只用 latest.json；股票列沿用 renderToday 的 rows；持股數字和自選頁同一個 holdCalc）
 // 第 272 輪 A272-1（R1397）：自選股下一個交易日暫停（恢復）交易。latest.mn.r 只有最新一天的公告：[代號, 市場, 時間, 主旨, 名稱]；過了那天（台灣日期）不寫
-App.haltUp = c => { const M = App.latest.mn, h = M && haltMn({ r: M.r.filter(x => x[0] === c).map(x => ['', '', x[3]]) }, App.latest.nd); return h && h[1] >= twParts(App.now()).date ? h : null; };
+// QA272-1（R1401）：資料日無成交時連同當天起暫停的公告一起找（暫停當晚才收得到），這時不看有沒有過
+App.haltUp = c => { const L = App.latest, M = L.mn, nt = L.stocks[c]?.nt, h = M && haltMn({ r: M.r.filter(x => x[0] === c).map(x => ['', '', x[3]]) }, L.nd, nt && L.dates.at(-2)); return h && (nt || h[1] >= twParts(App.now()).date) ? h : null; };
 App.haltTag = (c, h = App.haltUp(c)) => h ? `<i class="al al-c" title="公司公告 ${md(h[1])} 起${h[0]}交易">${md(h[1])} ${h[0]}</i>` : '';
 function watchToday(L, rows) {
   const R = (L.etfs && L.etfs.rows) || {}, W = [...App.watch].filter(c => L.stocks[c] || R[c]), g = App.watch.size - W.length;   // 第 85 輪 F82-4

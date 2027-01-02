@@ -23,6 +23,15 @@ def check_halt(tls=TLS):
     return o is None or o == [h, h, None, ["恢復", "2027-01-05"], None, None, None, None, None]
 
 
+def check_up(app=APP):
+    """第 273 輪 R1401：自選與今日頁的標籤：明天暫停；過了那天不寫；資料日無成交時連當天起暫停的也寫。"""
+    js = T28._grab(TLS, "haltMn") + "\nconst App = { now: () => 0 }, twParts = () => ({ date: NOW }); let NOW;\n" + app[app.index("App.haltUp = "):app.index("App.haltTag = ")] + """
+const f = (date, nd, now, nt) => { NOW = now; App.latest = { nd, dates: ['2026-12-31', date], stocks: { 4127: { nt } }, mn: { r: [['4127', '', '', '自116年01月04日起暫停交易']] } }; return App.haltUp('4127')?.[1] || ''; };
+console.log(JSON.stringify([f('2026-12-31', '2027-01-04', '2027-01-04'), f('2026-12-31', '2027-01-04', '2027-01-05'), f('2027-01-04', '2027-01-05', '2027-01-04', 1), f('2027-01-04', '2027-01-05', '2027-01-04')]));"""
+    o = T28._node(js)
+    return o is None or o == ["2027-01-04", "", "2027-01-04", ""]
+
+
 def check_method(f=export.mn_method):
     R = [("TPEx", "1", "甲", date(2026, 11, 17), time(21), "公告本公司股票繼續變更交易\r\n方法"), ("TPEx", "1", "甲", date(2026, 11, 19), time(9), "(補充)變更交易方法(預收款券)"),
          ("TPEx", "1", "甲", date(2026, 11, 20), time(9), "董事會決議"), ("TWSE", "2", "乙", date(2026, 8, 1), time(9), "變更交易方法")]
@@ -37,7 +46,7 @@ def check_wire(stk=STK, src=EXP):
 
 
 if __name__ == "__main__":
-    assert check_halt() and check_method() and check_wire()
+    assert check_halt() and check_up() and check_method() and check_wire()
     bad = TLS.replace("return d === nd ||", "return d !== nd ||")
     assert bad != TLS and (T28._node("console.log('1')") is None or not check_halt(bad)) and not check_method(lambda r, w: {})
     print("test_iter271 OK")

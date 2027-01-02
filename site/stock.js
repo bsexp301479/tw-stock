@@ -152,8 +152,8 @@ function divHTML(dv, mkt, P, etf = false, ev = null) {
 }
 
 // 第 83 輪 F82-2、F82-9：近 365 天（以資料日計，去年同一天不算，季配才不會算成 5 次）的股利列
-// 第 257 輪 A257-1（R1364）：今年除息比去年早時，365 天內會有兩個年度的股利。今年的次數已達去年 → c（現金股利）不含去年、而且和最近一次相隔 200 天以上的（old）；第 258 輪 QA257-1（R1366）：不到 200 天多半是改成一年多次，照算；y 仍是 365 天全部
-const dvYear = dv => { const t = Date.parse(App.latest.date), Y = App.latest.date.slice(0, 4), y = (dv || []).filter(r => t - Date.parse(r.d) < 365 * 864e5), m = (dv || []).filter(r => r.t !== '權'), k = a => m.filter(r => r.d.slice(0, 4) === String(a)).length, c = y.filter(r => r.t !== '權'), old = k(Y) && k(Y) >= k(Y - 1) ? c.filter(r => r.d < Y && Date.parse(c.at(-1).d) - Date.parse(r.d) >= 200 * 864e5) : []; return { y, c: c.filter(r => !old.includes(r)), old }; };
+// 第 257 輪 A257-1（R1364）：今年除息比去年早時，365 天內會有兩個年度的股利。今年的次數已達去年 → c（現金股利）不含去年、而且和最近一次相隔 200 天以上的（old）；第 258 輪 QA257-1（R1366）：不到 200 天多半是改成一年多次，照算；第 273 輪 A273-1（R1400）：次數還沒達到去年也一樣，去年的和最近一次相隔 345 天以上就是同一季，不重複算；y 仍是 365 天全部
+const dvYear = dv => { const t = Date.parse(App.latest.date), Y = App.latest.date.slice(0, 4), y = (dv || []).filter(r => t - Date.parse(r.d) < 365 * 864e5), m = (dv || []).filter(r => r.t !== '權'), k = a => m.filter(r => r.d.slice(0, 4) === String(a)).length, c = y.filter(r => r.t !== '權'), only = k(Y) && k(Y) >= k(Y - 1), gap = r => Date.parse(c.at(-1).d) - Date.parse(r.d), old = c.filter(r => only && r.d < Y && gap(r) >= 200 * 864e5 || r.d.slice(0, 4) < c.at(-1).d.slice(0, 4) && gap(r) >= 345 * 864e5); return { y, c: c.filter(r => !old.includes(r)), old }; };
 function dvSumHTML(dv, ev, lc) {
   const { c, old } = dvYear(dv), t = Date.parse(App.latest.date);
   if (!c.length) return '';

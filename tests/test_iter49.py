@@ -68,7 +68,7 @@ def test_dv():
     f = re.sub(r"  // 第 257 輪 A257-1[\s\S]*?  if \(ty\) from = .+\n", "", f).replace("let from", "const from").replace("${ty ? '（去年較早的不算）' : ''}", "")   # 第 257 輪 R1364：今年次數已達去年時只算今年
     assert "md(from)" not in f and f.count(FROM) == 3 and "v.d > from" in f
     NEW = "${n ? `算出的參考價與漲跌停不是 ${md(n.d)} 這次的；` : ''}"   # 第 164 輪 QA164-2：帶入上一次股利時多這一句
-    assert f.count(NEW) == 1 and hashlib.sha1(f.replace(FROM, "${md(from)}").replace(NEW, "").encode()).hexdigest()[:12] == "62b7f4ba054e"   # 其他字面與改前相同
+    assert f.count(NEW) == 1 and hashlib.sha1(f.replace(FROM, "${md(from)}").replace(NEW, "").encode()).hexdigest()[:12] == "41db7faaa725"   # 其他字面與改前相同
 
 
 # ─── F47-10 成分股表（驗收 5～10）─────────────────────────────────

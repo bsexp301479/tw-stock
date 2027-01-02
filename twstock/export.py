@@ -2231,7 +2231,9 @@ def div_over(dv, ev, fin, latest_date):
     k = lambda y: sum(r["d"][:4] == str(y) for r in m)
     only = 0 < k(latest_date.year) >= k(latest_date.year - 1)     # 第 257 輪 A257-1（R1364）：同 stock.js dvYear，今年的次數已達去年，去年較早的不算
     day = lambda r: date.fromisoformat(r["d"])
-    c = [r for r in m if near(r["d"]) and not (only and day(r).year < latest_date.year and (day(m[-1]) - day(r)).days >= 200)]   # 第 258 輪 QA257-1（R1366）：不到 200 天的照算
+    gap = lambda r: (day(m[-1]) - day(r)).days
+    c = [r for r in m if near(r["d"]) and not (only and day(r).year < latest_date.year and gap(r) >= 200     # 第 258 輪 QA257-1（R1366）：不到 200 天的照算
+                                               or day(r).year < day(m[-1]).year and gap(r) >= 345)]          # 第 273 輪 A273-1（R1400）：同一季不重複算
     if not c or not fin or any(a[1] is None or a[0] > fin["q"][-1][0] - 100 for a in fin.get("adj") or []) or any(r.get("c") is None or r.get("o") is not None for r in c) \
             or any(near(e["d"]) and e["t"] != "息" and e.get("k") != "c" for e in ev):
         return None
