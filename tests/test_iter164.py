@@ -30,7 +30,7 @@ def node(js, tools=TOOLS):
 # ── R956、R957：個股頁首與交易成本頁用同一個條件；全部個股逐檔比對，條件與價格另外用 Python 算一遍 ──
 PAGE = r"""
 globalThis.loadStock = async (c, dir) => FILES[c] || JSON.parse(require('fs').readFileSync(ROOT + '/site/data/' + dir + '/' + c + '.json', 'utf8'));
-const head = (data, E) => { const P = data.prices, last = P.d.length - 1, gone = false, halt = '', noTrade = P.c[last] == null, close = P.c[last];
+const head = (data, E) => { const P = data.prices, last = P.d.length - 1, gone = false, halt = E ? '' : haltMn(data.mn, App.latest.nd), noTrade = P.c[last] == null, close = P.c[last];
 %s
 %s
   return [nDay, limTxt.replace(/<[^>]+>/g, '')]; };
@@ -58,13 +58,15 @@ def check_market(tools=TOOLS, stk=STK):
         return True
     if o == "ERR":
         return False
-    n = {"價格": 0, "除權息": 0, "沒有成交": 0, "前 5 個交易日": 0}
+    n = {"價格": 0, "除權息": 0, "沒有成交": 0, "暫停交易": 0, "前 5 個交易日": 0}
     for c, (nd, h, t) in o[0].items():
         d = json.loads(SRC(f"site/data/stocks/{c}.json"))
         P, l, a = d["prices"], (d.get("co") or {}).get("l"), re.search(r"漲停 (\S+)　跌停 (\S+)", h)
         first = date.fromisoformat(P["d"][0])
         new = len(P["d"]) if (l and 0 <= (first - date.fromisoformat(l)).days < 15 or not l and len(P["d"]) < 5) else 0
-        why = "沒有成交" if P["c"][-1] is None else "前 5 個交易日" if 0 < new < 5 else "除權息" if d.get("nx") and d["nx"][0]["d"] == L["nd"] else "價格"
+        y, m, dd = L["nd"].split("-")                                         # 第 272 輪 R1395：公告主旨寫下一交易日起暫停交易
+        st = next((r[2] for r in (d.get("mn") or {}).get("r", []) if re.search(rf"自{int(y) - 1911}年0?{int(m)}月0?{int(dd)}日起(暫停|恢復)交易", r[2])), "")
+        why = "暫停交易" if "暫停交易" in st else "沒有成交" if P["c"][-1] is None else "前 5 個交易日" if 0 < new < 5 else "除權息" if d.get("nx") and d["nx"][0]["d"] == L["nd"] else "價格"
         got = limits(t)
         if nd != new or list(got) != (list(a.groups()) if a else [None, None]):
             return False
@@ -169,7 +171,7 @@ def test_contrast():
     L = []
     if T34._node("console.log(1)") is not None:
         L = [("照樣用收盤算", check_cases, "ref > 0 && !why && !(I && I.lr) ?", "ref > 0 ?"), ("全市場照樣用收盤算", check_market, "ref > 0 && !why && !(I && I.lr) ?", "ref > 0 ?"),
-             ("改過參考價也不算", check_cases, "why = rd && I.why || ''", "why = I && I.why || ''"), ("沒看成交", check_market, "TL.info.why = i < P.d.length - 1 ?", "TL.info.why = 0 ?"),
+             ("改過參考價也不算", check_cases, "why = rd && I.why || ''", "why = I && I.why || ''"), ("沒看成交", check_market, "暫停交易，恢復日看公告` : i < P.d.length - 1 ?", "暫停交易，恢復日看公告` : 0 ?"),
              ("現金增資也叫人看除權息分頁", check_cases, "tlNx(d.nx[0])[0] ?", "1 ?"), ("沒看新上市", check_cases, "nw && nw < 5 ?", "0 ?"), ("第 5 天還不寫", check_cases, "nw && nw < 5 ?", "nw && nw <= 5 ?"), ("沒看除權息", check_market, "d.nx && d.nx[0].d === L.nd ?", "0 ?"),
              ("不管哪天除權息", check_cases, "d.nx && d.nx[0].d === L.nd ?", "d.nx ?"), ("沒有公司資料當作舊股", check_cases, ": !e && D.length < 5)", ": false)"),
              ("ETF 也當作新上市", check_cases, ": !e && D.length < 5)", ": D.length < 5)"), ("除權息寫兩次", check_cases, " && !why.includes('除權息')", ""),

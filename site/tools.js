@@ -22,6 +22,14 @@ function tlLimit(r, e) {
   const u = Math.floor(r * (100 + TL_RULES.limit) / 100), d = Math.ceil(r * (100 - TL_RULES.limit) / 100), t = tlTick(d, e);
   return [u - u % tlTick(u, e), d % t ? d - d % t + t : d];
 }
+// 第 271 輪 A271-1（R1391）：公告主旨寫「自○年○月○日起暫停／恢復交易」，而且就是下一個交易日 → '暫停'、'恢復'；其他 → ''（公告由新到舊，取最近一則）
+function haltMn(mn, nd) {
+  for (const r of mn?.r || []) {
+    const m = r[2].replace(/\s/g, '').match(/自(\d+)年(\d+)月(\d+)日起(暫停|恢復)交易/);
+    if (m && `${+m[1] + 1911}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` === nd) return m[4];
+  }
+  return '';
+}
 // 第 164 輪 U163-B2（R956、R957）：上市（櫃）第幾個交易日，0 = 不是新上市；個股頁首與交易成本頁共用。D 日線日期、l 上市日、e ETF。沒有上市日的股票，日線不到 5 筆就當作新上市（公司資料比日線晚幾天）
 const tlNewDay = (D, l, e) => (l ? D[0] >= l && Date.parse(D[0]) - Date.parse(l) < 15 * 864e5 : !e && D.length < 5) ? D.length : 0;
 
@@ -455,7 +463,7 @@ async function tlLoad(code) {
   const c = String(P.c[i]), k = holdKind(code, L.stocks[code] || E, !!E), last = P.d[P.d.length - 1];
   TL.info = { code, name: d.name, e: !!E, fx: tlFx(code, E), c: P.c[i], d: P.d[i], al: d.alerts || [], dy: d.fund && d.fund.dy, dyk: d.dyk, ex: d.nx ? d.nx[0].d : (d.dv || []).map(x => x.d).filter(x => x > last).sort()[0] };   // 第 40 輪：ex = 下一次預告日
   const nw = tlNewDay(P.d, d.co && d.co.l, E);                                         // 第 164 輪 U163-B2（R956）：和個股頁首同樣的條件、同樣的順序
-  TL.info.why = i < P.d.length - 1 ? `${md(last)} 沒有成交，下一交易日的參考價不一定是 ${md(P.d[i])} 收盤，不計算漲跌停`
+  TL.info.why = haltMn(d.mn, L.nd) === '暫停' ? `下一交易日 ${md(L.nd)} 暫停交易，恢復日看公告` : i < P.d.length - 1 ? `${md(last)} 沒有成交，下一交易日的參考價不一定是 ${md(P.d[i])} 收盤，不計算漲跌停`
     : nw && nw < 5 ? `上市（櫃）第 ${nw} 個交易日，前 5 個交易日沒有漲跌幅限制`
     : d.nx && d.nx[0].d === L.nd ? `下一交易日 ${md(L.nd)} 除權息，不是以收盤價計算漲跌停；參考價${tlNx(d.nx[0])[0] ? '見「除權息」分頁' : '請看官方公告'}` : '';
   Object.assign(TL.dt, { b: c, s: '', ref: c, k });   // 第 115 輪 F114-3：和持股表同一個判斷
