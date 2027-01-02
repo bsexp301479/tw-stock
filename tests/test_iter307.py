@@ -14,7 +14,7 @@ def test_note():
 def test_search():
     assert "SYN.push(['pm', '折價'], ['issuer', '收益平準金']);" in APP
     row = next(l for l in HELP.splitlines() if l.startswith("    ['issuer'"))
-    assert "收益平準金" in row and "本站沒有收錄" in row
+    assert "收益平準金是申購價金裡" in row and "不是額外的獲利" in row and "本站沒有收錄" in row
 
 
 if __name__ == "__main__":
