@@ -94,8 +94,8 @@ def test_screen_keys():
 def test_stock_page_source():
     assert "const OSC_OPTS = [['MACD', 'MACD'], ['KD', 'KD'], ['RSI', 'RSI']];" in STK
     assert "segHTML('oscSeg', OSC_OPTS, localStore('osc', 'MACD'))" in STK          # 預設 MACD
-    assert "E ? 'MACD' : localStore('osc', 'MACD'), E);" in STK                       # ETF 只有 MACD
-    assert "${E ? '' : segHTML('oscSeg'" in STK and "if (!E) onSeg('oscSeg'" in STK
+    assert "adj, localStore('osc', 'MACD'), E);" in STK                               # 第 268 輪：ETF 也有 KD、RSI
+    assert "${E ? '' : segHTML('oscSeg'" not in STK and "if (!E) onSeg('oscSeg'" not in STK
     assert "[mc, oSer, oVal]" in STK and "difSer" not in STK                          # 十字線同步跟著子圖
     assert "osc === 'KD' ? [k, [20, 80]] : [rsi, [30, 70]]" in STK                   # 參考線
     # 技術面卡：原本 6 項與多空判讀不變，動能一行另列

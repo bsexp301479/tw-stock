@@ -301,8 +301,8 @@ const ETF_TABS = STOCK_TABS.slice(0, 2);       // 第 15 輪 F15-2：ETF 個股�
 const ETF_NOTE = (m, adj, sp, ev = true) => { const short = adj ? !ev ? `還原價：這段期間沒有要換算的除息${m === 'TWSE' ? '、分割' : ''}，和原始成交價相同`
   : `還原價：以前的價格已依除息${m === 'TWSE' ? '、分割' : ''}換算成現在的單位，和當時的成交價不同；最新收盤不變${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前一次收盤 ${pfmt(sp[2])} 換算後是 ${pfmt(sp[3])}` : ''}`
   : `價格未還原除息：配息 ETF 在除息日會向下跳空，不是當天下跌；圖上「息」是官方除息日${m === 'TWSE' ? '，「息?」「調?」是推測的其他價格調整' : ''}；頁首 52 週高低仍用還原價${sp ? `。${sp[0].replaceAll('-', '/')} 推測${sp[1]}，前後的價格單位不同` : ''}`;
-  return noteHTML(short, (adj ? '每次除息或推測的價格調整，都把之前的開高低收乘上「參考價 ÷ 前收」，均線、MACD、週 K、月 K 與頁首 52 週高低都用換算後的價格，算法和「近期表現（含息）」、報酬率比較頁相同；要看當時的成交價請切到「原始」。'
-    : '目前是證交所、櫃買中心公布的原始成交價，沒有依除息、分割調整。配息 ETF 除息日的開盤參考價會扣掉配息，K 線會向下跳空；均線、MACD 也用原始價計算，除息日、分割日前後會失真。') +
+  return noteHTML(short, (adj ? '每次除息或推測的價格調整，都把之前的開高低收乘上「參考價 ÷ 前收」，均線、MACD、KD、RSI、週 K、月 K 與頁首 52 週高低都用換算後的價格，算法和「近期表現（含息）」、報酬率比較頁相同；要看當時的成交價請切到「原始」。'
+    : '目前是證交所、櫃買中心公布的原始成交價，沒有依除息、分割調整。配息 ETF 除息日的開盤參考價會扣掉配息，K 線會向下跳空；均線、MACD、KD、RSI 也用原始價計算，除息日、分割日前後會失真。') +
   '成交量、融資融券、借券的張數不換算，分割前後不能直接比較。本頁不提供 ETF 的技術面訊號。' +
   '除息日來自證交所、櫃買中心的除息表，標成「息」，十字線列出前收與參考價；除息日的漲跌顯示「不比價」，週、月 K 用參考價 ÷ 前收換算。' +
   '上市 ETF：除息表沒有的價格調整日（「收盤 − 官方漲跌」和前一日收盤不同），本站標成「息?」（官方漲跌 0）或「調?」（漲跌不是 0，多為分割），只是推測，也可能是合併或資料更正。' +
@@ -596,7 +596,7 @@ window.renderStock = async function (code, sub) {
       <div id="iC" class="chart-box" style="height:120px"></div>`}
       ${data.mg ? `<div class="ch-label mg-l">${segHTML('mgSeg', [['mb', '融資'], ['sb', '融券'], ...data.mg.lb ? [['lb', '借券賣出']] : []], mgView(data.mg))}<span id="gUnit"></span><span id="gLegend" style="display:contents"></span></div>
       <div id="gC" class="chart-box" style="height:90px"></div>` : ''}
-      <div class="ch-label mg-l">${E ? '' : segHTML('oscSeg', OSC_OPTS, localStore('osc', 'MACD'))}<span id="oscLeg" style="display:contents"></span></div>
+      <div class="ch-label mg-l">${segHTML('oscSeg', OSC_OPTS, localStore('osc', 'MACD'))}<span id="oscLeg" style="display:contents"></span></div>
       <div id="mC" class="chart-box" style="height:120px"></div>
     </section>
 
@@ -695,13 +695,13 @@ window.renderStock = async function (code, sub) {
     const m = kMode(), adj = localStore('kadj', '還原') === '還原';   // 第 124 輪 F124-1（R590）：ETF 也可切換，沒有技術面訊號
     if (E) $('#etfNote').innerHTML = ETF_NOTE(E.m, adj, eSp, eEv.length > 0);
     document.querySelectorAll('#adjSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '還原') === adj));   // QA124-1：鈕和畫面一致（別的分頁改過、存的值不認得）
-    buildCharts(aggregate(data, m, adj), m, data.mg, adj, E ? 'MACD' : localStore('osc', 'MACD'), E);   // 第 18 輪 F18-1：子圖 MACD／KD／RSI
+    buildCharts(aggregate(data, m, adj), m, data.mg, adj, localStore('osc', 'MACD'), E);   // 第 18 輪 F18-1：子圖 MACD／KD／RSI
     if (rg) charts.forEach(c => c.timeScale().setVisibleLogicalRange(rg));   // QA154-2：滑鼠停在子圖上時各圖也對齊
     if (!E) renderSignals(aggregate(data, m, true), m, gone && P.d[lt]);
   };
   onSeg('kSeg', m => { localStore('kmode', null, m); document.querySelectorAll('#kSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === m)); draw(); });
   if (data.mg) onSeg('mgSeg', v => { localStore('mgv', null, v); document.querySelectorAll('#mgSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(true); });
-  if (!E) onSeg('oscSeg', v => { localStore('osc', null, v); document.querySelectorAll('#oscSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(true); });
+  onSeg('oscSeg', v => { localStore('osc', null, v); document.querySelectorAll('#oscSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(true); });
   onSeg('adjSeg', v => { localStore('kadj', null, v); draw(true); });
   $('#latestBtn').addEventListener('click', () => { syncLeader = charts[0]; charts[0]?.timeScale().scrollToRealTime(); });
   CHART_IDS.filter(id => $('#' + id)).forEach((id, idx) => ['mouseenter', 'pointerdown', 'touchstart', 'wheel'].forEach(t =>

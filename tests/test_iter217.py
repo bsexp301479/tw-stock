@@ -22,7 +22,7 @@ at('2026-12-24T16:01:00Z'); o.push(dspTxt('2026-12-18', '2026-12-24', '2026-12-2
 console.log(JSON.stringify(o));""")
     if "App.dspOver = e => twParts(App.now()).date > e;" not in app or "${App.dspOver?.(d[1]) ? '（已結束）' : " not in app:
         return False
-    return o is None or o == ["處置中（至 12/24，最後一天）", "處置已結束（至 12/24）", "處置中（至 12/24）", "處置中（至 12/28）", "即將處置（12/28 起）"]
+    return o is None or o == ["處置中（至 12/24，最後一天）", "處置已結束（至 12/24）", "處置已結束（至 12/24）", "處置中（至 12/28）", "即將處置（12/28 起）"]
 
 
 def check_new(app=APP):
@@ -40,7 +40,7 @@ def test_all():
 
 
 def test_contrast():
-    for f, a, b in ((check_dsp, "App.dspOver = e => twParts(App.now()).date > e", "App.dspOver = e => twParts(App.now()).date >= e"), (check_dsp, "e === end && App.dspOver", "App.dspOver"), (check_new, "!App.newDate && Date.now()", "Date.now()")):
+    for f, a, b in ((check_dsp, "App.dspOver = e => twParts(App.now()).date > e", "App.dspOver = e => twParts(App.now()).date >= e"), (check_dsp, ": App.dspOver?.(e) ?", ": e === end && App.dspOver?.(e) ?"), (check_new, "!App.newDate && Date.now()", "Date.now()")):
         assert APP.count(a) == 1, a
         assert T._node("console.log(1)") is None or not f(APP.replace(a, b)), a
 
