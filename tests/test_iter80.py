@@ -162,7 +162,7 @@ def check_write(src=EXP):
 # ─── 畫面（驗收 8～24）───────────────────────────────────────────────────
 PAGE_JS = r"""
 let charts = [], box = null, html = '', click = null, seg = null, mode = 'ok', made = 0, gone = 0, last = null, urls = [], ls = [], App;
-const css = n => n, localStore = (...a) => { ls.push(a); }, localStorage = { setItem: (...a) => ls.push(a) }, window = {};
+const css = n => n, localStore = (...a) => { ls.push(a); }, localStorage = { setItem: (...a) => ls.push(a) }, window = { renderCompare: 1 };
 const getJSON = async u => { urls.push(u); await null; if (mode !== 'ok') throw new Error('404'); return JSON.parse(JSON.stringify(DATA)); };
 const onSeg = (id, f) => { if (!box.innerHTML.includes(`id="${id}"`)) throw new Error(id); seg = f; };
 const $ = s => s === '#sxBox' ? box : s === '#view .sx tbody' ? (html ? { addEventListener: (t, f) => { click = f; } } : null)

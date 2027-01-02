@@ -25,7 +25,7 @@ WORDS = T61.WORDS | {"買進", "賣出", "反彈", "見底", "買點", "超賣",
 
 # ─── 逐字（02-pm.md 二之一）；OLD_* = 改前 ──────────────────────────────────
 OLD_V, NEW_V = "4869ad6b", "34eb009e"            # 改前、本輪套用後的 app.js sha1 前 8 碼
-HASH = {"SCR_COLS": "9c19c0f214b6", "screenTable": "b08d2542bf16", "screenRow": "79bff8f399ba", "SCREEN_CONDS": "63a68eb7debb",
+HASH = {"SCR_COLS": "9c19c0f214b6", "screenTable": "20328454b6ba", "screenRow": "79bff8f399ba", "SCREEN_CONDS": "63a68eb7debb",
         "renderWatch": "c58d4efc549e", "etfWatchTable": "c2d52da39d46", "etfWatchPerf": "543253584962", "holdTable": "ba5718f964b4"}   # 改前
 WC = ("const WATCH_COLS = { perf: ['r5', 'r20', 'r60', 'hd', 'b20', 'mn'], chip: ['n20', 'm5p', 'mu', 'l5', 'lp', 'kh4', 'fh'], fund: ['ry', 'ey', 'pe', 'dy', 'pbp', 'ld', 'mn'] };   "
       "// 第 64 輪 F64-1、F64-2：加上市櫃日期、重大訊息（欄定義沿用 SCR_COLS）\n")
@@ -170,7 +170,7 @@ def test_cols_dataline_same():
 def check_files(html=HTML, app=APP):
     other = [f"{f}?v={hashlib.sha1((ROOT / 'site' / f).read_bytes()).hexdigest()[:8]}" for f in ("app.css", "stock.js", "tools.js", "help.js", "compare.js")]
     return (f"app.js?v={SHA(app)}" in html and f"app.js?v={OLD_V}" not in html and html.count("?v=") == 6 and all(s in html for s in other)
-            and all(s in html for s in ("app.css?v=d4f6f660", "stock.js?v=1a1bc788", "tools.js?v=ce86a72b", "help.js?v=8a292183", "compare.js?v=1309c753")))
+            and all(s in html for s in ("app.css?v=089b4d6a", "stock.js?v=1a1bc788", "tools.js?v=ce86a72b", "help.js?v=8a292183", "compare.js?v=1309c753")))
 
 
 def check_words(app=APP, readme=README, it=ITER):

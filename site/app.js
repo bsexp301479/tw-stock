@@ -716,6 +716,7 @@ async function sxDraw() {
   box.innerHTML = '<div class="muted small">載入中…</div>';
   const H = App.sxH || (App.sxH = await getJSON('data/sx.json').catch(() => null)), v = H?.s[n];
   if (!box.isConnected) return;                                          // 載入時換了類股、分頁或頁面
+  if (!window.renderCompare) { box.innerHTML = '<div class="empty">網頁程式沒有載完，請重新整理</div>'; return; }     // 第 292 輪 QA291-1（R1439）
   if (!H && App.err?.net) { box.innerHTML = failHTML(App.err); return; }
   if (!v || H.d[H.d.length - 1] !== App.latest.sx.d) { App.sxH = null; box.innerHTML = '<div class="empty">走勢資料還沒有這一天的類股指數，請重新整理或重新匯出資料</div>'; return; }
   const k = App.sxK || '60', X = cmpCalc(H, [{ c: n, d_: H.d, adj: v }], k), L = [X.rows[0].line, X.ix.line], T = L[0].length, sl = d => d.split('-').join('/');
@@ -2098,7 +2099,7 @@ const rankKeyCol = (by, field, src, byAmt) => !src ? STOCK_KEYS.indexOf(/^[ftdn]
 function screenTable(list, cols, o = {}) {
   const head = k => { const c = SCR_COLS[k], M = revMonth(), Fq = finQ();
     return k === 'ry' && M ? `營收年增（${mon(M)}）` : (k === 'eq' || k === 'ey') && Fq ? `${c[0]}（Q${Number(Fq.slice(4))}）` : c[0]; };
-  const th = (k, t) => o.sort ? `<th class="sort" data-k="${k}"${k === o.sort ? ` aria-sort="${o.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${t}</th>` : `<th>${t}</th>`;
+  const th = (k, t) => o.sort ? `<th class="sort" data-k="${k}"${k === o.sort ? ` aria-sort="${o.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${t}${k === o.sort ? (o.dir > 0 ? ' ▲' : ' ▼') : ''}</th>` : `<th>${t}</th>`;     // 第 292 輪 A292-2（R1438）：排序中的欄名寫出方向，同類股指數
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>股票</th><th>收盤</th>${th('p', '漲跌')}${o.rm ? '' : th('tv', '成交額')}${cols.map(k => th(k, head(k))).join('')}</tr></thead><tbody>` +
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.rm && App.haltTag?.(x.code) || ''}${o.cap && x.cap === 1 ? CAP_TAG : ''}${o.nw?.has(x.code) ? '<i class="al al-new" title="上次的名單裡沒有">新進</i>' : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${tvf(x.tv, x.v, 1)}</td>`}` +

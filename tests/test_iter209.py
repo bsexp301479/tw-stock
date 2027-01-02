@@ -142,7 +142,7 @@ console.log(JSON.stringify([run(true, ['股票', '成交額', '收盤', '漲跌'
 
 
 def check_fade(app=APP, css=CSS):
-    return "querySelectorAll('#view .tbl-wrap:not(.panel-list)')" in _grab(app, "moreRight") and "{.w-m{display:table-cell}.w-c{display:none}.tbl-wrap.more{-webkit-mask-image" in css
+    return "querySelectorAll('#view .tbl-wrap:not(.panel-list)')" in _grab(app, "moreRight") and "{.w-m{display:table-cell}.w-c{display:none}}.tbl-wrap.more{-webkit-mask-image" in css
 
 
 def check_main():

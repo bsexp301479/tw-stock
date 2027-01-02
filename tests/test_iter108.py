@@ -66,8 +66,8 @@ const document = { querySelectorAll: s => s === '#view .tbl-wrap:not(.panel-list
 
 
 def check_css(css=CSS, app=APP):
-    m = re.search(r"^\.w-m\{display:none\}@media \(max-width:720px\)\{(.*)\}$", css, re.M)      # 桌機：.w-m 不顯示、不淡出
-    return (bool(m) and m[1].startswith(".w-m{display:table-cell}.w-c{display:none}.tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:")
+    m = re.search(r"^\.w-m\{display:none\}@media \(max-width:720px\)\{(.*)\}", css, re.M)      # 桌機：.w-m 不顯示；第 292 輪起淡出也適用
+    return (bool(m) and m[1].startswith(".w-m{display:table-cell}.w-c{display:none}}.tbl-wrap.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:")
             and css.count("w-m{") == 2 and css.count(".tbl-wrap.more") == 1 and ".scr-c[hidden],.scr-grp[hidden]{display:none}@media (max-width:720px){.scr-f input{font-size:16px}}" in css
             and "new MutationObserver(moreRight).observe($('#view'), { childList: true, subtree: true, attributeFilter: ['class'] }); addEventListener('resize', moreRight); document.addEventListener('scroll', moreRight, { passive: true, capture: true });" in app)
 

@@ -64,7 +64,7 @@ def check_sort(app=APP):
     """沒有箭頭的表（選股、成分股）由 screenTable 標目前排序的那一欄與方向。"""
     o = _node("const SCR_COLS = { r5: ['5日', x => x.r5, v => v] }, revMonth = () => null, finQ = () => null;\n" + _grab(app, "screenTable")
               + "\nconsole.log(JSON.stringify([{ sort: 'r5', dir: -1 }, { sort: 'tv', dir: 1 }, {}].map(o => (screenTable([], ['r5'], o).match(/<th[^>]*aria-sort[^>]*>[^<]*/g) || []).join())));")
-    return (o is None or o == ['<th class="sort" data-k="r5" aria-sort="descending">5日', '<th class="sort" data-k="tv" aria-sort="ascending">成交額', ""]) \
+    return (o is None or o == ['<th class="sort" data-k="r5" aria-sort="descending">5日 ▼', '<th class="sort" data-k="tv" aria-sort="ascending">成交額 ▲', ""]) \
         and "{ sort: o, dir, cap: " in app and "{ sort: k, dir: d, cap: " in app
 
 
