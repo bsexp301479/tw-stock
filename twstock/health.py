@@ -293,7 +293,7 @@ def load_state(cur) -> dict:
         und = d.get("undated", {})
         if und.get("alerts") and state["alerts_at"] is None:
             state["alerts_at"] = datetime.fromisoformat(und["alerts"])
-        if und.get("events_to") and state["events_to"] is None:
+        if und.get("events_to") and (state["events_to"] is None or date.fromisoformat(und["events_to"]) > state["events_to"]):     # 第 285 輪 QA284-1：取最晚的日期，collect --date 補舊日期不會往回退
             state["events_to"] = date.fromisoformat(und["events_to"])
             state["events_at"], state["events_n"] = finished, und.get("events")
         if und.get("revenue") and state["revenue_on"] is None:
@@ -943,7 +943,7 @@ def run_check(n: int, now: datetime) -> int:
         conn.close()
     text, rc = check_report(days, snap, now, state, closed, adhoc, schedule_status(), revenue, financials, share=share, news=news, dt=dt, tidx=tidx, balance=balance, profile=profile)
     print(text)
-    if old := old_gaps(snap, now, max(n, CATCHUP_DAYS), closed):          # 第 284 輪 A284-3（R1418）：收集時的提示，check 也寫
+    if old := old_gaps(snap, now, n, closed):          # 第 284 輪 A284-3（R1418）：收集時的提示，check 也寫
         print(old.strip())
     print("\n".join(site_lines(max({d for d, r in snap["prices.TWSE"].items() if r.n} & {d for d, r in snap["prices.TPEx"].items() if r.n}, default=None), now)))
     return rc
@@ -1019,6 +1019,11 @@ def site_closed(closed, data_date: date) -> list:
     return sorted(str(d) for d in closed if d.weekday() < 5 and d >= data_date - timedelta(days=45))
 
 
+def price_days(snap: dict) -> list:
+    """有行情的交易日（舊到新）。"""
+    return sorted({d for k in ("prices.TWSE", "prices.TPEx") for d, r in snap[k].items() if r.n})
+
+
 def late_sources(state: dict, days: list) -> list:
     """第 284 輪 A284-1、A284-2（R1416）：不在 datasets 的兩個來源停在哪一天；days = 交易日（舊到新，最後一天 = 資料日）。
     處置／注意股以 19:00 後收過的最後一天算，少 2 天以上才列（只少當天是還沒公告，另有說明）；除權息事件白天就有，少 1 天就列。沒有紀錄 → 不列。"""
@@ -1033,7 +1038,7 @@ def build_status(cur, data_date: date, now: datetime, state=None) -> dict:
     closed, state = load_closed(cur), state or load_state(cur)
     at, src = collected_at(cur, state)
     snap = load_snapshot(cur, data_date - timedelta(days=45), data_date)
-    late = late_sources(state, sorted({d for k in ("prices.TWSE", "prices.TPEx") for d, r in snap[k].items() if r.n}))
+    late = late_sources(state, price_days(snap))
     return {"collected_at": at, "collected_src": src, "exported_at": now.isoformat(timespec="seconds"), **({"late": late} if late else {}),
             "datasets": dataset_status(snap, data_date, now, closed),
             "closed": site_closed(closed, data_date)}

@@ -243,7 +243,7 @@ def _revenue_counts(cur) -> dict:
         "SELECT revenue_year, revenue_month, COUNT(*) FROM monthly_revenue GROUP BY revenue_year, revenue_month").fetchall()}
 
 
-def status_changed(status_now: list, closed_now=None, fixed=False) -> bool:
+def status_changed(status_now: list, closed_now=None, late=None) -> bool:
     """網站上的 status 與現況不同（尚未公布轉異常、登記臨時休市、官方休市表更新），或上次匯出寫到一半就中斷時，沒有新資料也要匯出。"""
     try:
         old = json.loads((SITE_DATA_DIR / "latest.json").read_text(encoding="utf-8")).get("status", {})
@@ -251,7 +251,7 @@ def status_changed(status_now: list, closed_now=None, fixed=False) -> bool:
             return True
     except (OSError, ValueError):
         return True
-    if fixed and old.get("late"):                              # 第 284 輪 R1416：處置／注意股或除權息事件補到了，拿掉網站的提醒
+    if late is not None and old.get("late", []) != late:       # 第 284 輪 R1416、第 285 輪 QA284-2：處置／注意股、除權息事件的提醒和現況不同
         return True
     pick = lambda rows: {x["k"]: (x["s"], x["d"]) for x in rows}
     return pick(old.get("datasets", [])) != pick(status_now) or (closed_now is not None and old.get("closed") != closed_now)
@@ -486,6 +486,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
         cur = conn.cursor()
         run_id = health.write_run(cur, "date" if date_ else "catch-up", t0, finished, result, changed, fetch.request_count() - n0, detail)
         conn.commit()
+        late = health.late_sources(load_state(cur), health.price_days(after))
     finally:
         conn.close()
 
@@ -495,7 +496,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
     # 第 24 輪 F24-7e（QA-09）：上一次有新資料或有匯出的紀錄是匯出失敗 → 這次補匯出（--no-export 除外）
     need_export = not no_export and (date_ is not None or changed or state.get("export_failed") or
                                      (data_date is not None and status_changed(health.dataset_status(after, data_date, now, closed),
-                                                                               health.site_closed(closed, data_date), bool(undated.get("alerts") or undated.get("events_to")))))
+                                                                               health.site_closed(closed, data_date), late)))
     if held:
         d, has, no = f"{held[0]:%m/%d}", *({"TWSE": "上市", "TPEx": "上櫃"}[mk] for mk in held[1:])
         part = after[f"prices.{held[2]}"].get(held[0])
