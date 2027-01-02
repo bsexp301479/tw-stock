@@ -29,6 +29,13 @@ def check_cp():
     return o is None or abs(o[0] - 14085506) < 1 and b(8, 30) / 1.08 < o[0] < b(8, 30) and o[1] == 360000 and b(-50, 1) < o[2] < 120000 and o[3] > 0 and 120000 < o[4] < 240000
 
 
+def check_re():
+    """第 276 輪 R1407：同樣一年 8%，價格 0%＋殖利率 8% 再投入和不計股利差不到 0.1%；只有初始金額時完全相同；期初投入多於期末投入；第一年月底投入、價格 0% 的股利 = 本金 × 平均放 5.5 個月。"""
+    o = T41.T._node(T41.T._js("""const f = o => tlCompound({ P: 0, M: 10000, r: 0, n: 30, y: 8, re: true, ...o }).pop();
+console.log(JSON.stringify([f({})[2], f({ r: 8, y: 0 })[2], f({ begin: true })[2], f({ P: 1e6, M: 0 })[2], f({ P: 1e6, M: 0, r: 8, y: 0 })[2], f({ n: 1, re: false })[3], f({ n: 1, re: false, begin: true })[3]]));"""))
+    return o is None or abs(o[0] / o[1] - 1) < .001 and o[2] > o[0] and abs(o[3] - o[4]) < 1 and abs(o[5] - 4400) < .01 and abs(o[6] - 5200) < .01
+
+
 def check_chg(tls=TLS):
     return ("v.t !== '息' && v.k !== 'c' && !v.sp && Date.parse(last) - Date.parse(v.d) < 365 * 864e5)) TL.info.dm[1] = '近一年股本有變動，可能不準" in tls
             and "!E && o.y1 && (d.ev || [])" in tls)
@@ -43,7 +50,7 @@ def check_dy1():
 
 
 if __name__ == "__main__":
-    for t in (check_fee, check_cp, check_chg, check_dy1):
+    for t in (check_fee, check_cp, check_re, check_chg, check_dy1):
         assert t(), t.__name__
     assert not check_chg(TLS.replace("!E && o.y1 &&", "o.y1 &&"))
     print("test_iter274 OK")

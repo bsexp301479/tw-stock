@@ -62,14 +62,15 @@ function tlBreak(o) {
   return { th, p: null };
 }
 
-// 複利：單筆 P 每年複利、每月 M 按月複利、一整年剛好長 r（第 275 輪 A275-1（R1406）：原本 r ÷ 12，一年會長得比填的多；期初投入多一個月）；y 殖利率：每年底市值 × y 為股利，re 再投入（併入單筆），否則累計為已領股利
+// 複利：單筆 P 每年複利、每月 M 按月複利、一整年剛好長 r（第 275 輪 A275-1（R1406）：原本 r ÷ 12，一年會長得比填的多；期初投入多一個月）；y 殖利率：每年底市值 × y 為股利，當年投入的按放的月數計（第 276 輪 A276-1（R1407）：原本也拿一整年，價格 0%＋殖利率 8% 會比不計股利 8% 多 4.2%），re 再投入（併入單筆），否則累計為已領股利
 function tlCompound(o) {
   const i = (1 + o.r / 100) ** (1 / 12) - 1, rows = [];
   let a = o.P, m = 0, paid = 0;
   for (let y = 1; y <= o.n; y++) {
     a *= 1 + o.r / 100;
-    for (let k = 0; k < 12; k++) m = o.begin ? (m + o.M) * (1 + i) : m * (1 + i) + o.M;
-    const dv = (a + m) * o.y / 100;
+    let w = 0;                                                                           // 當年投入還沒放到的部分（年底金額 × 沒放的月數 ÷ 12）
+    for (let k = 0; k < 12; k++) { const h = o.begin ? 12 - k : 11 - k; m = o.begin ? (m + o.M) * (1 + i) : m * (1 + i) + o.M; w += o.M * (1 + i) ** h * (1 - h / 12); }
+    const dv = (a + m - w) * o.y / 100;
     if (o.re) a += dv; else paid += dv;
     rows.push([y, o.P + o.M * 12 * y, a + m, paid]);
   }
@@ -178,7 +179,7 @@ function tlCpOut(st) {
   if (!(n >= 1 && n <= 50)) msg.push('年數請輸入 1～50 的整數');
   if (dv && !(y >= 0 && y <= 100)) msg.push('請輸入殖利率（0～100%）');
   const note = tlNote(['未計稅負、二代健保、內扣費用、手續費與通膨；結果依你填的假設計算，不代表本站預期。',
-    dv ? '股利以每年年底市值 × 殖利率計算' + (st.dv === 're' ? '，當年底再投入。' : '，領出不再投入。') : '']);
+    dv ? '股利以每年年底市值 × 殖利率計算，當年投入的按放的月數計' + (st.dv === 're' ? '，當年底再投入。' : '，領出不再投入。') : '']);
   if (msg.length) return tlMsg(msg) + note;
   const R = tlCompound({ P, M, r, n, begin: st.at === 'begin', y: dv ? y : 0, re: st.dv === 're' }), [, inv, v, paid] = R[R.length - 1], out = st.dv === 'out';
   const A = dv ? tlCompound({ P, M, r, n, begin: st.at === 'begin', y, re: out }) : null;   // 第 38 輪 F38-3a：另一種股利處理方式（對照線）

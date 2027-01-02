@@ -1987,7 +1987,7 @@ function screenRow(code, st, S) {             // st = latest.json stocks 的一�
   // 第 35 輪 F35-1：除息至今（日曆天，相對選股資料日）；尚未填息時今天原始收盤距除息前收盤 %
   if (x.dvd && S) {
     x.dva = Math.round((Date.parse(S.d) - Date.parse(x.dvd)) / 864e5);
-    x.dvg = !isNum(x.dvn) && !x.dvx && isNum(x.c) && x.dvp > 0 ? (x.c / x.dvp - 1) * 100 : null;
+    x.dvg = !isNum(x.dvn) && !x.dvx && isNum(x.c) && x.dvp > 0 && x.c > 0 ? (x.dvp / x.c - 1) * 100 : null;   // 第 276 輪 A276-2（R1408）：還要漲多少，同個股頁「還差」
   }
   const n = S && App.latest?.nx?.[code];   // 第 49 輪 F47-12（R71）：預告表的下一次除息（日曆天，相對選股資料日）；「權」不算
   if (n && (n[1] === '息' || n[1] === '權息')) { x.nxd = n[0]; x.nxt = n[1]; x.nxa = Math.round((Date.parse(n[0]) - Date.parse(twParts(App.now()).date)) / 864e5); }   // 第 230 輪 A230-1（R1273）：從台灣今天算，不從資料日算
@@ -2066,7 +2066,7 @@ const SCR_COLS = {
   roe: ['ROE', x => x.roe, (v, x) => fmt(v, 1) + '%' + finTag(x)], dr: ['負債比', x => x.dr, (v, x) => fmt(v, 1) + '%' + finTag(x)],   // 第 52 輪 F52-5
   // 第 35 輪 F35-3：最近除息（排序 = 除息至今天數，近的在前）；第二行為填息狀態
   dv: ['最近除息', x => x.dva, (v, x) => md(x.dvd) + `<span class="sub2">${isNum(x.dvn) ? x.dvn + ' 天填息' : x.dvx ? '中斷（' + x.dvx + '）' : '未填息'}</span>`, 1],
-  dvg: ['距填息價', x => x.dvg, spct, 1],
+  dvg: ['距填息價', x => x.dvg, spct, -1],
   dvs: ['連續現金股利', x => x.dvs, v => v + ' 年'],   // 第 92 輪 F92-1
   dv5: ['近 5 年股利', x => x.dv5 ? x.dv5[0] / x.dv5[1] * 100 : null, (v, x) => x.dv5.map(n => n.toLocaleString('zh-TW', { maximumFractionDigits: 4 })).join('～') + `<span class="sub2">最少是最多的 ${Math.floor(v + 1e-9)}%</span>`],   // 第 140 輪 F139-5（R710）
   nx: ['即將除息', x => x.nxa, (v, x) => md(x.nxd) + '<span class="sub2">' + (v ? v + ' 天後' : '今天') + (x.nxt === '權息' ? '（權息）' : '') + '</span>', 1],   // 第 49 輪 F47-12：排序 = 距除息天數，近的在前
@@ -2097,7 +2097,7 @@ function screenTable(list, cols, o = {}) {
     list.map(x => `<tr data-code="${x.code}"><td class="nm">${o.rm ? wCtl(x.code) : ''}<b>${esc(x.n)}</b>${alertBadge(x)}${o.rm && App.haltTag?.(x.code) || ''}${o.cap && x.cap === 1 ? CAP_TAG : ''}${o.nw?.has(x.code) ? '<i class="al al-new" title="上次的名單裡沒有">新進</i>' : ''}<span>${x.code} ${esc(x.i)}</span></td>
       <td class="num ${cls(x.p)}${x.lm ? ' lm' : ''}">${pfmt(x.c)}</td>${pctCell(x)}${o.rm ? '' : `<td class="num">${tvf(x.tv, x.v, 1)}</td>`}` +
       cols.map(k => { const [, get, f] = SCR_COLS[k], v = get(x);
-        return `<td class="num ${k === 'dy' || ['fh', 'kh', 'dv5', 'u20'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' + (k === 'ry' && x.rvn ? revTag(1, x) : '') : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
+        return `<td class="num ${k === 'dy' || ['fh', 'kh', 'dv5', 'u20', 'dvg'].includes(k) || ['s', 'fs', 'ts', 'nh', 'nl', 'rh', 'r3', 'vr', 'dtr', 'dtr20', 'dtl', 'a20', 'sr', 'mu', 'ld', 'pe', 'pb', 'hd', 'nx', 'mn', 'pbp', 'gm', 'eh', 'roe', 'dr', 'lb', 'lp', 'mc', 'to', 'dvs'].includes(k) || k === 'dv' ? '' : cls(v)}">${v == null ? '--' + (k === 'ry' && x.rvn ? revTag(1, x) : '') : f(v, x)}</td>`; }).join('') + '</tr>').join('') +
     '</tbody></table></div>';
 }
 

@@ -130,13 +130,13 @@ out.noS = screenRow('A', LT.A, null).dva === undefined;
 console.log(JSON.stringify(out));""")
     if o is None:
         return
-    assert o["A"] == [64, -25, '09/16<span class="sub2">未填息</span>', "-25.00%"]
+    assert round(o["A"].pop(1), 4) == 33.3333 and o["A"] == [64, '09/16<span class="sub2">未填息</span>', "+33.33%"]   # 第 276 輪 R1408：同個股頁「還差」
     assert o["B"] == [0, None, '11/19<span class="sub2">1 天填息</span>', None]
     assert o["C"] == [141, None, '07/01<span class="sub2">中斷（減資）</span>', None]
     assert o["D"] == ["u", "u", None, None]
     assert o["E"][:2] == [49, None]
     assert o["noS"] is True
-    assert SCR_COLS_DIRS() == {"dv": 1, "dvg": 1}
+    assert SCR_COLS_DIRS() == {"dv": 1, "dvg": -1}
 
 
 def SCR_COLS_DIRS():

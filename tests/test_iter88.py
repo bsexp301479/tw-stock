@@ -116,7 +116,7 @@ console.log(JSON.stringify(out));"""
     return (o["c"] == want and o["help"] == [None, None, "fh", "big"] and o["cols"] == ["外資持股", "35.20%", "超過千張", "79.38%"]
             and o["dl"] == ["行情等 4 項 12/16｜股權分散 12/11", "行情等 3 項 12/16｜外資持股 上市 12/16、上櫃 12/15", "各項資料都到 12/16"]
             and pv[:3] == ["cg", "cl", "p"] and inst[-4:] == ["n20", "fh", "kh", "kh4"]
-            and "${k === 'dy' || ['fh', 'kh', 'dv5', 'u20'].includes(k) || ['s', 'fs', 'ts'," in tbl                                   # 兩欄不上漲跌色（D617）
+            and "${k === 'dy' || ['fh', 'kh', 'dv5', 'u20', 'dvg'].includes(k) || ['s', 'fs', 'ts'," in tbl                                   # 兩欄不上漲跌色（D617）
             and "${scrDates(S, L, lag)}｜營收 " in app
             and "['fh', '外資持股比率'," in HELP and "['big', '大戶、散戶'," in HELP)
 
@@ -288,7 +288,7 @@ def test_contrast():
         ("下一交易日不看休市表", check_dates, (_mut(EXP, "is_trading_day(latest_date + timedelta(n), closed)", "is_trading_day(latest_date + timedelta(n), set())"),)),
         ("新欄放最後", check_dates, (_mut(EXP, '               "fh", "kh",', '               "kh", "fh",'),)),
         ("收盤 ≤ 寫成 <", check_screen, (_mut(APP, "x.c <= v", "x.c < v"),)),
-        ("兩欄上色", check_screen, (_mut(APP, "${k === 'dy' || ['fh', 'kh', 'dv5', 'u20'].includes(k) || ", "${"),)),
+        ("兩欄上色", check_screen, (_mut(APP, "${k === 'dy' || ['fh', 'kh', 'dv5', 'u20', 'dvg'].includes(k) || ", "${"),)),
         ("名詞沒對應", check_screen, (_mut(APP, " fh: 'fh', kh: 'big',", ""),)),
         ("兩市場同日寫兩次", check_screen, (_mut(APP, "x.every(y => y[1] === x[0][1]) ? (t ===", "false ? (t ==="),)),
         ("第 4 天就顯示", check_head, (_mut(STK, "(nDay && nDay < 5)", "(nDay && nDay < 4)"),)),

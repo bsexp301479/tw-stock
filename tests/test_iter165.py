@@ -59,7 +59,7 @@ def check_cond(app=APP):
     ln = re.search(r"^  \{ id: 'ma',.*?\},$", app, re.S | re.M).group(0)
     o = _node(_grab(app, "isNum") + f"\nconst c = [{ln}][0], X = [{{ u20: 1, b20: .1, b60: -1 }}, {{ u20: 2, b20: 1, b60: 2 }}, {{ u20: 0, b20: -1, b60: 1 }}, {{ u20: null, b20: 3, b60: 1 }}, {{ b20: 1 }}, {{}}];\n"
               "console.log(JSON.stringify([[1, 2, 3, 4].map(v => X.map(x => +c.f(x, v)).join('')), c.opts[3], c.cols]));")
-    return ("u20: ['站上MA20(日)', x => x.u20, int0]," in app and "['fh', 'kh', 'dv5', 'u20'].includes(k)" in app and app.count("今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20") == 2
+    return ("u20: ['站上MA20(日)', x => x.u20, int0]," in app and "['fh', 'kh', 'dv5', 'u20', 'dvg'].includes(k)" in app and app.count("今日剛站上 MA20 = 今日收盤高於今日的 MA20，前一個交易日的收盤低於或等於那天的 MA20") == 2
             and (o is None or o == [["110110", "011100", "010000", "100000"], [4, "今日剛站上 MA20"], ["b20", "b60", "u20"]]))
 
 

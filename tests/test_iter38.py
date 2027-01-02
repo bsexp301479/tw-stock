@@ -234,12 +234,14 @@ def _ref(P, M, r, n, y, re_, begin=False):
     yr = 1 + Fraction(r) / 100                                    # 第 275 輪 R1406：每月投入一整年剛好長 r；等比級數（月利率取 60 位）
     with localcontext() as c:
         c.prec = 60
-        i = Fraction((1 + Decimal(str(r)) / 100) ** (Decimal(1) / 12) - 1)
+        g = 1 + Decimal(str(r)) / 100
+        i = Fraction(g ** (Decimal(1) / 12) - 1)
+        w = Fraction(sum(g ** (Decimal(h) / 12) * (12 - h) / 12 for h in range(1 if begin else 0, 13 if begin else 12)))   # 第 276 輪 R1407：當年投入還沒放到的部分
     s = (yr - 1) / i * (1 + i if begin else 1) if i else 12
     for k in range(1, n + 1):
         a *= 1 + Fraction(r) / 100
         m = m * yr + Fraction(M) * s
-        dv = (a + m) * Fraction(y) / 100
+        dv = (a + m - Fraction(M) * w) * Fraction(y) / 100
         if re_:
             a += dv
         else:
@@ -386,7 +388,7 @@ def test_graph_contrast():
 
 # ─── 共通（驗收 17～21）─────────────────────────────────────────
 def test_unchanged_and_wiring():
-    assert hashlib.sha1(T._grab(TOOLS, "tlCompound").encode()).hexdigest()[:12] == "0854110db8dd"         # 驗收 17：tlCompound 不改
+    assert hashlib.sha1(T._grab(TOOLS, "tlCompound").encode()).hexdigest()[:12] == "0f346bef6eec"         # 驗收 17：tlCompound 不改
     assert TOOLS.count("tlCompound(") == 3                                                                 # 定義＋摘要＋對照線
     assert '<button class="chip tl-all" id="tlAll">顯示每一年</button>' in TOOLS
     for f, n in (("tools.js", "tools"), ("app.css", "app")):

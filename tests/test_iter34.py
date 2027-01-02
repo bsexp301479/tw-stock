@@ -464,7 +464,7 @@ def test_qa_compound_monthly_dividend():
             a *= 1 + Fraction(r, 100)
             i = 1.06 ** (1 / 12) - 1                                     # 第 275 輪 R1406：每月投入一整年剛好長 r（6%）
             m = m * (1 + Fraction(r, 100)) + Fraction(M * 0.06 / i)
-            dv = (a + m) * Fraction(y, 100)
+            dv = (a + m - Fraction(sum(M * 1.06 ** (h / 12) * (1 - h / 12) for h in range(12)))) * Fraction(y, 100)   # 第 276 輪 R1407：當年投入的按放的月數計
             if re_:
                 a += dv
             else:
