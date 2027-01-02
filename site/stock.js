@@ -500,9 +500,9 @@ window.renderStock = async function (code, sub) {
   // E2-4：主動 ETF 持有（統一、群益、復華投信 12 檔；沒有任何一檔持有、也沒有 act 時不顯示）
   const AC = data.active, A = data.act;
   // F8-1（B16）：投信買超中已收的國內主動 ETF 張數；全部 ETF 都出清的股票沒有 active，但仍顯示這一行
-  // 第 159 輪 H159-4（R949）：當天配股、減資或面額變更時，ETF 的張數變化不全是買賣，不和投信買賣超相比
+  // 第 159 輪 H159-4（R949）：當天配股、減資或面額變更時，不和投信買賣超相比（第 298 輪 R1443：配股已換算，拿掉原因那半句）
   const actEv = A && (data.ev || []).some(e => e.d === A.d && e.t !== '息' && e.k !== 'c');
-  const actLine = !A ? '' : actEv ? `<div class="muted small" style="margin-bottom:8px">${md(A.d)} 這檔股票有配股、減資或面額變更，主動 ETF 的張數變化不全是買賣，這天不和投信買賣超比較。</div>` : `<div class="num" style="margin-bottom:4px">${A.d === App.latest.date ? '今日' : md(A.d) + ' '}投信 <span class="${cls(A.t)}">${sgn(A.t, 0)}</span> 張，其中已收主動 ETF <span class="${cls(A.e)}">${sgn(A.e, 0)}</span> 張` +
+  const actLine = !A ? '' : actEv ? `<div class="muted small" style="margin-bottom:8px">${md(A.d)} 這檔股票有配股、減資或面額變更，這天不和投信買賣超比較。</div>` : `<div class="num" style="margin-bottom:4px">${A.d === App.latest.date ? '今日' : md(A.d) + ' '}投信 <span class="${cls(A.t)}">${sgn(A.t, 0)}</span> 張，其中已收主動 ETF <span class="${cls(A.e)}">${sgn(A.e, 0)}</span> 張` +
     (A.p != null ? `（${A.p}%）` : !A.t ? '（投信合計為 0）' : (A.t > 0) !== (A.e > 0) ? '（方向與投信合計相反）'
       : `（超過投信合計：其他投信基金為${A.t > 0 ? '賣超' : '買超'}）`) +
     '</div><div class="muted small" style="margin-bottom:8px">只含統一、群益、復華已收的國內主動 ETF（持股日與法人資料日相同）；跨境 ETF 持股日晚一天，不計入。投信合計含所有投信基金與 ETF。</div>';

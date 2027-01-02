@@ -39,7 +39,7 @@ def test_wire():
     exp, app, stk = ((ROOT / p).read_text(encoding="utf-8") for p in ("twstock/export.py", "site/app.js", "site/stock.js"))
     assert "    holdings = _load_holdings(cur)\n    hold_adjust(holdings, events)\n" in exp
     assert app.count("配股除權前的張數已換成配股後的") == 4 and stk.count("配股除權前的張數已換成配股後的") == 1
-    assert "配股會讓張數跳增" not in app + stk
+    assert "配股會讓張數跳增" not in app + stk and "張數變化不全是買賣" not in stk          # 第 298 輪 R1443
 
 
 if __name__ == "__main__":
