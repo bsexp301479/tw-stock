@@ -90,9 +90,7 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     plan["alerts"] = state["alerts_at"] is None or state["alerts_at"].replace(tzinfo=None) < need_after
     if plan["alerts"] and need_after == settled:
         plan["alert_day"] = anchor                  # 第 196 輪 B196-1：19:00 後，這天兩個市場都應該有注意股
-    # 第 286 輪 A286-1（R1422）：先跑過 collect（只往回查 7 天，進度卻記到今天）時，更早的行情要補，那幾天的除權息也要查
-    older = any(d < anchor and {"prices.TWSE", "prices.TPEx"} & set(keys) for d, keys in plan["by_date"])
-    if state["events_to"] is None or state["events_to"] < anchor or older:
+    if state["events_to"] is None or state["events_to"] < anchor:
         oldest = plan["by_date"][0][0] if plan["by_date"] else anchor
         since = min(oldest, state["events_to"] or anchor)
         plan["events"] = (since - timedelta(days=LOOKBACK_DAYS), anchor)
@@ -117,12 +115,13 @@ def make_plan(now: datetime, n: int, snap: dict, state: dict, closed: set, reven
     return plan
 
 
-def plan_for_date(d: date, now: datetime, closed_by_calendar: bool, fin_counts=None, closed=()) -> dict:
+def plan_for_date(d: date, now: datetime, closed_by_calendar: bool, fin_counts=None, closed=(), events_to=None) -> dict:
     """collect --date：該日全部重抓；行事曆上的休市日只處理沒有日期的資料。季報：d 在收集窗口內、該季還沒收齊才收（與 catch-up 相同的 98% 規則）。"""
+    since = min(d, events_to or d)                  # 第 287 輪 QA286-1（R1425）：隔很久才收集時從上次的進度查起，否則進度記到今天，中間的除權息就不再查
     plan = {"days": [] if closed_by_calendar else [d], "by_date": [] if closed_by_calendar else [(d, DAY_KEYS)],
             "tpex_months": [] if closed_by_calendar else [month_key(d)],
             "futures": None if closed_by_calendar else (d, d), "futures_oi": None if closed_by_calendar else (d, d),
-            "alerts": not closed_by_calendar, "events": None if closed_by_calendar else (d - timedelta(days=LOOKBACK_DAYS), d),
+            "alerts": not closed_by_calendar, "events": None if closed_by_calendar else (since - timedelta(days=LOOKBACK_DAYS), d),
             "revenue": [], "financials": None}
     month = revenue_month_for(d)
     if month and not closed_by_calendar:
@@ -407,7 +406,7 @@ def _run_locked(days, date_, no_revenue, no_export, notify, now, export_all) -> 
             is_closed = not is_trading_day(date_, closed_for_run)
             if is_closed:
                 print(f"ℹ️  {date_} 休市，不發行情請求")
-            plan = plan_for_date(date_, now, is_closed, financial_counts(cur), closed)
+            plan = plan_for_date(date_, now, is_closed, financial_counts(cur), closed, state["events_to"])
         else:
             fq = fin_quarter_for(now.date())          # 第 58 輪 F58-1：窗口外不查資產負債表缺口
             plan = make_plan(now, days, before, state, closed, {**_revenue_counts(cur), "gap": health.revenue_gap(cur, now.date())}, financial_counts(cur), share=share, news=news,

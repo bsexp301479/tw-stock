@@ -1,4 +1,4 @@
-"""第 286 輪測試：先跑 collect 再 --catch-up 也會補中間的除權息；手動指令打錯日期要說清楚、跑完提醒匯出。不連網、不連資料庫。執行：python3 tests/test_iter286.py"""
+"""第 286 輪測試：隔很久才收集時，collect 從上次的進度查除權息；手動指令打錯日期要說清楚、跑完提醒匯出。不連網、不連資料庫。執行：python3 tests/test_iter286.py"""
 import contextlib
 import io
 import sys
@@ -16,14 +16,13 @@ NOW = datetime(2027, 1, 4, 22, 0)
 CLOSED = {date(2026, 12, 25), date(2027, 1, 1)}
 
 
-def check_plan(f=catchup.make_plan):
-    """R1422：events_to 已到今天，但更早的行情還缺 → 從最早要補的那天往回 7 天查；只缺今天、或都不缺 → 不查。"""
-    def plan(gap):
-        with mock.patch.object(catchup, "medians", lambda s: {}), mock.patch.object(catchup, "missing_keys", lambda d, keys, *a: [k for k in keys if k in gap.get(d, ())]):
-            return f(NOW, 10, {}, {"alerts_at": NOW, "events_to": date(2027, 1, 4), "revenue_on": NOW.date(), "financials_on": None, "balance_on": None}, CLOSED, None)["events"]
-    P = ("prices.TWSE", "prices.TPEx")
-    return (plan({date(2026, 12, 21): P, date(2026, 12, 22): P}) == (date(2026, 12, 14), date(2027, 1, 4)) and plan({}) is None
-            and plan({date(2027, 1, 4): P}) is None and plan({date(2026, 12, 30): ("margin.TWSE",)}) is None)
+def check_plan(f=catchup.plan_for_date):
+    """第 287 輪 R1425（取代 R1422）：collect（含 --date）從上次的進度查起，再往回 7 天；進度較晚或沒有紀錄時照舊。"""
+    p = lambda d, to: f(d, NOW, False, None, CLOSED, to)["events"]  # noqa: E731
+    t = NOW.date()
+    return (p(t, date(2026, 12, 18)) == (date(2026, 12, 11), t) and p(t, date(2026, 12, 31)) == (date(2026, 12, 24), t) and p(t, None) == p(t, t) == (date(2026, 12, 28), t)
+            and p(date(2026, 12, 10), t) == (date(2026, 12, 3), date(2026, 12, 10)) and f(t, NOW, True, None, CLOSED, date(2026, 12, 18))["events"] is None
+            and 'financial_counts(cur), closed, state["events_to"])' in (ROOT / "twstock/collectors/catchup.py").read_text(encoding="utf-8"))
 
 
 def run(*argv):
@@ -42,7 +41,7 @@ def run(*argv):
 
 def check_cli():
     """R1424：打錯的不發請求、回傳 1；正確的照跑，最後提醒匯出。"""
-    bad = (("events", "--start", "2099-12-28"), ("events", "--start", "2026-12-28", "--end", "2026-12-20"), ("futures", "--start", "2099-12-28"), ("futures", "--end", "2026-12-20"),
+    bad = (("events", "--start", "2099-12-28"), ("events", "--start", "2026-12-28", "--end", "2026-12-20"), ("events", "--start", "2099-02-01", "--end", "2099-03-01"), ("futures", "--start", "2099-12-28"), ("futures", "--end", "2026-12-20"),
            ("revenue", "--year", "2026", "--month", "13"), ("revenue", "--year", "115", "--month", "11"), ("revenue", "--year", "2027", "--month", "1"))
     good = (("events", "--start", "2026-01-05", "--end", "2026-01-09"), ("futures", "--date", "2026-01-05"), ("futures",), ("revenue", "--year", "2026", "--month", "12"))
     return (all(rc == 1 and not hit and "❌" in t and "export" not in t for rc, hit, t in (run(*a) for a in bad))

@@ -141,8 +141,8 @@ def cmd_events(args):
     from .db import acquire_lock, release_lock
     from .fetch import FetchError, SchemaError
     end = args.end or date.today()
-    if args.start > end:                    # 第 286 輪 A286-3（R1424）：同 history
-        print(f"❌ --start {args.start} 晚於 --end {end}，沒有日期可以補，請確認年份與日期")
+    if args.start > min(end, date.today()):                    # 第 286 輪 A286-3（R1424）
+        print(f"❌ --start {args.start} 還沒到，或晚於 --end {end}，沒有日期可以補，請確認年份與日期")
         return 1
     lock = acquire_lock()           # 第 24 輪 F24-7f：和每晚收集、history 用同一把鎖
     if lock is None:
