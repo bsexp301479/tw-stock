@@ -434,4 +434,6 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 .w-evs:not(:empty){margin:8px 0 10px}   /* 第 233 輪 B233-1 */
 /* 第 213 輪 B213-2（R1234）：觸控時選股條件的每一列至少 28px，不容易勾到隔壁 */
 @media (pointer:coarse){.scr-c{min-height:28px}}
+/* 第 289 輪 A289-1（R1426）：選股條件收合時寫明點開可以加條件 */
+.scr-o{color:var(--blue);font-weight:400}.scr-panel[open] .scr-o{display:none}
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */

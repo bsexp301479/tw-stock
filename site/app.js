@@ -366,7 +366,7 @@ function setupSearch() {
   // 第 133 輪 F130-6（R664、R665）：[網址, 名稱, 其他說法, ETF 類型]；打兩個字以上才找，排在所有結果的最後面，最多 3 筆
   // 第 140 輪 F139-6（R712）：新的都接在最後，原有結果不變；第 5 項 = ETF 列表的排序
   const PAGES = [['#/rank/screen', '選股', '條件選股、篩選'], ['#/watch', '自選', '自選股、持股'], ['#/bubble', '泡泡圖', '資金流'], ['#/compare', '報酬率比較', ''], ['#/etf', 'ETF 列表', ''], ['#/etf', '債券 ETF', '', 'b'],
-    ['#/rank/n+', '法人買超排行', ''], ['#/rank/f+', '外資買超排行', ''], ['#/rank/t+', '投信買超排行', ''], ['#/rank/p+', '漲幅排行', ''], ['#/rank/p-', '跌幅排行', ''], ['#/rank/tv', '成交額排行', ''], ['#/rank/m+', '融資增加排行', ''],
+    ['#/rank/n+', '法人買超排行', ''], ['#/rank/f+', '外資買超排行', ''], ['#/rank/t+', '投信買超排行', ''], ['#/rank/p+', '漲幅排行', '漲最多'], ['#/rank/p-', '跌幅排行', '跌最多'], ['#/rank/tv', '成交額排行', ''], ['#/rank/m+', '融資增加排行', ''],
     ['#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9', '每年配息、金額穩定', '穩定配息、連續配息、穩定股利'],
     ['#/etf', 'ETF 配息率排行', '', 'all', 'dvr'],
     ['#/rank/n-', '法人賣超排行', ''], ['#/rank/f-', '外資賣超排行', ''], ['#/rank/t-', '投信賣超排行', ''], ['#/rank/fs', '外資連買排行', ''], ['#/rank/m-', '融資減少排行', ''],
@@ -390,11 +390,14 @@ function setupSearch() {
   // 第 155 輪 E154-6（R896、R897）：第 7 項 = ETF 列表的篩選字
   SYN.push(['units', '規模']);
   SYN.push(['inst', '自營商'], ['quad', '漲潮、輪動、觀望、退潮']);   // 第 206 輪 B206-3（R1198）
-  PAGES.push(['#/etf', '主動式 ETF', '主動式', 'act'], ['#/etf', '高股息 ETF', '高息etf', 'all', , , '高股息'], ['#/etf', 'ETF 配息次數排行', '每月配息、每季配息、月配息、季配息', 'all', 'dvk']);   // 第 193 輪 A193-5（R1137）
+  PAGES.push(['#/etf', '主動式 ETF', '主動式', 'act'], ['#/etf', '高股息 ETF', '高息etf', 'all', , , '高股息'], ['#/etf', 'ETF 配息次數排行', '每月配息、每季配息、月配息、季配息、月配etf、月配型etf、每月配息etf', 'all', 'dvk']);   // 第 193 輪 A193-5（R1137）
   // 第 214 輪 A214-2、A214-3（R1236、R1237）：名單與換個說法；都接在最後，原有結果不變
   SYN.push(['kd', '黃金交叉、死亡交叉'], ['margin', '融資餘額、融券餘額']);
   SYN.push(['#/tools/dt', '損益兩平、試算', '交易成本'], ['#/tools/ac', '賣掉、賣一部分', '平均成本']);   // 第 247 輪 A247-3（R1342）
   PAGES.push(['#/today/ov', '處置股、注意股名單', ''], ['#/today/ov', '重大訊息清單', '重訊'], ['#/rank/screen?lm=1', '收在漲停價的股票', '漲停股'], ['#/rank/screen?lm=-1', '收在跌停價的股票', '跌停股'], ['#/rank/screen?nl=20', '創 20 日新低的股票', '新低、創新低'], ['#/today/fut', '今日期貨', '夜盤'], ['#/rank/screen?rvn=1', '這次收到營收的股票', '營收公布、公布營收'], ['#/rank/screen?et=1', '單季 EPS 轉盈的股票', '轉虧為盈、由虧轉盈、虧轉盈、開始賺錢']);
+  // 第 289 輪 A289-2、A289-4（R1427、R1429）
+  SYN.push(['bias', 'ma20、ma60']);
+  PAGES.push(['#/today/ov', '加權指數、櫃買指數與走勢圖', '大盤走勢、大盤指數、台股指數']);
   const TO = { 即將除權息: 'nx', 近期法說會: 'ir', '處置股、注意股名單': 'al', 重大訊息清單: 'mn' };
   // 第 122 輪 F119-9（R583～R585）：最近看過 8 檔，只存在這個瀏覽器。每次都重讀，不留在變數裡：多個分頁不會互相蓋掉，清除後也不會寫回；壞掉的內容當作沒有
   const row = c => { const L = App.latest; return /^\d/.test(c) && (L?.stocks[c] || L?.etfs?.rows[c] || L?.gone?.[c]); };
@@ -438,7 +441,7 @@ function setupSearch() {
     const pick = all => { const rest = all.filter(([c]) => !c.toLowerCase().startsWith(q));   // 代號轉小寫：00981A
       return all.filter(([c]) => c.toLowerCase().startsWith(q)).concat(rest.filter(([, s]) => nm(s).startsWith(q)).sort(byTv), rest.filter(([, s]) => !nm(s).startsWith(q) && nm(s).includes(q)).sort(byTv)); };
     hits = pick(Object.entries(App.latest.stocks)).concat(pick(Object.entries(App.latest.etfs?.rows || {})), pick(Object.entries(App.latest.gone || {}))).filter(h => !h[1].e).slice(0, 12);   // 第 99 輪 F82-10
-    const ws = input.value.trim().split(/\s+/).map(norm);                // 第 146 輪 F145-16：連在一起找不到時，每個詞都有的也算（元大 50 → 元大台灣50）
+    const ws = input.value.replace(/[()（）]/g, ' ').replace(/\d{4,}[A-Z]?/i, ' $& ').trim().split(/\s+/).map(norm);                // 第 146 輪 F145-16：連在一起找不到時，每個詞都有的也算（元大 50 → 元大台灣50）；第 289 輪 A289-3（R1428）：「台積電(2330)」拆成名稱與代號
     if (!hits.length && ws[1]) hits = [App.latest.stocks, App.latest.etfs?.rows || {}].flatMap(o => Object.entries(o).filter(([c, s]) => ws.every(w => c.toLowerCase() === w || nm(s).includes(w))).sort(byTv)).slice(0, 12);
     // 第 104 輪 F104-3：後面接族群、名詞各最多 3 筆（只比對名稱；符合的位置越前、名稱越短越先）
     const like = all => all.filter(([, s]) => nm(s).includes(q)).sort(([, a], [, b]) => nm(a).indexOf(q) - nm(b).indexOf(q) || a.n.length - b.n.length), near = all => like(all).slice(0, 3);
@@ -1469,7 +1472,7 @@ function bubbleLabels(B, box, keep, wid, prev = {}, axis = []) {
     const at = [...cs.keys()].filter(k => k && !/[\w+&]{2}/.test(cs[k - 1] + cs[k])).sort((a, b) => Math.abs(a - cs.length / 2) - Math.abs(b - cs.length / 2))[0];   // 折行的位置：靠中間、不拆英文字
     for (const t of [[c.n, c.amt], [c.n], at && [c.n.slice(0, at), c.n.slice(at)]]) for (const f of t ? [big, 12, 10].filter(x => x <= big) : []) for (const [ux, uy] of [[0, 0], ...[.2, .4, .6].flatMap(k => R8.map(u => [u[0] * k, u[1] * k]))]) {
       const x = c.x + ux * c.r, y = c.y + uy * c.r, w = Math.max(...t.map(wid)) * f / 2, h = t.length * f * LH / 2, b = [x - w, y - h, x + w, y + h];
-      if (t.every((s, m) => H(Math.abs(x - c.x) + wid(s) * f / 2, Math.abs(y - c.y + (m - (t.length - 1) / 2) * f * LH) + f * .55) < c.r - 1) && !out(b) && !B.some((o, j) => j > i && gap(o.x, o.y, b) < o.r) && !ins.some(o => hit(o.b, b))) { ins.push({ b }); return { t, f, x, y, b }; }
+      if (t.every((s, m) => H(Math.abs(x - c.x) + wid(s) * f / 2, Math.abs(y - c.y + (m - (t.length - 1) / 2) * f * LH) + f * .55) < c.r - 1) && !out(b) && !keep.some(k => hit(k, b)) && !B.some((o, j) => j > i && gap(o.x, o.y, b) < o.r) && !ins.some(o => hit(o.b, b))) { ins.push({ b }); return { t, f, x, y, b }; }
     }
   });
   B.forEach((c, i) => {
@@ -2362,7 +2365,7 @@ async function renderScreen(q) {
         <span class="muted small">參考：</span>${SCREEN_PRESETS.filter(p => p[0][0] === 'r').map(p => chip(p, true)).join('')}</div>
       ${rec.length ? `<details class="small" id="scrRec"${App.scrRec ? ' open' : ''} style="margin-top:8px"><summary>最近用過的條件 ${rec.length} 組</summary>${rec.map((s, i) => `<div style="margin-top:6px"><button class="chip" data-rc="${i}" style="border-radius:12px;text-align:left">${recTxt(s)}</button></div>`).join('')}
         <div class="muted" style="margin-top:6px"><button class="chip" id="scrRecX">清除</button> 只存在這個瀏覽器；清除後，「和上次的名單比」也會重新開始</div></details>` : ''}
-      <details class="scr-panel card"${open ? ' open' : ''}><summary>條件 ${conds.length - nx} 個${nx ? `＋排除 ${nx} 個` : ''}
+      <details class="scr-panel card"${open ? ' open' : ''}><summary>條件 ${conds.length - nx} 個${nx ? `＋排除 ${nx} 個` : ''}<span class="scr-o">　加條件 ▾</span>
         <button class="chip scr-go" id="scrGo">符合 ${fmt(hits.length)} 檔 ↓</button> <button class="chip" id="scrClear">重設</button> <button class="chip" id="scrCopy">複製條件連結</button>${tags ? `<div class="scr-tags">${tags}</div>` : ''}</summary>
         <div class="scr-f"><input id="scrQ" class="sel" type="search" placeholder="篩選條件名稱" aria-label="篩選條件名稱" value="${esc(fq)}"><button class="chip" type="button" id="scrOn">只看已勾選</button></div>
         <div class="muted small" id="scrNo" role="status"></div>

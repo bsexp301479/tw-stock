@@ -52,7 +52,7 @@ def run(body, app=APP, hlp=HLP):
 
 
 # ── R581：同義詞 ──
-WANT = {"連買": ["#/help/hl", "#/rank/fs"], "配息率": ["#/help/dy", "#/etf"], "台指期": ["#/help/basis", "#/help/near"], "臺指期": ["#/help/basis", "#/help/near"], "加權指數": ["#/help/ixr"], "每股盈餘": ["#/help/eps"],
+WANT = {"連買": ["#/help/hl", "#/rank/fs"], "配息率": ["#/help/dy", "#/etf"], "台指期": ["#/help/basis", "#/help/near"], "臺指期": ["#/help/basis", "#/help/near"], "加權指數": ["#/help/ixr", "#/today/ov"], "每股盈餘": ["#/help/eps"],
         "月營收": ["#/help/rev"], "股票股利": ["#/help/exd"], "減資": ["#/help/cchg"], "手續費": ["#/tools/dt"], "證交稅": ["#/tools/dt"], "質押": ["#/tools/pl"], "複利": ["#/tools/cp"], "平均成本": ["#/tools/ac"],
         "新訊號": ["#/help/hl"], "市場寬度": ["#/help/brd"], "年化波動": ["#/help/mdd"],
         "配息": ["2887", "#/help/exd", "#/help/dy", "#/rank/screen?dvs=5&dv5=70&tv=0.5&xd=1&xn=1&xc=1&o=tv&ps=9", "#/etf", "#/etf"],                                # 股票在前
