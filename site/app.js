@@ -385,6 +385,7 @@ function setupSearch() {
   PAGES.push(['#/etf', '槓桿／反向 ETF', '槓桿、反向', 'lr'], ['#/bubble', '太空衛星科技', '低軌衛星', , , 'chain']);
   // 第 221 輪 B220-3（R1246）：站上自己寫出來的詞與一般說法；都接在最後
   SYN.push(['cchg', '面額變更、股票分割'], ['alert', '預收款券、分盤交易'], ['bias', '乖離率'], ['#/tools/ac', '攤平', '平均成本']);
+  SYN.push(['mstop', '停止融資、停止融券'], ['dt', '暫停先賣後買'], ['alert', '變更交易方法、全額交割']);   // 第 302 輪 A302-2（R1447）：個股頁標籤的原文
   PAGES.push(['#/rank/screen?sr=20&ma=1&tv=0.5', '軋空觀察', '']);
   // 第 204 輪 B204-1（R1187）：第 8 項 = 產業鏈的區段；這一批要打完整個說法才列，打到一半時原有結果不變
   [['營建、建商', '建材營造', 'industry'], ['新藥', '製藥', 'chain'], ['水冷、液冷', '散熱', 'concept'], ['mlcc', '被動元件', 'concept'], ['矽智財', '半導體', 'chain', 'IP設計/IC設計代工服務'], ['筆電', '電腦週邊', 'chain', '筆記型電腦'], ['壽險', '金融保險', 'industry'], ['網通', '通信網路', 'industry'], ['電線電纜', '電器電纜', 'industry'], ['自行車', '運動休閒', 'industry'],
@@ -904,7 +905,7 @@ function nxBoard(L) {
       <summary class="sec-h"><h2>即將除權息</h2><span class="muted small">${md(d0)} ${n(c => L.nx[c][0] === d0)} 檔${d0 < d7 ? `　${md(d7)} 以前 ${n(c => L.nx[c][0] <= d7)} 檔` : ''}　共 ${W.length} 檔</span><span class="sp"></span><i></i></summary>
       ${S && S < W.length ? segHTML('nxSeg', [['all', '全部'], ['s', `股票 ${S}`], ['e', `ETF ${W.length - S}`]], App.nxK || 'all') : ''}
       <div class="w-nx" id="nxL">${nxList(L)}</div>
-      <div class="muted small">預告，以公司或發行人公告為準。來自證交所、櫃買中心的除權除息預告表，每檔只列資料日之後的下一次；ETF 多在除息前 2～3 週才公告，沒有列出的不代表不配息。除權的配股與現金增資條件見個股頁。</div>
+      <div class="muted small">除權息日當天才買入的沒有這次股利，要在前一個交易日收盤時持有。預告，以公司或發行人公告為準。來自證交所、櫃買中心的除權除息預告表，每檔只列資料日之後的下一次；ETF 多在除息前 2～3 週才公告，沒有列出的不代表不配息。除權的配股與現金增資條件見個股頁。</div>
     </details></section>`;
 }
 
