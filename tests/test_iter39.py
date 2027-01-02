@@ -331,7 +331,7 @@ console.log(JSON.stringify(h.html));"""
 
 
 LOCK = {"tlInfo": "b220d23ffc6d", "tlDtOut": "a433c4a2dc08", "tlCpOut": "224ddb72c5ee", "tlPlOut": "a740152ece83", "tlDtForm": "e984af3f3302",
-        "tlCpForm": "3a091bb77383", "tlPlForm": "bfdf0335b02c", "tlLimit": "8e0b8894bb56", "tlDraw": "22b667ae243d", "tlTrade": "a1601f39951f", "tlPledge": "08b656bbdbf8"}
+        "tlCpForm": "3a091bb77383", "tlPlForm": "bfdf0335b02c", "tlLimit": "8e0b8894bb56", "tlDraw": "f0bce16471ee", "tlTrade": "a1601f39951f", "tlPledge": "08b656bbdbf8"}
 
 
 def test_unchanged_and_wiring():

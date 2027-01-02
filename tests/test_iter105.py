@@ -54,7 +54,7 @@ let log; const scrollY = 1000, topH = () => 56, scrollTo = (x, y) => log.push([x
 const run = (tab, H, clicks) => { log = []; let html = '', on = null; const hs = H.map(a => mk(...a));
   const ptab = { offsetHeight: 46, insertAdjacentHTML(p, h) { html += p + h; } }, $ = s => s === '#cardNav' ? { addEventListener(t, f) { on = f; } } : null, document = { querySelectorAll: () => hs };
   BLOCK
-  if (on) clicks.forEach(i => on({ target: { dataset: i == null ? {} : { i } } })); return [html, log]; };
+  if (on) clicks.forEach(i => on({ target: { closest: () => i == null ? null : { dataset: { i } } } })); return [html, log]; };
 const F = [['公司資料'], ['本益比河流圖（近一年）', 'bandT'], ['季報']];
 console.log(JSON.stringify([run('fund', F, ['2', null, '0']), run('chip', [['當沖'], ['信用交易']], []), run('k', F, []), run('chip', [['當沖']], []), run('chip', [], [])]));"""
 

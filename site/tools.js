@@ -106,7 +106,7 @@ const tlNum = (s, k = 9) => { const t = String(s == null ? '' : s).replace(/,/g,
   return new RegExp('^-?\\d+' + (k ? '(\\.\\d{1,' + k + '})?' : '') + '$').test(t) && Math.abs(t) < 1e12 ? +t || 0 : NaN; };   // 太大的數字當作不合法；-0 當作 0（QA34-01）
 const tlC = s => { const x = tlNum(s, 2); return x > 0 ? Math.round(x * 100) : NaN; };   // 價格（分）
 const tlY = c => fmt(c / 100, c % 100 ? 2 : 0), tlS = (c, d) => { const t = fmt(c, d); return (c > 0 ? '+' : '') + (/^-[0.,]+$/.test(t) ? t.slice(1) : t); };   // 四捨五入後為 0 不顯示負號（QA34-01）
-const tlToday = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+const tlToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });   // 第 309 輪 A309-3（R1455）：台灣日期；sv-SE 的格式是 2027-12-31
 const tlRow = (l, v, c = '') => `<tr><th>${l}</th><td class="num ${c}">${v}</td></tr>`;
 const tlMsg = a => `<div class="tl-msg">${a.join('<br>')}</div>`;
 const tlNote = a => a.filter(Boolean).map(x => `<div class="muted small tl-note">${x}</div>`).join('');
@@ -546,8 +546,9 @@ function tlDraw(tab) {
     if (g) { st[g.dataset.g] = b.dataset.v; tlDraw(tab); }
   });
   $('#tlOut').addEventListener('click', e => {
-    if (e.target.id === 'tlAcS') { const m = tlAcSave(e.target); tlDraw(tab); $('#tlOut').insertAdjacentHTML('afterbegin', `<div class="flow-note" id="tlAcM" role="status" tabindex="-1">${m}</div>`); $('#tlAcM').focus(); }
-    if (e.target.id === 'tlAll') { $('#tlYr').classList.add('all'); e.target.remove(); }
+    const t = e.target.closest('button');   // R1453
+    if (t?.id === 'tlAcS') { const m = tlAcSave(t); tlDraw(tab); $('#tlOut').insertAdjacentHTML('afterbegin', `<div class="flow-note" id="tlAcM" role="status" tabindex="-1">${m}</div>`); $('#tlAcM').focus(); }
+    if (t?.id === 'tlAll') { $('#tlYr').classList.add('all'); t.remove(); }
   });
 }
 window.renderTools = async function (arg) {

@@ -619,7 +619,7 @@ window.renderStock = async function (code, sub) {
   if (wi > -1 && wl[1]) {
     const b = (d, t) => { const c = wl[wi + d]; return `<button class="chip" type="button" data-go="${d}"${c ? ` aria-label="${t}：${esc((S[c] || App.latest.etfs.rows[c]).n)}"` : ' disabled'}>${d < 0 ? '‹ ' + t : t + ' ›'}</button>`; };
     $('#view').insertAdjacentHTML('afterbegin', `<nav class="w-nav" aria-label="${esc(wn)}">${b(-1, '上一檔')}<span class="muted small num">${esc(wn)} ${wi + 1}／${wl.length}</span>${b(1, '下一檔')}</nav>`);
-    $('#view .w-nav').addEventListener('click', e => { const d = e.target.dataset.go, c = wl[wi + Number(d)];
+    $('#view .w-nav').addEventListener('click', e => { const d = e.target.closest('button')?.dataset.go, c = wl[wi + Number(d)];
       if (c) { App.wStep = d; location.replace(`#/stock/${c}/${tab0}`); } });
     if (App.wStep) ($(`#view .w-nav [data-go="${App.wStep}"]:enabled`) || $('#view .w-nav :enabled')).focus({ preventScroll: true });   // 換頁後焦點留在同一顆鈕
   }
@@ -652,7 +652,7 @@ window.renderStock = async function (code, sub) {
   const jh = tab === 'k' ? [] : [...document.querySelectorAll('#view .sec-h h2')];
   if (jh.length > 1) {
     ptab.insertAdjacentHTML('afterend', `<nav class="tags" id="cardNav" aria-label="跳到卡片">${jh.map((h, i) => `<button class="chip" type="button" data-i="${i}">${h.id === 'bandT' ? '河流圖' : h.textContent}</button>`).join('')}</nav>`);
-    $('#cardNav').addEventListener('click', e => { const h = jh[e.target.dataset.i]; if (!h) return;
+    $('#cardNav').addEventListener('click', e => { const h = jh[e.target.closest('button')?.dataset.i]; if (!h) return;
       h.tabIndex = -1; h.focus({ preventScroll: true });
       scrollTo(0, h.closest('.card').getBoundingClientRect().top + scrollY - topH() - ptab.offsetHeight - 8); });
   }

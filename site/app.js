@@ -220,8 +220,9 @@ function starAsk(c, el, go) {
     el.querySelector('#starBtn')?.focus({ preventScroll: true });       // QA114-6：焦點回到 ★
     $('.star-ask').remove();
     document.addEventListener('click', x => { if (x.detail > 1) { x.preventDefault(); x.stopPropagation(); } }, { capture: true, once: true });   // QA114-3：連按兩下時，第二下不點到移上來的內容
-    if (e.target.matches('[data-ok]') && App.watch.has(c)) { go(); holdLoad(); }
-    if (e.target.matches('[data-ok]') && !App.watch.has(c)) holdSwap(c);   // 第 146 輪 F145-4（R776）
+    // 第 309 輪 A309-1（R1453）：網頁翻譯會把按鈕的字包進 <font>，要往上找按鈕
+    if (e.target.closest('[data-ok]') && App.watch.has(c)) { go(); holdLoad(); }
+    if (e.target.closest('[data-ok]') && !App.watch.has(c)) holdSwap(c);   // 第 146 輪 F145-4（R776）
   });
 }
 function setGroup(g) { App.group = g; localStore('group', null, g); }

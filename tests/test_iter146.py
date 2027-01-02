@@ -99,7 +99,7 @@ def check_hold(app=APP):
     d = '{"4747":"2026-08-31"}'
     return (o.get("r146") == [True, [d, ""], "", ["", d], [True, "{}"], True, "{}", True, '{"2330":[5,100],"4747":[1000,9000]}', '{"0053":"2026-12-08q"}', [True, "{}"]]
             and "holdSwap(c, H[c], h); H[c] = h;" in app and "App.holdUndo[2] = holdOk()[c]; holdSwap(c); }" in app and "holdSave(H); holdMark(c, App.holdUndo[2]); }" in app
-            and "if (e.target.matches('[data-ok]') && !App.watch.has(c)) holdSwap(c);" in app)
+            and "if (e.target.closest('[data-ok]') && !App.watch.has(c)) holdSwap(c);" in app)
 
 
 # ── R778、R779：搜尋 ──

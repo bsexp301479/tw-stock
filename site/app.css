@@ -436,4 +436,10 @@ a.pill.grp{cursor:pointer}a.pill.grp:hover,a.pill.grp:focus-visible{border-color
 @media (pointer:coarse){.scr-c{min-height:28px}}
 /* 第 289 輪 A289-1（R1426）：選股條件收合時寫明點開可以加條件 */
 .scr-o{color:var(--blue);font-weight:400}.scr-panel[open] .scr-o{display:none}
+/* 第 309 輪 A309-2（R1454）：高對比模式會拿掉底色，選中的按鈕與線圖色塊要看得出來 */
+@media (forced-colors:active){
+  .tabs a.on,.seg button.on,.chip.on{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  .bottom a.on{outline:2px solid Highlight;outline-offset:-3px}
+  .cmp-dot,.lg i{forced-color-adjust:none}
+}
 #gTable.gz tr.z{display:none}.g-z{margin-top:6px}   /* 第 49 輪 F47-10 */
