@@ -447,7 +447,7 @@ window.renderStock = async function (code, sub) {
   // 第 12 輪 B11：市值、週轉率（目前股數）
   const MT = data.mt, mcTxt = v => v >= 1e4 ? fmt(v / 1e4, 2) + ' 兆' : fmt(v, v >= 100 ? 0 : 1) + ' 億';
   const drT = s => data.name.endsWith('-DR') ? s.replace('目前發行股數', '在台灣掛牌的股數') : s;   // 第 142 輪 F142-2（D1305）
-  const mtCards = E ? etfCards(E, code) : [['市值', MT?.mc == null ? '--' : mcTxt(MT.mc), '', MT ? drT('收盤 × 目前發行股數') : '沒有發行股數資料'],
+  const mtCards = E ? etfCards(E, code) : [['市值', MT?.mc == null ? '--' : mcTxt(MT.mc), '', MT ? [drT('收盤 × 目前發行股數'), ...(MT.w || []).map(([d, m]) => m ? `已加計 ${md(d)} 除權、還沒上市的新股` : `${md(d)} 除權的新股還沒上市，市值會少算`)].join('；') : '沒有發行股數資料'],
     ['週轉率', MT?.to == null ? '--' : fmt(MT.to, 2) + '%', '', MT ? drT(`${MT.d !== P.d[last] ? md(MT.d) + '，' : ''}成交股數 ÷ 目前發行股數`) : '沒有發行股數資料']];
   if (E && E.dvc && hlFrom) { mtCards[0][3] = `每單位，${hlSub}，未滿一年`; if (E.c > 0) mtCards[1][3] = '未滿一年；' + mtCards[1][3]; }   // 第 84 輪 F82-6
   // 第 94 輪 F92-4（R472、R473）：有持股資料的主動 ETF 在頁首加每單位淨值卡，讀持股頁同一個 etfs/{代號}.json；讀不到、淨值不是正數就不加卡

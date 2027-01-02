@@ -890,6 +890,24 @@ def cap_turnover(close, volume, shares):
             None if volume is None else round(volume / shares * 100, 2))
 
 
+def bonus_wait(d_, iss, bonus):
+    """
+    第 270 輪 A270-1（R1389）：除權後、新股還沒上市的期間 [(除權日, 倍數（0 = 不能確定）, 迄日（不含）)]。股價在除權日就降下來，官方發行股數要等新股上市才增加。
+    bonus = hold_bonus；上市 = 發行股數增加到配股的一半以上（不能確定的看 1%）；超過 CAP_DAYS 天還沒增加就不再算，避免一直留著。
+    """
+    k, out = [(str(d), x) for d, x in zip(d_, iss) if x], []
+    for d, m, *_ in bonus:
+        if pre := next((x for y, x in reversed(k) if y < d), None):
+            need, last = pre * (1 + (m - 1) / 2 if m else 1.01), str(date.fromisoformat(d) + timedelta(days=CAP_DAYS + 1))
+            out.append((d, m, min(next((y for y, x in k if y >= d and x >= need), last), last)))
+    return out
+
+
+def bonus_mult(bw, day):
+    """那一天的市值要乘的倍數；沒有等待上市的配股、或倍數不能確定 → 1。"""
+    return prod(m for a, m, b in bw if m and a <= day < b)
+
+
 # ─── 借券賣出（第 11 輪 B14；資料庫存股，匯出一律換成張）────────────
 def lots(shares):
     """股 → 張（四捨五入到整數，half-up；None 照傳）。"""
@@ -3081,6 +3099,10 @@ def export_all() -> float:
         # 第 12 輪 B11：最新收盤（無成交日用最後一個收盤）× 目前股數；週轉率只在最後一根是資料日時計算
         lc = next((x for x in reversed(c) if x is not None), None)
         mc, to = cap_turnover(lc, v[-1] if d_[-1] == latest_date else None, shares.get(code))
+        bw, n_ = bonus_wait(d_, iss, hold_bonus(d_, events.get(code, []), None, w52_start)), next((x for x in reversed(iss) if x), None)
+        mw = [[a, m] for a, m, b in bw if str(latest_date) < b] if mc and n_ and abs(shares[code] / n_ - 1) <= 0.02 else []     # A270-2（R1390）：公司資料的股數已先更新的不再乘
+        if mw:
+            mc = round(mc * bonus_mult(bw, str(latest_date)), 1)
         act = None
         if code in act_lots and dates[-1] in d_ and tn[d_.index(dates[-1])] is not None:
             t_lots = round(tn[d_.index(dates[-1])] / 1000)
@@ -3128,7 +3150,7 @@ def export_all() -> float:
                if info["market"] in mlast else {}),
             **({"active": active[code]} if code in active else {}),
             **({"sbl": sbl} if sbl else {}),                                     # 第 11 輪 B14：該股最新借券日沒有列 → 不輸出
-            **({"mt": {"d": str(latest_date), "mc": mc, "to": to}} if mc is not None else {}),   # 第 12 輪 B11
+            **({"mt": {"d": str(latest_date), "mc": mc, "to": to, **({"w": mw} if mw else {})}} if mc is not None else {}),   # 第 12 輪 B11
             **({"mg": mg} if mg else {}),
             # 第 222 輪 C220-3（R1249）：面額變更也放進來，第 4 格 1；融資的換算倍數會少一點（6870 是 3.9474，不是 4）
             **({"ck": ck} if (ck := sorted([[x[0], x[1], x[3]] for x in hold_cut(ev, jumps.get(code, ()), date.min) or () if x[1]] + [[str(d), round(m, 6), g, 1] for d, m, g in stock_splits(ev, events.get(code, []))])) else {}),   # 第 184 輪 U184-A2（R1095）：減資的股數倍數 [恢復交易日, 倍數, 1 = 推測]，籌碼累計與均量用
@@ -3170,7 +3192,7 @@ def export_all() -> float:
             if day in window:
                 daily.setdefault(code, {})[day] = {
                     "net": net, "turnover": (tv[i] or 0) / YI, "pct": _pct(c[i], chs[i]),
-                    "cap": (px - (chs[i] or 0)) * ni / YI}         # 漲跌前的市值：收盤 − 漲跌 ＝ 前收，除權息當天是參考價
+                    "cap": (px - (chs[i] or 0)) * ni * bonus_mult(bw, str(day)) / YI}         # 漲跌前的市值：收盤 − 漲跌 ＝ 前收，除權息當天是參考價
             net_value.append(net)
             for arr, src in ((f_value, fn), (t_value, tn), (d_value, dn)):
                 arr.append((src[i] or 0) * close / YI if close else 0.0)

@@ -100,7 +100,7 @@ def check_wire(src=EXP, stk=STK):
     """四個數字共用同一個股數；股本變動 90 天內、沒有本益比不寫 top；DR 的說明。"""
     a, b = src.index("shares = {c: unit_shares(n, prices.get(c, ()), events.get(c, ()), held.get(c)) for c, n in shares.items()}"), src.index("= _load_valuation(cur, shares)")
     js = _node("const T = name => { const data = { name };\n" + re.search(r"^  const drT = .*?;(?=   //)", stk, re.M).group(0) + "\nreturn drT('收盤 × 目前發行股數'); };\nconsole.log(JSON.stringify([T('泰金寶-DR'), T('台積電')]));")
-    return (src.index("events[code].append(") < a < b and src.count("shares.get(code)") == 3 and src.count("shares[code]") == 1
+    return (src.index("events[code].append(") < a < b and src.count("shares.get(code)") == 3 and src.count("shares[code]") == 2   # 第 270 輪：和官方每日發行股數核對
             and "top = fin_top(fin.get(code, {})) if not cap and code in fund and fund[code][0] else None" in src
             and src.index("fin[code], eadj = eps_rebase(") < src.index("top = fin_top(") and "top" in export.SCREEN_KEYS and '"top": top, "mc": mc, "to": to,' in src
             and stk.count("drT(") == 3 and (js is None or js == ["收盤 × 在台灣掛牌的股數", "收盤 × 目前發行股數"]))

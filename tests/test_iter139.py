@@ -49,7 +49,7 @@ def check_cap(src=EXP):
     i = src.index("        px = ni = 0 ")
     j = src.index("            net_value.append(net)", i)
     ns = {"d_": [0, 1, 2, 3, 4], "c": [None, 100.0, 90.0, None, 99.0], "chs": [None, 2.0, -5.0, None, 9.0], "iss": [None, 1e8, 2e8, 2e8, None], "tv": [0, 1, 1, 0, 1],
-          "total": [0] * 5, "window": {0, 1, 2, 3, 4}, "daily": {}, "code": "x", "YI": 1e8, "_pct": lambda c, ch: ch}
+          "total": [0] * 5, "window": {0, 1, 2, 3, 4}, "daily": {}, "code": "x", "YI": 1e8, "_pct": lambda c, ch: ch, "bw": [], "bonus_mult": lambda bw, d: 1}   # 第 270 輪：沒有等待上市的配股
     exec(textwrap.dedent(src[i:j]), ns)
     return [r["cap"] for r in ns["daily"]["x"].values()] == [0, 98.0, 190.0, 180.0, 180.0]
 
